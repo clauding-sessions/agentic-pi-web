@@ -12,7 +12,7 @@
   padding: 16px 16px 6px 20px !important;
   border: 1px solid var(--border) !important;
   border-bottom: 0 !important;
-  border-radius: var(--r-xl) var(--r-xl) 0 0 !important;
+  border-radius: var(--radius-bubble) var(--radius-bubble) 0 0 !important;
   background: var(--bg-card) !important;
   box-shadow: none !important;
 }
@@ -33,7 +33,7 @@
   padding: 2px 10px 10px 12px;
   border: 1px solid var(--border);
   border-top: 0;
-  border-radius: 0 0 var(--r-xl) var(--r-xl);
+  border-radius: 0 0 var(--radius-bubble) var(--radius-bubble);
   background: var(--bg-card);
   box-shadow: var(--shadow-raised);
 }
@@ -61,7 +61,7 @@
 
 /* Controls: soft ghost buttons and pills. */
 .pw-composer .chat-input-controls button {
-  border-radius: var(--r-sm) !important;
+  border-radius: var(--radius-row) !important;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease) !important;
 }
 
@@ -117,11 +117,11 @@
 .model-selector [role="listbox"],
 .model-selector [role="dialog"] {
   border: 1px solid var(--border) !important;
-  border-radius: var(--r-md) !important;
+  border-radius: var(--radius-card) !important;
   background: var(--bg-card) !important;
   box-shadow: var(--shadow-pop) !important;
 }
 
 .model-selector [role="option"] {
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-row);
 }

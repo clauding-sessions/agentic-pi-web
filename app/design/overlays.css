@@ -6,7 +6,7 @@
 /* Notices that slide in over the transcript. */
 .notice-shelf-item {
   border: 1px solid var(--border) !important;
-  border-radius: var(--r-md) !important;
+  border-radius: var(--radius-card) !important;
   background: var(--bg-card) !important;
   box-shadow: var(--shadow-pop) !important;
 }
@@ -15,13 +15,13 @@
 [role="dialog"][aria-modal="true"],
 .image-preview-dialog,
 .mermaid-zoom-dialog {
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-dialog);
 }
 
 .extension-widget-panel,
 .markdown-file-preview,
 .markdown-frontmatter {
-  border-radius: var(--r-md);
+  border-radius: var(--radius-card);
 }
 
 /* The new-session screen: a calm, centered welcome. */
@@ -38,7 +38,7 @@
 /* Project picker buttons: soft fills, no outlines. */
 .project-picker-button {
   border-color: transparent;
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-row);
 }
 
 /* ---- Settings ----------------------------------------------------------- */
@@ -50,7 +50,7 @@
 
 .settings-dialog-surface {
   border: 1px solid var(--border);
-  border-radius: var(--r-lg);
+  border-radius: var(--radius-dialog);
   background: var(--bg);
   box-shadow: var(--shadow-pop);
 }
@@ -75,7 +75,7 @@
 /* Theme chips: soft cards; the chosen one carries a calm accent ring. */
 .settings-theme-option,
 .settings-theme-chip {
-  border-radius: var(--r-md);
+  border-radius: var(--radius-card);
 }
 
 /* Native range sliders and checkboxes in the accent. */

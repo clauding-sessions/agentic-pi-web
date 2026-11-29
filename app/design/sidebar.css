@@ -28,7 +28,7 @@
   width: 20px;
   height: 20px;
   margin-right: 8px;
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-row);
   background: var(--text);
   color: var(--bg-panel);
   font-family: Georgia, "Times New Roman", serif;
@@ -46,7 +46,7 @@
   margin: 0;
   padding: 0 9px;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-row);
   color: var(--text-muted);
   font-size: 12.5px;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
@@ -89,7 +89,7 @@
 /* ---- Session tree ----------------------------------------------------------- */
 
 .session-tree-session {
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-row);
   transition: background var(--t-fast) var(--ease);
 }
 
@@ -132,7 +132,7 @@ html:not(.dark) .session-tree-session.is-selected {
 }
 
 .session-tree-group {
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-row);
 }
 
 .session-tree-group-name {
@@ -152,11 +152,11 @@ html:not(.dark) .session-tree-session.is-selected {
 }
 
 .sidebar-files-section-toggle {
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-row);
 }
 
 .sidebar-tool-button {
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-row);
 }
 
 .sidebar-tool-button:not(:disabled):hover {
@@ -165,7 +165,7 @@ html:not(.dark) .session-tree-session.is-selected {
 
 .sidebar-files-head .project-picker-button {
   border-color: transparent;
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-row);
   background: var(--bg-hover);
 }
 
@@ -175,7 +175,7 @@ html:not(.dark) .session-tree-session.is-selected {
 }
 
 .file-tree-row {
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-row);
 }
 
 /* ---- Footer: Models, Skills, Settings --------------------------------------- */
@@ -189,7 +189,7 @@ html:not(.dark) .session-tree-session.is-selected {
 .pw-sidebar-footer > button {
   height: 30px !important;
   border: 0 !important;
-  border-radius: var(--r-sm) !important;
+  border-radius: var(--radius-row) !important;
   background: transparent !important;
   color: var(--text-muted) !important;
   font-size: 12.5px !important;
@@ -206,6 +206,6 @@ html:not(.dark) .session-tree-session.is-selected {
 .sidebar-menu,
 .session-tree-menu,
 [role="menu"] {
-  border-radius: var(--r-md);
+  border-radius: var(--radius-card);
   box-shadow: var(--shadow-pop);
 }

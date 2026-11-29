@@ -11,19 +11,91 @@
  * >= 4.5:1 on --bg, --bg-panel, --bg-card and --user-bg in both palettes.
  */
 
+/*
+ * Breakpoints. Custom properties cannot drive a media query, so these are the
+ * only queries the design layer writes (mobile-first; upstream uses the same):
+ *
+ *   xs     (max-width: 380px)                       narrow phones
+ *   phone  (max-width: 640px)                       the app's one layout switch
+ *   wide   (min-width: 960px)                       desktop with a side panel
+ *   touch  (max-width: 640px), (pointer: coarse)    finger-sized controls
+ *   hover  (hover: hover)                           every :hover rule lives here
+ *
+ * "touch" is upstream's own query for its row sizes (app/globals.css) and for
+ * useTouchRows() (hooks/useIsMobile.ts), so a tablet gets a finger's controls.
+ */
 :root {
-  /* Shape */
+  /* Spacing: one 4/8 pt scale. Every gap, padding and margin in the design
+     layer is one of these (hairline borders and focus offsets are not spacing). */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  /* Type: a 1.125 modular scale around the 14px body. */
+  --fs-caption: 11px;  /* meta: times, counts, token stats */
+  --fs-small: 12px;    /* labels, secondary text, small controls */
+  --fs-control: 13px;  /* buttons, inputs, tool and nav labels */
+  --fs-body: 14px;     /* interface body */
+  --fs-h4: 15px;
+  --fs-h3: 17px;
+  --fs-h2: 20px;
+  --fs-h1: clamp(22px, 1.25rem + 0.5vw, 26px);
+  --fs-display: clamp(28px, 1.4rem + 1.6vw, 34px);
+  --fs-input-touch: 16px; /* below this iOS zooms into a focused field */
+  --lh-tight: 1.2;
+  --lh-snug: 1.35;
+  --lh-body: 1.55;
+  --lh-prose: 1.68;
+  --measure: 70ch;     /* longest comfortable line for running text */
+
+  /* Controls: three sizes, each one height, one padding, one type size.
+     Icon and label sit --control-gap apart in every size. */
+  --control-sm: 28px;
+  --control-md: 32px;
+  --control-lg: 40px;
+  --control-pad-sm: var(--space-3);
+  --control-pad-md: var(--space-4);
+  --control-pad-lg: var(--space-5);
+  --control-fs-sm: var(--fs-small);
+  --control-fs-md: var(--fs-control);
+  --control-fs-lg: var(--fs-body);
+  --control-gap: var(--space-2);
+  --icon-sm: 14px;
+  --icon-md: 16px;
+  --tap-min: 44px;     /* smallest touch target (WCAG 2.5.5, Apple HIG) */
+
+  /* Shape: one radius scale, plus what each kind of surface uses. */
   --r-xs: 4px;
   --r-sm: 6px;
-  --r-md: 10px;
-  --r-lg: 14px;
-  --r-xl: 20px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+  --r-2xl: 20px;
   --r-pill: 999px;
+  --radius-control: var(--r-md);   /* buttons, inputs */
+  --radius-row: var(--r-sm);       /* list rows, small and icon buttons */
+  --radius-card: var(--r-lg);      /* code blocks, tool cards, popovers, notices */
+  --radius-dialog: var(--r-xl);    /* dialogs and sheets */
+  --radius-bubble: var(--r-2xl);   /* the composer, the user's message */
 
-  /* Motion */
+  /* Lines */
+  --border-w: 1px;
+  --border-w-mark: 2px;            /* quote bars, tab underline, alert edge */
+  --focus-w: 2px;
+  --focus-offset: 2px;
+  --focus-color: color-mix(in srgb, var(--accent) 80%, transparent);
+
+  /* Motion: 150–250 ms, one easing. */
   --ease: cubic-bezier(0.2, 0, 0, 1);
-  --t-fast: 120ms;
-  --t: 180ms;
+  --t-fast: 150ms;
+  --t: 200ms;
+  --t-slow: 250ms;
 
   /* Derived surfaces for every theme; Light and Dark restate them below. */
   --bg-card: color-mix(in srgb, var(--bg) 70%, var(--bg-panel));
@@ -31,17 +103,37 @@
   --success: #2e7d4f;
   --warning: #b4541f;
   --danger: #c2362f;
+  --danger-contrast: #ffffff;
+  --success-contrast: #ffffff;
+  /* Elevation: three steps. Lifted (a selected row), raised (the composer),
+     pop (menus, popovers, dialogs, notices). */
+  --shadow-lifted: 0 0 0 1px var(--border), 0 1px 2px rgba(0, 0, 0, 0.05);
   --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 24px -8px rgba(0, 0, 0, 0.1);
   --shadow-pop: 0 12px 32px -8px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.06);
   --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--accent) 70%, transparent);
+  --field-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  --scrim: rgba(20, 18, 15, 0.32);
 }
 
 html.dark {
   --success: #6cc28e;
   --warning: #e39a5b;
   --danger: #ee7b72;
+  --danger-contrast: #1d1c1a;
+  --success-contrast: #1d1c1a;
+  --shadow-lifted: 0 0 0 1px var(--border);
   --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 28px -10px rgba(0, 0, 0, 0.55);
   --shadow-pop: 0 16px 40px -10px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --scrim: rgba(0, 0, 0, 0.5);
+}
+
+/* Touch: every control is at least a finger's 44px; the type stays. */
+@media (max-width: 640px), (pointer: coarse) {
+  :root {
+    --control-sm: var(--tap-min);
+    --control-md: var(--tap-min);
+    --control-lg: 48px;
+  }
 }
 
 /* Light: warm paper. Not ":root": this sheet loads after globals.css, and

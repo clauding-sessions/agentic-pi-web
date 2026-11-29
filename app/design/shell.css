@@ -42,7 +42,7 @@
   padding-left: 10px !important;
   padding-right: 10px !important;
   border: 0 !important;
-  border-radius: var(--r-sm) !important;
+  border-radius: var(--radius-row) !important;
   color: var(--text-muted) !important;
   font-size: 12.5px !important;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease) !important;
@@ -126,7 +126,7 @@
   margin: 6px 12px 0 auto;
   max-width: 560px;
   border: 1px solid var(--border) !important;
-  border-radius: var(--r-md) !important;
+  border-radius: var(--radius-card) !important;
   background: var(--bg-card) !important;
   box-shadow: var(--shadow-pop) !important;
 }
@@ -140,7 +140,7 @@
 
 .pw-panel-head > button {
   border: 0 !important;
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-row);
   color: var(--text-muted);
 }
 

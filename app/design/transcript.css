@@ -96,7 +96,7 @@
 .markdown-code-block {
   margin: 0.9em 0;
   border: 1px solid var(--border);
-  border-radius: var(--r-md);
+  border-radius: var(--radius-card);
   background: var(--bg-card);
   box-shadow: none;
 }
@@ -117,7 +117,7 @@
 
 .markdown-code-action {
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: var(--radius-row);
   background: transparent;
   color: var(--text-dim);
   transition: opacity var(--t-fast) var(--ease), background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
@@ -156,7 +156,7 @@
 .pw-msg-actions button,
 .pw-msg-meta button {
   height: 26px !important;
-  border-radius: var(--r-sm) !important;
+  border-radius: var(--radius-row) !important;
   color: var(--text-dim);
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease) !important;
 }
@@ -211,7 +211,7 @@
   padding: 8px 12px !important;
   border: 0 !important;
   border-left: 2px solid currentColor !important;
-  border-radius: 0 var(--r-sm) var(--r-sm) 0 !important;
+  border-radius: 0 var(--radius-row) var(--radius-row) 0 !important;
   font-family: var(--font-ui) !important;
   font-size: 13px !important;
 }
@@ -232,7 +232,7 @@
   gap: 6px !important;
   padding: 3px 8px 3px 4px !important;
   margin-left: -4px;
-  border-radius: var(--r-sm) !important;
+  border-radius: var(--radius-row) !important;
   color: var(--text-dim) !important;
   font-size: 12.5px !important;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
@@ -283,7 +283,7 @@
 .pw-tool {
   position: relative;
   border: 1px solid transparent !important;
-  border-radius: var(--r-md) !important;
+  border-radius: var(--radius-card) !important;
   background: transparent !important;
   transition: background var(--t) var(--ease), border-color var(--t) var(--ease);
 }
@@ -296,7 +296,7 @@
 .pw-tool-head {
   gap: 8px !important;
   padding: 4px 8px 4px 20px !important;
-  border-radius: var(--r-md);
+  border-radius: var(--radius-card);
   color: var(--text-muted) !important;
   font-size: 12.5px !important;
 }
