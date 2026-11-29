@@ -7,12 +7,12 @@
 /* Sidebar and right panel: tone, not frames. */
 .sidebar-container {
   background: var(--bg-panel) !important;
-  border-right: 1px solid var(--border) !important;
+  border-right: var(--border-w) solid var(--border) !important;
 }
 
 .right-panel-container {
   background: var(--bg) !important;
-  border-left: 1px solid var(--border) !important;
+  border-left: var(--border-w) solid var(--border) !important;
 }
 
 /* Resize handles: invisible until reached, then a 2px accent line. */
@@ -27,9 +27,9 @@
 }
 
 .pw-topbar-row {
-  gap: 2px;
-  padding-left: 6px;
-  padding-right: 8px;
+  gap: var(--space-1);
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
   border-bottom-color: var(--border) !important;
 }
 
@@ -39,12 +39,12 @@
   height: var(--control-md) !important;
   margin-top: auto !important;
   margin-bottom: auto !important;
-  padding-left: 10px !important;
-  padding-right: 10px !important;
+  padding-left: var(--space-3) !important;
+  padding-right: var(--space-3) !important;
   border: 0 !important;
   border-radius: var(--radius-row) !important;
   color: var(--text-muted) !important;
-  font-size: 12.5px !important;
+  font-size: var(--fs-control) !important;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease) !important;
 }
 
@@ -81,33 +81,33 @@
 .pw-topbar-row > div button {
   min-width: var(--control-md);
   justify-content: center !important;
-  padding-left: 8px !important;
-  padding-right: 8px !important;
+  padding-left: var(--space-2) !important;
+  padding-right: var(--space-2) !important;
 }
 
 .pw-topbar-row > div button > svg,
 .pw-topbar-row > button > svg {
-  width: 16px;
-  height: 16px;
+  width: var(--icon-md);
+  height: var(--icon-md);
 }
 
 /* The chat actions sit together as one group. */
 .pw-topbar-row > div {
   align-items: center !important;
-  gap: 2px;
+  gap: var(--space-1);
 }
 
 /* Session stats: one quiet capsule; a click still opens every number. */
 .pw-topbar-row .pw-stats {
-  gap: 10px !important;
-  height: 28px !important;
-  padding-left: 12px !important;
-  padding-right: 12px !important;
-  border: 1px solid var(--border) !important;
+  gap: var(--space-2) !important;
+  height: var(--control-sm) !important;
+  padding-left: var(--space-3) !important;
+  padding-right: var(--space-3) !important;
+  border: var(--border-w) solid var(--border) !important;
   border-radius: var(--r-pill) !important;
   background: transparent !important;
   color: var(--text-dim) !important;
-  font-size: 11.5px !important;
+  font-size: var(--fs-caption) !important;
 }
 
 /* At rest the capsule shows the cost and the context gauge; the full token
@@ -132,9 +132,9 @@
 
 /* The open stats sheet and the other top panels float as a card. */
 .session-info-popover {
-  margin: 6px 12px 0 auto;
+  margin: var(--space-2) var(--space-3) 0 auto;
   max-width: 560px;
-  border: 1px solid var(--border) !important;
+  border: var(--border-w) solid var(--border) !important;
   border-radius: var(--radius-card) !important;
   background: var(--bg-card) !important;
   box-shadow: var(--shadow-pop) !important;
@@ -144,7 +144,7 @@
 
 .pw-panel-head {
   background: var(--bg-panel) !important;
-  border-bottom: 1px solid var(--border) !important;
+  border-bottom: var(--border-w) solid var(--border) !important;
 }
 
 .pw-panel-head > button {
@@ -163,8 +163,8 @@
 /* Tabs: quiet text tabs with a short accent underline, no boxed cells. */
 .tabbar-scroll {
   background: transparent !important;
-  gap: 2px;
-  padding: 0 6px;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
 }
 
 .tabbar-scroll [role="tab"] {
@@ -189,11 +189,11 @@
 .tabbar-scroll [role="tab"][aria-selected="true"]::after {
   content: "";
   position: absolute;
-  left: 10px;
-  right: 10px;
+  left: var(--space-3);
+  right: var(--space-3);
   bottom: 0;
-  height: 2px;
-  border-radius: 2px 2px 0 0;
+  height: var(--border-w-mark);
+  border-radius: var(--border-w-mark) var(--border-w-mark) 0 0;
   background: var(--accent);
 }
 

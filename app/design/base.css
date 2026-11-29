@@ -18,8 +18,8 @@ body {
 
 /* One focus ring for keyboard users: a halo in the accent, off the element. */
 :where(button, a, [role="button"], [role="tab"], [role="option"], input, select, textarea):focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
-  outline-offset: 2px;
+  outline: var(--focus-w) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
 }
 
 /* Quiet scrollbars: a thin thumb in the dim text color, no track. */
@@ -36,14 +36,17 @@ body {
   stroke-width: 1.75;
 }
 
+/* Reduced motion: transitions and animations end at once, everywhere. They
+   still run for an instant, so code waiting for transitionend or
+   animationend keeps working; spinners stand still. */
 @media (prefers-reduced-motion: reduce) {
-  .pw-composer *,
-  .pw-tool,
-  .pw-thinking,
-  .pw-msg-actions,
-  .pw-msg-meta {
-    transition: none !important;
-    animation: none !important;
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
   }
 }
 

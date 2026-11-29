@@ -46,7 +46,7 @@
   --fs-h3: 17px;
   --fs-h2: 20px;
   --fs-h1: clamp(22px, 1.25rem + 0.5vw, 26px);
-  --fs-display: clamp(28px, 1.4rem + 1.6vw, 34px);
+  --fs-display: clamp(24px, 1.2rem + 2vw, 34px);
   --fs-input-touch: 16px; /* below this iOS zooms into a focused field */
   --lh-tight: 1.2;
   --lh-snug: 1.35;
@@ -69,6 +69,7 @@
   --icon-sm: 14px;
   --icon-md: 16px;
   --tap-min: 44px;     /* smallest touch target (WCAG 2.5.5, Apple HIG) */
+  --target-min: 24px;  /* smallest pointer target (WCAG 2.5.8) */
 
   /* Shape: one radius scale, plus what each kind of surface uses. */
   --r-xs: 4px;

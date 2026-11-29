@@ -7,15 +7,15 @@
 
 .sidebar-header {
   align-items: center;
-  gap: 2px;
+  gap: var(--space-1);
   height: var(--top-bar-height);
-  padding: 0 8px 0 6px;
+  padding: 0 var(--space-2);
   border-bottom: 0;
 }
 
 .sidebar-brand {
   font-family: var(--font-ui);
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -27,12 +27,12 @@
   place-items: center;
   width: 20px;
   height: 20px;
-  margin-right: 8px;
+  margin-right: var(--space-2);
   border-radius: var(--radius-row);
   background: var(--text);
   color: var(--bg-panel);
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 14px;
+  font-size: var(--fs-body);
   font-style: italic;
   font-weight: 600;
   line-height: 1;
@@ -44,11 +44,11 @@
 .sidebar-search-toggle {
   height: var(--control-md);
   margin: 0;
-  padding: 0 9px;
+  padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-row);
   color: var(--text-muted);
-  font-size: 12.5px;
+  font-size: var(--fs-control);
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 
@@ -63,7 +63,7 @@
 /* New: an accent disc with a plus, as the one primary action of the panel. */
 .sidebar-new-button > svg {
   box-sizing: content-box;
-  padding: 3px;
+  padding: var(--space-1);
   border-radius: 50%;
   background: var(--accent);
   color: var(--accent-contrast);
@@ -118,7 +118,7 @@
    soft fill (dark): no bar, no dot. */
 html:not(.dark) .session-tree-session.is-selected {
   background: var(--bg-card);
-  box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(31, 27, 20, 0.06);
+  box-shadow: var(--shadow-lifted);
 }
 
 .session-tree-session.is-selected:not(.is-confirming)::before {
@@ -131,7 +131,7 @@ html:not(.dark) .session-tree-session.is-selected {
 }
 
 .session-tree-meta {
-  font-size: 10.5px;
+  font-size: var(--fs-caption);
   transition: opacity var(--t-fast) var(--ease);
 }
 
@@ -142,14 +142,14 @@ html:not(.dark) .session-tree-session.is-selected {
 .session-tree-group-name {
   color: var(--text-muted);
   font-weight: 600;
-  font-size: 12px;
+  font-size: var(--fs-small);
 }
 
 /* ---- Files section ---------------------------------------------------------- */
 
 /* Sentence case, as every other label in the app. */
 .sidebar-files-section-label {
-  font-size: 12px;
+  font-size: var(--fs-small);
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
@@ -189,9 +189,9 @@ html:not(.dark) .session-tree-session.is-selected {
 /* ---- Footer: Models, Skills, Settings --------------------------------------- */
 
 .pw-sidebar-footer {
-  margin: 0 8px;
-  padding: 8px 0 !important;
-  border-top: 1px solid var(--border);
+  margin: 0 var(--space-2);
+  padding: var(--space-2) 0 !important;
+  border-top: var(--border-w) solid var(--border);
 }
 
 .pw-sidebar-footer > button {
@@ -200,7 +200,7 @@ html:not(.dark) .session-tree-session.is-selected {
   border-radius: var(--radius-row) !important;
   background: transparent !important;
   color: var(--text-muted) !important;
-  font-size: 12.5px !important;
+  font-size: var(--fs-control) !important;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease) !important;
 }
 

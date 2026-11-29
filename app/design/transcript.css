@@ -7,7 +7,7 @@
 /* ---- Reading rhythm ------------------------------------------------------- */
 
 .markdown-body {
-  line-height: 1.68;
+  line-height: var(--lh-prose);
 }
 
 .markdown-body p {
@@ -42,7 +42,7 @@
 }
 
 .markdown-body .markdown-inline-code {
-  padding: 1.5px 5px;
+  padding: 0.1em 0.35em;
   border-radius: var(--r-xs);
   background: var(--bg-hover);
   box-shadow: none;
@@ -51,8 +51,8 @@
 
 .markdown-body blockquote {
   margin: 0.75em 0;
-  padding: 2px 0 2px 14px;
-  border-left: 2px solid var(--border-strong);
+  padding: 0 0 0 var(--space-3);
+  border-left: var(--border-w-mark) solid var(--border-strong);
   border-radius: 0;
   background: transparent;
   color: var(--text-muted);
@@ -72,8 +72,8 @@
 
 .markdown-body th,
 .markdown-body td {
-  padding: 8px 14px 8px 0;
-  border-bottom: 1px solid var(--border);
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  border-bottom: var(--border-w) solid var(--border);
 }
 
 .markdown-body th {
@@ -95,22 +95,22 @@
 /* Code: a card with a slim header; Copy waits for the pointer. */
 .markdown-code-block {
   margin: 0.9em 0;
-  border: 1px solid var(--border);
+  border: var(--border-w) solid var(--border);
   border-radius: var(--radius-card);
   background: var(--bg-card);
   box-shadow: none;
 }
 
 .markdown-code-header {
-  padding: 6px 8px 6px 14px;
-  border-bottom: 1px solid var(--border);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  border-bottom: var(--border-w) solid var(--border);
   background: transparent;
 }
 
 .markdown-code-lang {
   color: var(--text-dim);
   font-family: var(--font-ui);
-  font-size: 11.5px;
+  font-size: var(--fs-caption);
   font-weight: 500;
   text-transform: lowercase;
 }
@@ -139,19 +139,19 @@
 /* ---- The user's turn ------------------------------------------------------ */
 
 .pw-user-msg {
-  margin-bottom: 22px !important;
+  margin-bottom: var(--space-5) !important;
 }
 
 .pw-user-bubble {
-  padding: 10px 16px !important;
+  padding: var(--space-3) var(--space-4) !important;
   border: 0 !important;
-  border-radius: 18px !important;
+  border-radius: var(--radius-bubble) !important;
   background: var(--user-bg) !important;
-  line-height: 1.6 !important;
+  line-height: var(--lh-body) !important;
 }
 
 .pw-user-bubble[data-editing] {
-  box-shadow: 0 0 0 1.5px var(--accent) !important;
+  box-shadow: 0 0 0 var(--border-w-mark) var(--accent) !important;
 }
 
 /* Actions under a message: icon-first ghost buttons. */
@@ -173,14 +173,14 @@
 /* ---- The reply ------------------------------------------------------------ */
 
 [data-message-role="assistant"] {
-  margin-bottom: 24px !important;
+  margin-bottom: var(--space-5) !important;
 }
 
 /* The model's name: a quiet caption above the reply. */
 .pw-asst-head {
-  margin-bottom: 6px !important;
+  margin-bottom: var(--space-2) !important;
   color: var(--text-dim) !important;
-  font-size: 11.5px !important;
+  font-size: var(--fs-caption) !important;
   letter-spacing: 0.01em;
 }
 
@@ -193,15 +193,15 @@
 
 /* Tokens, cost and time under a reply: shown on hover where there is one. */
 .pw-msg-meta {
-  min-height: 26px;
-  margin-top: 8px !important;
+  min-height: var(--control-sm);
+  margin-top: var(--space-2) !important;
   transition: opacity var(--t) var(--ease);
 }
 
 .pw-msg-meta > div:first-child,
 .pw-msg-meta > span {
   color: var(--text-dim) !important;
-  font-size: 11px !important;
+  font-size: var(--fs-caption) !important;
 }
 
 @media (hover: hover) {
@@ -212,12 +212,12 @@
 
 /* Error and warning banners: a line in the state's color, not a red box. */
 .pw-alert {
-  padding: 8px 12px !important;
+  padding: var(--space-2) var(--space-3) !important;
   border: 0 !important;
-  border-left: 2px solid currentColor !important;
+  border-left: var(--border-w-mark) solid currentColor !important;
   border-radius: 0 var(--radius-row) var(--radius-row) 0 !important;
   font-family: var(--font-ui) !important;
-  font-size: 13px !important;
+  font-size: var(--fs-control) !important;
 }
 
 .pw-alert-error {
@@ -233,12 +233,12 @@
 /* ---- Work folded into a turn ---------------------------------------------- */
 
 .pw-process-toggle {
-  gap: 6px !important;
-  padding: 3px 8px 3px 4px !important;
-  margin-left: -4px;
+  gap: var(--space-2) !important;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1) !important;
+  margin-left: calc(var(--space-1) * -1);
   border-radius: var(--radius-row) !important;
   color: var(--text-dim) !important;
-  font-size: 12.5px !important;
+  font-size: var(--fs-control) !important;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 
@@ -250,21 +250,21 @@
 }
 
 .pw-process > div:last-child:not(:first-child) {
-  margin-left: 6px;
-  padding-left: 14px;
-  border-left: 1px solid var(--border);
+  margin-left: var(--space-2);
+  padding-left: var(--space-3);
+  border-left: var(--border-w) solid var(--border);
 }
 
 /* ---- Thinking ------------------------------------------------------------- */
 
 .pw-thinking {
-  padding: 2px 0 !important;
+  padding: var(--space-1) 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
   background: transparent !important;
   color: var(--text-dim);
   font-family: var(--font-ui) !important;
-  font-size: calc(13px + var(--chat-font-size-offset, 0px)) !important;
+  font-size: calc(var(--fs-control) + var(--chat-font-size-offset, 0px)) !important;
 }
 
 .pw-thinking > button {
@@ -279,8 +279,8 @@
 }
 
 .pw-thinking[data-expanded] > div {
-  padding-left: 12px;
-  border-left: 2px solid var(--border);
+  padding-left: var(--space-3);
+  border-left: var(--border-w-mark) solid var(--border);
   color: var(--text-muted) !important;
   font-style: normal;
 }
@@ -290,7 +290,7 @@
 /* Folded: one quiet line with a status dot. Open: a card. */
 .pw-tool {
   position: relative;
-  border: 1px solid transparent !important;
+  border: var(--border-w) solid transparent !important;
   border-radius: var(--radius-card) !important;
   background: transparent !important;
   transition: background var(--t) var(--ease), border-color var(--t) var(--ease);
@@ -302,11 +302,11 @@
 }
 
 .pw-tool-head {
-  gap: 8px !important;
-  padding: 4px 8px 4px 20px !important;
+  gap: var(--space-2) !important;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-5) !important;
   border-radius: var(--radius-card);
   color: var(--text-muted) !important;
-  font-size: 12.5px !important;
+  font-size: var(--fs-control) !important;
 }
 
 @media (hover: hover) {
@@ -318,8 +318,9 @@
 .pw-tool-head::before {
   content: "";
   position: absolute;
+  /* Optically centred on the head's first line (padding + half its line box). */
   top: 13px;
-  left: 8px;
+  left: var(--space-2);
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -333,7 +334,7 @@
 .pw-tool-name {
   color: var(--text) !important;
   font-family: var(--font-ui) !important;
-  font-size: 12.5px !important;
+  font-size: var(--fs-control) !important;
   font-weight: 500 !important;
 }
 
@@ -343,13 +344,13 @@
 
 .pw-tool-arg {
   color: var(--text-dim) !important;
-  font-size: 11.5px !important;
+  font-size: var(--fs-caption) !important;
 }
 
 /* The chevron appears with the pointer. */
 .pw-tool-head > svg:last-child {
   opacity: 0;
-  transition: opacity var(--t-fast) var(--ease), transform 0.15s !important;
+  transition: opacity var(--t-fast) var(--ease), transform var(--t-fast) var(--ease) !important;
 }
 
 .pw-tool[data-expanded] .pw-tool-head > svg:last-child,
@@ -365,12 +366,12 @@
 
 /* Consecutive tool lines sit close together. */
 .pw-tool + .pw-tool {
-  margin-top: -6px;
+  margin-top: calc(var(--space-1) * -1);
 }
 
 /* Inside an opened turn the steps stack tightly: no reply-sized gaps. */
 .pw-process [data-message-role="assistant"] {
-  margin-bottom: 10px !important;
+  margin-bottom: var(--space-2) !important;
 }
 
 .pw-process .pw-msg-meta {
@@ -381,7 +382,7 @@
 /* A step that only called tools keeps its numbers for the pointer, without a
    reserved line between the steps. */
 .pw-process [data-message-role="assistant"]:not(:has([data-message-text])) {
-  margin-bottom: 2px !important;
+  margin-bottom: var(--space-1) !important;
 }
 
 .pw-process [data-message-role="assistant"]:not(:has([data-message-text])) .pw-msg-meta {
@@ -390,7 +391,7 @@
 }
 
 .pw-process .pw-asst-head {
-  margin-bottom: 2px !important;
+  margin-bottom: var(--space-1) !important;
 }
 
 /* The code card's body sits on the card itself. */

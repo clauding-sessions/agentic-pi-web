@@ -21,7 +21,7 @@ body {
   font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: -0.012em;
-  line-height: 1.25;
+  line-height: var(--lh-tight);
 }
 
 .markdown-body h1 { font-size: 1.5em; }
@@ -37,7 +37,7 @@ body {
 /* Brand in the sidebar. */
 .sidebar-brand:not(.is-version) {
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: var(--fs-h4);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -46,25 +46,37 @@ body {
 .new-session-brand {
   flex-direction: column;
   justify-content: center;
-  gap: 14px;
-  margin-bottom: 28px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
   text-align: center;
 }
 
+/* The mark: 44px on a desktop, upstream's 32px on a phone. */
 .new-session-logo {
   width: 44px;
   height: 44px;
 }
 
+@media (max-width: 640px) {
+  .new-session-logo {
+    width: 32px;
+    height: 32px;
+  }
+
+  .new-session-brand {
+    margin-bottom: var(--space-4);
+  }
+}
+
 .new-session-brand-text {
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   font-family: var(--font-ui);
 }
 
 .new-session-brand-name {
   font-family: var(--font-display);
-  font-size: 32px;
+  font-size: var(--fs-display);
   font-weight: 500;
   letter-spacing: -0.02em;
 }
@@ -73,7 +85,7 @@ body {
   justify-content: center;
   color: var(--text-dim);
   font-family: var(--font-ui);
-  font-size: 12px;
+  font-size: var(--fs-small);
 }
 
 /* Numbers line up wherever they are compared. */
