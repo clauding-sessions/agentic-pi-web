@@ -43,7 +43,7 @@ export type SidebarRowKind =
  */
 export const ROW_SIZES: Record<SidebarLayout, { regular: number; compact: number }> = {
   desktop: { regular: 28, compact: 24 },
-  mobile: { regular: 44, compact: 36 },
+  mobile: { regular: 44, compact: 44 },
 };
 
 function rowHeightsFor({ regular, compact }: { regular: number; compact: number }): Record<SidebarRowKind, number> {

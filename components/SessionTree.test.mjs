@@ -588,8 +588,8 @@ test("two row sizes, each a row height and its button, the same numbers in CSS a
     assert.ok(sizes[layout].compactButton + 4 <= sizes[layout].compact, `${layout} compact`);
   }
   assert.deepEqual(sizes.desktop, { regular: 28, regularButton: 24, compact: 24, compactButton: 20 });
-  // On touch the buttons are a finger's in either size; only the rows differ.
-  assert.deepEqual(sizes.mobile, { regular: 44, regularButton: 32, compact: 36, compactButton: 32 });
+  // On touch every row and its buttons' hit boxes are a finger's 44px.
+  assert.deepEqual(sizes.mobile, { regular: 44, regularButton: 40, compact: 44, compactButton: 40 });
   // The JS query is the CSS one.
   assert.equal(TOUCH_ROWS_QUERY, "(max-width: 640px), (pointer: coarse)");
 
