@@ -225,6 +225,10 @@ html:not(.dark) .session-tree-session.is-selected {
 /* Touch rows and their buttons are 44px in globals.css (--row-height*,
    --row-button*); the files' keys and picker boxes become a finger too. */
 @media (max-width: 640px), (pointer: coarse) {
+  .sidebar-brand {
+    min-height: var(--tap-min);
+  }
+
   .sidebar-tool-button,
   .sidebar-files-keys .sidebar-tool-button {
     flex-basis: var(--tap-min);

@@ -116,6 +116,14 @@
   display: none !important;
 }
 
+/* A touch tablet's bar holds nine 44px controls: the capsule keeps only the
+   context gauge there, as on a phone (the cost stays in its sheet). */
+@media (pointer: coarse) and (max-width: 959px) {
+  .pw-stats:not(.mobile-session-stats) > span:nth-last-child(2) {
+    display: none !important;
+  }
+}
+
 @media (hover: hover) {
   .pw-topbar-row .pw-stats:hover {
     border-color: var(--border-strong) !important;
@@ -207,6 +215,12 @@
 /* The phone's bar is 44px: its controls fill it (--control-md is 44px there).
    The stats capsule drops its outline, which would only frame the bar's edge. */
 @media (max-width: 640px), (pointer: coarse) {
+  /* 44px targets side by side need no gap between them. */
+  .pw-topbar-row,
+  .pw-topbar-row > div {
+    gap: 0 !important;
+  }
+
   .pw-topbar-row .pw-stats {
     height: var(--control-md) !important;
     padding-left: var(--space-2) !important;

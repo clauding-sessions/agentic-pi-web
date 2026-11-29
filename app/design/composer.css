@@ -130,6 +130,18 @@
   border-radius: var(--radius-row);
 }
 
+/* A composer narrower than its controls (a tablet with the sidebar open):
+   the right-hand group wraps to a second line, right-aligned, instead of
+   running past the card. The phone's grid layout is not affected. */
+.pw-composer .chat-input-controls {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.pw-composer .chat-input-controls > div:last-child {
+  margin-left: auto;
+}
+
 /* ---- Touch ------------------------------------------------------------------ */
 
 @media (max-width: 640px), (pointer: coarse) {
