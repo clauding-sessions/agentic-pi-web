@@ -3,8 +3,9 @@
 import { createContext, Fragment, useContext, useEffect, useId, useLayoutEffect, useRef } from "react";
 import type { ButtonHTMLAttributes, ClipboardEvent, CSSProperties, HTMLAttributes, ReactNode, Ref } from "react";
 
-type ConfigButtonVariant = "primary" | "secondary" | "danger" | "ghost";
-type ConfigButtonSize = "small" | "default";
+/** The button system's variants and sizes (app/design/controls.css): small 28px, default 32px, large 40px; 44px on touch. */
+export type ConfigButtonVariant = "primary" | "secondary" | "danger" | "ghost";
+export type ConfigButtonSize = "small" | "default" | "large";
 
 interface ConfigPanelShellProps {
   embedded: boolean;
