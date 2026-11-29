@@ -22,7 +22,8 @@ Konflikte sind selten, weil der Fork nur wenige Zeilen in Upstream-Dateien ände
 | Datei | Änderung |
 | --- | --- |
 | `app/layout.tsx` | Import von `./design/index.css`, Schriften Inter und Source Serif 4, `themeColor` |
-| `components/AppShell.tsx`, `MessageView.tsx`, `ChatWindow.tsx`, `ChatInput.tsx` | `className="pw-…"` bzw. `data-…` an bestehenden Elementen |
+| `components/AppShell.tsx`, `MessageView.tsx`, `ChatWindow.tsx`, `ChatInput.tsx`, `TurnWrittenFiles.tsx` | `className="pw-…"` bzw. `data-…` an bestehenden Elementen |
+| `components/SettingsUi.tsx` | `ConfigButton` bekommt die Größe `large`; Varianten- und Größen-Typen werden exportiert |
 | `.github/workflows/demo-pages.yml` | Deploy nur im Original-Repo (der Fork veröffentlicht die Design-Vorschau) |
 | `.gitignore` | `design-preview-out/` |
 
