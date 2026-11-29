@@ -62,7 +62,25 @@ Stand: Basis v0.20.0 plus Design-Layer `design/warm-elegant`. Gemessen mit Playw
 9. Welcome-Titel und -Logo ignorierten auf dem Handy Upstreams kleinere Größe. **Behoben** (fluid per `clamp()`).
 10. Lange Beschreibungszeilen in den Einstellungen (ca. 100 Zeichen). **Behoben:** `--measure` 70ch.
 11. Datei-Chips, Code-Aktionen und Schalter unter 24 px (WCAG 2.5.8). **Behoben** bzw. über bestehende Hit-Box.
-12. Am Desktop sind die Werkzeugtasten der Dateiliste genau 24 × 24 px (WCAG-Minimum). Offen gelassen, siehe Empfehlungen.
+12. Am Desktop sind die Werkzeugtasten der Dateiliste genau 24 × 24 px (WCAG-Minimum, erfüllt).
+
+## Zweite Runde: Entscheidungen
+
+| Punkt | Entscheidung | Umsetzung |
+| --- | --- | --- |
+| Upstream-Code (Inline-Styles, `globals.css`) | nicht im Fork umbauen | nur die Touch-Zeilen (siehe unten) |
+| Ränder von Eingabefeldern | 3:1 nur für Felder | `--border-field` (80 % `--text-dim` im Hintergrund): mindestens 3.37:1 in allen 13 Themes, auf Seite, Panel und Card |
+| Zeilenlänge im Chat | nur Fließtext 70ch | Absätze, Listen, Zitate, Überschriften einer Antwort enden bei `--measure`; Code, Tabellen, Diagramme behalten die Spaltenbreite (Einstellung des Nutzers) |
+| 44 px wirken klobig | klein zeichnen, groß treffen | Nachrichten-Aktionen, Datei-Chips, Copy, Process-Toggle: sichtbar 32 px, 12 px Abstand, unsichtbare `::after`-Fläche 6 px ringsum = 44 px ohne Überlappung (`--control-inline-touch`, `--hit-gap`) |
+| Tablet-Reste | alle angehen | Touch-Zeilen beider Größen 44 px, Zeilen-Buttons 40 px in 44-px-Hitbox (`globals.css`, `ROW_SIZES`, Test, `docs/agents/sessions.md`); Minimap-Schloss 44-px-Fläche; Marke 44 px |
+
+Dabei aufgefallen und behoben:
+
+- Der Design-Layer hatte `--row-button` auf Touch auf 44 px gesetzt. Zusammen mit dem 2-px-Hitbox-Rand ergab das 48 px in einer 44-px-Zeile.
+- Bei 768 px schnitt die Topbar mit 44-px-Buttons die Statistik-Kapsel ab. Jetzt stoßen die Buttons auf Touch ohne Abstand aneinander, und unter 960 px zeigt die Kapsel nur die Kontextanzeige.
+- Die Composer-Leiste lief bei 768 px mit offener Sidebar rechts über, auch schon in Upstream. Die rechte Gruppe bricht jetzt in eine zweite Zeile um.
+
+**Nicht lösbar ohne Funktionsänderung:** Die sieben Werkzeugtasten der Dateiliste bräuchten 7 × 44 = 308 px, die Sidebar ist standardmäßig 260 px breit. Auf dem Tablet bleiben sie 32 × 44 px. Ihre Flächen stoßen lückenlos aneinander, damit ist WCAG 2.5.8 (AA, 24 px) erfüllt, 2.5.5 (AAA, 44 px) nicht.
 
 ## Ergebnis der Messung (hell)
 
@@ -70,8 +88,8 @@ Stand: Basis v0.20.0 plus Design-Layer `design/warm-elegant`. Gemessen mit Playw
 | --- | --- | --- | --- |
 | 320 | 9 → 0 | 1 → 0 | keiner |
 | 375 | 9 → 0 | 1 → 0 | keiner |
-| 768 (Touch) | 48 → 16* | 1–2 → 0 | keiner |
-| 1024 / 1440 | 8 → 7** | 0 | keiner |
+| 768 (Touch) | 48 → 8* | 1–2 → 0 | keiner |
+| 1024 / 1440 | 8 → 0 | 0 | keiner |
 
-\* Rest: kompakte Dateibaum-Zeilen (36 px, Höhe in `lib/session-tree.ts` an den Virtualizer gekoppelt), schrumpfende Dateilisten-Tasten in schmaler Sidebar, Minimap-Schloss (CSS-Modul).
-\** Dateilisten-Tasten mit genau 24 px. Die Prüfung misst „unter 24“ mit Subpixel-Toleranz.
+Gemessen nach der zweiten Runde. Unsichtbare Trefferflächen (`::after`/`::before`) werden mitgezählt, mit einer Toleranz von 0,5 px.
+\* Die sieben Werkzeugtasten der Dateiliste und ihr Abschnittstitel (siehe oben).

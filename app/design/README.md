@@ -28,9 +28,10 @@ dimension (an icon's box, the tool status dot), never spacing or type.
 | Line height | `--lh-tight`, `--lh-snug`, `--lh-body`, `--lh-prose`; `--measure` | 1.2, 1.35, 1.55, 1.68; 70ch |
 | Controls | `--control-sm/md/lg`, `--control-pad-*`, `--control-fs-*`, `--control-gap`, `--icon-sm/md` | 28 / 32 / 40 px high (44 / 44 / 48 on touch), 12 / 16 / 24 px padding, 12 / 13 / 14 px type, 8 px icon gap |
 | Targets | `--tap-min`, `--target-min` | 44 px on touch, 24 px with a pointer |
+| Inline controls | `--control-inline`, `--control-inline-touch`, `--hit-gap` | 28 px; on touch drawn 32 px, 12 px apart, with an invisible `::after` to 44 px |
 | Radius | `--r-xs` … `--r-2xl`, `--r-pill`; `--radius-control`, `--radius-row`, `--radius-card`, `--radius-dialog`, `--radius-bubble` | 4, 6, 8, 12, 16, 20 px |
 | Elevation | `--shadow-lifted`, `--shadow-raised`, `--shadow-pop` | a selected row, the composer, menus and dialogs |
-| Lines and focus | `--border-w`, `--border-w-mark`, `--focus-w`, `--focus-offset`, `--focus-color`, `--field-ring` | 1, 2, 2, 2 px |
+| Lines and focus | `--border-w`, `--border-w-mark`, `--border-field`, `--focus-w`, `--focus-offset`, `--focus-color`, `--field-ring` | 1, 2 px; a field's edge at 3:1 in every theme; 2, 2 px |
 | Motion | `--t-fast`, `--t`, `--t-slow`, `--ease` | 150, 200, 250 ms |
 
 **Breakpoints** (media queries cannot read custom properties, so these are
@@ -61,6 +62,14 @@ pressed `scale(0.98)`, one focus ring, one disabled look, a pulse while
 - **Touch first.** Anything tappable is at least `--tap-min` under the touch
   query; text fields are 16px there (iOS zooms into smaller ones); hover
   effects live in `@media (hover: hover)`, so a tap leaves none behind.
+  Controls inside content (message actions, chips, Copy) stay small to the
+  eye and reach 44px through an invisible `::after`; bars and lists grow for
+  real. Touch rows of the sidebar are 44px in `app/globals.css` and
+  `ROW_SIZES` (`lib/session-tree.ts`), kept equal by `SessionTree.test.mjs`.
+- **Fields** draw their edge in `--border-field` (3:1, WCAG 1.4.11); cards
+  and dividers keep the quieter `--border`.
+- **Line length:** a reply's running text stops at `--measure`; anything
+  wider (code, tables, diagrams) keeps the column, which is the user's.
 - **Contrast:** `--text-dim` stays ≥ 4.5:1 on `--bg`, `--bg-panel`,
   `--bg-card` and `--user-bg` in Light and Dark. Check new values before
   changing them.
@@ -74,6 +83,7 @@ pressed `scale(0.98)`, one focus ring, one disabled look, a pulse while
 | `pw-process`, `pw-process-toggle` | `components/ChatWindow.tsx` |
 | `pw-composer[data-streaming][data-bash]`, `pw-send` | `components/ChatInput.tsx` |
 | `pw-file-chips` | `components/TurnWrittenFiles.tsx` |
+| `[data-minimap-lock]` (upstream's own attribute) | `components/ChatMinimap.tsx` |
 
 If an upstream change drops one of these elements, the matching rules simply
 stop applying; re-add the hook to the new element.

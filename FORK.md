@@ -24,6 +24,7 @@ Konflikte sind selten, weil der Fork nur wenige Zeilen in Upstream-Dateien ände
 | `app/layout.tsx` | Import von `./design/index.css`, Schriften Inter und Source Serif 4, `themeColor` |
 | `components/AppShell.tsx`, `MessageView.tsx`, `ChatWindow.tsx`, `ChatInput.tsx`, `TurnWrittenFiles.tsx` | `className="pw-…"` bzw. `data-…` an bestehenden Elementen |
 | `components/SettingsUi.tsx` | `ConfigButton` bekommt die Größe `large`; Varianten- und Größen-Typen werden exportiert |
+| `app/globals.css`, `lib/session-tree.ts`, `components/SessionTree.test.mjs`, `docs/agents/sessions.md` | Touch-Zeilen der Sidebar: beide Größen 44 px, Zeilen-Buttons 40 px (vorher 44/36 px und 32 px) |
 | `.github/workflows/demo-pages.yml` | Deploy nur im Original-Repo (der Fork veröffentlicht die Design-Vorschau) |
 | `.gitignore` | `design-preview-out/` |
 
