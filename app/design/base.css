@@ -52,3 +52,13 @@ body {
   0% { background-position: 120% 0; }
   100% { background-position: -20% 0; }
 }
+
+/* Text fields at 16px on any touch screen, or iOS and iPadOS zoom in on focus.
+   Upstream does this for phones (globals.css); a tablet is a touch screen too. */
+@media (pointer: coarse) {
+  textarea,
+  input,
+  select {
+    font-size: var(--fs-input-touch) !important;
+  }
+}

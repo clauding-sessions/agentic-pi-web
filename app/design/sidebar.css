@@ -42,7 +42,7 @@
 .sidebar-tab,
 .sidebar-new-button,
 .sidebar-search-toggle {
-  height: 30px;
+  height: var(--control-md);
   margin: 0;
   padding: 0 9px;
   border: 0;
@@ -73,11 +73,13 @@
   border-right: 0;
 }
 
-.sidebar-tab:hover,
-.sidebar-new-button:not(:disabled):hover,
-.sidebar-search-toggle:hover {
-  background: var(--bg-hover);
-  color: var(--text);
+@media (hover: hover) {
+  .sidebar-tab:hover,
+  .sidebar-new-button:not(:disabled):hover,
+  .sidebar-search-toggle:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
 }
 
 .sidebar-tab.is-selected,
@@ -97,8 +99,10 @@
   color: var(--text-muted);
 }
 
-.session-tree-session:hover .session-tree-title {
-  color: var(--text);
+@media (hover: hover) {
+  .session-tree-session:hover .session-tree-title {
+    color: var(--text);
+  }
 }
 
 .session-tree-session.is-selected {
@@ -159,8 +163,10 @@ html:not(.dark) .session-tree-session.is-selected {
   border-radius: var(--radius-row);
 }
 
-.sidebar-tool-button:not(:disabled):hover {
-  background: var(--bg-hover);
+@media (hover: hover) {
+  .sidebar-tool-button:not(:disabled):hover {
+    background: var(--bg-hover);
+  }
 }
 
 .sidebar-files-head .project-picker-button {
@@ -169,9 +175,11 @@ html:not(.dark) .session-tree-session.is-selected {
   background: var(--bg-hover);
 }
 
-.sidebar-files-head .project-picker-button:hover {
-  background: var(--bg-selected);
-  color: var(--text);
+@media (hover: hover) {
+  .sidebar-files-head .project-picker-button:hover {
+    background: var(--bg-selected);
+    color: var(--text);
+  }
 }
 
 .file-tree-row {
@@ -187,7 +195,7 @@ html:not(.dark) .session-tree-session.is-selected {
 }
 
 .pw-sidebar-footer > button {
-  height: 30px !important;
+  height: var(--control-md) !important;
   border: 0 !important;
   border-radius: var(--radius-row) !important;
   background: transparent !important;
@@ -196,9 +204,11 @@ html:not(.dark) .session-tree-session.is-selected {
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease) !important;
 }
 
-.pw-sidebar-footer > button:hover {
-  background: var(--bg-hover) !important;
-  color: var(--text) !important;
+@media (hover: hover) {
+  .pw-sidebar-footer > button:hover {
+    background: var(--bg-hover) !important;
+    color: var(--text) !important;
+  }
 }
 
 /* ---- Menus opened from the sidebar ----------------------------------------- */
@@ -208,4 +218,25 @@ html:not(.dark) .session-tree-session.is-selected {
 [role="menu"] {
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-pop);
+}
+
+/* ---- Touch ------------------------------------------------------------------ */
+
+/* Upstream's touch rows are 44px; their buttons (a row's ⋯, a project's +)
+   and the files' keys and picker boxes become a whole finger too. Compact
+   rows (file tree, "show more") stay 36px: the row itself is the target. */
+@media (max-width: 640px), (pointer: coarse) {
+  :root {
+    --row-button: var(--tap-min);
+  }
+
+  .sidebar-tool-button,
+  .sidebar-files-keys .sidebar-tool-button {
+    flex-basis: var(--tap-min);
+    height: var(--tap-min);
+  }
+
+  .sidebar-files-head .project-picker-button {
+    min-height: var(--tap-min);
+  }
 }

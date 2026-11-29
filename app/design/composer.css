@@ -65,15 +65,17 @@
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease) !important;
 }
 
-.pw-composer .chat-input-controls button:not(:disabled):hover {
-  background: var(--bg-hover) !important;
-  color: var(--text) !important;
+@media (hover: hover) {
+  .pw-composer .chat-input-controls button:not(:disabled):hover {
+    background: var(--bg-hover) !important;
+    color: var(--text) !important;
+  }
 }
 
 /* Send: a round accent button with an up arrow; disabled it steps back. */
 .pw-send {
-  width: 34px !important;
-  height: 34px !important;
+  width: var(--control-md) !important;
+  height: var(--control-md) !important;
   padding: 0 !important;
   gap: 0 !important;
   border-radius: 50% !important;
@@ -88,8 +90,10 @@
   transform: rotate(-90deg);
 }
 
-.pw-send:not(:disabled):hover {
-  background: var(--accent-hover) !important;
+@media (hover: hover) {
+  .pw-send:not(:disabled):hover {
+    background: var(--accent-hover) !important;
+  }
 }
 
 .pw-send:not(:disabled):active {
@@ -124,4 +128,22 @@
 
 .model-selector [role="option"] {
   border-radius: var(--radius-row);
+}
+
+/* ---- Touch ------------------------------------------------------------------ */
+
+/* 16px and up in the field, or iOS zooms in on focus; the controls under it
+   (model, reasoning, tools, sound) are a finger's height. */
+@media (max-width: 640px), (pointer: coarse) {
+  .pw-composer .chat-input-textarea {
+    font-size: max(var(--fs-input-touch), calc(var(--chat-content-font-size, 14px) + 1px)) !important;
+  }
+
+  .pw-composer .chat-input-controls button {
+    min-height: var(--control-md) !important;
+  }
+
+  .pw-composer .chat-input-controls button:not(:has(> span, > div)) {
+    min-width: var(--control-md) !important;
+  }
 }

@@ -36,7 +36,7 @@
 /* Every top-bar control becomes a quiet, rounded ghost button: no cell lines,
    no 2px top rule; the hover and the open state are a soft fill. */
 .pw-topbar-row button {
-  height: 30px !important;
+  height: var(--control-md) !important;
   margin-top: auto !important;
   margin-bottom: auto !important;
   padding-left: 10px !important;
@@ -51,13 +51,15 @@
 /* Icon-only buttons (sidebar toggle, debug, panel toggle) are square. */
 .pw-topbar-row > button:first-child,
 .pw-topbar-row > button:last-child {
-  width: 32px !important;
+  width: var(--control-md) !important;
   padding: 0 !important;
 }
 
-.pw-topbar-row button:not(:disabled):hover {
-  background: var(--bg-hover) !important;
-  color: var(--text) !important;
+@media (hover: hover) {
+  .pw-topbar-row button:not(:disabled):hover {
+    background: var(--bg-hover) !important;
+    color: var(--text) !important;
+  }
 }
 
 .pw-topbar-row button[aria-pressed="true"],
@@ -77,7 +79,7 @@
 }
 
 .pw-topbar-row > div button {
-  min-width: 32px;
+  min-width: var(--control-md);
   justify-content: center !important;
   padding-left: 8px !important;
   padding-right: 8px !important;
@@ -114,7 +116,14 @@
   display: none !important;
 }
 
-.pw-topbar-row .pw-stats:hover,
+@media (hover: hover) {
+  .pw-topbar-row .pw-stats:hover {
+    border-color: var(--border-strong) !important;
+    background: var(--bg-hover) !important;
+    color: var(--text-muted) !important;
+  }
+}
+
 .pw-topbar-row .pw-stats[aria-pressed="true"] {
   border-color: var(--border-strong) !important;
   background: var(--bg-hover) !important;
@@ -144,9 +153,11 @@
   color: var(--text-muted);
 }
 
-.pw-panel-head > button:hover {
-  background: var(--bg-hover) !important;
-  color: var(--text);
+@media (hover: hover) {
+  .pw-panel-head > button:hover {
+    background: var(--bg-hover) !important;
+    color: var(--text);
+  }
 }
 
 /* Tabs: quiet text tabs with a short accent underline, no boxed cells. */
@@ -164,8 +175,10 @@
   color: var(--text-muted) !important;
 }
 
-.tabbar-scroll [role="tab"]:hover {
-  color: var(--text) !important;
+@media (hover: hover) {
+  .tabbar-scroll [role="tab"]:hover {
+    color: var(--text) !important;
+  }
 }
 
 .tabbar-scroll [role="tab"][aria-selected="true"] {
@@ -187,4 +200,15 @@
 /* Icons take the button's color: one quiet tone across the bar. */
 .pw-topbar-row > div button svg {
   color: inherit !important;
+}
+
+/* ---- Touch ------------------------------------------------------------------ */
+
+/* The phone's bar is 44px: its controls fill it (--control-md is 44px there).
+   The stats capsule drops its outline, which would only frame the bar's edge. */
+@media (max-width: 640px), (pointer: coarse) {
+  .pw-topbar-row .pw-stats {
+    height: var(--control-md) !important;
+    border-color: transparent !important;
+  }
 }
