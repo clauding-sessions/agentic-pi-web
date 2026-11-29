@@ -9,6 +9,15 @@ Status: Entwurf v2 (2026-11-29, Entscheidungen der ersten Fragerunde eingearbeit
 | D2 | Nutzer | **Single-User** (ein Web-Passwort wie heute) | Kein User-/Rollenmodell. Sharing- und Owner-Felder entfallen, `callerPolicy` kennt nur `any` / `none` |
 | D3 | Integrationen | **Keine App-Integrationen im Kern.** Im Workflow werden **eigene Agents** ausgewählt; weitere Konnektoren kommen später als Plugins. **Jetzt wird nur die Plugin-Schnittstelle geplant** | Neuer **Agent-Node auf Basis gespeicherter Agent-Profile** (§3.2); App-, E-Mail- und Polling-Nodes gestrichen; neue Spezifikation der **Workflow-Plugin-Schnittstelle** (§3.7), deren Umsetzung nach dem MVP kommt |
 | D4 | MVP-Extras | **„Build with pi“ kommt ins MVP**; n8n-Import, Human-in-the-loop sowie Chat- und Form-Trigger später | „Build with pi“ wandert in Phase P3b (§11) |
+| D5 | Format | **n8n-Struktur, eigene Typnamen** (`pi.*`, `core.*`) | Workflow, Connections, Items, Settings und Expressions wie bei n8n; ein späterer Import nutzt eine Mapping-Tabelle |
+| D6 | Code-Node | **JavaScript und Python** | Python-Runner als Subprozess, Python 3 im Docker-Image, +1,5 PW in P4 (§4) |
+| D7 | Speicher | **Hybrid**: Workflows als JSON-Dateien, alles andere in SQLite | wie §2.4 |
+| D8 | Agent-Profile | **Eine gemeinsame Quelle** mit den Chat-Subagents | wie §3.2 |
+| D9 | Budget | **Kein globales Budget**, nur Grenzen pro Workflow und pro Agent-Node | kein systemweites Limit |
+| D10 | Theme | **Pi-Web-Themes und Tokens, n8n-Layout** | wie §8.7 |
+| D11 | Erste Plugins | Reihenfolge: **HTTP Request → E-Mail (SMTP/IMAP) → GitHub → Chat-Dienst** | P7; welcher Chat-Dienst, ist noch offen |
+
+Die Detailspezifikation zu diesem Plan liegt in [`docs/specs/workflows/`](../specs/workflows/README.md).
 
 Ziel: Pi Web um einen **Workflow-Modus nach dem Vorbild von n8n** erweitern. Damit kann man visuell Workflows bauen, Trigger festlegen (Zeitplan, Webhook, Ereignisse) und Pi-Agenten mit eigenem Prompt, Modell, Subagent-Modellen, Skills, MCP-Servern und Tools automatisch ausführen. Die Ausführungen werden protokolliert, man kann sie nachvollziehen, debuggen und wiederholen.
 
@@ -296,7 +305,8 @@ Ziel: Konnektoren (Slack, GitHub, E-Mail, HTTP, Datenbanken …) und eigene Trig
 - Kontextvariablen (n8n-kompatibel): `$json`, `$binary`, `$input.item/all()/first()/last()`, `$('Node Name').item/all()/first()/itemMatching(i)`, `$node["Name"]` (Legacy), `$prevNode`, `$workflow.{id,name,active}`, `$execution.{id,mode,resumeUrl,customData}`, `$vars` (globale Variablen), `$env` (opt-in, Allow-List), `$now`/`$today` (Luxon-DateTime in der Workflow-Zeitzone), `$runIndex`, `$itemIndex`, `$jmespath()`, `$if()`, `$ifEmpty()`, plus n8ns Extension-Methoden (`.toDateTime()`, `.isEmpty()`, `.extractDomain()` …, schrittweise).
 - Pi-spezifisch: `$agent.sessionId`, `$agent.text`, `$agent.costUsd` als Kurzform für das letzte Pi-Agent-Ergebnis.
 - **Sandbox**: Auswertung in `node:vm` mit eingefrorenem Kontext, ohne `require`, `process` und `globalThis`-Leaks, mit hartem Timeout (Default 1 s pro Expression).
-- **Code-Node**: läuft in einem **Worker-Thread** (`worker_threads`) mit `resourceLimits` (Heap) und Timeout. So können Endlosschleifen den Server nicht blockieren. Ein Worker-Pool wird wiederverwendet. Optional per Setting erlaubte npm-Module (wie n8ns `NODE_FUNCTION_ALLOW_EXTERNAL`).
+- **Code-Node, JavaScript**: läuft in einem **Worker-Thread** (`worker_threads`) mit `resourceLimits` (Heap) und Timeout. So können Endlosschleifen den Server nicht blockieren. Ein Worker-Pool wird wiederverwendet. Optional per Setting erlaubte npm-Module (wie n8ns `NODE_FUNCTION_ALLOW_EXTERNAL`).
+- **Code-Node, Python (D6)**: Subprozess `python3 -I` mit JSON über stdin/stdout, Ressourcenlimits (CPU, Speicher) und Timeout; n8n-kompatible Helfer `_input`, `_json`, `_items`. Details in `docs/specs/workflows/04-code-node.md`.
 - **Editor-Unterstützung**: Autocomplete aus Kontext und Schema der Input-Daten, Inline-Ergebnisvorschau und Fehlermarkierung live (Auswertung über `POST /api/workflows/expression/preview` gegen die letzten Run- oder Pin-Daten).
 
 ---
@@ -371,7 +381,7 @@ startRpcSession(tempKey, "", cwd, { initialModel, thinkingLevel, toolNames,
 
 | Thema | Maßnahme |
 |---|---|
-| Web-Passwort (`proxy.ts`, Matcher `/api/:path*`) | Alle `/api/workflows/**` bleiben geschützt. **Nur** `/webhook/**`, `/webhook-test/**`, `/webhook-waiting/**`, `/form/**`, `/chat/**` werden ausgenommen und haben eigene Auth (Token/Basic/HMAC/Formular-Passwort) |
+| Web-Passwort (`proxy.ts`, Matcher heute nur `/`, `/login`, `/api/:path*`) | Matcher MUSS um `/workflows/:path*` erweitert werden, sonst wären die Workflow-Seiten ohne Login erreichbar. `/api/workflows/**` ist bereits geschützt. `/webhook/**`, `/webhook-test/**`, `/webhook-waiting/**` (später `/form/**`, `/chat/**`) bleiben außerhalb des Matchers und haben eigene Auth (Token/Basic/HMAC/Formular-Passwort). Details: Spezifikation 12 §2 |
 | Bindung an `127.0.0.1` | Externe Webhooks brauchen `--lan`, einen Reverse Proxy oder einen Tunnel. Das UI zeigt die Produktions-URL und warnt, wenn sie von außen nicht erreichbar ist. Setting `WEBHOOK_URL` / Basis-URL wie bei n8n |
 | Credentials (im Kern nur für Webhook-Auth und Git; die Typen sind für Plugins vorbereitet, §3.7) | AES-256-GCM, Schlüssel aus `PI_WEB_ENCRYPTION_KEY` oder einer generierten Datei `~/.pi/agent/workflows.key` (0600). Werte werden nie an den Client zurückgegeben (nur maskiert, analog `lib/mcp-secrets.ts`) und in Execution-Daten maskiert. Pi-Provider-Logins (`auth.json`) bleiben bei Pi; Workflows referenzieren nur das Modell |
 | Dateizugriff | File-, Command- und Git-Nodes respektieren die Allow-List (`lib/file-access.ts`, `lib/path-security.ts`); `cwd` muss ein bekanntes Projekt sein |
@@ -498,7 +508,7 @@ Ein Workflow lässt sich per natürlicher Sprache erzeugen und ändern, wie mit 
 | `lib/subagents.ts` | `SubagentScope` um `"workflow"` ergänzen; `listSubagentProfiles(cwd, extra?)`; Profile als Agent-Presets für den Workflow-Agent-Node lesbar machen (nur Lesen und bestehendes `saveSubagentProfile()`) |
 | `app/api/plugins/**`, `lib/plugin-updates.ts` | (nach MVP) Workflow-Manifest eines Pakets erkennen und Registry-Reload auslösen |
 | `lib/session-reader.ts`, `lib/session-family.ts`, `components/SessionSidebar.tsx` | Workflow-Run-Sessions erkennen und gruppiert/ausblendbar anzeigen |
-| `proxy.ts` | Matcher bzw. Ausnahme für `/webhook*`, `/form`, `/chat` |
+| `proxy.ts` | Matcher um `/workflows` erweitern; `/api/workflows/health` ohne Login (nur Status); öffentliche Routen bleiben außerhalb des Matchers |
 | `instrumentation-node.ts` | Workflow-Manager starten und Shutdown-Hook registrieren |
 | `components/AppShell.tsx` | Umschalter zum Workflow-Bereich (eine Zeile plus Lazy Import) |
 | `components/SettingsPanel.tsx` | Abschnitt „Workflows“ (globale Limits, Pruning, Basis-URL, Encryption-Key-Status) |
@@ -535,23 +545,17 @@ Grobe Aufwände für einen erfahrenen Entwickler (Personenwochen), parallelisier
 | **P2 Trigger & Betrieb** | Trigger-Manager, Schedule, Webhook (+Test-URL, Auth, Response-Modi), Error Trigger, Execute Workflow und Trigger, Pi-Session-, File- und Git-Trigger, Aktivierung, Workflow-Settings, Credentials, Variables, Expression-Autocomplete und Drag-Mapping, Push-Benachrichtigungen | Produktive, automatisch laufende Workflows | 4 |
 | **P3a Agent-Vollausbau** | **Agent-Profile als Nodes** (Katalog, Overrides, „Als Profil speichern“), Sub-Nodes: Model (mit Fallback), Subagent (Profil plus eigenes Modell), Skills, MCP, Tools, Workflow-as-Tool, Memory, Structured Output Parser; Session-Modi; Worktree pro Lauf; Budgets; Live-Transkript im NDV | Der Kern-Use-Case „eigener Agent mit Prompt, Modell, Subagent-Modellen, Skills und MCPs per Trigger“ | 4 |
 | **P3b Build with pi** (MVP, D4) | Builder-Extension mit Tools und Validierung, Vorschau-Diff auf dem Canvas, Chat-Panel, Dry-Run-Testläufe, Builder-Skill, Golden-Prompt-Tests | Workflows per Prompt erzeugen und ändern | 3 |
-| **P4 Flow & Daten** | Switch, Loop Over Items, Wait, Filter, Sort, Limit, Aggregate, Split Out, Remove Duplicates, Date & Time, Code-Node (Worker-Sandbox), Execute Command, Files, Git, Approval/HITL, Respond to Webhook, Stop and Error; Pin Data, Execute Step / partielle Ausführung, Retry on fail, Error-Output, Retry von Executions, Debug in editor | n8n-Core-Parität | 5 |
+| **P4 Flow & Daten** | Switch, Loop Over Items, Wait, Filter, Sort, Limit, Aggregate, Split Out, Remove Duplicates, Date & Time, Code-Node (JavaScript im Worker, Python als Subprozess), Execute Command, Files, Git, Approval/HITL, Respond to Webhook, Stop and Error; Pin Data, Execute Step / partielle Ausführung, Retry on fail, Error-Output, Retry von Executions, Debug in editor | n8n-Core-Parität | 6,5 |
 | **P5 Härtung** | Crash-Recovery, Graceful Shutdown, Concurrency und Queue, Provider-Rate-Limits, Pruning, Versionen und Diff, n8n-Import/Export, Audit-Log, Debug-Panel, Soak- und Chaos-Tests, Security-Review, Docker/Reverse-Proxy-Doku, Backups, deutsche Übersetzung, Doku/ADR, **Spezifikation der Workflow-Plugin-Schnittstelle finalisieren** (`workflow-sdk`-Types, Beispiel-Plugin-Fixture) | Release-fähig, „battle-tested“ | 5 |
 | **P6 Extras** | Chat Trigger mit gehosteter Seite, Form Trigger und Form, Insights-Dashboard, Evaluations, Templates | Komfort | 3 |
-| **P7 Plugins** (nach MVP, separat zu beauftragen) | Laden fremder Workflow-Plugins, UI in Settings › Plugins, Hot-Reload, erste Konnektoren (z. B. HTTP Request, E-Mail) als Plugins | Erweiterbarkeit | 3–4 |
+| **P7 Plugins** (nach MVP, separat zu beauftragen) | Laden fremder Workflow-Plugins, UI in Settings › Plugins, Hot-Reload, erste Konnektoren als Plugins in der Reihenfolge D11: HTTP Request, E-Mail (SMTP/IMAP), GitHub, Chat-Dienst | Erweiterbarkeit | 3–4 plus ca. 1–2 je Konnektor |
 
-**Gesamt ≈ 32 Personenwochen** für P0–P6 (P7 zusätzlich). Das **MVP umfasst P0 + P1 + P2 + P3a + P3b** und ist nach ca. **20 PW** nutzbar. Jede Phase endet mit Typecheck, Lint, grünen Tests und einer Demo. Die Plugin-Schnittstelle (Typen, Registry, Namespaces) ist schon ab P0 die interne Grundlage aller Kern-Nodes.
+**Gesamt ≈ 33,5 Personenwochen** für P0–P6 (P7 zusätzlich). Das **MVP umfasst P0 + P1 + P2 + P3a + P3b** und ist nach ca. **20 PW** nutzbar. Jede Phase endet mit Typecheck, Lint, grünen Tests und einer Demo. Die Plugin-Schnittstelle (Typen, Registry, Namespaces) ist schon ab P0 die interne Grundlage aller Kern-Nodes.
 
 ---
 
 ## 12. Offene Fragen an euch
 
-Beantwortet: Betrieb (D1), Nutzer (D2), Integrationen (D3), MVP-Extras (D4), siehe Kopf des Dokuments. Noch offen (in Klammern der Default, mit dem wir sonst starten):
+Alle Fragen der ersten beiden Runden sind beantwortet (D1–D11, siehe Kopf des Dokuments). Offen ist nur noch:
 
-1. **n8n-Kompatibilität des Formats**: Sollen sich Node-Typnamen und Parameter streng an n8n halten, damit ein späterer Import einfach wird, oder dürfen wir das Format frei auf Pi zuschneiden? *(Default: n8n-Struktur für Workflow, Connections und Items; eigene Typnamen `pi.*`/`core.*`.)*
-2. **Code-Node**: Reicht JavaScript, oder braucht ihr auch Python? *(Default: nur JavaScript.)*
-3. **Speicherort**: Ist „Workflows als JSON-Dateien, Executions in SQLite“ ok? *(Default: ja.)*
-4. **Budgets**: Gibt es systemweite harte Kostengrenzen pro Tag oder Monat zusätzlich zu den Grenzen pro Workflow und Node? *(Default: optionales globales Tageslimit in den Workflow-Settings, aus.)*
-5. **Theme**: In die Pi-Web-Themes einfügen oder n8n-Farben nachbilden? *(Default: Pi-Web-Themes und Tokens, n8n-Layout.)*
-6. **Agent-Profile**: Sollen Workflow-Agents dieselben Profile wie die Chat-Subagents sein (Vorschlag: ja, eine Quelle) oder eine eigene Profilliste nur für Workflows?
-7. **Konnektor-Plugins**: Welche zwei bis drei Konnektoren sollen nach dem MVP als erste Plugins entstehen? Daran validieren wir die Schnittstelle.
+1. **Chat-Dienst für das vierte Plugin** (D11): Slack, Telegram, Mattermost oder ein anderer? Das betrifft erst P7.
