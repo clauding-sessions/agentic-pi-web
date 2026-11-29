@@ -164,7 +164,7 @@
 /* Actions under a message: icon-first ghost buttons. */
 .pw-msg-actions button,
 .pw-msg-meta button {
-  height: var(--control-sm) !important;
+  height: var(--control-inline) !important;
   border-radius: var(--radius-row) !important;
   color: var(--text-dim);
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), opacity var(--t-fast) var(--ease) !important;
@@ -441,28 +441,52 @@
 
 /* ---- Touch ------------------------------------------------------------------ */
 
-/* No pointer to reveal it: a tool line shows its chevron, and the message
-   actions, code actions and folded-work toggle are a finger's height. */
+/* No pointer to reveal it: a tool line shows its chevron. Inline controls
+   stay small to the eye and reach a finger's 44px through a hit area
+   (tokens.css: --control-inline-touch, --hit-gap). */
 @media (max-width: 640px), (pointer: coarse) {
   .pw-tool-head > svg:last-child {
     opacity: 1;
   }
 
+  .pw-msg-actions,
+  .pw-msg-meta,
+  .markdown-code-actions,
+  .pw-file-chips {
+    column-gap: var(--hit-gap) !important;
+  }
+
+  .pw-file-chips {
+    row-gap: var(--hit-gap) !important;
+  }
+
   .pw-msg-actions button,
-  .pw-msg-meta button {
-    min-width: var(--control-sm) !important;
-  }
-
-  .markdown-code-action {
-    min-width: var(--control-sm);
-    min-height: var(--control-sm);
-  }
-
-  .pw-file-chips > button {
-    min-height: var(--control-sm);
-  }
-
+  .pw-msg-meta button,
+  .markdown-code-action,
+  .pw-file-chips > button,
   .pw-process-toggle {
-    min-height: var(--control-sm);
+    position: relative;
+    height: auto !important;
+    min-width: var(--control-inline-touch) !important;
+    min-height: var(--control-inline-touch) !important;
+  }
+
+  /* Half the gap past each edge, never more than 44px needs. */
+  .pw-msg-actions button::after,
+  .pw-msg-meta button::after,
+  .markdown-code-action::after,
+  .pw-file-chips > button::after,
+  .pw-process-toggle::after {
+    content: "";
+    position: absolute;
+    inset: max(calc(var(--hit-gap) / -2), min(0px, calc((100% - var(--tap-min)) / 2)));
+  }
+
+  /* The minimap's padlock stands alone at the rail's foot: no neighbour to
+     share with, so its area simply reaches 44px. Already positioned. */
+  [data-minimap-lock]::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - var(--tap-min)) / 2));
   }
 }
