@@ -4,20 +4,27 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import { CredentialRepository } from "./credentials/store";
 import { publishExecutionEvent } from "./engine/events";
 import { ExecutionManager, type StartExecutionInput } from "./engine/manager";
+import type { RunResult } from "./engine/runner";
 import { ExecutionRepository } from "./db/executions";
-import { openWorkflowDb } from "./db/index";
+import { MigrationError, openWorkflowDb } from "./db/index";
 import { allowedEnvironment, SettingsRepository } from "./db/settings";
 import { WorkflowError } from "./errors";
+import { buildGraph, reachableFrom } from "./graph";
 import { createBuiltinRegistry } from "./nodes/index";
-import { workflowsDbPath, workflowsDir, workflowsTrashDir } from "./paths";
+import { mapSubWorkflowInput } from "./nodes/workflow-calls";
+import { matchesDisplayOptions, withDefaults } from "./parameters";
+import { workflowsDbPath, workflowsDir, workflowsLockPath, workflowsTrashDir } from "./paths";
 import type { NodeTypeRegistry } from "./registry";
 import { WorkflowStore } from "./store";
-import type { ExecutionEvent, Issue, WorkflowFile } from "./types";
+import { TriggerManager } from "./triggers/manager";
+import { configuredBaseUrl } from "./triggers/urls";
+import type { ExecutionEvent, ExecutionSummary, Issue, WorkflowFile, WorkflowNode } from "./types";
 import { validateWorkflow } from "./validate";
 
-export type WorkflowServiceStatus = "starting" | "ready" | "migration_failed" | "error";
+export type WorkflowServiceStatus = "starting" | "ready" | "passive" | "migration_failed" | "error";
 
 export interface WorkflowService {
   readonly agentDir: string;
@@ -27,10 +34,14 @@ export interface WorkflowService {
   readonly executions: ExecutionRepository;
   readonly settings: SettingsRepository;
   readonly manager: ExecutionManager;
+  readonly credentials: CredentialRepository;
+  readonly triggers: TriggerManager;
   status: WorkflowServiceStatus;
+  /** Resolves once the trigger manager took the lock (or went passive). */
+  readonly started: Promise<void>;
   validate(workflow: WorkflowFile, options?: { forActivation?: boolean }): Issue[];
-  run(input: StartExecutionInput): { executionId: string; done: ReturnType<ExecutionManager["start"]>["done"] };
-  close(): void;
+  run(input: StartExecutionInput): ReturnType<ExecutionManager["start"]>;
+  close(): Promise<void>;
 }
 
 const SERVICE_KEY = "__piWebWorkflowService";
@@ -53,14 +64,60 @@ async function assertCwdAllowed(cwd: string): Promise<void> {
   }
 }
 
-export function createWorkflowService(options: { agentDir?: string; dbPath?: string; registry?: NodeTypeRegistry; assertCwdAllowed?: (cwd: string) => Promise<void> } = {}): WorkflowService {
+/** Required credentials are assigned and exist (01 §2.3 `missing_credential`). */
+function credentialIssues(registry: NodeTypeRegistry, credentials: CredentialRepository, node: WorkflowNode): Issue[] {
+  const registered = registry.get(node.type);
+  const declared = registered?.definition.credentials ?? [];
+  if (!registered || declared.length === 0 || node.disabled) return [];
+  const params = withDefaults(registered.definition.properties, node.parameters);
+  const issues: Issue[] = [];
+  for (const credential of declared) {
+    if (!credential.required || !matchesDisplayOptions(credential.displayOptions, params)) continue;
+    const reference = node.credentials?.[credential.name];
+    if (!reference?.id) {
+      issues.push({ nodeName: node.name, severity: "error", code: "missing_credential", message: `"${node.name}" needs a credential` });
+      continue;
+    }
+    const summary = credentials.summary(reference.id);
+    if (!summary || summary.type !== credential.name) {
+      issues.push({ nodeName: node.name, severity: "error", code: "missing_credential", message: `Credential "${reference.name}" of "${node.name}" does not exist` });
+    }
+  }
+  return issues;
+}
+
+const UNTRUSTED_TRIGGERS = new Set(["pi.webhook", "pi.fileTrigger", "pi.sessionTrigger"]);
+
+/** 12 §5.2: an agent with write, shell or MCP access that untrusted trigger data reaches. */
+function untrustedInputIssues(workflow: WorkflowFile): Issue[] {
+  const starts = workflow.nodes.filter((node) => !node.disabled && UNTRUSTED_TRIGGERS.has(node.type)).map((node) => node.name);
+  if (starts.length === 0) return [];
+  const reachable = reachableFrom(buildGraph(workflow), starts);
+  return workflow.nodes
+    .filter((node) => node.type === "pi.agent" && !node.disabled && reachable.has(node.name))
+    .filter((node) => !["read-only", "none"].includes(String(node.parameters.tools ?? "configured")))
+    .map((node) => ({
+      nodeName: node.name,
+      severity: "warning" as const,
+      code: "untrusted_input_to_privileged_agent" as const,
+      message: `"${node.name}" gets outside data and may write or run commands; consider the Read-only tools`,
+    }));
+}
+
+export function createWorkflowService(options: { agentDir?: string; dbPath?: string; registry?: NodeTypeRegistry; assertCwdAllowed?: (cwd: string) => Promise<void>; startTriggers?: boolean } = {}): WorkflowService {
   const agentDir = options.agentDir ?? getAgentDir();
   const db = openWorkflowDb(options.dbPath ?? workflowsDbPath(agentDir));
   const registry = options.registry ?? createBuiltinRegistry();
   const executions = new ExecutionRepository(db);
   const settings = new SettingsRepository(db);
-  const validate = (workflow: WorkflowFile, validateOptions: { forActivation?: boolean } = {}) =>
-    validateWorkflow(workflow, registry, validateOptions);
+  const credentials = new CredentialRepository(db, { agentDir });
+  const validate = (workflow: WorkflowFile, validateOptions: { forActivation?: boolean } = {}) => [
+    ...validateWorkflow(workflow, registry, {
+      ...validateOptions,
+      nodeChecks: [(node) => credentialIssues(registry, credentials, node)],
+    }),
+    ...untrustedInputIssues(workflow),
+  ];
   const store = new WorkflowStore(db, {
     dir: workflowsDir(agentDir),
     trashDir: workflowsTrashDir(agentDir),
@@ -110,8 +167,84 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
       }
     },
     assertCwdAllowed: options.assertCwdAllowed ?? assertCwdAllowed,
+    resolveCredential: (id) => {
+      const { summary, data } = credentials.decrypt(id);
+      return { id: summary.id, name: summary.name, type: summary.type, data };
+    },
+    loadWorkflow: (id) => store.get(id),
+    subWorkflowInput: mapSubWorkflowInput,
+    onFinished: (summary, result, input) => onFinished(summary, result, input),
   });
 
+  const triggers = new TriggerManager({
+    db,
+    lockPath: workflowsLockPath(agentDir),
+    workflowsDir: workflowsDir(agentDir),
+    registry: () => registry,
+    load: (id) => store.get(id),
+    listActive: () => store.list({ active: true }).map((row) => row.id),
+    setActive: (id, active) => store.setActive(id, active),
+    syncIndex: () => store.syncIndex(),
+    validateForActivation: (workflow) => validate(workflow, { forActivation: true }),
+    start: (input) => manager.start(input),
+    isWorkflowBusy: (id) => manager.isWorkflowBusy(id),
+    assertPathAllowed: options.assertCwdAllowed ?? assertCwdAllowed,
+    audit: (action, details) => executions.audit(action, details),
+    timezone: () => settings.get().timezone,
+  });
+
+  /** Error workflow (02 §7) and push notifications (01 §2.2 `notify`). */
+  function onFinished(summary: ExecutionSummary, result: RunResult, input: StartExecutionInput): void {
+    const automatic = input.mode !== "manual" && input.mode !== "builder_test";
+    const errorWorkflowId = input.workflow.settings.errorWorkflow;
+    if (summary.status === "error" && automatic && input.mode !== "error" && input.mode !== "integrated" && errorWorkflowId) {
+      startErrorWorkflow(errorWorkflowId, summary, result, input);
+    }
+    const notify = input.workflow.settings.notify ?? "onError";
+    if (automatic && input.mode !== "integrated" && (notify === "always" || (notify === "onError" && summary.status === "error"))) {
+      void import("../web-push").then(({ notifyWorkflow }) => notifyWorkflow({
+        title: summary.status === "error" ? `${input.workflow.name} failed` : `${input.workflow.name} finished`,
+        body: summary.errorMessage ?? summary.status,
+        url: `/workflows/${encodeURIComponent(input.workflow.id)}/executions/${encodeURIComponent(summary.id)}`,
+        tag: `pi-workflow:${input.workflow.id}:${summary.id}`,
+      })).catch((error: unknown) => console.error("[pi-web:workflow] push failed:", error instanceof Error ? error.message : error));
+    }
+  }
+
+  function startErrorWorkflow(targetId: string, summary: ExecutionSummary, result: RunResult, input: StartExecutionInput): void {
+    try {
+      const target = store.get(targetId);
+      const trigger = target?.nodes.find((node) => !node.disabled && node.type === "pi.errorTrigger");
+      if (!target || !trigger) {
+        console.warn(`[pi-web:workflow] wf=${input.workflow.id} error workflow ${targetId} is missing or has no Error Trigger`);
+        return;
+      }
+      const base = configuredBaseUrl(settings.get().publicUrl);
+      manager.start({
+        workflow: structuredClone(target),
+        mode: "error",
+        triggerNode: trigger.name,
+        triggerItems: [{
+          json: {
+            execution: {
+              id: summary.id,
+              url: `${base}/workflows/${encodeURIComponent(input.workflow.id)}/executions/${encodeURIComponent(summary.id)}`,
+              retryOf: summary.retryOf ?? null,
+              error: { message: result.error?.message ?? summary.errorMessage ?? "Error", ...(result.error?.node ? { node: result.error.node } : {}), ...(result.error?.code ? { code: result.error.code } : {}) },
+              lastNodeExecuted: result.lastNodeExecuted ?? null,
+              mode: input.mode,
+            },
+            workflow: { id: input.workflow.id, name: input.workflow.name },
+            trigger: { node: input.triggerNode ?? null },
+          },
+        }],
+      });
+    } catch (error) {
+      console.error(`[pi-web:workflow] wf=${input.workflow.id} could not start the error workflow:`, error instanceof Error ? error.message : error);
+    }
+  }
+
+  let started: Promise<void> = Promise.resolve();
   const service: WorkflowService = {
     agentDir,
     db,
@@ -120,11 +253,17 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     executions,
     settings,
     manager,
+    credentials,
+    triggers,
     status: "starting",
+    get started() {
+      return started;
+    },
     validate,
     run: (input) => manager.start(input),
-    close: () => {
+    close: async () => {
       manager.close();
+      await triggers.close();
       db.close();
     },
   };
@@ -135,11 +274,25 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     if (crashed.length) console.warn(`[workflow] ${crashed.length} execution(s) were interrupted by a restart`);
     manager.startHeartbeat();
     service.status = "ready";
+    // Lock, then activate the active workflows (07 §1.1); routes answer meanwhile.
+    if (options.startTriggers !== false) {
+      started = triggers.start().catch((error: unknown) => {
+        console.error("[pi-web:workflow] the trigger manager could not start:", error instanceof Error ? error.message : error);
+      });
+    }
   } catch (error) {
-    service.status = "error";
+    service.status = error instanceof MigrationError ? "migration_failed" : "error";
     console.error("[workflow] start failed:", error instanceof Error ? error.message : error);
   }
   return service;
+}
+
+/** Health status: the service's, or `passive` while another process runs the triggers. */
+export function workflowHealthStatus(service: WorkflowService): WorkflowServiceStatus {
+  if (service.status !== "ready" && service.status !== "passive") return service.status;
+  if (service.triggers.status === "passive") return "passive";
+  if (service.triggers.status === "starting") return "starting";
+  return "ready";
 }
 
 /** The process-wide service for the current agent dir (PI_CODING_AGENT_DIR may change in tests). */
@@ -148,14 +301,15 @@ export function getWorkflowService(): WorkflowService {
   const agentDir = getAgentDir();
   const existing = scope[SERVICE_KEY];
   if (existing && existing.agentDir === agentDir) return existing.service;
-  if (existing) existing.service.close();
+  if (existing) void existing.service.close();
   const service = createWorkflowService({ agentDir });
   scope[SERVICE_KEY] = { agentDir, service };
   return service;
 }
 
-export function resetWorkflowServiceForTests(): void {
+export async function resetWorkflowServiceForTests(): Promise<void> {
   const scope = globalThis as ServiceScope;
-  scope[SERVICE_KEY]?.service.close();
+  const existing = scope[SERVICE_KEY];
   delete scope[SERVICE_KEY];
+  await existing?.service.close();
 }

@@ -4,7 +4,9 @@ import { NextResponse } from "next/server";
 import { WorkflowError } from "./errors";
 import type { WorkflowService } from "./service";
 import type { IndexedWorkflow } from "./store";
-import type { ExecutionStatus, Issue, WorkflowFile } from "./types";
+import type { ActivationState } from "./triggers/manager";
+import { publicBaseUrl } from "./triggers/urls";
+import type { ExecutionStatus, WorkflowFile } from "./types";
 
 export const NO_STORE = { "Cache-Control": "no-store" } as const;
 
@@ -19,6 +21,11 @@ const STATUS_BY_CODE: Record<string, number> = {
   queue_full: 503,
   execution_not_running: 409,
   cwd_not_allowed: 403,
+  credential_in_use: 409,
+  credential_name_taken: 409,
+  credential_decrypt_failed: 422,
+  credential_key_invalid: 500,
+  missing_credential: 404,
 };
 
 export function apiError(code: string, message: string, status = STATUS_BY_CODE[code] ?? 400, details?: unknown): NextResponse {
@@ -83,6 +90,7 @@ export interface WorkflowListItem {
   issueCount: number;
   lastExecution?: { id: string; status: ExecutionStatus; startedAt: string };
   cost7dUsd: number;
+  activationError?: string;
 }
 
 export function listItems(service: WorkflowService, rows: IndexedWorkflow[]): WorkflowListItem[] {
@@ -101,19 +109,37 @@ export function listItems(service: WorkflowService, rows: IndexedWorkflow[]): Wo
     issueCount: row.issues.filter((issue) => issue.severity === "error").length,
     ...(last.get(row.id) ? { lastExecution: last.get(row.id)! } : {}),
     cost7dUsd: cost.get(row.id) ?? 0,
+    ...(row.active ? (() => {
+      const error = service.triggers.activation(row.id).error;
+      return error ? { activationError: error } : {};
+    })() : {}),
   }));
 }
 
-export interface ActivationState {
-  active: boolean;
-  error?: string;
-  issues?: Issue[];
+export type { ActivationState };
+
+export function webhookBase(service: WorkflowService, request: Request | undefined): string {
+  return publicBaseUrl(request, service.settings.get().publicUrl);
 }
 
-export function workflowResponse(service: WorkflowService, workflow: WorkflowFile, init?: ResponseInit): NextResponse {
+/** The editor's view of the trigger manager: passive banner, lock owner. */
+export function managerState(service: WorkflowService): { status: string; lockOwnerPid?: number } {
+  return { status: service.triggers.status, ...(service.triggers.lockOwnerPid !== undefined ? { lockOwnerPid: service.triggers.lockOwnerPid } : {}) };
+}
+
+/** `{ workflow, issues, activation, manager }`; activation failures recorded by the trigger manager included. */
+export function workflowResponse(service: WorkflowService, workflow: WorkflowFile, init?: ResponseInit, request?: Request): NextResponse {
   const issues = service.validate(workflow);
-  const activation: ActivationState = { active: workflow.active };
-  return NextResponse.json({ workflow, issues, activation }, { ...init, headers: { ...NO_STORE, ...(init?.headers ?? {}) } });
+  const state = service.triggers.activation(workflow.id, webhookBase(service, request));
+  const testWebhook = service.triggers.testWebhookOf(workflow.id);
+  return NextResponse.json({
+    workflow,
+    issues,
+    activation: { ...state, active: workflow.active },
+    manager: managerState(service),
+    webhookBaseUrl: webhookBase(service, request),
+    ...(testWebhook ? { testWebhook } : {}),
+  }, { ...init, headers: { ...NO_STORE, ...(init?.headers ?? {}) } });
 }
 
 export function parseList<T extends string>(value: string | null, allowed: readonly T[]): T[] | undefined {

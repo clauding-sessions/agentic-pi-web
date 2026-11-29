@@ -5,6 +5,7 @@ import { mkdirSync } from "fs";
 import { DatabaseSync } from "node:sqlite";
 import { dirname } from "path";
 import * as m001 from "./migrations/001-initial";
+import * as m002 from "./migrations/002-triggers";
 
 export interface Migration {
   version: number;
@@ -12,7 +13,7 @@ export interface Migration {
   up(db: DatabaseSync): void;
 }
 
-export const MIGRATIONS: readonly Migration[] = [m001];
+export const MIGRATIONS: readonly Migration[] = [m001, m002];
 
 export class MigrationError extends Error {
   constructor(readonly version: number, cause: unknown) {

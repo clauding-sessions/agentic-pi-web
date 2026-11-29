@@ -16,7 +16,11 @@ import type { NodePatch } from "@/lib/workflows/client/editor-ops";
 import type { AgentRunRecord, Issue, Item, NodeRun, ParameterValue, RunData, WorkflowFile, WorkflowNode } from "@/lib/workflows/types";
 import { NodeTypeIcon, Spinner, WfIcon } from "../icons";
 import { ParameterForm } from "../parameters/ParameterForm";
+import { ExpressionEnvironmentContext, type ExpressionEnvironment } from "../parameters/ExpressionInput";
+import { workflowApi, type CredentialListItem } from "@/lib/workflows/client/api";
+import { schemaOf } from "@/lib/workflows/client/data-view";
 import { DataModeSwitch, ItemsView, type DataMode } from "./DataPanel";
+import { CredentialsBlock, WebhookBlock, type WebhookInfo } from "./NodeExtras";
 
 export interface NodeDetailsViewProps {
   node: WorkflowNode;
@@ -34,6 +38,10 @@ export interface NodeDetailsViewProps {
   onSettings?: (patch: NodePatch, coalesceKey?: string) => void;
   onExecuteStep?: () => void;
   onPin?: (items: Item[] | undefined) => void;
+  credentials?: CredentialListItem[];
+  onCredential?: (name: string, reference: { id: string; name: string } | undefined) => void;
+  onCredentialsChanged?: () => void;
+  webhook?: WebhookInfo;
 }
 
 type Column = "input" | "parameters" | "output";
@@ -94,6 +102,40 @@ export function NodeDetailsView(props: NodeDetailsViewProps) {
     else setName(node.name);
   };
 
+  // Autocomplete and preview see the parents' latest output and every upstream node (03 §5).
+  const expressionEnv = useMemo<ExpressionEnvironment>(() => {
+    const graph = buildGraph(workflow);
+    const upstream: string[] = [];
+    const seen = new Set<string>([node.name]);
+    let frontier = [node.name];
+    while (frontier.length) {
+      const next: string[] = [];
+      for (const name of frontier) {
+        for (const parent of graph.parents.get(name) ?? []) {
+          if (seen.has(parent.node)) continue;
+          seen.add(parent.node);
+          upstream.push(parent.node);
+          next.push(parent.node);
+        }
+      }
+      frontier = next;
+    }
+    const output = (name: string): Item[] => {
+      const run = lastRun(runData, name);
+      return run?.data?.main?.[0] ?? workflow.pinData?.[name] ?? [];
+    };
+    const firstParent = graph.parents.get(node.name)?.find((edge) => edge.inputIndex === 0) ?? graph.parents.get(node.name)?.[0];
+    const inputItems = firstParent ? (lastRun(runData, firstParent.node)?.data?.main?.[firstParent.outputIndex] ?? workflow.pinData?.[firstParent.node] ?? []) : [];
+    const hasData = upstream.some((name) => output(name).length > 0);
+    return {
+      fields: schemaOf(inputItems),
+      nodes: upstream,
+      nodeFields: (name) => schemaOf(output(name)),
+      hasData,
+      preview: (expression) => workflowApi.previewExpression({ workflow, nodeName: node.name, expression, ...(runData ? { runData } : {}) }),
+    };
+  }, [workflow, node.name, runData]);
+
   const parameters = (
     <section className="wf-ndv-col wf-ndv-params" aria-label={t("workflows.ndv.parameters")}>
       {!isSticky && (
@@ -110,7 +152,13 @@ export function NodeDetailsView(props: NodeDetailsViewProps) {
       )}
       <div className="wf-ndv-scroll">
         {tab === "parameters" || isSticky ? (
-          <ParameterForm properties={description?.properties ?? []} values={values} nodeType={node.type} readOnly={readOnly} onChange={(param, value, key) => props.onParameter?.(param, value, `${node.id}:${key}`)} />
+          <ExpressionEnvironmentContext.Provider value={expressionEnv}>
+            {props.webhook && <WebhookBlock info={props.webhook} readOnly={readOnly} />}
+            {props.credentials && props.onCredential && (
+              <CredentialsBlock node={node} description={description} credentials={props.credentials} readOnly={readOnly} onChange={props.onCredential} onCreated={() => props.onCredentialsChanged?.()} />
+            )}
+            <ParameterForm properties={description?.properties ?? []} values={values} nodeType={node.type} readOnly={readOnly} onChange={(param, value, key) => props.onParameter?.(param, value, `${node.id}:${key}`)} />
+          </ExpressionEnvironmentContext.Provider>
         ) : (
           <NodeSettings node={node} readOnly={readOnly} onSettings={props.onSettings} />
         )}
@@ -245,7 +293,7 @@ function InputColumn({ node, workflow, runData, serverPorts, onRunPrevious }: { 
         ) : items ? (
           <>
             <p className="wf-data-meta">{itemsLabel(t, items.length)}</p>
-            <ItemsView items={items} mode={mode} />
+            <ItemsView items={items} mode={mode} dragSource={{ node: edge.node, direct: parents.length === 1 || edge.inputIndex === 0 }} />
           </>
         ) : (
           <div className="wf-data-empty">

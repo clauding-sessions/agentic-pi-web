@@ -201,8 +201,9 @@ export function describeNodeType(registered: RegisteredNodeType): NodeTypeDescri
     outputNames: resolveOutputNames(definition, defaults),
     dynamicPorts: typeof definition.inputs === "function" || typeof definition.outputs === "function",
     properties: structuredClone(definition.properties),
-    credentials: (definition.credentials ?? []).map(({ name, required }) => ({ name, required })),
+    credentials: (definition.credentials ?? []).map(({ name, required, displayOptions }) => ({ name, required, ...(displayOptions ? { displayOptions: structuredClone(displayOptions) } : {}) })),
     isTrigger: definition.group.includes("trigger"),
+    isWebhook: Boolean(definition.webhook),
   };
 }
 

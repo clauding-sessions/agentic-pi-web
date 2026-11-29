@@ -5,7 +5,7 @@
 import { isRetryableError, toNodeError, WorkflowError } from "../errors";
 import { ExpressionSandbox, type ExpressionDataSource, type ExpressionStatics } from "../expressions/sandbox";
 import { buildGraph, compareByPosition, type WorkflowGraph } from "../graph";
-import type { ExecuteContext, NodeLogger, SubNodeHandle } from "../node-types";
+import type { ExecuteContext, NodeLogger, SubNodeHandle, SubWorkflowRequest, SubWorkflowResult, WebhookResponse } from "../node-types";
 import { getByPath, isExpressionValue, withDefaults } from "../parameters";
 import { isSubnodeType, isTriggerType, nodePorts, type NodeTypeRegistry, type RegisteredNodeType } from "../registry";
 import type {
@@ -65,6 +65,10 @@ export interface RunnerHooks {
   getCredentials?(node: WorkflowNode, name: string): Promise<Record<string, unknown>>;
   /** Default: the folder must exist. The manager checks Pi Web's file allow-list. */
   assertCwdAllowed?(cwd: string): Promise<void>;
+  /** Respond to Webhook (responseMode `responseNode`); false = nobody waits for it. */
+  sendWebhookResponse?(response: WebhookResponse): boolean;
+  /** Execute Workflow: the manager starts the target as `integrated` child. */
+  executeWorkflow?(request: SubWorkflowRequest, caller: { node: WorkflowNode; signal: AbortSignal }): Promise<SubWorkflowResult>;
   logger?: NodeLogger;
 }
 
@@ -340,6 +344,33 @@ export class WorkflowRunner {
     return this.finish("success");
   }
 
+  /**
+   * Expression preview (03 §5): evaluates `expression` as if `nodeName` ran next, against the
+   * editor's run data or pin data (latest run of each parent as its input).
+   */
+  previewExpression(nodeName: string, expression: string, runData: RunData, itemIndex = 0): unknown {
+    const node = this.graph.nodes.get(nodeName);
+    if (!node) throw new WorkflowError("node_not_found", `Node "${nodeName}" does not exist`);
+    this.runData = structuredClone(runData);
+    for (const [name, items] of Object.entries(this.options.pinData ?? {})) {
+      if (!this.runData[name]?.length) this.runData[name] = [{ startTime: 0, executionTime: 0, executionStatus: "success", source: [], data: { main: [items] } }];
+    }
+    const parents = this.graph.parents.get(nodeName) ?? [];
+    const inputCount = Math.max(1, this.mainInputCount(node), ...parents.map((edge) => edge.inputIndex + 1));
+    const inputs: (Item[] | null)[] = Array(inputCount).fill(null);
+    const source: (NodeRunSource | null)[] = Array(inputCount).fill(null);
+    for (const edge of parents) {
+      const runs = this.runData[edge.node];
+      if (!runs?.length || inputs[edge.inputIndex]) continue;
+      const items = runs[runs.length - 1].data?.main?.[edge.outputIndex];
+      if (!items) continue;
+      inputs[edge.inputIndex] = items;
+      source[edge.inputIndex] = { previousNode: edge.node, previousNodeOutput: edge.outputIndex, previousNodeRun: runs.length - 1 };
+    }
+    const entry: StackEntry = { node: nodeName, data: { main: inputs }, source };
+    return this.resolveValue(expression, this.dataSource(node, inputs, entry, itemIndex), { itemIndex, runIndex: 0, nodeVersion: node.typeVersion });
+  }
+
   private canceledResult(node?: string): RunResult {
     const reason = abortReason(this.signal);
     // Budget ends the execution with error, everything else with canceled (02 §1).
@@ -465,8 +496,7 @@ export class WorkflowRunner {
           ? await definition.trigger.manualTrigger({
             node,
             workflow: { id: this.workflow.id, name: this.workflow.name, active: this.workflow.active, timezone: this.workflow.settings.timezone ?? "UTC" },
-            getNodeParameter: <T>(name: string, fallback?: T) => (getByPath(node.parameters, name) as T | undefined) ?? (fallback as T),
-            emit: () => {},
+            getNodeParameter: <T>(name: string, fallback?: T) => (getByPath(withDefaults(definition.properties, node.parameters), name) as T | undefined) ?? (fallback as T),
             logger: this.logger(),
           })
           : [{ json: {} }];
@@ -750,6 +780,11 @@ export class WorkflowRunner {
       },
       addHint: (message, type = "info") => {
         if (hints.length < 50) hints.push({ message, type });
+      },
+      sendWebhookResponse: (response) => this.options.hooks?.sendWebhookResponse?.(response) ?? false,
+      executeWorkflow: async (request) => {
+        if (!this.options.hooks?.executeWorkflow) throw new WorkflowError("invalid_parameter", "Sub-workflows cannot run here");
+        return this.options.hooks.executeWorkflow(request, { node, signal: this.signal });
       },
       helpers: {
         returnJsonArray: (data) => data.map((value) => (isRecord(value) ? { json: value } : { json: { value } })),

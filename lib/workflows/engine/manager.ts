@@ -1,16 +1,20 @@
 // [agentic-fork] ExecutionManager: slots, queue, persistence, heartbeat and recovery
 // (02-engine.md §1, §8, §10, §11). One per process; trigger starts go through it.
 
+import { maskSecrets } from "../credentials/mask";
+import { secretStrings } from "../credentials/store";
 import { WorkflowError } from "../errors";
+import type { SubWorkflowRequest, SubWorkflowResult, WebhookResponse } from "../node-types";
 import type { ExecutionRepository } from "../db/executions";
 import type { GlobalWorkflowSettings } from "../db/settings";
 import { newId } from "../ids";
 import type { NodeTypeRegistry } from "../registry";
-import { effectiveSettings } from "../schema";
-import type { CustomData, ExecutionEvent, ExecutionMode, ExecutionSummary, Item, WorkflowFile } from "../types";
+import { checkWorkflowStructure, effectiveSettings } from "../schema";
+import type { CustomData, ExecutionEvent, ExecutionMode, ExecutionSummary, Item, WorkflowFile, WorkflowNode } from "../types";
 import { runWorkflow, type RunResult, type WorkflowRunner } from "./runner";
 
 const MANUAL_LIMIT = 3;
+const MAX_SUBWORKFLOW_DEPTH = 10;
 const HEARTBEAT_MS = 10_000;
 const PROGRESS_THROTTLE_MS = 250;
 
@@ -26,6 +30,19 @@ export interface StartExecutionInput {
   customData?: CustomData;
   /** Retry > everything else (02 §10). */
   priority?: number;
+  /** Respond to Webhook answers through this (webhook responseMode `responseNode`). */
+  sendWebhookResponse?: (response: WebhookResponse) => boolean;
+  /** Nesting level of sub-workflow calls (0 = top level). */
+  depth?: number;
+  /** Values masked before anything of this execution is persisted (e.g. the webhook's credential). */
+  secrets?: string[];
+}
+
+export interface ResolvedCredential {
+  id: string;
+  name: string;
+  type: string;
+  data: Record<string, unknown>;
 }
 
 export interface ExecutionManagerDependencies {
@@ -39,12 +56,19 @@ export interface ExecutionManagerDependencies {
   saveStaticData?: (workflowId: string, staticData: Record<string, unknown>) => void;
   onFinished?: (summary: ExecutionSummary, result: RunResult, input: StartExecutionInput) => void;
   assertCwdAllowed?: (cwd: string) => Promise<void>;
+  /** Decrypts a credential (`credential_decrypt_failed`, `missing_credential`). */
+  resolveCredential?: (id: string) => ResolvedCredential;
+  /** A saved workflow for Execute Workflow. */
+  loadWorkflow?: (id: string) => WorkflowFile | undefined;
+  /** Maps the caller's items onto the target trigger's input schema (Execute Workflow Trigger). */
+  subWorkflowInput?: (trigger: WorkflowNode, items: Item[]) => Item[];
 }
 
 interface Pending {
   executionId: string;
   input: StartExecutionInput;
   resolve: (summary: ExecutionSummary) => void;
+  resolveResult: (result: RunResult | undefined) => void;
 }
 
 interface Running {
@@ -52,7 +76,7 @@ interface Running {
   workflowId: string;
   mode: ExecutionMode;
   runner: WorkflowRunner;
-  done: Promise<ExecutionSummary>;
+  done: Promise<{ summary: ExecutionSummary; result: RunResult }>;
 }
 
 function countsAgainstLimits(mode: ExecutionMode): boolean {
@@ -62,6 +86,7 @@ function countsAgainstLimits(mode: ExecutionMode): boolean {
 export class ExecutionManager {
   private readonly running = new Map<string, Running>();
   private readonly queue: Pending[] = [];
+  private readonly secrets = new Map<string, Set<string>>();
   private heartbeatTimer: ReturnType<typeof setInterval> | undefined;
   private accepting = true;
 
@@ -124,7 +149,7 @@ export class ExecutionManager {
    * Creates the execution and starts it now or queues it. Resolves `done` with the final
    * summary. Throws `queue_full` when the queue is at its limit.
    */
-  start(input: StartExecutionInput): { executionId: string; done: Promise<ExecutionSummary> } {
+  start(input: StartExecutionInput): { executionId: string; done: Promise<ExecutionSummary>; result: Promise<RunResult | undefined> } {
     if (!this.accepting) throw new WorkflowError("manager_unavailable", "Pi Web is shutting down");
     const settings = this.deps.settings();
     const immediate = this.slotAvailable(input);
@@ -132,6 +157,8 @@ export class ExecutionManager {
       throw new WorkflowError("queue_full", "The execution queue is full");
     }
     const executionId = newId();
+    const secrets = new Set(input.secrets ?? []);
+    this.secrets.set(executionId, secrets);
     this.deps.executions.create({
       id: executionId,
       workflow: input.workflow,
@@ -139,12 +166,14 @@ export class ExecutionManager {
       ...(input.triggerNode ? { triggerNode: input.triggerNode } : {}),
       ...(input.retryOf ? { retryOf: input.retryOf } : {}),
       ...(input.parentExecutionId ? { parentExecutionId: input.parentExecutionId } : {}),
-      ...(input.triggerItems ? { triggerPayload: input.triggerItems } : {}),
+      ...(input.triggerItems ? { triggerPayload: maskSecrets(input.triggerItems, secrets) } : {}),
       ...(input.customData ? { customData: input.customData } : {}),
     });
     let resolve!: (summary: ExecutionSummary) => void;
+    let resolveResult!: (result: RunResult | undefined) => void;
     const done = new Promise<ExecutionSummary>((settle) => { resolve = settle; });
-    const pending: Pending = { executionId, input, resolve };
+    const result = new Promise<RunResult | undefined>((settle) => { resolveResult = settle; });
+    const pending: Pending = { executionId, input, resolve, resolveResult };
     if (immediate) {
       this.launch(pending);
     } else {
@@ -154,7 +183,83 @@ export class ExecutionManager {
       else this.queue.splice(index, 0, pending);
       this.deps.publish({ type: "queue_changed", length: this.queue.length });
     }
-    return { executionId, done };
+    return { executionId, done, result };
+  }
+
+  private secretsOf(executionId: string): Set<string> {
+    let secrets = this.secrets.get(executionId);
+    if (!secrets) {
+      secrets = new Set();
+      this.secrets.set(executionId, secrets);
+    }
+    return secrets;
+  }
+
+  private credentialsHook(executionId: string, workflowId: string) {
+    return async (node: WorkflowNode, name: string): Promise<Record<string, unknown>> => {
+      const reference = node.credentials?.[name];
+      if (!reference?.id) throw new WorkflowError("missing_credential", `Node "${node.name}" has no ${name} credential`);
+      if (!this.deps.resolveCredential) throw new WorkflowError("missing_credential", "Credentials are not available");
+      const credential = this.deps.resolveCredential(reference.id);
+      if (credential.type !== name) throw new WorkflowError("missing_credential", `Credential "${credential.name}" is no ${name} credential`);
+      for (const secret of secretStrings(credential.data)) this.secretsOf(executionId).add(secret);
+      try {
+        this.deps.executions.audit("credential_used", { workflowId, executionId, credentialId: credential.id, data: { node: node.name } });
+      } catch {
+        // auditing never fails a node
+      }
+      return credential.data;
+    };
+  }
+
+  /** Execute Workflow (05): an `integrated` child in the caller's slot, depth ≤ 10. */
+  private async executeSubWorkflow(parent: { executionId: string; input: StartExecutionInput }, request: SubWorkflowRequest, signal: AbortSignal): Promise<SubWorkflowResult> {
+    const depth = (parent.input.depth ?? 0) + 1;
+    if (depth > MAX_SUBWORKFLOW_DEPTH) throw new WorkflowError("subworkflow_depth_exceeded", `Sub-workflows may nest ${MAX_SUBWORKFLOW_DEPTH} levels deep`);
+    let workflow: WorkflowFile | undefined;
+    if (request.workflowId) {
+      workflow = this.deps.loadWorkflow?.(request.workflowId);
+      if (!workflow) throw new WorkflowError("workflow_not_found", `Workflow "${request.workflowId}" does not exist`);
+    } else if (request.workflow && typeof request.workflow === "object") {
+      const candidate = { ...(request.workflow as WorkflowFile), schemaVersion: 1 as const, id: (request.workflow as WorkflowFile).id || `inline-${parent.executionId}` };
+      const structural = checkWorkflowStructure(candidate);
+      if (structural.length) throw new WorkflowError("invalid_parameter", `Workflow JSON: ${structural[0].message}`);
+      workflow = candidate;
+    } else {
+      throw new WorkflowError("invalid_parameter", "No workflow to execute");
+    }
+    if (workflow.settings.callerPolicy === "none") throw new WorkflowError("caller_not_allowed", `"${workflow.name}" may not be called by other workflows`);
+    const trigger = workflow.nodes.find((node) => !node.disabled && node.type === "pi.executeWorkflowTrigger");
+    if (!trigger) throw new WorkflowError("no_trigger", `"${workflow.name}" has no Execute Workflow Trigger`);
+    const items = this.deps.subWorkflowInput ? this.deps.subWorkflowInput(trigger, request.items) : request.items;
+    const child = this.start({
+      workflow: structuredClone(workflow),
+      mode: "integrated",
+      triggerNode: trigger.name,
+      triggerItems: items,
+      parentExecutionId: parent.executionId,
+      depth,
+    });
+    if (!request.waitForCompletion) return { executionId: child.executionId };
+    const onAbort = () => this.stop(child.executionId);
+    signal.addEventListener("abort", onAbort, { once: true });
+    try {
+      const [summary, result] = await Promise.all([child.done, child.result]);
+      return {
+        executionId: child.executionId,
+        status: summary.status,
+        ...(result?.lastNodeOutput ? { items: result.lastNodeOutput } : {}),
+        ...(result?.error ? { error: result.error } : {}),
+      };
+    } finally {
+      signal.removeEventListener("abort", onAbort);
+    }
+  }
+
+  /** True while an execution of `workflowId` runs or waits in the queue. */
+  isWorkflowBusy(workflowId: string): boolean {
+    return [...this.running.values()].some((run) => run.workflowId === workflowId)
+      || this.queue.some((entry) => entry.input.workflow.id === workflowId);
   }
 
   private launch(pending: Pending): void {
@@ -175,7 +280,8 @@ export class ExecutionManager {
       progressTimer = undefined;
       if (!latestProgress) return;
       try {
-        this.deps.executions.saveProgress(executionId, latestProgress.runData as never, latestProgress.stack);
+        const secrets = this.secretsOf(executionId);
+        this.deps.executions.saveProgress(executionId, maskSecrets(latestProgress.runData, secrets) as never, maskSecrets(latestProgress.stack, secrets));
         lastProgressWrite = Date.now();
       } catch (error) {
         console.error(`[workflow] exec=${executionId} progress write failed:`, error instanceof Error ? error.message : error);
@@ -204,6 +310,9 @@ export class ExecutionManager {
       hooks: {
         onEvent: this.deps.publish,
         ...(this.deps.assertCwdAllowed ? { assertCwdAllowed: this.deps.assertCwdAllowed } : {}),
+        getCredentials: this.credentialsHook(executionId, input.workflow.id),
+        ...(input.sendWebhookResponse ? { sendWebhookResponse: input.sendWebhookResponse } : {}),
+        executeWorkflow: (request, caller) => this.executeSubWorkflow({ executionId, input }, request, caller.signal),
         onNodeFinished: workflowSettings.saveExecutionProgress
           ? ({ runData, stack, waiting }) => {
             latestProgress = { runData, stack: { stack, waiting } };
@@ -217,12 +326,12 @@ export class ExecutionManager {
 
     const finished = done.then((result) => {
       if (progressTimer) clearTimeout(progressTimer);
-      return this.complete(executionId, input, result);
+      return { summary: this.complete(executionId, input, result), result };
     }, (error: unknown) => {
       if (progressTimer) clearTimeout(progressTimer);
       const message = error instanceof Error ? error.message : String(error);
       console.error(`[workflow] exec=${executionId} crashed in the engine:`, error);
-      return this.complete(executionId, input, {
+      const result: RunResult = {
         status: "error",
         runData: {},
         error: { name: "Error", message },
@@ -231,10 +340,14 @@ export class ExecutionManager {
         customData: {},
         stack: [],
         waiting: [],
-      });
+      };
+      return { summary: this.complete(executionId, input, result), result };
     });
     this.running.set(executionId, { executionId, workflowId: input.workflow.id, mode: input.mode, runner, done: finished });
-    void finished.then(pending.resolve);
+    void finished.then(({ summary, result }) => {
+      pending.resolveResult(result);
+      pending.resolve(summary);
+    });
   }
 
   private complete(executionId: string, input: StartExecutionInput, result: RunResult): ExecutionSummary {
@@ -244,6 +357,13 @@ export class ExecutionManager {
       : result.status === "success"
         ? workflowSettings.saveDataSuccessExecution === "all"
         : workflowSettings.saveDataErrorExecution === "all";
+    const secrets = this.secretsOf(executionId);
+    this.secrets.delete(executionId);
+    if (secrets.size) {
+      result.runData = maskSecrets(result.runData, secrets);
+      if (result.error) result.error = maskSecrets(result.error, secrets);
+      if (result.lastNodeOutput) result.lastNodeOutput = maskSecrets(result.lastNodeOutput, secrets);
+    }
     try {
       this.deps.executions.finish(executionId, {
         status: result.status,
@@ -303,6 +423,7 @@ export class ExecutionManager {
     const index = this.queue.findIndex((entry) => entry.executionId === executionId);
     if (index === -1) return false;
     const [pending] = this.queue.splice(index, 1);
+    this.secrets.delete(executionId);
     this.deps.executions.finish(executionId, {
       status: "canceled",
       runData: {},
@@ -314,6 +435,7 @@ export class ExecutionManager {
     const summary = this.deps.executions.get(executionId)!;
     this.deps.publish({ type: "queue_changed", length: this.queue.length });
     this.deps.publish({ type: "execution_finished", executionId, workflowId: summary.workflowId, status: "canceled", stoppedAt: summary.stoppedAt!, costUsd: 0 });
+    pending.resolveResult(undefined);
     pending.resolve(summary);
     return true;
   }

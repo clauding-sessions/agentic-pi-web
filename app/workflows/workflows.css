@@ -558,3 +558,45 @@ textarea.wf-input { resize: vertical; line-height: var(--lh-snug, 1.35); padding
 .wf-flow .react-flow__attribution { background: transparent; font-size: 10px; opacity: 0.6; }
 .wf-flow .react-flow__attribution a { color: var(--text-dim); }
 .wf-condition-row .wf-input-narrow, .wf-assignment .wf-input-narrow { min-width: 0; width: 100%; }
+
+/* ---- P2: activation, credentials, webhooks, expressions ------------------------------------- */
+.wf-active { display: inline-flex; align-items: center; gap: var(--space-2, 8px); font-size: var(--fs-small, 12px); color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+.wf-active.is-on .wf-active-text { color: var(--success); font-weight: 600; }
+.wf-warn-mark.is-error { color: var(--danger); }
+.wf-row-button { border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; width: 100%; }
+.wf-menu-right { right: 0; left: auto; }
+.wf-toast {
+  position: fixed; left: 50%; bottom: var(--space-5, 24px); transform: translateX(-50%); z-index: 120; max-width: min(560px, calc(100vw - 32px));
+  display: flex; align-items: center; gap: var(--space-3, 12px); padding: var(--space-2, 8px) var(--space-3, 12px);
+  background: var(--bg-card, var(--bg)); border: var(--border-w, 1px) solid var(--border); border-left: 3px solid var(--danger);
+  border-radius: var(--radius-card, 12px); box-shadow: var(--shadow-pop); font-size: var(--fs-small, 12px);
+}
+.wf-credential-dialog, .wf-settings-dialog { width: min(520px, calc(100vw - 32px)); }
+.wf-settings-dialog .wf-row > .wf-field { flex: 1 1 0; }
+.wf-credentials-block, .wf-webhook-block {
+  display: grid; gap: var(--space-2, 8px); margin-bottom: var(--space-4, 16px); padding: var(--space-3, 12px);
+  border: var(--border-w, 1px) solid var(--border); border-radius: var(--wf-radius); background: var(--bg-subtle, var(--bg-panel));
+}
+.wf-credentials-block .wf-row { display: flex; gap: var(--space-2, 8px); align-items: center; }
+.wf-credentials-block .wf-row select { flex: 1 1 auto; min-width: 0; }
+.wf-webhook-url { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--space-2, 8px); align-items: center; min-width: 0; }
+.wf-webhook-kind { grid-column: 1 / -1; font-size: var(--fs-caption, 11px); font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.wf-webhook-url code { overflow-wrap: anywhere; font-size: var(--fs-small, 12px); padding: var(--space-1, 4px) var(--space-2, 8px); border-radius: var(--radius-row, 6px); background: var(--bg); border: var(--border-w, 1px) solid var(--border); }
+.wf-webhook-listen { display: flex; align-items: center; gap: var(--space-2, 8px); font-size: var(--fs-small, 12px); color: var(--accent); }
+.wf-expr { position: relative; display: grid; gap: var(--space-1, 4px); }
+.wf-complete {
+  position: absolute; left: 0; right: 0; top: calc(100% - 2px); z-index: 60; max-height: 240px; overflow: auto; margin: 0; padding: var(--space-1, 4px); list-style: none;
+  background: var(--bg-card, var(--bg)); border: var(--border-w, 1px) solid var(--border); border-radius: var(--radius-card, 12px); box-shadow: var(--shadow-pop);
+}
+.wf-complete li { display: flex; justify-content: space-between; gap: var(--space-3, 12px); padding: var(--space-1, 4px) var(--space-2, 8px); border-radius: var(--radius-row, 6px); cursor: pointer; font-family: var(--font-mono); font-size: var(--fs-small, 12px); }
+.wf-complete li.is-on, .wf-complete li:hover { background: var(--bg-selected, var(--bg-hover)); }
+.wf-complete-detail { color: var(--text-dim); font-family: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-expr-preview { margin: 0; display: flex; gap: var(--space-2, 8px); align-items: baseline; font-size: var(--fs-small, 12px); color: var(--text-muted); min-width: 0; }
+.wf-expr-preview.is-error { color: var(--danger); }
+.wf-expr-preview.is-empty { color: var(--text-dim); }
+.wf-expr-type { flex: 0 0 auto; padding: 0 var(--space-1, 4px); border-radius: var(--radius-row, 6px); background: var(--bg-panel); font-family: var(--font-mono); font-size: var(--fs-caption, 11px); }
+.wf-expr-value { font-family: var(--font-mono); overflow-wrap: anywhere; color: var(--text); }
+.wf-draggable { cursor: grab; }
+.wf-draggable:active { cursor: grabbing; }
+.wf-field.is-drop, .wf-expr.is-drop .wf-input { outline: var(--focus-w, 2px) dashed var(--accent); outline-offset: 2px; }
+.wf-credentials-block .wf-field-label { display: inline-flex; align-items: center; gap: var(--space-1, 4px); }

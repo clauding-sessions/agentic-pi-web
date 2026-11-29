@@ -1,7 +1,8 @@
 // [agentic-fork] Browser calls of the workflow API (08-api.md). Errors keep the route's `code`.
 
+import type { CredentialTypeDescription } from "../credentials/types";
 import type { NodeTypeDescription } from "../node-types";
-import type { AgentRunRecord, ExecutionEvent, ExecutionStatus, ExecutionSummary, Issue, RunData, WorkflowFile } from "../types";
+import type { AgentRunRecord, ExecutionEvent, ExecutionStatus, ExecutionSummary, Issue, RunData, WorkflowFile, WorkflowSettings } from "../types";
 import type { ServerPorts } from "./ports";
 
 export class WorkflowApiError extends Error {
@@ -35,13 +36,49 @@ export interface WorkflowListItem {
   issueCount: number;
   lastExecution?: { id: string; status: ExecutionStatus; startedAt: string };
   cost7dUsd: number;
+  activationError?: string;
+}
+
+export interface ActivationState {
+  active: boolean;
+  error?: string;
+  issues?: Issue[];
+  webhookUrls?: string[];
+  nextRunAt?: string;
+}
+
+export interface ManagerState {
+  status: string;
+  lockOwnerPid?: number;
 }
 
 export interface WorkflowResponse {
   workflow: WorkflowFile;
   issues: Issue[];
-  activation: { active: boolean };
+  activation: ActivationState;
+  manager?: ManagerState;
+  webhookBaseUrl?: string;
+  testWebhook?: { path: string; expiresAt: string };
 }
+
+export interface CredentialListItem {
+  id: string;
+  name: string;
+  type: string;
+  createdAt: string;
+  updatedAt: string;
+  usedBy: { workflowId: string; name: string }[];
+}
+
+export interface HealthState {
+  status: string;
+  lockOwnerPid?: number;
+  running?: number;
+  queued?: number;
+  credentialKey?: string;
+}
+
+export type { WorkflowSettings };
 
 export interface ExecutionDetail {
   execution: ExecutionSummary;
@@ -81,6 +118,27 @@ export const workflowApi = {
   execution: (id: string) => request<ExecutionDetail>(`/api/workflows/executions/${encodeURIComponent(id)}?includeData=1`),
   stopExecution: (id: string) => request<{ status: ExecutionStatus }>(`/api/workflows/executions/${encodeURIComponent(id)}/stop`, { method: "POST", json: {} }),
   deleteExecutions: (ids: string[]) => request<{ deleted: number }>("/api/workflows/executions", { method: "DELETE", json: { ids } }),
+  activate: (id: string, active: boolean) => request<{ activation: ActivationState }>(`/api/workflows/${encodeURIComponent(id)}/activate`, { method: "POST", json: { active } }),
+  listenTestWebhook: (id: string, nodeName: string, workflow: WorkflowFile) =>
+    request<{ testUrl: string; expiresAt: string }>(`/api/workflows/${encodeURIComponent(id)}/test-webhook`, { method: "POST", json: { nodeName, workflow } }),
+  stopTestWebhook: (id: string) => request<void>(`/api/workflows/${encodeURIComponent(id)}/test-webhook`, { method: "DELETE" }),
+  credentials: (type?: string) => request<{ items: CredentialListItem[]; keyStatus: string }>(`/api/workflows/credentials${type ? `?type=${encodeURIComponent(type)}` : ""}`),
+  credentialTypes: () => request<{ types: CredentialTypeDescription[] }>("/api/workflows/credential-types"),
+  credential: (id: string) => request<{ id: string; name: string; type: string; data: Record<string, unknown> }>(`/api/workflows/credentials/${encodeURIComponent(id)}`),
+  createCredential: (body: { name: string; type: string; data: Record<string, unknown> }) => request<{ id: string; name: string; type: string }>("/api/workflows/credentials", { method: "POST", json: body }),
+  updateCredential: (id: string, body: { name?: string; data?: Record<string, unknown> }) => request<{ id: string; name: string; type: string }>(`/api/workflows/credentials/${encodeURIComponent(id)}`, { method: "PUT", json: body }),
+  deleteCredential: (id: string, force = false) => request<void>(`/api/workflows/credentials/${encodeURIComponent(id)}${force ? "?force=1" : ""}`, { method: "DELETE" }),
+  testCredential: (id: string) => request<{ ok: boolean; message: string }>(`/api/workflows/credentials/${encodeURIComponent(id)}/test`, { method: "POST", json: {} }),
+  previewExpression: (body: { workflow: WorkflowFile; nodeName: string; expression: string; itemIndex?: number; runData?: RunData }) =>
+    request<{ ok: true; value: unknown; type: string } | { ok: false; error: string }>("/api/workflows/expression/preview", { method: "POST", json: body }),
+  health: () => request<HealthState>("/api/workflows/health"),
+  timezones: (): string[] => {
+    try {
+      return (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+    } catch {
+      return [];
+    }
+  },
   variables: () => request<{ items: { key: string; value: string; updatedAt?: string }[] }>("/api/workflows/variables"),
   saveVariables: (items: { key: string; value: string }[]) => request<{ items: { key: string; value: string }[] }>("/api/workflows/variables", { method: "PUT", json: { items } }),
 };

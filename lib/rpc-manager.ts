@@ -82,6 +82,7 @@ import {
   validateSessionToolSelection,
 } from "./session-tool-selection";
 import { isThinkingLevel } from "./thinking-levels";
+import { publishSessionRunSettled, publishSessionStarted } from "./workflows/triggers/session-events"; // [agentic-fork]
 
 // ============================================================================
 // Types
@@ -753,6 +754,7 @@ export class AgentSessionWrapper {
       this.checkExtensionShutdown();
     });
     this.resetIdleTimer();
+    publishSessionStarted(this); // [agentic-fork] Pi Session Trigger
   }
 
   /**
@@ -843,6 +845,7 @@ export class AgentSessionWrapper {
   private notifyAgentRunCompleteIfIdle(): void {
     if (!this.agentRunNeedsCompletion || this.isRunning()) return;
     this.agentRunNeedsCompletion = false;
+    publishSessionRunSettled(this, this.lastRunAborted); // [agentic-fork] Pi Session Trigger
     try {
       this.onDirectTurnSettled?.(this.lastRunAborted);
     } catch (error) {

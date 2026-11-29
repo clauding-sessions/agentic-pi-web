@@ -1,14 +1,16 @@
 "use client";
 
 // [agentic-fork] Overview › Workflows (09-ui.md §2.1): search (`/` focuses it), sort, rows with tags,
-// update time, trigger icons, last run and 7-day cost; menu with open, duplicate, export, delete.
-// Activation arrives with the trigger manager (P2).
+// update time, trigger icons, last run and 7-day cost, the Active switch; menu with open,
+// duplicate, export, delete. A failed activation shows as a toast with a link into the editor.
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { formatRelativeTime } from "@/lib/i18n/format";
-import { workflowApi, type WorkflowListItem } from "@/lib/workflows/client/api";
+import { workflowApi, WorkflowApiError, type WorkflowListItem } from "@/lib/workflows/client/api";
+import type { Issue } from "@/lib/workflows/types";
+import { ActiveToggle } from "./ActiveToggle";
 import { useWorkflows } from "./WorkflowsApp";
 import { ExecutionStatusBadge } from "./StatusBadge";
 import { formatCost } from "./format";
@@ -25,6 +27,18 @@ export function WorkflowList() {
   const [sort, setSort] = useState<Sort>("updated");
   const [menu, setMenu] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const [toast, setToast] = useState<{ id: string; name: string; message: string } | null>(null);
+
+  const toggleActive = async (item: WorkflowListItem, next: boolean) => {
+    try {
+      const { activation } = await workflowApi.activate(item.id, next);
+      setItems((current) => current?.map((entry) => (entry.id === item.id ? { ...entry, active: activation.active } : entry)) ?? current);
+      setToast(null);
+    } catch (reason) {
+      const issues = reason instanceof WorkflowApiError ? (reason.details as { issues?: Issue[] } | undefined)?.issues : undefined;
+      setToast({ id: item.id, name: item.name, message: issues?.[0]?.message ?? (reason instanceof Error ? reason.message : String(reason)) });
+    }
+  };
 
   const load = useCallback(() => {
     workflowApi.list({ sort })
@@ -136,8 +150,10 @@ export function WorkflowList() {
                 </span>
               </Link>
               <span className="wf-row-side">
+                {item.activationError && <span className="wf-warn-mark is-error" title={item.activationError}><WfIcon name="alert" size={14} label={item.activationError} /></span>}
                 {item.lastExecution && <ExecutionStatusBadge status={item.lastExecution.status} />}
                 <span className="wf-row-cost" title={t("workflows.list.cost7d")}>{formatCost(item.cost7dUsd)}</span>
+                <ActiveToggle active={item.active} label={t("workflows.active.labelFor", { name: item.name })} onToggle={(next) => toggleActive(item, next)} />
                 <span className="wf-menu-anchor">
                   <button type="button" className="wf-icon-btn" aria-haspopup="menu" aria-expanded={menu === item.id} aria-label={t("workflows.list.actions", { name: item.name })} onClick={() => setMenu(menu === item.id ? null : item.id)}>
                     <WfIcon name="more" size={16} />
@@ -157,6 +173,13 @@ export function WorkflowList() {
         </ul>
       )}
       {items !== null && items.length > 0 && shown.length === 0 && <p className="wf-muted">{t("workflows.list.noMatch")}</p>}
+      {toast && (
+        <div className="wf-toast" role="alert">
+          <span>{t("workflows.active.failedFor", { name: toast.name, message: toast.message })}</span>
+          <button type="button" className="wf-link" onClick={() => navigate(`/workflows/${encodeURIComponent(toast.id)}`)}>{t("workflows.active.openEditor")}</button>
+          <button type="button" className="wf-icon-btn" aria-label={t("workflows.close")} onClick={() => setToast(null)}><WfIcon name="x" size={14} /></button>
+        </div>
+      )}
     </div>
   );
 }

@@ -8,11 +8,11 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ id: string }> };
 
-export async function GET(_request: Request, { params }: Context) {
+export async function GET(request: Request, { params }: Context) {
   try {
     const { id } = await params;
     const service = getWorkflowService();
-    return workflowResponse(service, service.store.require(id));
+    return workflowResponse(service, service.store.require(id), undefined, request);
   } catch (error) {
     return errorResponse(error);
   }
@@ -27,7 +27,9 @@ export async function PUT(request: Request, { params }: Context) {
     const source = body.source === "autosave" || body.source === "builder" ? body.source : "editor";
     const service = getWorkflowService();
     const workflow = service.store.save({ ...(body.workflow as WorkflowFile), id }, body.versionId, source);
-    return workflowResponse(service, workflow);
+    // Saving an active workflow re-activates it; on failure the old version keeps running (07 §1.2).
+    await service.triggers.onSaved(workflow);
+    return workflowResponse(service, workflow, undefined, request);
   } catch (error) {
     return errorResponse(error);
   }
@@ -44,7 +46,8 @@ export async function PATCH(request: Request, { params }: Context) {
       ...(Array.isArray(body.tags) ? { tags: body.tags.filter((tag): tag is string => typeof tag === "string") } : {}),
       ...(body.settings && typeof body.settings === "object" ? { settings: body.settings as WorkflowSettings } : {}),
     }, body.versionId);
-    return workflowResponse(service, workflow);
+    await service.triggers.onSaved(workflow);
+    return workflowResponse(service, workflow, undefined, request);
   } catch (error) {
     return errorResponse(error);
   }
@@ -55,6 +58,7 @@ export async function DELETE(request: Request, { params }: Context) {
     const { id } = await params;
     const service = getWorkflowService();
     service.store.require(id);
+    await service.triggers.onDeleted(id);
     service.store.delete(id);
     if (new URL(request.url).searchParams.get("keepExecutions") !== "1") service.executions.deleteForWorkflow(id);
     service.executions.audit("workflow_deleted", { workflowId: id });

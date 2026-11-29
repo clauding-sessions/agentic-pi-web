@@ -3,14 +3,31 @@
 // [agentic-fork] Items of a node run as Schema, Table or JSON (09-ui.md §5), used for the NDV's
 // INPUT and OUTPUT columns. Tables render 200 rows at a time.
 
-import { useMemo, useState } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { cellText, kindOf, schemaOf, tableColumns, type SchemaField } from "@/lib/workflows/client/data-view";
+import { cellText, childPath, kindOf, schemaOf, tableColumns, type SchemaField } from "@/lib/workflows/client/data-view";
+import { DRAG_MIME, mappingExpression, type DraggedField } from "@/lib/workflows/client/expression-complete";
 import type { Item } from "@/lib/workflows/types";
 
 export type DataMode = "schema" | "table" | "json";
 
 const PAGE = 200;
+
+/** Where dragged fields come from (INPUT only): the node and whether it is the direct parent. */
+const DragSourceContext = createContext<{ node?: string; direct: boolean } | null>(null);
+
+function dragProps(source: { node?: string; direct: boolean } | null, path: string) {
+  if (!source) return {};
+  return {
+    draggable: true,
+    onDragStart: (event: React.DragEvent) => {
+      const field: DraggedField = { path, direct: source.direct, ...(source.node ? { node: source.node } : {}) };
+      event.dataTransfer.setData(DRAG_MIME, JSON.stringify(field));
+      event.dataTransfer.setData("text/plain", mappingExpression(path, source.node, source.direct));
+      event.dataTransfer.effectAllowed = "copy";
+    },
+  };
+}
 
 export function DataModeSwitch({ mode, onMode, label }: { mode: DataMode; onMode: (mode: DataMode) => void; label: string }) {
   const { t } = useI18n();
@@ -25,12 +42,11 @@ export function DataModeSwitch({ mode, onMode, label }: { mode: DataMode; onMode
   );
 }
 
-export function ItemsView({ items, mode }: { items: readonly Item[]; mode: DataMode }) {
+export function ItemsView({ items, mode, dragSource }: { items: readonly Item[]; mode: DataMode; dragSource?: { node?: string; direct: boolean } }) {
   const { t } = useI18n();
   if (!items.length) return <p className="wf-muted wf-data-empty">{t("workflows.data.noItems")}</p>;
-  if (mode === "json") return <JsonView items={items} />;
-  if (mode === "table") return <TableView items={items} />;
-  return <SchemaView items={items} />;
+  const view = mode === "json" ? <JsonView items={items} /> : mode === "table" ? <TableView items={items} /> : <SchemaView items={items} />;
+  return <DragSourceContext.Provider value={dragSource ?? null}>{view}</DragSourceContext.Provider>;
 }
 
 function JsonView({ items }: { items: readonly Item[] }) {
@@ -40,6 +56,7 @@ function JsonView({ items }: { items: readonly Item[] }) {
 
 function TableView({ items }: { items: readonly Item[] }) {
   const { t } = useI18n();
+  const drag = useContext(DragSourceContext);
   const [shown, setShown] = useState(PAGE);
   const columns = useMemo(() => tableColumns(items), [items]);
   if (!columns.length) return <p className="wf-muted wf-data-empty">{t("workflows.data.emptyItems", { count: items.length })}</p>;
@@ -49,7 +66,7 @@ function TableView({ items }: { items: readonly Item[] }) {
         <thead>
           <tr>
             <th scope="col" className="wf-table-index">#</th>
-            {columns.map((column) => <th key={column} scope="col">{column}</th>)}
+            {columns.map((column) => <th key={column} scope="col" className={drag ? "wf-draggable" : undefined} {...dragProps(drag, childPath("", column))}>{column}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -89,9 +106,10 @@ const KIND_MARK: Record<string, string> = { string: "T", number: "#", boolean: "
 
 function SchemaRow({ field }: { field: SchemaField }) {
   const { t } = useI18n();
+  const drag = useContext(DragSourceContext);
   return (
     <li role="treeitem" aria-expanded={field.children ? true : undefined} aria-selected={false}>
-      <div className="wf-schema-row" title={`{{ $json.${field.path} }}`}>
+      <div className={`wf-schema-row${drag ? " wf-draggable" : ""}`} title={mappingExpression(field.path, drag?.node, drag?.direct ?? true)} {...dragProps(drag, field.path)}>
         <span className="wf-kind" aria-label={t(`workflows.filter.type.${field.kind === "null" || field.kind === "undefined" ? "object" : field.kind}`)}>{KIND_MARK[field.kind]}</span>
         <span className="wf-schema-key">{field.key}</span>
         {field.sample !== undefined && <span className="wf-schema-sample">{field.sample}</span>}

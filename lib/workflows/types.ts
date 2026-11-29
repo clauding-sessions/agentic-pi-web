@@ -152,7 +152,8 @@ export type IssueCode =
   | "no_trigger"
   | "webhook_path_conflict"
   | "unreachable_node"
-  | "expression_syntax";
+  | "expression_syntax"
+  | "untrusted_input_to_privileged_agent";
 
 export interface Issue {
   nodeName?: string;

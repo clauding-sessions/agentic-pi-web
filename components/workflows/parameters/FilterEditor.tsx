@@ -7,6 +7,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { newId } from "@/lib/workflows/ids";
 import type { ParameterValue } from "@/lib/workflows/types";
 import { WfIcon } from "../icons";
+import { fieldDropProps } from "./ExpressionInput";
 
 type ConditionType = "string" | "number" | "boolean" | "dateTime" | "array" | "object";
 
@@ -74,7 +75,8 @@ export function FilterEditor({ value, readOnly, onChange }: { value: ParameterVa
             {index > 0 && <span className="wf-combinator-label">{t(`workflows.filter.${group.combinator}`)}</span>}
             <div className="wf-condition-row">
               <input className={`wf-input wf-mono${isExpressionText(condition.leftValue) ? " wf-expression" : ""}`} value={text(condition.leftValue)} placeholder={t("workflows.filter.value1")} aria-label={t("workflows.filter.value1")} readOnly={readOnly}
-                onChange={(event) => update(index, { leftValue: storedValue(event.target.value) }, `cond.${index}.left`)} />
+                onChange={(event) => update(index, { leftValue: storedValue(event.target.value) }, `cond.${index}.left`)}
+                {...fieldDropProps(condition.leftValue, readOnly, (next) => update(index, { leftValue: next }))} />
               <select className="wf-input wf-input-narrow" aria-label={t("workflows.filter.operator")} disabled={readOnly}
                 value={`${condition.operator.type}:${condition.operator.operation}`}
                 onChange={(event) => {
@@ -89,7 +91,8 @@ export function FilterEditor({ value, readOnly, onChange }: { value: ParameterVa
               </select>
               {!single && (
                 <input className={`wf-input wf-mono${isExpressionText(condition.rightValue) ? " wf-expression" : ""}`} value={text(condition.rightValue)} placeholder={t("workflows.filter.value2")} aria-label={t("workflows.filter.value2")} readOnly={readOnly}
-                  onChange={(event) => update(index, { rightValue: storedValue(event.target.value) }, `cond.${index}.right`)} />
+                  onChange={(event) => update(index, { rightValue: storedValue(event.target.value) }, `cond.${index}.right`)}
+                  {...fieldDropProps(condition.rightValue, readOnly, (next) => update(index, { rightValue: next }))} />
               )}
               {!readOnly && (
                 <button type="button" className="wf-icon-btn" aria-label={t("workflows.filter.remove")} onClick={() => write({ ...group, conditions: group.conditions.filter((_, at) => at !== index) })}>

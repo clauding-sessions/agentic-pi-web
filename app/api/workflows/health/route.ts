@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { statSync } from "fs";
 import { NO_STORE } from "@/lib/workflows/api";
 import { workflowsDbPath } from "@/lib/workflows/paths";
-import { getWorkflowService } from "@/lib/workflows/service";
+import { getWorkflowService, workflowHealthStatus } from "@/lib/workflows/service";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   let status = "error";
   try {
     const service = getWorkflowService();
-    status = service.status;
+    status = workflowHealthStatus(service);
     const httpStatus = status === "ready" || status === "passive" ? 200 : 503;
     if (!authenticated) return NextResponse.json({ status }, { status: httpStatus, headers: NO_STORE });
     const counts = service.executions.countByStatus();
@@ -31,8 +31,12 @@ export async function GET(request: Request) {
       waiting: counts.waiting,
       dbSizeBytes,
       pid: process.pid,
+      ...(service.triggers.lockOwnerPid !== undefined ? { lockOwnerPid: service.triggers.lockOwnerPid } : {}),
+      ...(service.triggers.nextDue(1)[0] ? { nextTriggerAt: service.triggers.nextDue(1)[0].nextDueAt } : {}),
+      credentialKey: service.credentials.keyStatus(),
     }, { status: httpStatus, headers: NO_STORE });
   } catch (error) {
+    if ((error as { name?: string }).name === "MigrationError") status = "migration_failed";
     console.error("[workflow] health check failed:", error instanceof Error ? error.message : error);
     return NextResponse.json({ status }, { status: 503, headers: NO_STORE });
   }

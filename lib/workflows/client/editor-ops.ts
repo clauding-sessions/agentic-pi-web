@@ -48,6 +48,8 @@ export interface NewNodeInput {
   name: string;
   position: [number, number];
   parameters?: Params;
+  /** Webhook-like types get their stable webhook id (the default path) at once. */
+  webhook?: boolean;
 }
 
 export function addNode(workflow: WorkflowFile, input: NewNodeInput): { workflow: WorkflowFile; node: WorkflowNode } {
@@ -58,6 +60,7 @@ export function addNode(workflow: WorkflowFile, input: NewNodeInput): { workflow
     typeVersion: input.typeVersion,
     position: [snap(input.position[0]), snap(input.position[1])],
     parameters: structuredClone(input.parameters ?? {}),
+    ...(input.webhook ? { webhookId: globalThis.crypto.randomUUID() } : {}),
   };
   return { workflow: { ...workflow, nodes: [...workflow.nodes, node] }, node };
 }

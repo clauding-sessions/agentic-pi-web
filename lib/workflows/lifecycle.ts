@@ -10,7 +10,7 @@ export function workflowShutdownGraceMs(environment: NodeJS.ProcessEnv = process
 }
 
 export function startWorkflowsInBackground(): void {
-  if (process.env.PI_WEB_DISABLE_WORKFLOWS === "1") return;
+  if (process.env.PI_WEB_DISABLE_WORKFLOWS === "1" || process.env.PI_WEB_WORKFLOWS === "0") return;
   void import("./service")
     .then(({ getWorkflowService }) => {
       const service = getWorkflowService();
@@ -27,11 +27,14 @@ let shuttingDown: Promise<void> | undefined;
 export function shutdownWorkflows(): Promise<void> {
   shuttingDown ??= (async () => {
     closeAllWorkflowEventStreams();
-    const scope = globalThis as { __piWebWorkflowService?: { service: { manager: { shutdown(ms: number): Promise<void> } } } };
+    const scope = globalThis as { __piWebWorkflowService?: { service: { manager: { shutdown(ms: number): Promise<void> }; triggers: { drain(): void; close(): Promise<void> } } } };
     const service = scope.__piWebWorkflowService?.service;
     if (!service) return;
     try {
+      // No new trigger starts; webhooks answer 503 meanwhile (12 §8.4).
+      service.triggers.drain();
       await service.manager.shutdown(workflowShutdownGraceMs());
+      await service.triggers.close();
     } catch (error) {
       console.error("[workflow] shutdown failed:", error instanceof Error ? error.message : error);
     }

@@ -6,11 +6,27 @@ import { NodeTypeRegistry } from "../registry";
 import { ifNode, manualTrigger, noOp } from "./basic";
 import { mergeNode } from "./merge";
 import { piAgent } from "./pi-agent";
+import { piNotify } from "./notify";
+import { fileTrigger, gitTrigger, sessionTrigger } from "./pi-triggers";
+import { scheduleTrigger } from "./schedule-trigger";
 import { setNode } from "./set";
 import { stickyNote } from "./sticky-note";
+import { respondToWebhook, webhookTrigger } from "./webhook";
+import { errorTrigger, executeWorkflow, executeWorkflowTrigger, stopAndError } from "./workflow-calls";
 
-export const CORE_NODES: readonly NodeType[] = [noOp, ifNode, mergeNode, setNode, stickyNote];
-export const PI_NODES: readonly NodeType[] = [manualTrigger, piAgent];
+export const CORE_NODES: readonly NodeType[] = [noOp, ifNode, mergeNode, setNode, stickyNote, executeWorkflow, stopAndError, respondToWebhook];
+export const PI_NODES: readonly NodeType[] = [
+  manualTrigger,
+  scheduleTrigger,
+  webhookTrigger,
+  executeWorkflowTrigger,
+  errorTrigger,
+  sessionTrigger,
+  fileTrigger,
+  gitTrigger,
+  piAgent,
+  piNotify,
+];
 
 export function registerBuiltinNodes(registry: NodeTypeRegistry, extra: { pi?: readonly NodeType[] } = {}): NodeTypeRegistry {
   for (const definition of CORE_NODES) registry.register(definition, { namespace: "core", source: "builtin" });

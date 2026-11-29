@@ -113,16 +113,23 @@ app/api/
   workflows/route.ts               [agentic-fork] GET ?q=&tag=&active=&sort= list | POST { name?, workflow?, projectCwd? } create
   workflows/[id]/route.ts          GET | PUT { workflow, versionId, source? } (409 version_conflict) | PATCH { name?, tags?, settings?, versionId } | DELETE ?keepExecutions=1
   workflows/[id]/duplicate/route.ts POST { name? } inactive copy
+  workflows/[id]/activate/route.ts POST { active, cancelRunning? } → { activation } (422 activation_failed with details.issues, 409 manager_passive)
+  workflows/[id]/test-webhook/route.ts POST { nodeName, workflow? } listen 120 s → { testUrl, expiresAt } | GET | DELETE
   workflows/[id]/run/route.ts      POST { workflow?, triggerNode?, destinationNode?, pinData?, startItems? } manual run → 202 { executionId }
   workflows/[id]/versions/route.ts GET versions · versions/[versionId]/route.ts GET one
   workflows/executions/route.ts    GET ?workflowId=&status=&mode=&from=&to=&cursor=&limit= | DELETE { ids }
   workflows/executions/[id]/route.ts GET ?includeData=1 with run data and agent runs | DELETE · [id]/stop POST
   workflows/executions/events/route.ts GET SSE ?executionId= | ?workflowId= execution events
   workflows/node-types/route.ts    GET node catalog with parameter schemas
-  workflows/node-options/route.ts  POST { method: "projects", nodeType, parameters } dynamic parameter options (models come from GET /api/models)
+  workflows/node-options/route.ts  POST { method: "projects"|"workflows", nodeType, parameters } dynamic parameter options (models come from GET /api/models)
+  workflows/expression/preview/route.ts POST { workflow, nodeName, expression, itemIndex?, runData? } → { ok, value, type } | { ok: false, error }
+  workflows/credentials/route.ts   GET ?type= (never values, usedBy, keyStatus) | POST { name, type, data } · [id] GET masked ("__secret__") | PUT | DELETE ?force=1 · [id]/test POST
+  workflows/credential-types/route.ts GET credential types and their form properties
   workflows/validate/route.ts      POST { workflow, forActivation? } issues, plus ports of nodes whose type computes them
   workflows/settings/route.ts      GET/PUT global workflow settings · workflows/variables/route.ts GET/PUT $vars
-  workflows/health/route.ts        GET status (no login: only { status }, see proxy.ts)
+  workflows/health/route.ts        GET status ready|passive|starting|migration_failed|error (no login: only { status }, see proxy.ts)
+app/webhook/[...path]/route.ts     [agentic-fork] ALL public production webhooks (outside the proxy matcher; the node's own auth)
+app/webhook-test/[...path]/route.ts ALL public test webhooks while the editor listens
 ```
 
 ---
@@ -142,7 +149,7 @@ Design decisions and traps live in `docs/agents/`, one note per area. Read every
 - [settings-ui.md](docs/agents/settings-ui.md): General settings, the Plugins and Skills routes, sidebar group switches, the shared `SettingsUi` blocks. Files: `app/api/plugins/**`, `app/api/skills/**`, `app/api/queue-modes/**`, `lib/skills-service.ts`, `components/SettingsUi.tsx`, `components/settings-ui-helpers.ts`, `components/SkillsConfig.tsx`, `components/PluginsConfig.tsx`, `hooks/useFilesPlacement.ts`; also before adding a settings section or add pane.
 - [side-sessions.md](docs/agents/side-sessions.md): side chats (ADR 0007): the fork copy, the tool allow-list, the hidden boundary message, the shared tab, usage. Files: `lib/side-session.ts`, `lib/session-fork.ts`, `lib/session-family.ts`, `lib/session-delete.ts`, `lib/session-reader.ts`, side handling in `lib/rpc-manager.ts`, `app/api/sessions/[id]/fork/route.ts`, `app/api/sessions/stats/route.ts`, `components/SessionChatPanel.tsx`, `components/TabBar.tsx`, `components/AgentSessionPanel.tsx`, `components/ChatInput.tsx`, `components/QuoteSelectionPopover.tsx`, `hooks/useAgentSession.ts`, `lib/side-chat-client.ts`, side handling in `components/AppShell.tsx`.
 - [subagents.md](docs/agents/subagents.md): the built-in subagent setting, profiles, run status, completion notifications, the subagent tab, the Agents strip. Files: `lib/subagent*.ts`, `app/api/subagents/**`, `components/AgentsConfig.tsx`, `components/SessionChatPanel.tsx`, `components/AgentMiniStrip.tsx`, `lib/agent-strip-lock.ts`, `components/LockToggle.tsx`.
-- [workflows.md](docs/agents/workflows.md) (agentic fork): n8n-style workflows, engine, expressions sandbox, agent node sessions, workflow DB and files, the `/workflows` editor (canvas, NDV, executions). Files: `lib/workflows/**`, `app/api/workflows/**`, `app/workflows/**`, `components/workflows/**`, `e2e/workflows/**`, the `[agentic-fork]` lines in `proxy.ts`, `instrumentation-node.ts`, `lib/session-list-scanner.ts`, `lib/session-reader.ts`, `lib/types.ts`, `lib/i18n/registry.ts`, `components/SessionSidebar.tsx`.
+- [workflows.md](docs/agents/workflows.md) (agentic fork): n8n-style workflows, engine, expressions sandbox, agent node sessions, workflow DB and files, triggers (lock, activation, schedule, webhooks, session/file/git), credentials, the `/workflows` editor (canvas, NDV, executions, credentials, expression autocomplete). Files: `lib/workflows/**`, `app/api/workflows/**`, `app/workflows/**`, `components/workflows/**`, `e2e/workflows/**`, `app/webhook*/**`, the `[agentic-fork]` lines in `proxy.ts`, `instrumentation-node.ts`, `lib/session-list-scanner.ts`, `lib/session-reader.ts`, `lib/types.ts`, `lib/i18n/registry.ts`, `components/SessionSidebar.tsx`, `lib/rpc-manager.ts` (session trigger events), `lib/web-push.ts` (`notifyWorkflow`), `Dockerfile`, `compose.yaml`; deployment in `docs/workflows-deploy.md`.
 - [client-platform.md](docs/agents/client-platform.md): global shortcuts, the mobile keyboard and viewport, the terminal (shell, keys, theme, font size), the completion sound, the launcher. Files: `hooks/useKeyboardShortcuts.ts`, `hooks/useViewportHeight.ts`, `hooks/useAudio.ts`, `lib/done-chime.ts`, `terminalShell()` in `lib/terminal-manager.ts`, `components/TerminalExtraKeys.tsx`, `lib/terminal-extra-keys.ts`, `lib/terminal-theme.ts`, `hooks/useTerminalTheme.ts`, `terminalFontSize()` in `hooks/useChatAppearance.ts`, the keyboard-open CSS, `bin/browser-opener.js`, the browser opening in `bin/pi-web.js`.
 
 ---

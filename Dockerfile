@@ -15,6 +15,8 @@ RUN npm run build
 RUN rm -rf .next/cache && find .next -name '*.js.map' -delete && npm prune --omit=dev
 
 FROM node:22-bookworm-slim AS runtime
+# [agentic-fork] Python for the workflow Code node (D6); WITH_PYTHON=0 builds a slimmer image.
+ARG WITH_PYTHON=1
 ENV NODE_ENV=production \
     HOME=/home/node \
     PORT=30141 \
@@ -23,7 +25,7 @@ ENV NODE_ENV=production \
 
 # git is used by project tools; bash is needed by the agent's shell tool and terminal.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends bash ca-certificates git \
+    && apt-get install -y --no-install-recommends bash ca-certificates git $([ "$WITH_PYTHON" = "1" ] && echo python3) \
     && rm -rf /var/lib/apt/lists/* \
     && mkdir -p /home/node/.pi/agent /home/node/.agents/skills /home/node/pi-cwd \
     && chown -R node:node /home/node/.pi /home/node/.agents /home/node/pi-cwd
@@ -37,7 +39,10 @@ COPY --from=build --chown=node:node /app/next.config.ts /app/package.json ./
 USER node
 
 EXPOSE 30141
+# [agentic-fork] Healthy while the workflow manager is ready or passive (12 §8.1); the route needs
+# no password and then answers only { status }.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
-  CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT}`).then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
+  CMD ["node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT}/api/workflows/health`).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+STOPSIGNAL SIGTERM
 
 CMD ["node", "bin/pi-web.js"]

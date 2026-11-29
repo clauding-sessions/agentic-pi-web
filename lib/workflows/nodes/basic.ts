@@ -18,6 +18,7 @@ export const manualTrigger: NodeType = {
   outputs: [{ type: "main" }],
   properties: [],
   trigger: {
+    manualOnly: true,
     async manualTrigger() {
       return [{ json: {} }];
     },

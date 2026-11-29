@@ -1,6 +1,6 @@
 # Agentic Workflows: Stand der Umsetzung
 
-Stand: 2026-11-29 · Branch `ccr-7e6f3020-nz81wl` (enthält P0 aus `ccr-19f59d2d-j6pb93`, zusammengeführt mit `main` samt Design-Layer) · P1 umgesetzt
+Stand: 2026-11-29 · Branch `ccr-6321e6b7-99niwv` (setzt auf P1 aus `ccr-7e6f3020-nz81wl` auf) · P2 umgesetzt
 
 Bezug: [Plan](agentic-workflows.md) · [Spezifikation](../specs/workflows/README.md) · [Topic-Note mit Fallstricken](../agents/workflows.md) · [ADR 0008](../adr/0008-agentic-workflows.md)
 
@@ -10,8 +10,8 @@ Bezug: [Plan](agentic-workflows.md) · [Spezifikation](../specs/workflows/README
 |---|---|---|
 | **P0 Fundament** | Datenmodell, SQLite, Registry, Engine, Expressions, Kern-Nodes, Pi Agent, API | **fertig** |
 | **P1 Editor** | `/workflows`, Liste, Canvas, Node Creator, NDV, Executions-Ansicht | **fertig** |
-| P2 Trigger & Betrieb | Trigger-Manager, Schedule, Webhook, Credentials, Aktivierung, Workflow-Settings, Expression-Autocomplete, Drag-Mapping, … | **nächste Phase** |
-| P3a Agent-Vollausbau | Agent-Profile, Sub-Nodes, Session-Modi, Worktree | offen |
+| **P2 Trigger & Betrieb** | Trigger-Manager, Schedule, Webhook, Credentials, Aktivierung, Workflow-Settings, Expression-Autocomplete, Drag-Mapping, … | **fertig** |
+| P3a Agent-Vollausbau | Agent-Profile, Sub-Nodes, Session-Modi, Worktree | **nächste Phase** |
 | P3b Build with pi | Builder-Session, Vorschau-Diff | offen |
 | P4–P7 | Flow-/Daten-Nodes, Härtung, Extras, Plugins | offen |
 
@@ -77,21 +77,56 @@ Typecheck und Lint grün; 21 neue Unit-Tests (Editor-Logik, Kürzel, Übersetzun
 
 `components/SessionSidebar.tsx` (Workflow-Link in der Kopfzeile, Import), `lib/i18n/registry.ts` (Workflow-Texte je Sprache), `AGENTS.md` (Route, Topic-Note), `package.json` (`@xyflow/react` 12.12.1 exakt; 13.x ist jünger als zwei Wochen).
 
-## 4. Abweichungen von der Spezifikation und offene Punkte
+
+## 4. Ergebnisse P2 (Trigger & Betrieb)
+
+Abnahmekriterien (Spezifikation 13 §4):
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| A2.1 Schedule-Workflow läuft über einen Neustart hinweg weiter, verpasste Läufe nach `runOnce` | erfüllt (ohne Docker: in der Umgebung gibt es kein Docker; geprüft mit dem echten Server-Prozess) | Dev-Server: Workflow „jede Minute“ aktiviert, Lauf um 15:44:00, Server per SIGTERM beendet, 15:45 und 15:46 verpasst, Neustart 15:46:24 → genau ein Lauf mit `customData.missed = "2"`, nächste Fälligkeit 15:47:00. Unit-Tests: Muster, Zeitzonen, Sommerzeit-Lücke, `skip`/`runOnce`/`runAll`, 7-Tage-Grenze, Nachholen nach Neustart |
+| A2.2 Webhook mit HMAC über Reverse Proxy, Antwort-Modi | erfüllt ohne Reverse Proxy (keiner in der Umgebung; `X-Forwarded-*` ist unit-getestet, Beispiele für Caddy und nginx in `docs/workflows-deploy.md`) | curl gegen `/webhook/<pfad>` des Dev-Servers mit GitHub-Signatur: 200 mit der Ausgabe des letzten Nodes, falsche Signatur 403; Unit-Tests für GitHub und Stripe (Zeitstempel-Toleranz), `onReceived`, `lastNode`, `responseNode`, „No response node reached“ (500), Header-Auth, Rate-Limit (429 + `Retry-After`), Dedupe, IP-Liste, Body-Limit (413); E2E: Test-URL im Editor, Produktions-URL mit Respond to Webhook |
+| A2.3 Error-Workflow, Execute Workflow, Session-, File- und Git-Trigger | erfüllt | `lib/workflows/triggers/triggers.test.mjs`: Error-Workflow mit dem Fehler-Item (nicht bei manuellen Läufen), Sub-Workflow mit Feld-Abbildung, `callerPolicy: none`, Tiefe 10; Session-Trigger (Workflow-Sessions ausgenommen, Kosten-Schwelle einmal je Session); File-Trigger (Glob, Ignore, Batch); Git-Trigger (Commits mit Dateien, Branch, Tag) in einem echten Repository |
+| A2.4 Credentials verschlüsselt, nie im Klartext in API oder Run-Daten | erfüllt | AES-256-GCM mit AAD `id\|type`, Schlüsseldatei 0600, kein Ersatzschlüssel bei vorhandenen Datensätzen, API liefert `__secret__`; maskiert in Run-Daten, Trigger-Payload und Fehlermeldungen (Unit-Tests, E2E prüft die gespeicherte Execution auf den Token) |
+| A2.5 `/workflows` hinter dem Passwort, `/webhook` nicht | erfüllt | `lib/workflows/proxy.test.mjs`: Matcher erfasst `/workflows/**`, nicht `/webhook*`; jede Seite unter `app/` (außer `/login`) liegt im Matcher |
+
+Tests: 32 neue Unit-Tests (Trigger, Webhooks, Credentials, Vorschau, Autocomplete), zusammen 92 Workflow-Tests, alle grün. Gesamtsuite: 3948 von 3955 bestanden, 3 übersprungen, 4 Fehlschläge – dieselben umgebungsbedingten vier wie vor P0. Typecheck und Lint grün. E2E: `node e2e/workflows/triggers.mjs` (neu, P2) und `node e2e/workflows/editor.mjs` (P1, weiterhin grün), Screenshots in `test-results/workflows/`.
+
+### Funktionsumfang
+
+- **Trigger-Manager** (`lib/workflows/triggers/manager.ts`): Single-Instance-Lock `workflows.lock` (proper-lockfile, `stale` 30 s, `update` 10 s, Inhaber-PID in `workflows.lock.owner`), Passivmodus mit Übernahmeversuch alle 30 s und Banner im UI, Aktivierung alles-oder-nichts mit Issues (`no_trigger` bei nur Manual Trigger, `webhook_path_conflict`, `missing_credential`, `unsafe_exposed_instance`), Speichern eines aktiven Workflows aktiviert neu und lässt bei Fehlern die alte Version laufen, Datei-Watcher auf `workflows/` (externe Änderung → Neuaktivierung), ein Scheduler-Timer für alle Zeit-Trigger (max. 24 h), Dedupe-Fenster 24 h (Migration 002), Graceful Shutdown (Webhooks 503, Lock frei).
+- **Trigger-Nodes**: `pi.scheduleTrigger` (Sekunden bis Monate, Cron mit 5/6 Feldern, croner 10.0.1 in der Workflow-Zeitzone, verpasste Läufe nach `settings.missedRuns`, `skipIfRunning`), `pi.webhook` (Methoden, Pfad mit `:params`, Header-/Basic-/HMAC-Auth mit GitHub- und Stripe-Vorlage, drei Antwort-Modi, Raw Body, Multipart, CORS, IP-Liste, Bots, Idempotency-Header, Rate-Limit, Body-Limit), `pi.errorTrigger`, `pi.executeWorkflowTrigger` (Durchreichen, Felder mit Typen, Beispiel-JSON), `pi.sessionTrigger`, `pi.fileTrigger`, `pi.gitTrigger`.
+- **Flow-Nodes**: `core.executeWorkflow` (gespeichert oder JSON, einmal/je Item, warten oder nicht, Modus `integrated` mit `parent_execution_id`), `core.stopAndError`, `core.respondToWebhook` (erstes/alle Items, JSON, Text, Binär, Redirect, keine Daten, Code, Header, Feld), `pi.notify` (Web-Push).
+- **Webhook-Routen** `app/webhook/[...path]` und `app/webhook-test/[...path]` (alle Methoden, außerhalb des Passworts), Prüfreihenfolge Methode → IP → Größe → Rate-Limit → Auth → Dedupe → Queue; Test-URL für den ungespeicherten Editor-Stand, 120 s, einmalig, als manuelle Execution.
+- **Error-Workflow und Benachrichtigungen**: Fehlgeschlagene Trigger-, Webhook- und Retry-Executions starten den Error-Workflow (`mode: error`, Item aus 02 §7, keine Kaskade); `settings.notify` schickt Web-Push bei Fehler oder immer.
+- **Credentials**: verschlüsselte Ablage (`lib/workflows/credentials/*`), Typen Header Auth, Basic Auth, HMAC, API (`/api/workflows/credentials*`, `/credential-types`), Seite *Credentials* im Workflow-Bereich (Liste, Anlegen, Bearbeiten mit „unverändert“, Testen, Löschen mit Rückfrage bei Verwendung), Auswahl und *Neu* im NDV, Prüfung `missing_credential`.
+- **Editor**: Aktiv-Schalter in Kopfzeile (speichert vorher) und Liste (Fehler als Toast mit „Im Editor öffnen“, Warnsymbol bei Aktivierungsfehler), Menü ⋯ › *Workflow-Einstellungen* (Allgemein, Ausführung, Daten speichern, Budget, Benachrichtigungen; als Undo-Schritt im Entwurf), Webhook-Block im NDV (Test-/Produktions-URL, „Auf Test-Event warten“ mit Countdown, der Lauf erscheint im Editor), Hinweis bei Webhook ohne Authentifizierung.
+- **Expressions im Editor**: Autocomplete (Wurzeln, Felder des Inputs, Felder von `$('Node')`, Methoden nach Typ, Node-Namen), Live-Vorschau über `POST /api/workflows/expression/preview` (150 ms entprellt, gegen Run- und Pin-Data), Drag-and-Drop von Schema-Zeilen und Tabellenspalten aus INPUT auf Parameter, Edit-Fields-Werte und Bedingungen (`{{ $json.pfad }}` bzw. `{{ $('Node').item.json.pfad }}`).
+- **Sicherheit**: Warnung `untrusted_input_to_privileged_agent` (Agent mit Schreib-/Shell-Tools hinter Webhook, File- oder Session-Trigger), Maskierung sensibler Header und Credential-Werte, Webhook-IDs eindeutig beim Einfügen und Duplizieren.
+- **Betrieb**: Healthcheck auf `/api/workflows/health` (Status `passive`, `lockOwnerPid`, `nextTriggerAt`, `credentialKey`), Dockerfile mit `python3` (Build-Arg `WITH_PYTHON`), `STOPSIGNAL`, `compose.yaml` mit `stop_grace_period: 45s` und den neuen Variablen, `docs/workflows-deploy.md` (Caddy, nginx, Schlüssel, Neustarts, Passivmodus, Signaturen).
+
+### Eingriffe in Upstream-Dateien in P2 (mit `[agentic-fork]` markiert)
+
+`lib/rpc-manager.ts` (zwei Aufrufe für den Session-Trigger und ein Import), `lib/web-push.ts` (`notifyWorkflow`, `notifyPayload`), `Dockerfile`, `compose.yaml`, `AGENTS.md` (Routen, Topic-Note), `package.json` (`croner` 10.0.1 exakt; 11.x ist eine junge Major-Version).
+
+## 5. Abweichungen von der Spezifikation und offene Punkte
 
 | Stelle | Abweichung | Wann klären |
 |---|---|---|
-| `ExecuteContext` (02 §5) | zusätzlich `evaluateExpression()`, `assertCwdAllowed()`, `getInputCount()`, `addHint()` | Spezifikation 02/11 nachziehen (P5, Einfrieren der Plugin-API) |
+| `ExecuteContext` (02 §5) | zusätzlich `evaluateExpression()`, `assertCwdAllowed()`, `getInputCount()`, `addHint()`, `sendWebhookResponse()`, `executeWorkflow()` | Spezifikation 02/11 nachziehen (P5, Einfrieren der Plugin-API) |
+| `NodeType` / `TriggerContext` (07 §1.3, 11) | `NodeType.webhook` (`methods`, `path`, `responseMode`, `handle`) statt eines eigenen Webhook-Kontexts; `TriggerImplementation.manualOnly`/`invokedOnly`; `TriggerContext` zusätzlich `settings`, `isWorkflowRunning()`, `assertPathAllowed()`; `emit` ist asynchron und liefert die Execution-ID | Spezifikation 07/11 nachziehen (P5) |
 | `NodeProgressEvent` | neue Art `agent_run`, über die der Service `execution_agent_runs` schreibt | Spezifikation 02 §13 nachziehen |
-| `TriggerContext` | vereinfacht (`emit` synchron, kein `getState`/`schedule`) | P2, Trigger-Manager |
-| Health | Status `passive` existiert noch nicht (kein Single-Instance-Lock) | P2 |
-| Workflow-Index | Abgleich bei `GET /api/workflows` und beim Start, noch kein Datei-Watcher | P2 |
-| Projekt-Workflows | nur Scope `global` | P2/P5 |
+| Projekt-Workflows | nur Scope `global` | P5 |
+| Pi-Session-Trigger | nur Sessions, die in Pi Web laufen (Hook in `lib/rpc-manager.ts`); Sessions der pi CLI über den Session-Listen-Scanner fehlen | P5 |
+| Binärdaten | Webhook-Uploads und Raw Body stehen inline (Base64) im Item, noch nicht unter `workflow-data/`; Respond to Webhook *Binär* liest diese Inline-Daten | P4 (Binärspeicher) |
+| Settings › Workflows | keine Seite in Pi Webs Einstellungen (globale Settings inkl. `publicUrl` nur per API); Audit-Ansicht fehlt; `allowUnprotectedActivation` ist die Umgebungsvariable `PI_WEB_ALLOW_UNPROTECTED_ACTIVATION=1` | P5 |
+| CLI | `pi-web workflows rotate-key` und `backup` fehlen (`CredentialRepository.rotate()` existiert) | P5 |
+| Webhook-IP | Route-Handler sehen keine Socket-Adresse; die IP-Liste nutzt den rechten Eintrag von `X-Forwarded-For` und braucht einen Reverse Proxy (dokumentiert) | bleibt |
+| Rate-Limit | zählt jeden Aufruf einer Route, auch abgelehnte (Reihenfolge laut Spezifikation vor der Authentifizierung) | bleibt |
+| Error-Workflow | nicht für Sub-Workflow-Executions (`integrated`); der Fehler landet im Aufrufer | bleibt (wie n8n) |
 | Sidebar (Chat) | Workflow-Sessions erscheinen noch als normale Zeilen, nicht gruppiert | P3a |
-| Aktiv-Schalter (09 §2.1, §3.1) | fehlt in Liste und Editor, weil es noch keine Aktivierung gibt | P2 (mit `POST /activate`) |
-| Credentials-Seite, Workflow-Settings-Dialog (09 §2.3, §8) | nicht gebaut; Settings sind im Datenmodell vorhanden | P2 |
-| Expression-Editor (09 §6) | einzeiliges/mehrzeiliges Textfeld ohne Autocomplete, ohne großen Editor und ohne Live-Vorschau; Felder aus INPUT noch nicht ziehbar | P2 (Plan §11: Autocomplete, Drag-Mapping), dazu `POST /expression/preview` |
-| CodeMirror 6 | nicht aufgenommen; `json`/`code` sind Textareas mit Monospace und JSON-Prüfung | P2 (Expressions) bzw. P4 (Code-Node) |
+| Expression-Editor (09 §6) | Textfeld mit eigenem Autocomplete-Popup und Vorschau statt CodeMirror; kein großer Expression-Editor (⤢), keine Syntaxfarben; in Edit-Fields-Werten und Bedingungen nur Drag-and-Drop, kein Autocomplete | P4 (mit CodeMirror für den Code-Node) |
+| CodeMirror 6 | nicht aufgenommen; `json`/`code` sind Textareas mit Monospace und JSON-Prüfung | P4 (Code-Node) |
 | Pi-Picker für Modell und Projektordner | Vorschlagsliste (datalist) aus `GET /api/models` bzw. `node-options`, nicht `ModelSelector`/`DirectoryPicker` | P3a (Agent-Profile) |
 | Node Creator *Agents* | nur *Pi Agent*; Profile als Einträge folgen mit den Profilen | P3a |
 | Executions-Aktionen | *Retry* und *Debug in editor* fehlen (keine Retry-Route) | P4 (A4.2) |
@@ -102,27 +137,28 @@ Typecheck und Lint grün; 21 neue Unit-Tests (Editor-Logik, Kürzel, Übersetzun
 | Deutsch (`de`) | noch keine deutsche Sprache; die Workflow-Texte sind vorbereitet für weitere Sprachdateien | P5 |
 | WebKit-Smoke-Test | nicht gelaufen (in der Umgebung nur Chromium); statische Prüfung der Abhängigkeiten statt dessen | vor dem Release |
 
-## 5. Bekannte Lücken und Risiken
+## 6. Bekannte Lücken und Risiken
 
 - **Graceful Shutdown** (`lib/workflows/lifecycle.ts`): Ob Next.js den Prozess die 30 s Gnadenfrist leben lässt, ist ungetestet. Abgestürzte Läufe werden beim nächsten Start korrekt `crashed`. → P5.
-- **Produktionsbuild ungeprüft:** `next build` (Webpack) mit `node:sqlite`, der zur Laufzeit gelesenen Luxon-Datei und jetzt auch dem `/workflows`-Chunk wurde nicht gebaut (laut `AGENTS.md` während der Entwicklung verboten). Im Turbopack-Dev-Server funktioniert alles. → vor dem ersten Docker-Release prüfen.
-- Noch nicht vorhanden: `$jmespath`, Credentials, Secret-Maskierung in Run-Daten, Pruning, `versionsMaxPerWorkflow`, Error-Workflow, Push-Benachrichtigungen.
-- Die Gesamtsuite zeigt weiterhin die vier umgebungsbedingten Fehlschläge, die schon vor P0 bestanden (siehe §7).
+- **Produktionsbuild ungeprüft:** `next build` (Webpack) mit `node:sqlite`, der zur Laufzeit gelesenen Luxon-Datei, dem `/workflows`-Chunk und jetzt `croner`/`proper-lockfile` in den Webhook-Routen wurde nicht gebaut (laut `AGENTS.md` während der Entwicklung verboten). Im Turbopack-Dev-Server funktioniert alles. → vor dem ersten Docker-Release prüfen, dabei auch das Image selbst (Healthcheck, `WITH_PYTHON`, `stop_grace_period`) und A2.1/A2.2 im Container mit Reverse Proxy wiederholen.
+- **Docker und Reverse Proxy nicht ausprobiert:** in dieser Umgebung gibt es kein Docker; A2.1 und A2.2 wurden am echten Server-Prozess geprüft (siehe §4).
+- Noch nicht vorhanden: `$jmespath`, Pruning, `versionsMaxPerWorkflow`, Wait/Resume (`/webhook-waiting`), Retry von Executions.
+- Die Gesamtsuite zeigt weiterhin die vier umgebungsbedingten Fehlschläge, die schon vor P0 bestanden (siehe §8).
 
-## 6. Übergabe an P2 (Trigger & Betrieb)
+## 7. Übergabe an P3a (Agent-Vollausbau)
 
-Umfang laut Plan §11 und Spezifikation [07-triggers.md](../specs/workflows/07-triggers.md): Trigger-Manager mit Single-Instance-Lock und Passivmodus, Schedule (croner, Zeitzonen, verpasste Läufe), Webhook (Test-URL, Auth inkl. HMAC, Antwort-Modi, `/webhook` ohne Passwort), Error Trigger, Execute Workflow und Trigger, Pi-Session-, File- und Git-Trigger, Aktivierung, Workflow-Settings, Credentials (verschlüsselt), Variables (vorhanden), Expression-Autocomplete und Drag-Mapping, Push-Benachrichtigungen. Abnahme: A2.1–A2.5.
+Umfang laut Plan §11 und Spezifikation [06-pi-agent.md](../specs/workflows/06-pi-agent.md): Agent-Profile (Node Creator *Agents*, `GET/POST /api/workflows/agents`), Sub-Nodes (Model, Subagents, Skills, MCP, Tools, Memory, Output Parser) mit den Rauten-Anschlüssen am Canvas, Session-Modi (`persistent_agent_sessions`, `memoryKey`), Worktree-Isolation, Transkript-Tab im NDV, Pi-Picker (`ModelSelector`, `DirectoryPicker`) statt Datalists, Gruppierung der Workflow-Sessions in der Chat-Sidebar. Abnahme: A3a.*.
 
-Was P2 im UI vorfindet:
-- **Aktiv-Schalter:** Platz in Kopfzeile (`components/workflows/editor/WorkflowEditor.tsx`, neben Speichern) und Liste (`components/workflows/WorkflowList.tsx`, `wf-row-side`); `ActivationState` kommt schon mit jedem `GET/PUT /api/workflows/[id]`.
-- **Navigation:** `WorkflowsApp.tsx` (`viewFromSlug()` und die `nav`-Liste) um *Credentials* erweitern; Settings-Dialog über das Kopfzeilen-Menü.
-- **Trigger-Nodes** erscheinen automatisch im Node Creator (Gruppe `trigger`) und als D-Form auf dem Canvas; Parameterformulare entstehen aus `properties`. Für Webhook-URLs (Test/Produktion) im NDV ist ein `notice`-Feld oder ein eigener Block im NDV-Kopf vorgesehen.
-- **Expressions:** Der Ausdrucks-Modus lebt in `ParameterField` (`components/workflows/parameters/ParameterForm.tsx`); Autocomplete-Quellen können aus `schemaOf()` (`lib/workflows/client/data-view.ts`, liefert Pfade wie `address.city`) und den Kontextvariablen gebaut werden. Drag-Mapping: Die Schema-Zeilen im INPUT tragen den Pfad schon als `title`.
-- **Live-Läufe** von Triggern erscheinen bereits in den Executions-Ansichten (SSE nach `workflowId` bzw. global).
+Was P3a vorfindet:
+- **Trigger-Daten an Agents**: Webhook-, File- und Session-Trigger liefern nicht vertraute Daten; die Warnung `untrusted_input_to_privileged_agent` (Service, `untrustedInputIssues()`) und `unsafeExposureIssues()` (Trigger-Manager) prüfen heute das `tools`-Preset des Agent-Nodes – mit Profilen und Sub-Nodes müssen beide die aufgelösten Tools ansehen.
+- **Sub-Workflows als Tools** (`pi.workflowTool`) können `ctx.executeWorkflow()` nutzen; der Manager kennt Tiefe, `callerPolicy` und die Feld-Abbildung des Execute Workflow Triggers (`mapSubWorkflowInput`).
+- **Credentials für Agent-Tools**: `ctx.getCredentials(name)` verlangt die Deklaration in `NodeType.credentials`; die Werte werden pro Execution maskiert (`ExecutionManager.secretsOf`).
+- **Session-Ereignisse**: `lib/workflows/triggers/session-events.ts` ist der Bus; Agent-Node-Sessions tragen den `pi-web:workflow-run`-Eintrag, den der Session-Trigger zum Ausschließen liest.
+- **Expressions**: `$agent` und das Schema der Agent-Ausgabe erscheinen automatisch im Autocomplete, sobald Run-Daten vorliegen (`lib/workflows/client/expression-complete.ts`).
 
-Vor dem Start lesen: `docs/agents/workflows.md` (Abschnitt Traps, insbesondere Canvas, Ports, Zwischenablage, Kürzel), `docs/agents/files-and-access.md` (für `proxy.ts` und `/webhook`), `docs/agents/client-platform.md` (Push).
+Vor dem Start lesen: `docs/agents/workflows.md` (Traps, besonders Trigger-Manager, Masking, Test-Webhook), `docs/agents/subagents.md` (Profile), `docs/agents/sessions.md` (Sidebar-Gruppierung).
 
-## 7. Arbeitsweise und Prüfbefehle
+## 8. Arbeitsweise und Prüfbefehle
 
 ```bash
 npm ci                                   # node_modules fehlen in einer frischen Session
@@ -131,6 +167,7 @@ npm run lint
 node --experimental-strip-types --test "lib/workflows/**/*.test.mjs"
 npm run dev                              # Port 30141; nie next build
 node e2e/workflows/editor.mjs            # P1-Abnahme gegen den laufenden Dev-Server (Screenshots: test-results/workflows/)
+node e2e/workflows/triggers.mjs          # P2-Abnahme (Credentials, Webhook, Aktivierung, Expressions, Themes)
 ```
 
 `next dev` kann `AGENTS.md` verändern (generierter Block) — vor dem Commit `git status` prüfen.

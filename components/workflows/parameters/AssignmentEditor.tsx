@@ -8,6 +8,7 @@ import { newId } from "@/lib/workflows/ids";
 import type { ParameterValue } from "@/lib/workflows/types";
 import { WfIcon } from "../icons";
 import { isExpressionText, storedValue } from "./FilterEditor";
+import { fieldDropProps } from "./ExpressionInput";
 
 const TYPES = ["string", "number", "boolean", "array", "object"] as const;
 
@@ -50,7 +51,8 @@ export function AssignmentEditor({ value, readOnly, onChange }: { value: Paramet
               </select>
             ) : (
               <input className={`wf-input wf-mono${expression ? " wf-expression" : ""}`} value={expression ? raw.slice(1) : raw} placeholder={t("workflows.assign.valuePlaceholder")} aria-label={t("workflows.assign.value")} readOnly={readOnly}
-                onChange={(event) => update(index, { value: storedValue(event.target.value) }, `assign.${index}.value`)} />
+                onChange={(event) => update(index, { value: storedValue(event.target.value) }, `assign.${index}.value`)}
+                {...fieldDropProps(assignment.value, readOnly, (next) => update(index, { value: next }))} />
             )}
             {!readOnly && (
               <button type="button" className="wf-icon-btn" aria-label={t("workflows.assign.remove")} onClick={() => write(assignments.filter((_, at) => at !== index))}>

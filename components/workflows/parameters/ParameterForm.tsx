@@ -13,12 +13,16 @@ import { WfIcon } from "../icons";
 import { AssignmentEditor } from "./AssignmentEditor";
 import { FilterEditor, storedValue } from "./FilterEditor";
 import { useDynamicOptions } from "./dynamic-options";
+import { droppedSnippet, ExpressionInput, isFieldDrag } from "./ExpressionInput";
+import { insertIntoValue } from "@/lib/workflows/client/expression-complete";
 
 export interface ParameterFormProps {
   properties: readonly NodeProperty[];
   values: Params;
   nodeType: string;
   readOnly?: boolean;
+  /** Plain values only (credential forms): no Fixed | Expression switch, no field drops. */
+  noExpressions?: boolean;
   /** `coalesceKey` groups keystrokes in one field into one undo step. */
   onChange: (name: string, value: ParameterValue | undefined, coalesceKey: string) => void;
 }
@@ -27,7 +31,7 @@ function isOptionValue(option: OptionValue | NodeProperty): option is OptionValu
   return "value" in option;
 }
 
-export function ParameterForm({ properties, values, nodeType, readOnly, onChange }: ParameterFormProps) {
+export function ParameterForm({ properties, values, nodeType, readOnly, noExpressions, onChange }: ParameterFormProps) {
   const { t } = useI18n();
   const visible = properties.filter((property) => matchesDisplayOptions(property.displayOptions, values));
   if (!visible.length) return <p className="wf-muted wf-form-empty">{t("workflows.ndv.noParameters")}</p>;
@@ -41,6 +45,7 @@ export function ParameterForm({ properties, values, nodeType, readOnly, onChange
           siblings={values}
           nodeType={nodeType}
           readOnly={readOnly}
+          {...(noExpressions ? { noExpressions } : {})}
           onChange={(value, key) => onChange(property.name, value, key ?? property.name)}
           path={property.name}
         />
@@ -55,6 +60,7 @@ interface FieldProps {
   siblings: Params;
   nodeType: string;
   readOnly?: boolean;
+  noExpressions?: boolean;
   path: string;
   onChange: (value: ParameterValue | undefined, coalesceKey?: string) => void;
 }
@@ -76,14 +82,19 @@ function fieldError(property: NodeProperty, value: ParameterValue | undefined, t
   return null;
 }
 
-export function ParameterField({ property, value, siblings, nodeType, readOnly, path, onChange }: FieldProps) {
+export function ParameterField({ property, value, siblings, nodeType, readOnly, noExpressions, path, onChange }: FieldProps) {
   const { t } = useI18n();
   const id = useId();
   const expression = isExpressionValue(value);
-  const canExpress = !property.noDataExpression && !["notice", "collection", "fixedCollection", "filter", "assignmentCollection"].includes(property.type);
+  const canExpress = !noExpressions && !property.noDataExpression && !["notice", "collection", "fixedCollection", "filter", "assignmentCollection"].includes(property.type);
+  const [dropping, setDropping] = useState(false);
   const error = fieldError(property, value, t);
   // Typing "{{" in a fixed field turns it into an expression; the editor keeps the caret.
   const focusExpression = useRef(false);
+  const focusNow = focusExpression.current;
+  useEffect(() => {
+    focusExpression.current = false;
+  });
   const fixedChange = (next: ParameterValue | undefined, key?: string) => {
     if (isExpressionValue(next) && !expression) focusExpression.current = true;
     onChange(next, key);
@@ -104,7 +115,27 @@ export function ParameterField({ property, value, siblings, nodeType, readOnly, 
   };
 
   return (
-    <div className={`wf-field${error ? " has-error" : ""}`} data-param={path}>
+    <div
+      className={`wf-field${error ? " has-error" : ""}${dropping ? " is-drop" : ""}`}
+      data-param={path}
+      // A field dragged from INPUT onto a fixed field makes it an expression (03 §5).
+      onDragOver={canExpress && !readOnly && !expression ? (event) => {
+        if (!isFieldDrag(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "copy";
+        setDropping(true);
+      } : undefined}
+      onDragLeave={canExpress && !expression ? () => setDropping(false) : undefined}
+      onDrop={canExpress && !readOnly && !expression ? (event) => {
+        setDropping(false);
+        const snippet = droppedSnippet(event);
+        if (!snippet) return;
+        event.preventDefault();
+        focusExpression.current = true;
+        const keep = value === property.default || isEmptyParameter(value) ? "" : value;
+        onChange(insertIntoValue(keep, snippet));
+      } : undefined}
+    >
       <div className="wf-field-head">
         <label htmlFor={id} className="wf-field-label">
           {property.displayName}
@@ -118,25 +149,15 @@ export function ParameterField({ property, value, siblings, nodeType, readOnly, 
         )}
       </div>
       {expression ? (
-        <textarea
+        <ExpressionInput
           id={id}
-          className="wf-input wf-mono wf-expression"
-          rows={Math.min(6, Math.max(1, String(value).split("\n").length))}
           value={String(value).slice(1)}
           readOnly={readOnly}
-          spellCheck={false}
-          autoFocus={focusExpression.current}
-          onFocus={(event) => {
-            if (!focusExpression.current) return;
-            focusExpression.current = false;
-            const end = event.target.value.length;
-            event.target.setSelectionRange(end, end);
-          }}
-          placeholder="{{ $json.field }}"
-          onChange={(event) => onChange(`=${event.target.value}`)}
+          autoFocusEnd={focusNow}
+          onChange={(text) => onChange(`=${text}`)}
         />
       ) : (
-        <FixedControl id={id} property={property} value={value} siblings={siblings} nodeType={nodeType} readOnly={readOnly} path={path} onChange={fixedChange} />
+        <FixedControl id={id} property={property} value={value} siblings={siblings} nodeType={nodeType} readOnly={readOnly} {...(noExpressions ? { noExpressions } : {})} path={path} onChange={fixedChange} />
       )}
       {error ? <p className="wf-field-error" role="alert">{error}</p> : property.hint ? <p className="wf-field-hint">{property.hint}</p> : null}
     </div>
@@ -152,7 +173,7 @@ function FixedControl({ id, property, value, siblings, nodeType, readOnly, path,
       const rows = property.typeOptions?.rows ?? 1;
       const text = value === undefined || value === null ? "" : String(value);
       if (rows > 1) {
-        return <textarea id={id} className="wf-input" rows={rows} value={text} placeholder={property.placeholder} readOnly={readOnly} onChange={(event) => onChange(event.target.value)} />;
+        return <textarea id={id} className="wf-input" rows={rows} value={text} placeholder={property.placeholder} readOnly={readOnly} onChange={(event) => onChange(storedValue(event.target.value))} />;
       }
       const listId = dynamic.options.length ? `${id}-list` : undefined;
       return (

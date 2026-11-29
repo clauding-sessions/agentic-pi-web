@@ -194,7 +194,16 @@ export class WorkflowStore {
     return workflow;
   }
 
+  /** Webhook-like nodes get a stable id once; it is their default path (01 §2.1). */
+  private assignWebhookIds(workflow: WorkflowFile): void {
+    const registry = this.options.registry();
+    for (const node of workflow.nodes) {
+      if (!node.webhookId && registry.get(node.type)?.definition.webhook) node.webhookId = globalThis.crypto.randomUUID();
+    }
+  }
+
   private write(workflow: WorkflowFile, source: VersionSource | null): WorkflowFile {
+    if (Array.isArray(workflow.nodes)) this.assignWebhookIds(workflow);
     const structural = checkWorkflowStructure(workflow);
     if (structural.length) throw new WorkflowStoreError("validation_failed", structural[0].message, 422, { issues: structural });
     const path = this.filePath(workflow.id);

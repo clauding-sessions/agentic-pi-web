@@ -10,7 +10,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { buildGraph, compareByPosition } from "@/lib/workflows/graph";
 import type { NodeTypeDescription } from "@/lib/workflows/node-types";
-import { subscribeExecutions, workflowApi, WorkflowApiError, type ExecutionDetail as Detail } from "@/lib/workflows/client/api";
+import { subscribeExecutions, workflowApi, WorkflowApiError, type ActivationState, type CredentialListItem, type ExecutionDetail as Detail, type WorkflowResponse } from "@/lib/workflows/client/api";
 import { copyFragment, parseFragment, pasteFragment, type WorkflowFragment } from "@/lib/workflows/client/clipboard";
 import * as ops from "@/lib/workflows/client/editor-ops";
 import { EditorStore } from "@/lib/workflows/client/editor-store";
@@ -29,6 +29,9 @@ import { NodeDetailsView } from "../ndv/NodeDetailsView";
 import { useWorkflows } from "../WorkflowsApp";
 import { Spinner, WfIcon } from "../icons";
 import { NodeCreator } from "./NodeCreator";
+import { WorkflowSettingsDialog } from "./WorkflowSettingsDialog";
+import { ActiveToggle } from "../ActiveToggle";
+import type { WebhookInfo } from "../ndv/NodeExtras";
 
 type CreatorState =
   | { mode: "trigger" | "action" | "all"; from?: { node: string; output: number }; edge?: ops.ConnectInput; at?: [number, number] }
@@ -48,12 +51,17 @@ export function WorkflowEditor({ id, tab, executionId }: { id: string; tab: "edi
   const { t } = useI18n();
   const { typesByName, types, navigate } = useWorkflows();
   const [store, setStore] = useState<EditorStore | null>(null);
+  const [initial, setInitial] = useState<WorkflowResponse | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
     workflowApi.get(id)
-      .then(({ workflow }) => live && setStore(new EditorStore(workflow)))
+      .then((response) => {
+        if (!live) return;
+        setInitial(response);
+        setStore(new EditorStore(response.workflow));
+      })
       .catch((reason: unknown) => live && setLoadError(reason instanceof WorkflowApiError && reason.code === "not_found" ? t("workflows.editor.notFound") : String(reason instanceof Error ? reason.message : reason)));
     return () => {
       live = false;
@@ -71,20 +79,21 @@ export function WorkflowEditor({ id, tab, executionId }: { id: string; tab: "edi
   if (!store || !types.length) return <div className="wf-page-center"><p className="wf-muted">{t("workflows.loading")}</p></div>;
   return (
     <ReactFlowProvider>
-      <EditorBody store={store} tab={tab} executionId={executionId} typesByName={typesByName} types={types} />
+      <EditorBody store={store} initial={initial} tab={tab} executionId={executionId} typesByName={typesByName} types={types} />
     </ReactFlowProvider>
   );
 }
 
 interface BodyProps {
   store: EditorStore;
+  initial: WorkflowResponse | null;
   tab: "editor" | "executions";
   executionId?: string;
   typesByName: Map<string, NodeTypeDescription>;
   types: NodeTypeDescription[];
 }
 
-function EditorBody({ store, tab, executionId, typesByName, types }: BodyProps) {
+function EditorBody({ store, initial, tab, executionId, typesByName, types }: BodyProps) {
   const { t } = useI18n();
   const mobile = useIsMobile();
   const { navigate, setLeaveGuard } = useWorkflows();
@@ -102,6 +111,15 @@ function EditorBody({ store, tab, executionId, typesByName, types }: BodyProps) 
   const [run, setRun] = useState<EditorRun>({ view: EMPTY_RUN_VIEW });
   const [trigger, setTrigger] = useState<string>("");
   const [tagDraft, setTagDraft] = useState<string | null>(null);
+  const [activation, setActivation] = useState<ActivationState>(initial?.activation ?? { active: state.workflow.active });
+  const [manager, setManager] = useState(initial?.manager);
+  const [webhookBase, setWebhookBase] = useState(initial?.webhookBaseUrl ?? (typeof window !== "undefined" ? window.location.origin : ""));
+  const [credentials, setCredentials] = useState<CredentialListItem[]>([]);
+  const [listening, setListening] = useState<{ node: string; url: string; expiresAt: string } | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [headMenu, setHeadMenu] = useState(false);
+  const listeningRef = useRef<typeof listening>(null);
+  listeningRef.current = listening;
   const flow = useRef<ReactFlowInstance<WfFlowNode, WfFlowEdge> | null>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const pointer = useRef<[number, number] | null>(null);
@@ -123,6 +141,11 @@ function EditorBody({ store, tab, executionId, typesByName, types }: BodyProps) 
     }, 400);
     return () => window.clearTimeout(timer);
   }, [workflow]);
+
+  const loadCredentials = useCallback(() => {
+    workflowApi.credentials().then((body) => setCredentials(body.items)).catch(() => undefined);
+  }, []);
+  useEffect(loadCredentials, [loadCredentials]);
 
   // Unsaved changes: ask before leaving.
   useEffect(() => {
@@ -171,6 +194,16 @@ function EditorBody({ store, tab, executionId, typesByName, types }: BodyProps) 
 
   useEffect(() => subscribeExecutions({ workflowId: workflow.id }, (event) => {
     if (event.type === "queue_changed") return;
+    // A test webhook call while the editor listens: its manual run becomes the editor's run.
+    if (event.type === "execution_started" && event.mode === "manual" && listeningRef.current && event.executionId !== currentExecution.current) {
+      setListening(null);
+      currentExecution.current = event.executionId;
+      setRun({ executionId: event.executionId, view: { executionId: event.executionId, status: "running", nodes: {} } });
+      for (const earlier of buffered.current.get(event.executionId) ?? []) applyEvent(earlier);
+      buffered.current.delete(event.executionId);
+      applyEvent(event);
+      return;
+    }
     if (event.executionId === currentExecution.current) applyEvent(event);
     else {
       const list = buffered.current.get(event.executionId) ?? [];
@@ -206,20 +239,60 @@ function EditorBody({ store, tab, executionId, typesByName, types }: BodyProps) 
     const current = store.getSnapshot().workflow;
     setSaving(true);
     try {
-      const { workflow: saved, issues: savedIssues } = await workflowApi.save(current, current.versionId);
-      store.markSaved(saved);
-      setIssues(savedIssues);
-      setBanner(null);
+      const response = await workflowApi.save(current, current.versionId);
+      store.markSaved(response.workflow);
+      setIssues(response.issues);
+      setActivation(response.activation);
+      if (response.manager) setManager(response.manager);
+      if (response.webhookBaseUrl) setWebhookBase(response.webhookBaseUrl);
+      setBanner(response.activation.error ? { kind: "error", text: t("workflows.active.reactivateFailed", { message: response.activation.error }) } : null);
+      return true;
     } catch (reason) {
       if (reason instanceof WorkflowApiError && reason.code === "version_conflict") {
         setBanner({ kind: "conflict", text: t("workflows.editor.conflict") });
       } else {
         setBanner({ kind: "error", text: reason instanceof Error ? reason.message : String(reason) });
       }
+      return false;
     } finally {
       setSaving(false);
     }
   }, [store, t]);
+
+  /** Activation runs the saved version, so unsaved changes are saved first (n8n asks the same). */
+  const toggleActive = useCallback(async (next: boolean) => {
+    if (next && store.getSnapshot().dirty && !(await save())) return;
+    try {
+      const { activation: state } = await workflowApi.activate(workflow.id, next);
+      // `active` lives in the file, outside versions; the editor's draft keeps its own edits.
+      setActivation(state);
+      setBanner(null);
+    } catch (reason) {
+      const issues = reason instanceof WorkflowApiError ? (reason.details as { issues?: Issue[] } | undefined)?.issues : undefined;
+      const detail = issues?.length ? issues.map((issue) => (issue.nodeName ? `${issue.nodeName}: ${issue.message}` : issue.message)).join(" · ") : reason instanceof Error ? reason.message : String(reason);
+      setBanner({ kind: "error", text: t("workflows.active.failed", { message: detail }) });
+    }
+  }, [store, save, workflow.id, t]);
+
+  const listen = useCallback(async (nodeName: string) => {
+    try {
+      const { testUrl, expiresAt } = await workflowApi.listenTestWebhook(workflow.id, nodeName, store.getSnapshot().workflow);
+      setListening({ node: nodeName, url: testUrl, expiresAt });
+    } catch (reason) {
+      setBanner({ kind: "error", text: reason instanceof Error ? reason.message : String(reason) });
+    }
+  }, [workflow.id, store]);
+
+  const stopListening = useCallback(() => {
+    setListening(null);
+    void workflowApi.stopTestWebhook(workflow.id).catch(() => undefined);
+  }, [workflow.id]);
+
+  useEffect(() => {
+    if (!listening) return;
+    const timer = window.setTimeout(() => setListening(null), Math.max(0, Date.parse(listening.expiresAt) - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [listening]);
 
   const reloadFromServer = useCallback(async () => {
     const { workflow: latest } = await workflowApi.get(workflow.id);
@@ -258,7 +331,7 @@ function EditorBody({ store, tab, executionId, typesByName, types }: BodyProps) 
     }
     let added = "";
     store.apply(context.edge ? "insertNode" : "addNodes", (draft) => {
-      const result = ops.addNode(draft, { type: type.type, typeVersion: type.defaultVersion, name: defaultNodeName(type), position });
+      const result = ops.addNode(draft, { type: type.type, typeVersion: type.defaultVersion, name: defaultNodeName(type), position, webhook: type.isWebhook });
       added = result.node.name;
       let next = result.workflow;
       if (context.from) next = ops.connect(next, { source: context.from.node, sourceOutput: context.from.output, target: added, targetInput: 0 });
@@ -289,15 +362,20 @@ function EditorBody({ store, tab, executionId, typesByName, types }: BodyProps) 
     let pasted: string[] = [];
     let dropped: string[] = [];
     store.apply("paste", (draft) => {
-      const result = pasteFragment(draft, fragment, at ?? pointer.current ?? undefined);
+      const result = pasteFragment(draft, fragment, at ?? pointer.current ?? undefined, new Set(credentials.map((entry) => entry.id)));
       pasted = result.names;
       dropped = result.droppedCredentials;
-      return result.workflow;
+      // A pasted webhook gets a fresh webhook id, or two workflows would claim one path.
+      const names = new Set(result.names);
+      return {
+        ...result.workflow,
+        nodes: result.workflow.nodes.map((node) => (names.has(node.name) && typesByName.get(node.type)?.isWebhook && !node.webhookId ? { ...node, webhookId: globalThis.crypto.randomUUID() } : node)),
+      };
     });
     store.select(pasted);
     if (dropped.length) setBanner({ kind: "info", text: t("workflows.editor.credentialsDropped", { nodes: dropped.join(", ") }) });
     return true;
-  }, [store, t]);
+  }, [store, t, typesByName, credentials]);
 
   const lastOutput = useCallback((name: string): Item[] | undefined => {
     const runs = run.detail?.runData?.[name];
@@ -471,6 +549,22 @@ function EditorBody({ store, tab, executionId, typesByName, types }: BodyProps) 
   }), [startRun, toggleDisabled, removeNames, store]);
 
   const ndvNode = ndv ? workflow.nodes.find((node) => node.name === ndv) : undefined;
+  const ndvWebhook = useMemo<WebhookInfo | undefined>(() => {
+    if (!ndvNode || !typesByName.get(ndvNode.type)?.isWebhook) return undefined;
+    const rawPath = typeof ndvNode.parameters.path === "string" ? ndvNode.parameters.path.trim() : "";
+    const path = (rawPath || ndvNode.webhookId || ndvNode.id).split("/").filter(Boolean).join("/");
+    const raw = ndvNode.parameters.httpMethod;
+    const methods = (Array.isArray(raw) ? raw : [raw ?? "POST"]).map((method) => String(method).toUpperCase());
+    return {
+      path,
+      methods: methods.length ? methods : ["POST"],
+      baseUrl: webhookBase,
+      active: activation.active,
+      ...(listening && listening.node === ndvNode.name ? { listening: { url: listening.url, expiresAt: listening.expiresAt } } : {}),
+      onListen: () => void listen(ndvNode.name),
+      onStop: stopListening,
+    };
+  }, [ndvNode, typesByName, webhookBase, activation.active, listening, listen, stopListening]);
   const empty = workflow.nodes.filter((node) => node.type !== "core.stickyNote").length === 0;
 
   const setTab = (next: "editor" | "executions") => {
@@ -536,11 +630,38 @@ function EditorBody({ store, tab, executionId, typesByName, types }: BodyProps) 
         </div>
         <span className="wf-spacer" />
         {dirty && <span className="wf-dirty" role="status">{t("workflows.editor.unsaved")}</span>}
+        <ActiveToggle active={activation.active} disabled={manager?.status === "passive"} onToggle={toggleActive} />
         <button type="button" className="wf-btn wf-btn-primary" disabled={!dirty || saving} onClick={() => void save()} title="Ctrl+S">
           {saving ? <Spinner size={14} /> : null}
           {dirty ? t("workflows.save") : t("workflows.saved")}
         </button>
+        <span className="wf-menu-anchor">
+          <button type="button" className="wf-icon-btn" aria-haspopup="menu" aria-expanded={headMenu} aria-label={t("workflows.editor.more")} onClick={() => setHeadMenu((value) => !value)}>
+            <WfIcon name="more" size={18} />
+          </button>
+          {headMenu && (
+            <span className="wf-menu wf-menu-right" role="menu" onKeyDown={(event) => event.key === "Escape" && setHeadMenu(false)}>
+              <button type="button" role="menuitem" autoFocus onClick={() => {
+                setHeadMenu(false);
+                setSettingsOpen(true);
+              }}>{t("workflows.wfSettings.title")}</button>
+            </span>
+          )}
+        </span>
       </header>
+
+      {manager?.status === "passive" && (
+        <div className="wf-banner wf-banner-warning" role="status">{t("workflows.manager.passive", { pid: manager.lockOwnerPid ?? "?" })}</div>
+      )}
+      {activation.active && activation.error && !banner && (
+        <div className="wf-banner wf-banner-error" role="alert">{t("workflows.active.reactivateFailed", { message: activation.error })}</div>
+      )}
+      {settingsOpen && (
+        <WorkflowSettingsDialog workflowId={workflow.id} settings={workflow.settings} onClose={() => setSettingsOpen(false)} onApply={(settings) => {
+          store.apply("workflowMeta", (draft) => ({ ...draft, settings }));
+          setSettingsOpen(false);
+        }} />
+      )}
 
       {banner && (
         <div className={`wf-banner wf-banner-${banner.kind === "error" ? "error" : banner.kind === "info" ? "info" : "warning"}`} role={banner.kind === "error" ? "alert" : "status"}>
@@ -728,6 +849,16 @@ function EditorBody({ store, tab, executionId, typesByName, types }: BodyProps) 
           onSettings={(patch, key) => store.apply("updateSettings", (draft) => ops.updateNode(draft, ndvNode.name, patch), key ? { coalesceKey: key } : {})}
           onExecuteStep={() => void startRun(ndvNode.name)}
           onPin={(items) => store.apply("pin", (draft) => ops.setPinData(draft, ndvNode.name, items))}
+          credentials={credentials}
+          onCredential={(name, reference) => store.apply("updateSettings", (draft) => {
+            const current = draft.nodes.find((entry) => entry.name === ndvNode.name)?.credentials ?? {};
+            const next = { ...current };
+            if (reference) next[name] = reference;
+            else delete next[name];
+            return ops.updateNode(draft, ndvNode.name, { credentials: Object.keys(next).length ? next : undefined });
+          })}
+          onCredentialsChanged={loadCredentials}
+          {...(ndvWebhook ? { webhook: ndvWebhook } : {})}
         />
       )}
     </div>

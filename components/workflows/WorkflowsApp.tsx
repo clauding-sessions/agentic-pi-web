@@ -15,6 +15,7 @@ import { WfIcon } from "./icons";
 import { WorkflowList } from "./WorkflowList";
 import { ExecutionsPage } from "./executions/ExecutionsPage";
 import { VariablesPage } from "./VariablesPage";
+import { CredentialsPage } from "./credentials/CredentialsPage";
 import { WorkflowEditor } from "./editor/WorkflowEditor";
 
 interface WorkflowsContextValue {
@@ -39,6 +40,7 @@ type View =
   | { kind: "list" }
   | { kind: "executions" }
   | { kind: "variables" }
+  | { kind: "credentials" }
   | { kind: "new" }
   | { kind: "editor"; id: string; tab: "editor" | "executions"; executionId?: string };
 
@@ -47,6 +49,7 @@ export function viewFromSlug(slug: readonly string[] | undefined): View {
   if (parts.length === 0) return { kind: "list" };
   if (parts.length === 1 && parts[0] === "executions") return { kind: "executions" };
   if (parts.length === 1 && parts[0] === "variables") return { kind: "variables" };
+  if (parts.length === 1 && parts[0] === "credentials") return { kind: "credentials" };
   if (parts.length === 1 && parts[0] === "new") return { kind: "new" };
   const [id, tab, executionId] = parts;
   return { kind: "editor", id, tab: tab === "executions" ? "executions" : "editor", ...(executionId ? { executionId } : {}) };
@@ -77,6 +80,19 @@ export function WorkflowsApp() {
   const [types, setTypes] = useState<NodeTypeDescription[]>([]);
   const [typesError, setTypesError] = useState<string | null>(null);
   const guard = useRef<(() => boolean) | null>(null);
+  const [health, setHealth] = useState<{ status: string; lockOwnerPid?: number } | null>(null);
+
+  // 07 §1.1: another Pi Web process on this agent directory runs the triggers.
+  useEffect(() => {
+    let live = true;
+    const check = () => workflowApi.health().then((body) => live && setHealth(body)).catch(() => undefined);
+    void check();
+    const timer = window.setInterval(check, 30_000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   useEffect(() => {
     workflowApi.nodeTypes()
@@ -104,6 +120,7 @@ export function WorkflowsApp() {
   const nav: { href: string; icon: string; label: string; on: boolean }[] = [
     { href: "/workflows", icon: "workflow", label: t("workflows.nav.workflows"), on: view.kind === "list" || view.kind === "editor" || view.kind === "new" },
     { href: "/workflows/executions", icon: "executions", label: t("workflows.nav.executions"), on: view.kind === "executions" },
+    { href: "/workflows/credentials", icon: "key", label: t("workflows.nav.credentials"), on: view.kind === "credentials" },
     { href: "/workflows/variables", icon: "variables", label: t("workflows.nav.variables"), on: view.kind === "variables" },
   ];
 
@@ -154,9 +171,11 @@ export function WorkflowsApp() {
         </nav>
         <main className="wf-main">
           {typesError && <p className="wf-banner wf-banner-error">{t("workflows.typesFailed", { message: typesError })}</p>}
+          {health?.status === "passive" && !inEditor && <p className="wf-banner wf-banner-warning" role="status">{t("workflows.manager.passive", { pid: health.lockOwnerPid ?? "?" })}</p>}
           {view.kind === "list" && <WorkflowList />}
           {view.kind === "executions" && <ExecutionsPage />}
           {view.kind === "variables" && <VariablesPage />}
+          {view.kind === "credentials" && <CredentialsPage />}
           {view.kind === "new" && <NewWorkflow />}
           {view.kind === "editor" && <WorkflowEditor key={view.id} id={view.id} tab={view.tab} {...(view.executionId ? { executionId: view.executionId } : {})} />}
         </main>
