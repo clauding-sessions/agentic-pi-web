@@ -69,6 +69,7 @@
 }
 
 .settings-general-description {
+  max-width: var(--measure);
   color: var(--text-muted);
 }
 

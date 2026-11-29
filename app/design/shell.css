@@ -209,6 +209,8 @@
 @media (max-width: 640px), (pointer: coarse) {
   .pw-topbar-row .pw-stats {
     height: var(--control-md) !important;
+    padding-left: var(--space-2) !important;
+    padding-right: var(--space-2) !important;
     border-color: transparent !important;
   }
 }

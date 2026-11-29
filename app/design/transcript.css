@@ -412,6 +412,26 @@
   }
 }
 
+/* Files a turn wrote: chips on the control grid. */
+.pw-file-chips {
+  gap: var(--space-2) !important;
+  margin-top: var(--space-2) !important;
+}
+
+.pw-file-chips > button {
+  min-height: var(--target-min);
+  padding: 0 var(--space-2) !important;
+  border-radius: var(--radius-row) !important;
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+
+@media (hover: hover) {
+  .pw-file-chips > button:hover {
+    border-color: var(--border-strong) !important;
+    background: var(--bg-hover) !important;
+  }
+}
+
 /* ---- Touch ------------------------------------------------------------------ */
 
 /* No pointer to reveal it: a tool line shows its chevron, and the message
@@ -427,6 +447,11 @@
   }
 
   .markdown-code-action {
+    min-width: var(--control-sm);
+    min-height: var(--control-sm);
+  }
+
+  .pw-file-chips > button {
     min-height: var(--control-sm);
   }
 
