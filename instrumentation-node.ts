@@ -1,6 +1,7 @@
 import { configureHttpDispatcherFromSettings } from "@/lib/http-dispatcher";
 import { closeAllAgentEventStreams } from "@/lib/agent-event-stream";
 import { applyCodemodeWorkerDefault } from "@/lib/codemode-workers";
+import { startWorkflowsInBackground, shutdownWorkflows } from "@/lib/workflows/lifecycle"; // [agentic-fork]
 
 export function registerNodeInstrumentation(): void {
   // Before any session can run a codemode script (lib/codemode-workers.ts).
@@ -18,6 +19,12 @@ export function registerNodeInstrumentation(): void {
   const shutdownStreams = () => closeAllAgentEventStreams();
   process.on("SIGINT", shutdownStreams);
   process.on("SIGTERM", shutdownStreams);
+
+  // [agentic-fork] Workflows: recovery and heartbeat at boot, graceful shutdown on signals
+  // (docs/specs/workflows/02-engine.md §8). Unawaited, so the server starts at once.
+  startWorkflowsInBackground();
+  process.once("SIGINT", shutdownWorkflows);
+  process.once("SIGTERM", shutdownWorkflows);
 
   // Next evaluates a route's code on its first request, so the first
   // /api/sessions used to pay for importing the whole pi SDK, seconds on

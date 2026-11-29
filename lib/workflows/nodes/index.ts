@@ -1,0 +1,22 @@
+// [agentic-fork] Built-in node catalog. Every built-in goes through the same registration as a
+// plugin (11-plugins.md §4), so the plugin contract is exercised by the core itself.
+
+import type { NodeType } from "../node-types";
+import { NodeTypeRegistry } from "../registry";
+import { ifNode, manualTrigger, noOp } from "./basic";
+import { mergeNode } from "./merge";
+import { piAgent } from "./pi-agent";
+import { setNode } from "./set";
+
+export const CORE_NODES: readonly NodeType[] = [noOp, ifNode, mergeNode, setNode];
+export const PI_NODES: readonly NodeType[] = [manualTrigger, piAgent];
+
+export function registerBuiltinNodes(registry: NodeTypeRegistry, extra: { pi?: readonly NodeType[] } = {}): NodeTypeRegistry {
+  for (const definition of CORE_NODES) registry.register(definition, { namespace: "core", source: "builtin" });
+  for (const definition of [...PI_NODES, ...(extra.pi ?? [])]) registry.register(definition, { namespace: "pi", source: "builtin" });
+  return registry;
+}
+
+export function createBuiltinRegistry(extra: { pi?: readonly NodeType[] } = {}): NodeTypeRegistry {
+  return registerBuiltinNodes(new NodeTypeRegistry(), extra);
+}
