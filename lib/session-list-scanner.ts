@@ -32,6 +32,25 @@ export interface ScannedSessionInfo {
 	parentSessionPath?: string;
 	/** True when only header/stat metadata was available for this listing. */
 	detailsPending?: boolean;
+	// [agentic-fork] The run of a workflow agent node this session belongs to (lib/workflows/agent/meta.ts).
+	workflowRun?: ScannedWorkflowRun;
+}
+
+// [agentic-fork]
+export interface ScannedWorkflowRun {
+	workflowId: string;
+	workflowName: string;
+	executionId: string;
+	nodeName: string;
+}
+
+const WORKFLOW_RUN_META_TYPE = "pi-web:workflow-run";
+
+function readWorkflowRun(value: unknown): ScannedWorkflowRun | undefined {
+	if (!isRecord(value)) return undefined;
+	const { workflowId, workflowName, executionId, nodeName } = value;
+	if (typeof workflowId !== "string" || typeof executionId !== "string" || typeof nodeName !== "string") return undefined;
+	return { workflowId, workflowName: typeof workflowName === "string" ? workflowName : "Workflow", executionId, nodeName };
 }
 
 interface Fingerprint {
@@ -72,7 +91,8 @@ type RawEntry = Record<string, unknown>;
 
 // Bump on any change to what foldEntry() counts: a resumed scan adds to totals
 // counted under the rules its prefix was scanned with.
-const INDEX_FORMAT_VERSION = 1;
+// [agentic-fork] 2: rows carry workflowRun.
+const INDEX_FORMAT_VERSION = 2;
 /** A trailing throttle: a run's rescans rewrite the index once per window. */
 const INDEX_PERSIST_DELAY_MS = 5_000;
 const RESUME_SAMPLE_BYTES = 512;
@@ -237,6 +257,7 @@ interface SessionHeader {
 
 interface ScanTotals {
 	name?: string;
+	workflowRun?: ScannedWorkflowRun; // [agentic-fork]
 	messageCount: number;
 	firstMessage: string;
 	lastActivityTime?: number;
@@ -258,6 +279,10 @@ function readHeader(entry: RawEntry, head: Buffer | undefined): SessionHeader {
 // Uses the SDK's buildSessionInfo() semantics for displayed metadata. A change
 // to these rules must bump INDEX_FORMAT_VERSION (resumed totals keep the old ones).
 function foldEntry(totals: ScanTotals, entry: RawEntry): void {
+	// [agentic-fork] The first workflow-run entry names the run (written before any message).
+	if (entry.type === "custom" && entry.customType === WORKFLOW_RUN_META_TYPE && !totals.workflowRun) {
+		totals.workflowRun = readWorkflowRun(entry.data);
+	}
 	if (entry.type === "session_info") {
 		totals.name =
 			typeof entry.name === "string" && entry.name.trim()
@@ -418,6 +443,7 @@ async function scanSessionFile(
 			};
 			headerEnd = resume.headerEnd;
 			totals.name = info.name;
+			if (info.workflowRun) totals.workflowRun = info.workflowRun; // [agentic-fork]
 			totals.messageCount = info.messageCount;
 			totals.firstMessage = resume.hasFirstMessage ? info.firstMessage : "";
 			totals.lastActivityTime = resume.lastActivityTime;
@@ -467,6 +493,7 @@ async function scanSessionFile(
 				modified,
 				messageCount: totals.messageCount,
 				firstMessage: totals.firstMessage || "(no messages)",
+				...(totals.workflowRun ? { workflowRun: totals.workflowRun } : {}), // [agentic-fork]
 			},
 			// An inode of 0 (no stable one on this filesystem) never resumes.
 			resume: head && headerEnd > 0 && !restCounted && stats.ino > 0
@@ -601,6 +628,7 @@ function loadPersistedIndex(): void {
 					messageCount: info.messageCount,
 					created,
 					modified,
+					...(readWorkflowRun(info.workflowRun) ? { workflowRun: readWorkflowRun(info.workflowRun) } : {}), // [agentic-fork]
 				},
 				// Entries from before resume points get one full scan when they change.
 				resume: readResumePoint(entry.resume),

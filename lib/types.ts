@@ -379,7 +379,9 @@ export interface SessionInfo {
         description: string;
         status: SubagentSessionStatus;
       }
-    | { kind: "side"; parentSessionId: string };
+    | { kind: "side"; parentSessionId: string }
+    // [agentic-fork] A workflow agent node's run (lib/workflows/agent/meta.ts).
+    | { kind: "workflow"; workflowId: string; workflowName: string; executionId: string; nodeName: string };
   /** Main repo root shared by all worktrees of this cwd (cwd itself for non-git dirs).
    *  Always set by the server; optional because the client builds transient
    *  SessionInfo objects before the first refresh. Fall back to cwd. */

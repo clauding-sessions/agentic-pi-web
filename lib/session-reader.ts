@@ -270,7 +270,10 @@ function mapScannedSession(
         ? { relation: { kind: "side" as const, ...side } }
         : scanned.parentSessionPath
           ? { relation: { kind: "fork" as const, ...(originSessionId ? { originSessionId } : {}) } }
-          : {}),
+          // [agentic-fork] A workflow agent node's run.
+          : scanned.workflowRun
+            ? { relation: { kind: "workflow" as const, ...scanned.workflowRun } }
+            : {}),
     transient: false,
     ...(detailsPending ? { detailsPending: true } : {}),
   };
