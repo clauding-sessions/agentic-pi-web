@@ -6,6 +6,7 @@ import { NodeTypeRegistry } from "../registry";
 import { ifNode, manualTrigger, noOp } from "./basic";
 import { mergeNode } from "./merge";
 import { piAgent } from "./pi-agent";
+import { AGENT_SUBNODES } from "./agent-subnodes";
 import { piNotify } from "./notify";
 import { fileTrigger, gitTrigger, sessionTrigger } from "./pi-triggers";
 import { scheduleTrigger } from "./schedule-trigger";
@@ -25,6 +26,7 @@ export const PI_NODES: readonly NodeType[] = [
   fileTrigger,
   gitTrigger,
   piAgent,
+  ...AGENT_SUBNODES,
   piNotify,
 ];
 

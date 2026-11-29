@@ -4,6 +4,10 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import { isBuiltInSubagentsEnabled } from "../subagent-settings";
+import { listSubagentProfiles } from "../subagents";
+import { agentMayWrite, type PrivilegeProfile } from "./agent/privileges";
+import { registerAgentPersistence } from "./agent/session";
 import { CredentialRepository } from "./credentials/store";
 import { publishExecutionEvent } from "./engine/events";
 import { ExecutionManager, type StartExecutionInput } from "./engine/manager";
@@ -86,7 +90,52 @@ function credentialIssues(registry: NodeTypeRegistry, credentials: CredentialRep
   return issues;
 }
 
+/**
+ * 06 §2, §5.2: the agent profile exists for the node's folder, and subagents are switched on when
+ * the node uses them. Only fixed folders are checked; an expression is resolved when it runs.
+ */
+function agentIssues(workflow: WorkflowFile, node: WorkflowNode, profiles: (cwd: string) => string[], subagentsEnabled: () => boolean): Issue[] {
+  if (node.type !== "pi.agent" || node.disabled) return [];
+  const issues: Issue[] = [];
+  const cwd = typeof node.parameters.cwd === "string" && !node.parameters.cwd.startsWith("=") ? node.parameters.cwd.trim() : "";
+  const subagentNodes = workflow.nodes.filter((candidate) => candidate.type === "pi.subagent" && !candidate.disabled
+    && (workflow.connections[candidate.name]?.ai_subagent ?? []).some((targets) => targets?.some((target) => target.node === node.name)));
+  const names = cwd ? profiles(cwd) : undefined;
+  const profile = typeof node.parameters.agentProfile === "string" ? node.parameters.agentProfile.trim() : "";
+  if (profile && names && !names.includes(profile)) {
+    issues.push({ nodeName: node.name, severity: "error", code: "missing_agent_profile", message: `Agent profile "${profile}" does not exist or is switched off` });
+  }
+  for (const subagent of subagentNodes) {
+    const name = typeof subagent.parameters.profile === "string" ? subagent.parameters.profile.trim() : "";
+    if (name && names && !names.includes(name)) {
+      issues.push({ nodeName: subagent.name, severity: "error", code: "missing_agent_profile", message: `Subagent profile "${name}" does not exist or is switched off` });
+    }
+  }
+  const mode = node.parameters.subagents ?? "connected";
+  if (mode !== "none" && (mode === "all" || subagentNodes.length) && !subagentsEnabled()) {
+    issues.push({ nodeName: node.name, severity: "error", code: "subagents_disabled", message: "This agent uses subagents, but subagents are switched off in Settings › Agents" });
+  }
+  return issues;
+}
+
+function enabledProfileNames(cwd: string): string[] {
+  try {
+    return listSubagentProfiles(cwd).filter((profile) => profile.enabled).map((profile) => profile.name);
+  } catch {
+    return [];
+  }
+}
+
 const UNTRUSTED_TRIGGERS = new Set(["pi.webhook", "pi.fileTrigger", "pi.sessionTrigger"]);
+
+function privilegeProfile(name: string, cwd: string): PrivilegeProfile | undefined {
+  try {
+    const profile = cwd && !cwd.startsWith("=") ? listSubagentProfiles(cwd).find((entry) => entry.name === name && entry.enabled) : undefined;
+    return profile ? { tools: profile.tools, loadExtensions: profile.loadExtensions, ...(profile.mcp ? { mcp: profile.mcp } : {}) } : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** 12 §5.2: an agent with write, shell or MCP access that untrusted trigger data reaches. */
 function untrustedInputIssues(workflow: WorkflowFile): Issue[] {
@@ -95,7 +144,7 @@ function untrustedInputIssues(workflow: WorkflowFile): Issue[] {
   const reachable = reachableFrom(buildGraph(workflow), starts);
   return workflow.nodes
     .filter((node) => node.type === "pi.agent" && !node.disabled && reachable.has(node.name))
-    .filter((node) => !["read-only", "none"].includes(String(node.parameters.tools ?? "configured")))
+    .filter((node) => agentMayWrite(workflow, node, privilegeProfile))
     .map((node) => ({
       nodeName: node.name,
       severity: "warning" as const,
@@ -114,16 +163,20 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
   const validate = (workflow: WorkflowFile, validateOptions: { forActivation?: boolean } = {}) => [
     ...validateWorkflow(workflow, registry, {
       ...validateOptions,
-      nodeChecks: [(node) => credentialIssues(registry, credentials, node)],
+      nodeChecks: [
+        (node) => credentialIssues(registry, credentials, node),
+        (node, current) => agentIssues(current, node, enabledProfileNames, isBuiltInSubagentsEnabled),
+      ],
     }),
     ...untrustedInputIssues(workflow),
   ];
-  const store = new WorkflowStore(db, {
+  const store: WorkflowStore = new WorkflowStore(db, {
     dir: workflowsDir(agentDir),
     trashDir: workflowsTrashDir(agentDir),
     registry: () => registry,
     validate,
   });
+
 
   const publish = (event: ExecutionEvent) => {
     if (event.type === "node_progress" && event.progress.kind === "agent_run") {
@@ -148,6 +201,16 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
       } catch (error) {
         console.error("[workflow] could not record agent run:", error instanceof Error ? error.message : error);
       }
+    }
+    if (event.type === "node_progress" && event.progress.kind === "resolved_profile") {
+      // The profile as the agent ran it, frozen with the execution (06 §2).
+      try {
+        const current = executions.getData(event.executionId)?.resolvedProfiles ?? {};
+        executions.setResolvedProfiles(event.executionId, { ...current, [event.node]: event.progress.profile });
+      } catch (error) {
+        console.error("[workflow] could not record the agent profile:", error instanceof Error ? error.message : error);
+      }
+      return;
     }
     publishExecutionEvent(event);
   };
@@ -176,6 +239,8 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     onFinished: (summary, result, input) => onFinished(summary, result, input),
   });
 
+  registerAgentPersistence({ db, executions, store, run: (input) => manager.start(input), stop: (id) => manager.stop(id) });
+
   const triggers = new TriggerManager({
     db,
     lockPath: workflowsLockPath(agentDir),
@@ -191,6 +256,7 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     assertPathAllowed: options.assertCwdAllowed ?? assertCwdAllowed,
     audit: (action, details) => executions.audit(action, details),
     timezone: () => settings.get().timezone,
+    agentMayWrite: (workflow, node) => agentMayWrite(workflow, node, privilegeProfile),
   });
 
   /** Error workflow (02 §7) and push notifications (01 §2.2 `notify`). */

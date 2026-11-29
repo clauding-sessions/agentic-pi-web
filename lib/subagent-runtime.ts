@@ -18,6 +18,7 @@ import {
   type SubagentExtensionRuntime,
 } from "./subagent-extension";
 import {
+  listSubagentProfiles, // [agentic-fork]
   readSubagentRun,
   resolveSubagentProfile,
   SUBAGENT_META_TYPE,
@@ -44,6 +45,7 @@ import type { McpHost } from "./mcp-host";
 import { createSubagentMcpPolicyExtension } from "./mcp-read-only-policy";
 import { resolveShellTools } from "./powershell-settings";
 import { isBuiltInSubagentsEnabled, readSubagentSettings } from "./subagent-settings";
+import { allowedSubagentProfiles, readWorkflowSessionResources } from "./workflows/agent/resources"; // [agentic-fork]
 import { SubagentQueue } from "./subagent-queue";
 import { addWorktree, removeWorktree } from "./worktree";
 import { randomUUID } from "node:crypto";
@@ -600,8 +602,30 @@ export function createSubagentController(
 
     let isolatedWorktree: { path: string; branch: string } | undefined;
     try {
-      const profile = resolveSubagentProfile(parent.cwd, request.profile);
-      if (!profile) throw new Error(`Unknown or disabled subagent profile: ${request.profile}`);
+      const resolvedProfile = resolveSubagentProfile(parent.cwd, request.profile);
+      if (!resolvedProfile) throw new Error(`Unknown or disabled subagent profile: ${request.profile}`);
+      // [agentic-fork] A workflow agent's node decides which profiles it may start and, for each,
+      // the model, thinking, turns, isolation and background mode (06 §5.2): its override beats
+      // the model in the call, which beats the profile.
+      const workflowPolicy = readWorkflowSessionResources(parent.inner.sessionManager.getEntries() as unknown[])?.policy;
+      if (workflowPolicy && workflowPolicy.mode !== "all") {
+        const allowed = allowedSubagentProfiles(listSubagentProfiles(parent.cwd).filter((entry) => entry.enabled), workflowPolicy).map((entry) => entry.name);
+        if (!allowed.includes(resolvedProfile.name)) {
+          throw new Error(`subagent_profile_not_allowed: this workflow agent may not start "${resolvedProfile.name}". ${allowed.length ? `Allowed: ${allowed.join(", ")}` : "It may start no subagents."}`);
+        }
+      }
+      const workflowOverride = workflowPolicy?.overrides[resolvedProfile.name];
+      const profile = workflowOverride
+        ? {
+            ...resolvedProfile,
+            ...(workflowOverride.thinking && isThinkingLevel(workflowOverride.thinking) ? { thinking: workflowOverride.thinking } : {}),
+            ...(workflowOverride.maxTurns ? { maxTurns: workflowOverride.maxTurns } : {}),
+            ...(workflowOverride.isolation ? { isolation: workflowOverride.isolation } : {}),
+          }
+        : resolvedProfile;
+      if (workflowOverride?.model) request = { ...request, model: workflowOverride.model };
+      if (workflowOverride?.runInBackground !== undefined) request = { ...request, runInBackground: workflowOverride.runInBackground };
+      if (workflowOverride?.isolation) request = { ...request, isolation: workflowOverride.isolation === "worktree" ? "worktree" : undefined };
 
       const runInBackground = request.runInBackground ?? profile.runInBackground;
       const isolation = profile.isolation === "off" ? undefined : request.isolation ?? profile.isolation;
@@ -763,7 +787,8 @@ export function createSubagentController(
       // a model with a suffix chose both for this run.
       const callModel = parseSubagentModel(parentModelRuntime, request.model);
       const profileModel = callModel ? undefined : parseSubagentModel(parentModelRuntime, profile.model);
-      const thinking = callModel?.thinkingLevel
+      const thinking = (workflowOverride?.thinking && isThinkingLevel(workflowOverride.thinking) ? workflowOverride.thinking : undefined) // [agentic-fork]
+        ?? callModel?.thinkingLevel
         ?? profile.thinking
         ?? profileModel?.thinkingLevel
         ?? parent.inner.agent.state?.thinkingLevel;

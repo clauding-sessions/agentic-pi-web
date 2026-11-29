@@ -58,6 +58,8 @@ export interface TriggerManagerDependencies {
   assertPathAllowed: (path: string) => Promise<void>;
   audit: (action: string, details: { workflowId?: string; executionId?: string; data?: unknown }) => void;
   timezone: () => string;
+  /** Whether an agent node may write or run commands (profile, sub-nodes); default: its tool preset. */
+  agentMayWrite?: (workflow: WorkflowFile, node: WorkflowNode) => boolean;
   /** Fire-and-forget hooks for the UI (activation changed). */
   onActivationChanged?: (workflowId: string) => void;
   now?: () => number;
@@ -97,7 +99,7 @@ function lockOwner(lockPath: string): number | undefined {
 }
 
 /** Activating a workflow whose agents may write or run shell commands needs a password on an exposed host (12 §2.5). */
-export function unsafeExposureIssues(workflow: WorkflowFile, environment: NodeJS.ProcessEnv = process.env): Issue[] {
+export function unsafeExposureIssues(workflow: WorkflowFile, environment: NodeJS.ProcessEnv = process.env, mayWrite?: (workflow: WorkflowFile, node: WorkflowNode) => boolean): Issue[] {
   if (environment.PI_WEB_PASSWORD?.trim()) return [];
   if (environment.PI_WEB_ALLOW_UNPROTECTED_ACTIVATION === "1") return [];
   const host = (environment.PI_WEB_HOSTNAME ?? "").trim().toLowerCase();
@@ -106,6 +108,7 @@ export function unsafeExposureIssues(workflow: WorkflowFile, environment: NodeJS
   const writing = new Set(["bash", "edit", "write", "powershell"]);
   return workflow.nodes.filter((node) => {
     if (node.type !== "pi.agent" || node.disabled) return false;
+    if (mayWrite) return mayWrite(workflow, node);
     const tools = node.parameters.tools ?? "configured";
     if (tools === "read-only" || tools === "none") return false;
     if (tools === "custom") {
@@ -346,7 +349,7 @@ export class TriggerManager {
         }
       }
     }
-    issues.push(...unsafeExposureIssues(workflow));
+    issues.push(...unsafeExposureIssues(workflow, process.env, this.deps.agentMayWrite));
     return issues;
   }
 

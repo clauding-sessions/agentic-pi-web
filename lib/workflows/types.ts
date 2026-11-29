@@ -153,7 +153,8 @@ export type IssueCode =
   | "webhook_path_conflict"
   | "unreachable_node"
   | "expression_syntax"
-  | "untrusted_input_to_privileged_agent";
+  | "untrusted_input_to_privileged_agent"
+  | "subagents_disabled";
 
 export interface Issue {
   nodeName?: string;
@@ -307,4 +308,5 @@ export type NodeProgressEvent =
   | { kind: "agent_text"; itemIndex: number; text: string }
   | { kind: "agent_tool"; itemIndex: number; toolName: string; phase: "start" | "end" }
   | { kind: "cost"; costUsd: number; tokens: Usage }
+  | { kind: "resolved_profile"; profile: Record<string, unknown> }
   | { kind: "hint"; message: string };
