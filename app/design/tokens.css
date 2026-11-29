@@ -87,6 +87,10 @@
 
   /* Lines */
   --border-w: 1px;
+  /* A field's edge (inputs, selects, switches): 3:1 against every surface in
+     every theme (WCAG 1.4.11; measured >= 3.37:1). Cards and dividers keep
+     the quiet --border. */
+  --border-field: color-mix(in srgb, var(--text-dim) 80%, var(--bg));
   --border-w-mark: 2px;            /* quote bars, tab underline, alert edge */
   --focus-w: 2px;
   --focus-offset: 2px;

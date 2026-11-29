@@ -249,6 +249,10 @@
 
 /* ---- Switches ---------------------------------------------------------------- */
 
+.config-switch:not([aria-checked="true"]) {
+  border-color: var(--border-field);
+}
+
 .config-switch {
   transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
 }
@@ -278,7 +282,7 @@
   min-height: var(--control-md);
   padding-left: var(--space-3);
   padding-right: var(--space-3);
-  border: var(--border-w) solid var(--border-strong);
+  border: var(--border-w) solid var(--border-field);
   border-radius: var(--radius-control);
   background: var(--bg-card);
   color: var(--text);
@@ -301,6 +305,8 @@
   padding-left: var(--space-2);
   padding-right: var(--space-2);
   border-width: var(--border-w);
+  border-style: solid;
+  border-color: var(--border-field);
   border-radius: var(--radius-row);
   font-size: var(--control-fs-sm);
   transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
