@@ -1,0 +1,127 @@
+/*
+ * Design layer: composer. The text field and its controls read as one large,
+ * calm card with a soft shadow; Send is a round accent button.
+ */
+
+.chat-input-shell {
+  padding-bottom: 14px !important;
+}
+
+/* The field: the card's top half. */
+.pw-composer .chat-composer-row {
+  padding: 16px 16px 6px 20px !important;
+  border: 1px solid var(--border) !important;
+  border-bottom: 0 !important;
+  border-radius: var(--r-xl) var(--r-xl) 0 0 !important;
+  background: var(--bg-card) !important;
+  box-shadow: none !important;
+}
+
+.pw-composer .chat-input-textarea {
+  font-size: calc(var(--chat-content-font-size, 14px) + 1px) !important;
+  line-height: 1.55 !important;
+}
+
+.pw-composer .chat-input-textarea::placeholder {
+  color: var(--text-dim);
+  opacity: 1;
+}
+
+/* The controls: the card's bottom half. */
+.pw-composer .chat-input-controls {
+  margin-top: 0 !important;
+  padding: 2px 10px 10px 12px;
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 var(--r-xl) var(--r-xl);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-raised);
+}
+
+/* The shell-mode line, when shown, sits inside the card between the halves. */
+.pw-composer[data-bash] > .text-xs {
+  margin: 0 !important;
+  padding: 0 18px 4px !important;
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  background: var(--bg-card);
+}
+
+/* Focus and a running turn tint the card's edge, never a glow. */
+.pw-composer:focus-within .chat-composer-row,
+.pw-composer:focus-within .chat-input-controls,
+.pw-composer:focus-within[data-bash] > .text-xs {
+  border-color: var(--border-strong) !important;
+}
+
+.pw-composer[data-streaming]:not([data-bash]) .chat-composer-row,
+.pw-composer[data-streaming]:not([data-bash]) .chat-input-controls {
+  border-color: color-mix(in srgb, var(--warning) 40%, var(--border)) !important;
+}
+
+/* Controls: soft ghost buttons and pills. */
+.pw-composer .chat-input-controls button {
+  border-radius: var(--r-sm) !important;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease) !important;
+}
+
+.pw-composer .chat-input-controls button:not(:disabled):hover {
+  background: var(--bg-hover) !important;
+  color: var(--text) !important;
+}
+
+/* Send: a round accent button with an up arrow; disabled it steps back. */
+.pw-send {
+  width: 34px !important;
+  height: 34px !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  border-radius: 50% !important;
+  font-size: 0 !important;
+  box-shadow: none !important;
+  transition: background var(--t) var(--ease), transform var(--t-fast) var(--ease) !important;
+}
+
+.pw-send > svg {
+  width: 15px;
+  height: 15px;
+  transform: rotate(-90deg);
+}
+
+.pw-send:not(:disabled):hover {
+  background: var(--accent-hover) !important;
+}
+
+.pw-send:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+.pw-send:disabled {
+  background: var(--bg-hover) !important;
+  color: var(--text-dim) !important;
+}
+
+/* Steer and follow-up while a turn runs: calm outlined pills. */
+.pw-composer .chat-composer-row button:not(.pw-send) {
+  border-radius: var(--r-pill) !important;
+}
+
+/* The jump-to-latest button floats as a small round card. */
+.chat-scroll-to-bottom {
+  border: 1px solid var(--border) !important;
+  background: var(--bg-card) !important;
+  box-shadow: var(--shadow-pop) !important;
+}
+
+/* Model picker and other popovers from the composer. */
+.model-selector [role="listbox"],
+.model-selector [role="dialog"] {
+  border: 1px solid var(--border) !important;
+  border-radius: var(--r-md) !important;
+  background: var(--bg-card) !important;
+  box-shadow: var(--shadow-pop) !important;
+}
+
+.model-selector [role="option"] {
+  border-radius: var(--r-sm);
+}

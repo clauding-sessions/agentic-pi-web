@@ -1,0 +1,104 @@
+/*
+ * Design layer: tokens.
+ *
+ * The fork's look lives in app/design/*.css, imported last by app/layout.tsx,
+ * so upstream's own sheets stay untouched and merge cleanly. This file
+ * restates the Light and Dark palettes (warm "paper" and "graphite") and adds
+ * the shape tokens every theme shares. The other themes keep their colors;
+ * the new tokens are derived from each theme's own variables below.
+ *
+ * Contrast (WCAG 2.1): --text >= 11:1, --text-muted >= 5.7:1, --text-dim
+ * >= 4.5:1 on --bg, --bg-panel, --bg-card and --user-bg in both palettes.
+ */
+
+:root {
+  /* Shape */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 20px;
+  --r-pill: 999px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --t-fast: 120ms;
+  --t: 180ms;
+
+  /* Derived surfaces for every theme; Light and Dark restate them below. */
+  --bg-card: color-mix(in srgb, var(--bg) 70%, var(--bg-panel));
+  --border-strong: color-mix(in srgb, var(--text-dim) 45%, var(--border));
+  --success: #2e7d4f;
+  --warning: #b4541f;
+  --danger: #c2362f;
+  --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 24px -8px rgba(0, 0, 0, 0.1);
+  --shadow-pop: 0 12px 32px -8px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+html.dark {
+  --success: #6cc28e;
+  --warning: #e39a5b;
+  --danger: #ee7b72;
+  --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 28px -10px rgba(0, 0, 0, 0.55);
+  --shadow-pop: 0 16px 40px -10px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+/* Light: warm paper. Not ":root": this sheet loads after globals.css, and
+   :root would win over every other theme's block there. */
+html:not([data-theme]),
+[data-theme="light"] {
+  --bg: #faf9f7;
+  --bg-panel: #f2f0eb;
+  --bg-card: #ffffff;
+  --bg-hover: rgba(31, 27, 20, 0.05);
+  --bg-selected: rgba(31, 27, 20, 0.08);
+  --bg-subtle: rgba(31, 27, 20, 0.03);
+  --border: rgba(31, 27, 20, 0.09);
+  --border-strong: rgba(31, 27, 20, 0.18);
+  --text: #1f1e1c;
+  --text-muted: #5f5b54;
+  --text-dim: #68645d;
+  --accent: #2f5bc4;
+  --accent-hover: #264ead;
+  --accent-contrast: #ffffff;
+  --user-bg: #efede8;
+  --assistant-bg: #faf9f7;
+  --tool-bg: rgba(31, 27, 20, 0.035);
+}
+
+/* Dark: warm graphite */
+html[data-theme="dark"],
+[data-theme="dark"] {
+  --bg: #1d1c1a;
+  --bg-panel: #171615;
+  --bg-card: #262523;
+  --bg-hover: rgba(255, 250, 240, 0.05);
+  --bg-selected: rgba(255, 250, 240, 0.08);
+  --bg-subtle: rgba(255, 250, 240, 0.03);
+  --border: rgba(255, 250, 240, 0.09);
+  --border-strong: rgba(255, 250, 240, 0.16);
+  --text: #eceae5;
+  --text-muted: #b3aea5;
+  --text-dim: #98938a;
+  --accent: #9db4f2;
+  --accent-hover: #b8c9f6;
+  --accent-contrast: #1d1c1a;
+  --user-bg: #2e2d2a;
+  --assistant-bg: #1d1c1a;
+  --tool-bg: rgba(255, 250, 240, 0.035);
+}
+
+/* High-contrast themes keep strong lines: the one exception to "type and space, not borders". */
+[data-theme="contrast-light"],
+[data-theme="contrast-dark"] {
+  --border-strong: var(--border);
+  --bg-card: var(--bg);
+}
+
+/* A calmer, slightly taller top bar on desktop (phones keep upstream's 44px). */
+@media not ((max-width: 640px) or (pointer: coarse)) {
+  :root {
+    --top-bar-height: 40px;
+  }
+}

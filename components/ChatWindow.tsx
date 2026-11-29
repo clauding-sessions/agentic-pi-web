@@ -224,9 +224,10 @@ function ProcessDetailsGroup({ messageCount, toolCallCount, durationMs, cost, ca
   const cacheMissText = cacheMisses && !(expanded || reveal) ? cacheMissSummaryText(t, cacheMisses) : undefined;
 
   return (
-    <div style={{ marginBottom: 14 }}>
+    <div className="pw-process" style={{ marginBottom: 14 }}>
       <button
         type="button"
+        className="pw-process-toggle"
         aria-expanded={expanded || reveal}
         aria-label={[t("chat.processDetails"), ...parts, ...(cacheMissText ? [cacheMissText] : [])].join(" · ")}
         onClick={() => setExpanded((v) => !v)}

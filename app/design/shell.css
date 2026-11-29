@@ -1,0 +1,190 @@
+/*
+ * Design layer: the window. One continuous surface: the sidebar and the right
+ * panel sit in the panel tone beside the transcript, divided by hairlines; the
+ * top bar is part of the chat surface instead of a strip of boxed cells.
+ */
+
+/* Sidebar and right panel: tone, not frames. */
+.sidebar-container {
+  background: var(--bg-panel) !important;
+  border-right: 1px solid var(--border) !important;
+}
+
+.right-panel-container {
+  background: var(--bg) !important;
+  border-left: 1px solid var(--border) !important;
+}
+
+/* Resize handles: invisible until reached, then a 2px accent line. */
+.panel-resize-handle::after {
+  transition: background var(--t) var(--ease), opacity var(--t) var(--ease);
+}
+
+/* ---- Top bar --------------------------------------------------------------- */
+
+.pw-topbar {
+  background: var(--bg) !important;
+}
+
+.pw-topbar-row {
+  gap: 2px;
+  padding-left: 6px;
+  padding-right: 8px;
+  border-bottom-color: var(--border) !important;
+}
+
+/* Every top-bar control becomes a quiet, rounded ghost button: no cell lines,
+   no 2px top rule; the hover and the open state are a soft fill. */
+.pw-topbar-row button {
+  height: 30px !important;
+  margin-top: auto !important;
+  margin-bottom: auto !important;
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+  border: 0 !important;
+  border-radius: var(--r-sm) !important;
+  color: var(--text-muted) !important;
+  font-size: 12.5px !important;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease) !important;
+}
+
+/* Icon-only buttons (sidebar toggle, debug, panel toggle) are square. */
+.pw-topbar-row > button:first-child,
+.pw-topbar-row > button:last-child {
+  width: 32px !important;
+  padding: 0 !important;
+}
+
+.pw-topbar-row button:not(:disabled):hover {
+  background: var(--bg-hover) !important;
+  color: var(--text) !important;
+}
+
+.pw-topbar-row button[aria-pressed="true"],
+.pw-topbar-row button[aria-expanded="true"] {
+  background: var(--bg-selected) !important;
+  color: var(--text) !important;
+}
+
+.pw-topbar-row button:disabled {
+  opacity: 0.45;
+}
+
+/* The chat's actions: icon-only, like the phone layout; every one keeps its
+   tooltip and accessible name (title / aria-label). Fewer words, calmer bar. */
+.pw-topbar-row > div button > span:not([class]):not([style]):last-child {
+  display: none;
+}
+
+.pw-topbar-row > div button {
+  min-width: 32px;
+  justify-content: center !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+
+.pw-topbar-row > div button > svg,
+.pw-topbar-row > button > svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* The chat actions sit together as one group. */
+.pw-topbar-row > div {
+  align-items: center !important;
+  gap: 2px;
+}
+
+/* Session stats: one quiet capsule; a click still opens every number. */
+.pw-topbar-row .pw-stats {
+  gap: 10px !important;
+  height: 28px !important;
+  padding-left: 12px !important;
+  padding-right: 12px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--r-pill) !important;
+  background: transparent !important;
+  color: var(--text-dim) !important;
+  font-size: 11.5px !important;
+}
+
+/* At rest the capsule shows the cost and the context gauge; the full token
+   counts stay in its tooltip and in the sheet it opens. */
+.pw-stats:not(.mobile-session-stats) > span:not(:nth-last-child(-n + 2)) {
+  display: none !important;
+}
+
+.pw-topbar-row .pw-stats:hover,
+.pw-topbar-row .pw-stats[aria-pressed="true"] {
+  border-color: var(--border-strong) !important;
+  background: var(--bg-hover) !important;
+  color: var(--text-muted) !important;
+}
+
+/* The open stats sheet and the other top panels float as a card. */
+.session-info-popover {
+  margin: 6px 12px 0 auto;
+  max-width: 560px;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--r-md) !important;
+  background: var(--bg-card) !important;
+  box-shadow: var(--shadow-pop) !important;
+}
+
+/* ---- Right panel ------------------------------------------------------------ */
+
+.pw-panel-head {
+  background: var(--bg-panel) !important;
+  border-bottom: 1px solid var(--border) !important;
+}
+
+.pw-panel-head > button {
+  border: 0 !important;
+  border-radius: var(--r-sm);
+  color: var(--text-muted);
+}
+
+.pw-panel-head > button:hover {
+  background: var(--bg-hover) !important;
+  color: var(--text);
+}
+
+/* Tabs: quiet text tabs with a short accent underline, no boxed cells. */
+.tabbar-scroll {
+  background: transparent !important;
+  gap: 2px;
+  padding: 0 6px;
+}
+
+.tabbar-scroll [role="tab"] {
+  position: relative;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: var(--text-muted) !important;
+}
+
+.tabbar-scroll [role="tab"]:hover {
+  color: var(--text) !important;
+}
+
+.tabbar-scroll [role="tab"][aria-selected="true"] {
+  color: var(--text) !important;
+  font-weight: 500;
+}
+
+.tabbar-scroll [role="tab"][aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+}
+
+/* Icons take the button's color: one quiet tone across the bar. */
+.pw-topbar-row > div button svg {
+  color: inherit !important;
+}

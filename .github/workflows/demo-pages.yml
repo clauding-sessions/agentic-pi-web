@@ -55,7 +55,8 @@ jobs:
           path: demo/out
 
   deploy:
-    if: github.event_name != 'pull_request'
+    # Fork: Pages shows the design preview (design-preview.yml), not upstream's demo.
+    if: github.event_name != 'pull_request' && github.repository == 'agegr/pi-web'
     needs: build
     runs-on: ubuntu-latest
     permissions:

@@ -445,12 +445,15 @@ function UserMessageView({ message, cwd, onOpenFile, entryId, onFork, forkEntryI
 
   return (
     <div
+      className="pw-user-msg"
       style={{ marginBottom: 16, display: "flex", flexDirection: "column", alignItems: "flex-end" }}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
     >
       <div style={{ display: "flex", alignItems: "flex-end", gap: 6, maxWidth: "85%" }}>
         <div
+          className="pw-user-bubble"
+          data-editing={isEditing ? "" : undefined}
           style={{
             flex: 1,
             minWidth: 0,
@@ -487,7 +490,7 @@ function UserMessageView({ message, cwd, onOpenFile, entryId, onFork, forkEntryI
 
       {/* Bottom row: action buttons + timestamp */}
       {(time || canFork || canEdit || true) && (
-        <div style={{
+        <div className="pw-msg-actions" style={{
           display: "flex", alignItems: "center", justifyContent: "flex-end",
           gap: 6, marginTop: 3,
         }}>
@@ -627,7 +630,7 @@ export function AssistantMessageHeader({ modelName, estimatedTokens = 0, tps = n
   const { t } = useI18n();
   const bg = tps !== null ? (tps >= 50 ? "#53b3cb" : tps >= 30 ? "#9bc53d" : tps >= 15 ? "#f9c22e" : "#e01a4f") : undefined;
   return (
-    <div style={{ fontSize: 11, lineHeight: 1.5, minHeight: "calc(1.5em + 2px)", color: "var(--text-dim)", marginBottom: 4, display: "flex", alignItems: "center", gap: 6, fontVariantNumeric: "tabular-nums" }}>
+    <div className="pw-asst-head" style={{ fontSize: 11, lineHeight: 1.5, minHeight: "calc(1.5em + 2px)", color: "var(--text-dim)", marginBottom: 4, display: "flex", alignItems: "center", gap: 6, fontVariantNumeric: "tabular-nums" }}>
       {modelName && <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{modelName}</span>}
       {estimatedTokens > 0 && (
         <span style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0, whiteSpace: "nowrap", color: "var(--text)" }} title={t("i18n.estimatedTokens")}>
@@ -639,7 +642,7 @@ export function AssistantMessageHeader({ modelName, estimatedTokens = 0, tps = n
           </span>
           {tps !== null && (
             // Room for `99.9 t/s` plus a pixel of glyph rounding; a faster rate widens it.
-            <span style={{ marginLeft: 6, padding: "1px 6px", minWidth: "calc(8ch + 1px)", boxSizing: "content-box", textAlign: "center", borderRadius: 4, background: bg, color: "#fff", fontSize: 11, fontWeight: 400 }}>
+            <span className="pw-tps" style={{ marginLeft: 6, padding: "1px 6px", minWidth: "calc(8ch + 1px)", boxSizing: "content-box", textAlign: "center", borderRadius: 4, background: bg, color: "#fff", fontSize: 11, fontWeight: 400 }}>
               {tps.toFixed(1)} t/s
             </span>
           )}
@@ -858,6 +861,7 @@ function AssistantMessageView({
       {providerError && (
         <div
           role="alert"
+          className="pw-alert pw-alert-error"
           style={{
             marginTop: blocks.length > 0 ? 8 : 0,
             padding: "7px 10px",
@@ -879,6 +883,7 @@ function AssistantMessageView({
       {truncated && (
         <div
           role="alert"
+          className="pw-alert pw-alert-warning"
           style={{
             marginTop: blocks.length > 0 || providerError ? 8 : 0,
             padding: "7px 10px",
@@ -924,7 +929,7 @@ function AssistantMessageView({
         <TurnWrittenFiles files={writtenFiles} onOpenFile={onOpenFile} />
       )}
 
-      <div style={{
+      <div className="pw-msg-meta" style={{
         display: "flex", alignItems: "center", gap: 8, marginTop: 4,
       }}>
         {stats.length > 0 && !isStreaming && (
@@ -1079,7 +1084,7 @@ export function ThinkingBlock({ block, duration, sessionId, entryId, blockIndex 
   }, [expanded, block.deferred, content, sessionId, entryId, blockIndex]);
 
   return (
-    <div style={{
+    <div className="pw-thinking" data-expanded={expanded ? "" : undefined} style={{
       display: "flex", alignItems: "flex-start", gap: 6, minWidth: 0,
       border: "1px solid var(--border)",
       borderRadius: 7,
@@ -1246,6 +1251,9 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
 
   return (
     <div
+      className="pw-tool"
+      data-tool-error={isError ? "" : undefined}
+      data-expanded={expanded ? "" : undefined}
       style={{
         borderRadius: 7,
         overflow: "hidden",
@@ -1257,6 +1265,7 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
       {/* ── Tool call header ── */}
       <div style={{ display: "flex", alignItems: "stretch", minWidth: 0 }}>
         <button
+          className="pw-tool-head"
           onClick={toggleExpanded}
           style={{
             display: "flex",
@@ -1275,6 +1284,7 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
         >
           <span
             title={mcpLabel ? block.toolName : undefined}
+            className="pw-tool-name"
             style={{ color: isError ? "#f87171" : "#16a34a", fontFamily: "var(--font-mono)", fontWeight: 600, fontSize: 11, flexShrink: 0 }}
           >
             {mcpLabel ? (
@@ -1284,7 +1294,7 @@ function ToolCallBlock({ block, result, notRun, duration, clock, onOpenSubagent,
               </>
             ) : block.toolName}
           </span>
-          <span style={{ color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 0 }}>
+          <span className="pw-tool-arg" style={{ color: "var(--text-dim)", fontFamily: "var(--font-mono)", fontSize: 11, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", flex: 1, minWidth: 0 }}>
             {isStreamingInput
               ? t("chat.generatingToolInput")
               : (patchLabel ?? (codemode ? codemodeScriptPreview(codemode.code) : toolInputPreview(block.input, resultPatchPath, block.toolName)))}

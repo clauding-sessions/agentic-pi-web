@@ -1,0 +1,85 @@
+/*
+ * Design layer: overlays, panels and settings. Cards with one shadow,
+ * generous corners, and controls that match the rest of the surface.
+ */
+
+/* Notices that slide in over the transcript. */
+.notice-shelf-item {
+  border: 1px solid var(--border) !important;
+  border-radius: var(--r-md) !important;
+  background: var(--bg-card) !important;
+  box-shadow: var(--shadow-pop) !important;
+}
+
+/* Dialogs and sheets. */
+[role="dialog"][aria-modal="true"],
+.image-preview-dialog,
+.mermaid-zoom-dialog {
+  border-radius: var(--r-lg);
+}
+
+.extension-widget-panel,
+.markdown-file-preview,
+.markdown-frontmatter {
+  border-radius: var(--r-md);
+}
+
+/* The new-session screen: a calm, centered welcome. */
+.new-session-brand-name {
+  letter-spacing: -0.02em;
+}
+
+/* Terminal header in the app's type, not monospace caps. */
+.terminal-panel-header {
+  font-family: var(--font-ui);
+  font-size: 12px;
+}
+
+/* Project picker buttons: soft fills, no outlines. */
+.project-picker-button {
+  border-color: transparent;
+  border-radius: var(--r-sm);
+}
+
+/* ---- Settings ----------------------------------------------------------- */
+
+.settings-dialog-backdrop {
+  background: rgba(20, 18, 15, 0.32);
+  backdrop-filter: blur(2px);
+}
+
+.settings-dialog-surface {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow-pop);
+}
+
+.settings-dialog-title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.settings-general-heading {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+
+.settings-general-description {
+  color: var(--text-muted);
+}
+
+/* Theme chips: soft cards; the chosen one carries a calm accent ring. */
+.settings-theme-option,
+.settings-theme-chip {
+  border-radius: var(--r-md);
+}
+
+/* Native range sliders and checkboxes in the accent. */
+.settings-dialog-surface input[type="range"],
+.settings-dialog-surface input[type="checkbox"] {
+  accent-color: var(--accent);
+}

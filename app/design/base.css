@@ -1,0 +1,54 @@
+/*
+ * Design layer: base. Type, focus, selection, scrollbars and motion that every
+ * surface shares. Rules here only restyle; behavior stays upstream's.
+ */
+
+html,
+body {
+  background: var(--bg);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv11", "ss01";
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+/* One focus ring for keyboard users: a halo in the accent, off the element. */
+:where(button, a, [role="button"], [role="tab"], [role="option"], input, select, textarea):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 75%, transparent);
+  outline-offset: 2px;
+}
+
+/* Quiet scrollbars: a thin thumb in the dim text color, no track. */
+* {
+  scrollbar-color: color-mix(in srgb, var(--text-dim) 32%, transparent) transparent;
+}
+
+/* Upstream draws its icon strokes at 2px; 1.5–1.75 reads lighter and calmer. */
+.pw-topbar svg[stroke="currentColor"],
+.pw-sidebar-footer svg[stroke="currentColor"],
+.sidebar-header svg[stroke="currentColor"],
+.sidebar-files-keys svg[stroke="currentColor"],
+.chat-input-controls svg[stroke="currentColor"] {
+  stroke-width: 1.75;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pw-composer *,
+  .pw-tool,
+  .pw-thinking,
+  .pw-msg-actions,
+  .pw-msg-meta {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* "Working" shimmer: a soft band of light passes over the words of a running step. */
+@keyframes pw-shimmer {
+  0% { background-position: 120% 0; }
+  100% { background-position: -20% 0; }
+}
