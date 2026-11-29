@@ -111,6 +111,8 @@ import { archiveViewState, filesFoldState, useSidebarMotion } from "@/hooks/useS
 import { DirectoryPicker } from "./DirectoryPicker";
 import { FileExplorer, type FileExplorerHandle, type FileExplorerToast } from "./FileExplorer";
 import { PiWebTitle } from "./PiWebTitle";
+import { WfIcon } from "./workflows/icons"; // [agentic-fork]
+import Link from "next/link"; // [agentic-fork]
 import { ProjectWorktreePicker, type ProjectWorktreePickerHandle, type WorktreeRemoval } from "./ProjectWorktreePicker";
 import { SessionSearch } from "./SessionSearch";
 import { SessionTree, sessionRowTitle, type SessionTreeReveal } from "./SessionTree";
@@ -3332,6 +3334,10 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
         >
           <ClockIcon size={15} />
         </button>
+        {/* [agentic-fork] Entry to the workflow area (/workflows). */}
+        <Link href="/workflows" className="sidebar-search-toggle" aria-label={t("workflows.sidebarEntry")} title={t("workflows.sidebarEntry")}>
+          <WfIcon name="workflow" size={15} />
+        </Link>
       </div>
 
       {/* Sessions: every project's sessions, or the archive. A tab's panel,

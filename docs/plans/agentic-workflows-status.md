@@ -1,6 +1,6 @@
 # Agentic Workflows: Stand der Umsetzung
 
-Stand: 2026-11-29 · Branch `ccr-19f59d2d-j6pb93` · letzter Umsetzungs-Commit `03197cc` („feat(workflows): P0 foundation of agentic workflows“)
+Stand: 2026-11-29 · Branch `ccr-7e6f3020-nz81wl` (enthält P0 aus `ccr-19f59d2d-j6pb93`, zusammengeführt mit `main` samt Design-Layer) · P1 umgesetzt
 
 Bezug: [Plan](agentic-workflows.md) · [Spezifikation](../specs/workflows/README.md) · [Topic-Note mit Fallstricken](../agents/workflows.md) · [ADR 0008](../adr/0008-agentic-workflows.md)
 
@@ -9,13 +9,13 @@ Bezug: [Plan](agentic-workflows.md) · [Spezifikation](../specs/workflows/README
 | Phase | Inhalt | Status |
 |---|---|---|
 | **P0 Fundament** | Datenmodell, SQLite, Registry, Engine, Expressions, Kern-Nodes, Pi Agent, API | **fertig** |
-| P1 Editor | `/workflows`, Liste, Canvas, Node Creator, NDV, Executions-Ansicht | **nächste Phase** |
-| P2 Trigger & Betrieb | Trigger-Manager, Schedule, Webhook, Credentials, … | offen |
+| **P1 Editor** | `/workflows`, Liste, Canvas, Node Creator, NDV, Executions-Ansicht | **fertig** |
+| P2 Trigger & Betrieb | Trigger-Manager, Schedule, Webhook, Credentials, Aktivierung, Workflow-Settings, Expression-Autocomplete, Drag-Mapping, … | **nächste Phase** |
 | P3a Agent-Vollausbau | Agent-Profile, Sub-Nodes, Session-Modi, Worktree | offen |
 | P3b Build with pi | Builder-Session, Vorschau-Diff | offen |
 | P4–P7 | Flow-/Daten-Nodes, Härtung, Extras, Plugins | offen |
 
-## 2. Ergebnisse P0
+## 2. Ergebnisse P0 (Kurzfassung)
 
 Abnahmekriterien (Spezifikation 13 §4):
 
@@ -43,7 +43,41 @@ Abnahmekriterien (Spezifikation 13 §4):
 
 `proxy.ts` (Matcher, Health), `instrumentation-node.ts` (Start, Shutdown), `lib/session-list-scanner.ts` (liest den Workflow-Eintrag mit, `INDEX_FORMAT_VERSION` 2), `lib/session-reader.ts` und `lib/types.ts` (Relation `workflow`), `AGENTS.md` (Routen, Topic-Note), `package.json` (`acorn` 8.16.0, `luxon` 3.7.2, `@types/luxon` 3.7.1, exakt gepinnt).
 
-## 3. Abweichungen von der Spezifikation (bewusst, nachziehen)
+## 3. Ergebnisse P1 (Editor)
+
+Abnahmekriterien (Spezifikation 13 §4), geprüft mit `node e2e/workflows/editor.mjs` gegen den Dev-Server:
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| A1.1 Workflow aus A0.1 vollständig im UI bauen: Node Creator, Verbinden, NDV, Execute, Output in Table/JSON/Schema | erfüllt (ohne den Pi-Agent-Node, der im E2E-Lauf ein Modell bräuchte; er wird über denselben Weg angelegt und konfiguriert) | E2E Abschnitt A1.1: Trigger → Edit Fields → If per Node Creator und „+“ am Ausgang, Parameter im NDV, Ctrl+Enter, Ausgabe in allen drei Ansichten |
+| A1.2 Undo/Redo, Copy/Paste, Umbenennen mit Referenzanpassung, Tidy up, Tastenkürzel aus 09 §3.4 | erfüllt | E2E Abschnitt A1.2; Unit-Tests `lib/workflows/client/editor.test.mjs` (Store, Operationen, Zwischenablage, Layout, Kürzel-Tabelle) |
+| A1.3 Executions-Liste und Detail mit schreibgeschütztem Canvas, live aktualisiert | erfüllt | E2E Abschnitt A1.3: ein per API gestarteter Lauf erscheint ohne Reload in der Liste, Detail mit Item-Zahlen an den Kanten, NDV schreibgeschützt |
+| A1.4 Alle 13 Themes und Mobil-Ansicht (Liste, Executions) per E2E-Screenshot geprüft | erfüllt | E2E Abschnitt A1.4: 13 Themes × Desktop (Liste, Editor, Executions) und Telefon 390 px (Liste, Executions, Editor), je ohne horizontales Scrollen und ohne Konsolenfehler; Screenshots in `test-results/workflows/` |
+
+Typecheck und Lint grün; 21 neue Unit-Tests (Editor-Logik, Kürzel, Übersetzungen, Safari-16.2-Prüfung), zusammen mit P0 58 Workflow-Tests, alle grün. Gesamtsuite: 3915 von 3922 bestanden, 3 übersprungen, 4 Fehlschläge – dieselben umgebungsbedingten vier wie vor P0.
+
+### Funktionsumfang
+
+- **Navigation:** Eigener Bereich `/workflows` (eine Catch-all-Seite, Code als Lazy-Chunk, damit das Chat-Bundle nicht wächst) mit schmaler linker Navigation *Workflows · Executions · Variables · Zurück zu Chats*, im Editor eingeklappt, auf dem Telefon als Leiste unten. Einstieg aus dem Chat: Workflow-Symbol in der Kopfzeile der Session-Sidebar.
+- **Workflow-Liste:** Suche (`/` fokussiert), Sortierung, Zeilen mit Tags, „Aktualisiert vor …“, Trigger-Symbolen, Status des letzten Laufs, Kosten 7 Tage, Warnsymbol bei Fehlern; Menü Öffnen, Duplizieren, JSON herunterladen, Löschen; leerer Zustand.
+- **Editor:** Kopfzeile mit Name (inline), Tags, Tabs *Editor | Executions*, Dirty-Anzeige und Speichern (Ctrl+S, `409 version_conflict` mit *Neu laden / Meine Version behalten*); Banner bei Änderung außerhalb des Editors (geprüft beim Fokus); Nachfrage beim Verlassen mit ungespeicherten Änderungen und `beforeunload`.
+- **Canvas (React Flow 12.12.1):** Punktraster 20 px mit Snap, Node-Formen (Standard, Trigger in D-Form, breiter Pi Agent mit Modell, Sub-Node-Rauten vorbereitet, Sticky Note), benannte Ausgänge (true/false, Error bei `continueErrorOutput`), „+“ an freien Ausgängen, Kanten als Bezier bzw. Bogen bei Rückführungen, beim Hover „+“ (einfügen, teilt die Kante) und Löschen, „N items“ nach einem Lauf; Zustände am Node (Auswahl, Spinner, Haken mit Item-Zahl, Fehler mit Meldung, Issues, deaktiviert, Pin, Notiz) jeweils als Symbol und Text (`aria-label`); Hover-Toolbar, Kontextmenüs für Node und Fläche, Rahmenauswahl, Pan mit Leertaste/mittlerer Taste/Touchpad, Minimap, Zoom-Leiste, Execute-Button (bei mehreren Triggern mit Auswahl), Stop während des Laufs.
+- **Undo/Redo** über 100 Schritte als Befehle; Tastatureingaben in einem Feld werden innerhalb von 500 ms zu einem Schritt zusammengefasst. **Copy/Paste** als n8n-kompatibles JSON-Fragment über die Zwischenablage (neue IDs, eindeutige Namen, angepasste Expressions, Position an der Maus). **Umbenennen** (F2 oder NDV-Kopf) passt Verbindungen, Pin-Data und `$('Name')`/`$node["Name"]` an. **Tidy up** als geschichtetes Links-nach-rechts-Layout. **Sticky Notes** (`core.stickyNote`, Markdown, 7 Farben aus Theme-Tokens, Größe ziehbar).
+- **Tastenkürzel:** die vollständige Tabelle aus 09 §3.4 außer Ctrl+I (Builder, P3b), Übersicht mit `?`.
+- **Node Creator:** rechtes Panel, Fuzzy-Suche über Name, Aliase und Beschreibung, Trigger-Liste bei leerem Workflow, sonst Kategorien (Agents, Flow, Datentransformation, Aktionen, Core), Tastatur (Pfeile, Enter, →, ←, Esc); neue Nodes werden rechts vom Ausgang bzw. in der Bildmitte platziert, verbunden und ihr NDV öffnet sich.
+- **NDV:** Modal 92 % × 88 % mit INPUT | Parameter/Settings | OUTPUT, auf dem Telefon als Tabs. Input mit Vorgänger-Auswahl, Ausgabe mit Ausgangs-Tabs, Ansichten Schema/Table/JSON, Pin und *Edit output* (Pin-Data als JSON), Laufzeit und Item-Zahl, Fehlerkarte, Links auf die Agent-Sessions eines Pi-Agent-Laufs; *Execute step* führt bis zu diesem Node aus. Fokusfalle und Fokusrückgabe.
+- **Generierte Formulare:** string (ein-/mehrzeilig, Passwort, Vorschläge über `loadOptionsMethod`), number (Grenzen), boolean, options, multiOptions, collection, fixedCollection, json, code, dateTime, color, resourceLocator, filter (Bedingungs-Editor mit den Operatoren der Engine), assignmentCollection, notice; `displayOptions`; Umschalter *Fixed | Expression*; Tippen von `{{` macht ein Feld zur Expression; Pflichtfeld-, Bereichs- und JSON-Prüfung unter dem Feld. Settings-Tab: Always Output Data, Execute Once, Retry On Fail (Versuche, Wartezeit), On Error, Notes, Notes in Flow.
+- **Executions:** global als Tabelle (Status, Workflow, Start, Laufzeit, Modus, Kosten, Tokens, ID; Statusfilter; Mehrfachauswahl löschen; „N laufen · M in Warteschlange“; Cursor-Paging), im Editor als schmale Liste mit schreibgeschütztem Canvas der gewählten Execution (öffnet die neueste automatisch), Stop und Löschen; alles live über SSE. Auf dem Telefon ist das Detail eine aufklappbare Liste der Nodes.
+- **Variables:** editierbare Tabelle mit Schlüsselprüfung und Hinweis `$vars.<key>`.
+- **Server:** `POST /api/workflows/node-options` (Methode `projects`: Ordner, in denen Pi Web arbeiten darf); `POST /api/workflows/validate` liefert zusätzlich die Ports von Node-Typen mit dynamischen Ports; neuer Node-Typ `core.stickyNote`.
+- **Texte:** alle unter `workflows.*` in Englisch, vereinfachtem und traditionellem Chinesisch (`lib/workflows/client/messages/`), in `lib/i18n/registry.ts` zu den Sprachpaketen hinzugefügt.
+- **Safari 16.2:** React Flow 12.12.1 und sein gesamter Abhängigkeitsbaum (inkl. d3-zoom, zustand) sowie der eigene Client-Code enthalten keine RegExp-Lookbehinds und keine `static {}`-Blöcke (Test `lib/workflows/client/safari.test.mjs`).
+
+### Eingriffe in Upstream-Dateien in P1 (mit `[agentic-fork]` markiert)
+
+`components/SessionSidebar.tsx` (Workflow-Link in der Kopfzeile, Import), `lib/i18n/registry.ts` (Workflow-Texte je Sprache), `AGENTS.md` (Route, Topic-Note), `package.json` (`@xyflow/react` 12.12.1 exakt; 13.x ist jünger als zwei Wochen).
+
+## 4. Abweichungen von der Spezifikation und offene Punkte
 
 | Stelle | Abweichung | Wann klären |
 |---|---|---|
@@ -53,34 +87,42 @@ Abnahmekriterien (Spezifikation 13 §4):
 | Health | Status `passive` existiert noch nicht (kein Single-Instance-Lock) | P2 |
 | Workflow-Index | Abgleich bei `GET /api/workflows` und beim Start, noch kein Datei-Watcher | P2 |
 | Projekt-Workflows | nur Scope `global` | P2/P5 |
-| Sidebar | Workflow-Sessions erscheinen noch als normale Zeilen, nicht gruppiert | P1 oder P3a |
+| Sidebar (Chat) | Workflow-Sessions erscheinen noch als normale Zeilen, nicht gruppiert | P3a |
+| Aktiv-Schalter (09 §2.1, §3.1) | fehlt in Liste und Editor, weil es noch keine Aktivierung gibt | P2 (mit `POST /activate`) |
+| Credentials-Seite, Workflow-Settings-Dialog (09 §2.3, §8) | nicht gebaut; Settings sind im Datenmodell vorhanden | P2 |
+| Expression-Editor (09 §6) | einzeiliges/mehrzeiliges Textfeld ohne Autocomplete, ohne großen Editor und ohne Live-Vorschau; Felder aus INPUT noch nicht ziehbar | P2 (Plan §11: Autocomplete, Drag-Mapping), dazu `POST /expression/preview` |
+| CodeMirror 6 | nicht aufgenommen; `json`/`code` sind Textareas mit Monospace und JSON-Prüfung | P2 (Expressions) bzw. P4 (Code-Node) |
+| Pi-Picker für Modell und Projektordner | Vorschlagsliste (datalist) aus `GET /api/models` bzw. `node-options`, nicht `ModelSelector`/`DirectoryPicker` | P3a (Agent-Profile) |
+| Node Creator *Agents* | nur *Pi Agent*; Profile als Einträge folgen mit den Profilen | P3a |
+| Executions-Aktionen | *Retry* und *Debug in editor* fehlen (keine Retry-Route) | P4 (A4.2) |
+| NDV | Spalten nicht verstellbar; keine Item-Verknüpfung beim Hover; Binary-Ansicht fehlt (noch keine Binärdaten); JSON ohne Syntaxfarben; Tabelle blättert in 200er-Schritten statt zu virtualisieren; kein Transkript-Tab | P2/P4, Transkript P3a |
+| Versionen-Panel (09 §9) | nicht gebaut (API vorhanden) | P5 |
+| Verlassen mit ungespeicherten Änderungen | Ja/Nein-Abfrage (`confirm`) statt *Speichern / Verwerfen / Abbrechen* | bei Bedarf |
+| Undo nach Umbenennen | der Name kehrt zurück, die Lauf-Anzeige des Editors behält den neuen Namen bis zum nächsten Lauf | klein, bei Bedarf |
+| Deutsch (`de`) | noch keine deutsche Sprache; die Workflow-Texte sind vorbereitet für weitere Sprachdateien | P5 |
+| WebKit-Smoke-Test | nicht gelaufen (in der Umgebung nur Chromium); statische Prüfung der Abhängigkeiten statt dessen | vor dem Release |
 
-## 4. Bekannte Lücken und Risiken
+## 5. Bekannte Lücken und Risiken
 
 - **Graceful Shutdown** (`lib/workflows/lifecycle.ts`): Ob Next.js den Prozess die 30 s Gnadenfrist leben lässt, ist ungetestet. Abgestürzte Läufe werden beim nächsten Start korrekt `crashed`. → P5.
-- **Produktionsbuild ungeprüft:** `next build` (Webpack) mit `node:sqlite` und der zur Laufzeit gelesenen Luxon-Datei (`node_modules/luxon/build/global/luxon.js`) wurde nicht gebaut (laut `AGENTS.md` während der Entwicklung verboten). Im Turbopack-Dev-Server funktioniert beides. → vor dem ersten Docker-Release prüfen.
+- **Produktionsbuild ungeprüft:** `next build` (Webpack) mit `node:sqlite`, der zur Laufzeit gelesenen Luxon-Datei und jetzt auch dem `/workflows`-Chunk wurde nicht gebaut (laut `AGENTS.md` während der Entwicklung verboten). Im Turbopack-Dev-Server funktioniert alles. → vor dem ersten Docker-Release prüfen.
 - Noch nicht vorhanden: `$jmespath`, Credentials, Secret-Maskierung in Run-Daten, Pruning, `versionsMaxPerWorkflow`, Error-Workflow, Push-Benachrichtigungen.
+- Die Gesamtsuite zeigt weiterhin die vier umgebungsbedingten Fehlschläge, die schon vor P0 bestanden (siehe §7).
 
-## 5. Übergabe an P1 (Editor)
+## 6. Übergabe an P2 (Trigger & Betrieb)
 
-Umfang laut Plan §11 und Spezifikation [09-ui.md](../specs/workflows/09-ui.md): `/workflows`, Workflow-Liste, Canvas (React Flow) mit Shortcuts, Undo/Redo und Copy/Paste, Node Creator, NDV mit aus `properties` generierten Formularen und Table/JSON/Schema-Ansicht, Live-Ausführung über SSE, Executions-Liste und -Detail. Abnahme: A1.1–A1.4 (Spezifikation 13 §4).
+Umfang laut Plan §11 und Spezifikation [07-triggers.md](../specs/workflows/07-triggers.md): Trigger-Manager mit Single-Instance-Lock und Passivmodus, Schedule (croner, Zeitzonen, verpasste Läufe), Webhook (Test-URL, Auth inkl. HMAC, Antwort-Modi, `/webhook` ohne Passwort), Error Trigger, Execute Workflow und Trigger, Pi-Session-, File- und Git-Trigger, Aktivierung, Workflow-Settings, Credentials (verschlüsselt), Variables (vorhanden), Expression-Autocomplete und Drag-Mapping, Push-Benachrichtigungen. Abnahme: A2.1–A2.5.
 
-Was P1 vorfindet:
-- **Daten für den Client:** `GET /api/workflows/node-types` liefert `NodeTypeDescription` (Ports, `outputNames`, `properties` mit `displayOptions`, `dynamicPorts`); Typen client-sicher in `lib/workflows/types.ts` und `lib/workflows/node-types.ts`, Helfer `matchesDisplayOptions()`/`withDefaults()` in `lib/workflows/parameters.ts` (keine Node-Imports).
-- **Ausführen aus dem Editor:** `POST /api/workflows/[id]/run` mit `{ workflow }` führt den ungespeicherten Stand aus; Fortschritt über `GET /api/workflows/executions/events?executionId=`; Items danach über `GET /api/workflows/executions/[id]?includeData=1`.
-- **Umbenennen mit Referenzanpassung:** `renameNodeReferences()` in `lib/workflows/graph.ts`.
-- **Agent-Lauf öffnen:** `sessionUrl` im Ausgabe-Item des Agent-Nodes (`/?session=<id>`), Session-Ids auch in `runData[node][run].metadata.agentRuns`.
+Was P2 im UI vorfindet:
+- **Aktiv-Schalter:** Platz in Kopfzeile (`components/workflows/editor/WorkflowEditor.tsx`, neben Speichern) und Liste (`components/workflows/WorkflowList.tsx`, `wf-row-side`); `ActivationState` kommt schon mit jedem `GET/PUT /api/workflows/[id]`.
+- **Navigation:** `WorkflowsApp.tsx` (`viewFromSlug()` und die `nav`-Liste) um *Credentials* erweitern; Settings-Dialog über das Kopfzeilen-Menü.
+- **Trigger-Nodes** erscheinen automatisch im Node Creator (Gruppe `trigger`) und als D-Form auf dem Canvas; Parameterformulare entstehen aus `properties`. Für Webhook-URLs (Test/Produktion) im NDV ist ein `notice`-Feld oder ein eigener Block im NDV-Kopf vorgesehen.
+- **Expressions:** Der Ausdrucks-Modus lebt in `ParameterField` (`components/workflows/parameters/ParameterForm.tsx`); Autocomplete-Quellen können aus `schemaOf()` (`lib/workflows/client/data-view.ts`, liefert Pfade wie `address.city`) und den Kontextvariablen gebaut werden. Drag-Mapping: Die Schema-Zeilen im INPUT tragen den Pfad schon als `title`.
+- **Live-Läufe** von Triggern erscheinen bereits in den Executions-Ansichten (SSE nach `workflowId` bzw. global).
 
-Noch zu bauen bzw. zu entscheiden in P1:
-- Abhängigkeiten `@xyflow/react` und CodeMirror 6 (exakt pinnen, MIT); **Safari 16.2 prüfen** (RegExp-Lookbehind, `static {}`), ggf. `transpilePackages` oder Lazy-Chunk.
-- Route `POST /api/workflows/node-options` (Modelle, Projekte für Picker) — im Plan §7, Spezifikation 08 §4.
-- i18n-Texte unter `lib/i18n` mit Präfix `workflows.`; nur Theme-Tokens aus `app/globals.css` (D10).
-- Einstieg in `components/AppShell.tsx` (Umschalter Chats ⇄ Workflows, eine markierte Zeile plus Lazy Import).
-- Workflow-Sessions in der Sidebar gruppieren (`lib/session-family.ts`, `components/SessionSidebar.tsx`), falls in P1 statt P3a.
+Vor dem Start lesen: `docs/agents/workflows.md` (Abschnitt Traps, insbesondere Canvas, Ports, Zwischenablage, Kürzel), `docs/agents/files-and-access.md` (für `proxy.ts` und `/webhook`), `docs/agents/client-platform.md` (Push).
 
-Vor dem Start lesen: `docs/agents/workflows.md` (insbesondere: kein `instanceof` über Routen hinweg, Turbopack bündelt jede Route einzeln) und die Topic-Notes der berührten Bereiche (`sessions.md` für Sidebar/AppShell, `client-platform.md` für Shortcuts).
-
-## 6. Arbeitsweise und Prüfbefehle
+## 7. Arbeitsweise und Prüfbefehle
 
 ```bash
 npm ci                                   # node_modules fehlen in einer frischen Session
@@ -88,6 +130,7 @@ node_modules/.bin/tsc --noEmit
 npm run lint
 node --experimental-strip-types --test "lib/workflows/**/*.test.mjs"
 npm run dev                              # Port 30141; nie next build
+node e2e/workflows/editor.mjs            # P1-Abnahme gegen den laufenden Dev-Server (Screenshots: test-results/workflows/)
 ```
 
-`next dev` verändert `AGENTS.md` (generierter Block) — vor dem Commit mit `git checkout AGENTS.md` zurücksetzen, sofern man die Datei nicht selbst bearbeitet hat.
+`next dev` kann `AGENTS.md` verändern (generierter Block) — vor dem Commit `git status` prüfen.

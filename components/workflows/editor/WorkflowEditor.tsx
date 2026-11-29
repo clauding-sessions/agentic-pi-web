@@ -1,0 +1,831 @@
+"use client";
+
+// [agentic-fork] The workflow editor (09-ui.md §3): header with name, tags, Editor | Executions and
+// Save; the canvas with its footer (zoom, tidy up, undo, Execute workflow); the Node Creator on the
+// right; the NDV as a modal. All edits go through the EditorStore as undo steps.
+
+import { ReactFlowProvider, type ReactFlowInstance } from "@xyflow/react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useI18n } from "@/hooks/useI18n";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import { buildGraph, compareByPosition } from "@/lib/workflows/graph";
+import type { NodeTypeDescription } from "@/lib/workflows/node-types";
+import { subscribeExecutions, workflowApi, WorkflowApiError, type ExecutionDetail as Detail } from "@/lib/workflows/client/api";
+import { copyFragment, parseFragment, pasteFragment, type WorkflowFragment } from "@/lib/workflows/client/clipboard";
+import * as ops from "@/lib/workflows/client/editor-ops";
+import { EditorStore } from "@/lib/workflows/client/editor-store";
+import { tidyUp } from "@/lib/workflows/client/layout";
+import { defaultNodeName } from "@/lib/workflows/client/node-search";
+import { mainOutputs, resolveNodePorts, type ServerPorts } from "@/lib/workflows/client/ports";
+import { EMPTY_RUN_VIEW, isFinished, reduceRunEvent, renameInRun, runViewFromRunData, type RunView } from "@/lib/workflows/client/run-state";
+import { editorActionFor, isTypingTarget, SHORTCUT_TABLE, type EditorAction } from "@/lib/workflows/client/shortcuts";
+import type { ExecutionEvent, Issue, Item } from "@/lib/workflows/types";
+import { WorkflowCanvas } from "../canvas/WorkflowCanvas";
+import { nodeBox, type CanvasNodeActions, type WfFlowNode } from "../canvas/CanvasNode";
+import type { WfFlowEdge } from "../canvas/CanvasEdge";
+import { ExecutionDetail } from "../executions/ExecutionDetail";
+import { ExecutionsList } from "../executions/ExecutionsList";
+import { NodeDetailsView } from "../ndv/NodeDetailsView";
+import { useWorkflows } from "../WorkflowsApp";
+import { Spinner, WfIcon } from "../icons";
+import { NodeCreator } from "./NodeCreator";
+
+type CreatorState =
+  | { mode: "trigger" | "action" | "all"; from?: { node: string; output: number }; edge?: ops.ConnectInput; at?: [number, number] }
+  | null;
+
+type MenuState = { kind: "node"; name: string; x: number; y: number } | { kind: "pane"; x: number; y: number; flow: [number, number] } | null;
+
+interface EditorRun {
+  executionId?: string;
+  view: RunView;
+  detail?: Detail;
+}
+
+let memoryClipboard: string | null = null;
+
+export function WorkflowEditor({ id, tab, executionId }: { id: string; tab: "editor" | "executions"; executionId?: string }) {
+  const { t } = useI18n();
+  const { typesByName, types, navigate } = useWorkflows();
+  const [store, setStore] = useState<EditorStore | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    workflowApi.get(id)
+      .then(({ workflow }) => live && setStore(new EditorStore(workflow)))
+      .catch((reason: unknown) => live && setLoadError(reason instanceof WorkflowApiError && reason.code === "not_found" ? t("workflows.editor.notFound") : String(reason instanceof Error ? reason.message : reason)));
+    return () => {
+      live = false;
+    };
+  }, [id, t]);
+
+  if (loadError) {
+    return (
+      <div className="wf-page-center">
+        <p className="wf-banner wf-banner-error">{loadError}</p>
+        <button type="button" className="wf-btn" onClick={() => navigate("/workflows")}>{t("workflows.back")}</button>
+      </div>
+    );
+  }
+  if (!store || !types.length) return <div className="wf-page-center"><p className="wf-muted">{t("workflows.loading")}</p></div>;
+  return (
+    <ReactFlowProvider>
+      <EditorBody store={store} tab={tab} executionId={executionId} typesByName={typesByName} types={types} />
+    </ReactFlowProvider>
+  );
+}
+
+interface BodyProps {
+  store: EditorStore;
+  tab: "editor" | "executions";
+  executionId?: string;
+  typesByName: Map<string, NodeTypeDescription>;
+  types: NodeTypeDescription[];
+}
+
+function EditorBody({ store, tab, executionId, typesByName, types }: BodyProps) {
+  const { t } = useI18n();
+  const mobile = useIsMobile();
+  const { navigate, setLeaveGuard } = useWorkflows();
+  const state = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
+  const { workflow, selection, dirty } = state;
+  const [issues, setIssues] = useState<Issue[]>([]);
+  const [serverPorts, setServerPorts] = useState<ServerPorts>({});
+  const [creator, setCreator] = useState<CreatorState>(null);
+  const [ndv, setNdv] = useState<string | null>(null);
+  const [menu, setMenu] = useState<MenuState>(null);
+  const [rename, setRename] = useState<string | null>(null);
+  const [help, setHelp] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [banner, setBanner] = useState<{ kind: "error" | "info" | "conflict" | "external"; text: string; versionId?: string } | null>(null);
+  const [run, setRun] = useState<EditorRun>({ view: EMPTY_RUN_VIEW });
+  const [trigger, setTrigger] = useState<string>("");
+  const [tagDraft, setTagDraft] = useState<string | null>(null);
+  const flow = useRef<ReactFlowInstance<WfFlowNode, WfFlowEdge> | null>(null);
+  const hostRef = useRef<HTMLDivElement>(null);
+  const pointer = useRef<[number, number] | null>(null);
+  const buffered = useRef(new Map<string, ExecutionEvent[]>());
+  const currentExecution = useRef<string | undefined>(undefined);
+
+  const boxOf = useCallback((name: string) => {
+    const node = workflow.nodes.find((entry) => entry.name === name);
+    return node ? nodeBox(node, typesByName.get(node.type)) : { width: 100, height: 100 };
+  }, [workflow.nodes, typesByName]);
+
+  // Validation (issues and the ports of dynamic node types), debounced.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      workflowApi.validate(workflow).then((body) => {
+        setIssues(body.issues);
+        setServerPorts(body.ports ?? {});
+      }).catch(() => undefined);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [workflow]);
+
+  // Unsaved changes: ask before leaving.
+  useEffect(() => {
+    setLeaveGuard(dirty ? () => window.confirm(t("workflows.editor.confirmLeave")) : null);
+    if (!dirty) return () => setLeaveGuard(null);
+    const onUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onUnload);
+    return () => {
+      window.removeEventListener("beforeunload", onUnload);
+      setLeaveGuard(null);
+    };
+  }, [dirty, setLeaveGuard, t]);
+
+  // External change: checked when the tab regains focus.
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState !== "visible") return;
+      workflowApi.get(workflow.id).then(({ workflow: latest }) => {
+        if (latest.versionId !== store.getSnapshot().workflow.versionId) {
+          setBanner({ kind: "external", text: t("workflows.editor.externalChange"), versionId: latest.versionId });
+        }
+      }).catch(() => undefined);
+    };
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, [store, workflow.id, t]);
+
+  // Live events of this workflow; those of the editor's own run update the canvas.
+  const finishRun = useCallback(async (executionIdToLoad: string) => {
+    try {
+      const detail = await workflowApi.execution(executionIdToLoad);
+      if (currentExecution.current !== executionIdToLoad) return;
+      setRun({ executionId: executionIdToLoad, view: runViewFromRunData(detail.runData, detail.execution.status, executionIdToLoad), detail });
+    } catch {
+      // the live view stays
+    }
+  }, []);
+
+  const applyEvent = useCallback((event: ExecutionEvent) => {
+    setRun((current) => ({ ...current, view: reduceRunEvent(current.view, event) }));
+    if (event.type === "execution_finished" && "executionId" in event) void finishRun(event.executionId);
+  }, [finishRun]);
+
+  useEffect(() => subscribeExecutions({ workflowId: workflow.id }, (event) => {
+    if (event.type === "queue_changed") return;
+    if (event.executionId === currentExecution.current) applyEvent(event);
+    else {
+      const list = buffered.current.get(event.executionId) ?? [];
+      list.push(event);
+      buffered.current.set(event.executionId, list.slice(-200));
+    }
+  }), [workflow.id, applyEvent]);
+
+  const running = Boolean(run.executionId) && !isFinished(run.view.status);
+
+  const triggers = useMemo(() => workflow.nodes.filter((node) => typesByName.get(node.type)?.isTrigger && !node.disabled).sort(compareByPosition), [workflow.nodes, typesByName]);
+
+  const startRun = useCallback(async (destinationNode?: string) => {
+    setBanner(null);
+    try {
+      const triggerNode = triggers.length > 1 ? (trigger || triggers[0].name) : undefined;
+      const { executionId: started } = await workflowApi.run(workflow.id, { workflow: store.getSnapshot().workflow, ...(triggerNode ? { triggerNode } : {}), ...(destinationNode ? { destinationNode } : {}) });
+      currentExecution.current = started;
+      setRun({ executionId: started, view: { executionId: started, status: "running", nodes: {} } });
+      for (const event of buffered.current.get(started) ?? []) applyEvent(event);
+      buffered.current.delete(started);
+    } catch (reason) {
+      setBanner({ kind: "error", text: reason instanceof Error ? reason.message : String(reason) });
+    }
+  }, [workflow.id, store, triggers, trigger, applyEvent]);
+
+  const stopRun = useCallback(async () => {
+    if (!run.executionId) return;
+    await workflowApi.stopExecution(run.executionId).catch(() => undefined);
+  }, [run.executionId]);
+
+  const save = useCallback(async () => {
+    const current = store.getSnapshot().workflow;
+    setSaving(true);
+    try {
+      const { workflow: saved, issues: savedIssues } = await workflowApi.save(current, current.versionId);
+      store.markSaved(saved);
+      setIssues(savedIssues);
+      setBanner(null);
+    } catch (reason) {
+      if (reason instanceof WorkflowApiError && reason.code === "version_conflict") {
+        setBanner({ kind: "conflict", text: t("workflows.editor.conflict") });
+      } else {
+        setBanner({ kind: "error", text: reason instanceof Error ? reason.message : String(reason) });
+      }
+    } finally {
+      setSaving(false);
+    }
+  }, [store, t]);
+
+  const reloadFromServer = useCallback(async () => {
+    const { workflow: latest } = await workflowApi.get(workflow.id);
+    store.reset(latest);
+    setBanner(null);
+  }, [store, workflow.id]);
+
+  const keepMine = useCallback(async (versionId?: string) => {
+    const target = versionId ?? (await workflowApi.get(workflow.id)).workflow.versionId;
+    store.rebase(target);
+    setBanner(null);
+  }, [store, workflow.id]);
+
+  // ---- editing helpers -------------------------------------------------------------------
+  const viewportCenter = useCallback((): [number, number] => {
+    const rect = hostRef.current?.getBoundingClientRect();
+    if (!flow.current || !rect) return [0, 0];
+    const point = flow.current.screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+    return [point.x - 50, point.y - 50];
+  }, []);
+
+  const addNodeOfType = useCallback((type: NodeTypeDescription, context: NonNullable<CreatorState>) => {
+    const current = store.getSnapshot().workflow;
+    let position = context.at ?? viewportCenter();
+    if (context.from) {
+      const source = current.nodes.find((node) => node.name === context.from!.node);
+      if (source) {
+        const box = nodeBox(source, typesByName.get(source.type));
+        const outputs = mainOutputs(resolveNodePorts(source, typesByName.get(source.type), serverPorts)).length;
+        position = [source.position[0] + box.width + 120, source.position[1] + (context.from.output - (outputs - 1) / 2) * 140];
+      }
+    } else if (context.edge) {
+      const source = current.nodes.find((node) => node.name === context.edge!.source);
+      const target = current.nodes.find((node) => node.name === context.edge!.target);
+      if (source && target) position = [(source.position[0] + target.position[0]) / 2, (source.position[1] + target.position[1]) / 2 + 60];
+    }
+    let added = "";
+    store.apply(context.edge ? "insertNode" : "addNodes", (draft) => {
+      const result = ops.addNode(draft, { type: type.type, typeVersion: type.defaultVersion, name: defaultNodeName(type), position });
+      added = result.node.name;
+      let next = result.workflow;
+      if (context.from) next = ops.connect(next, { source: context.from.node, sourceOutput: context.from.output, target: added, targetInput: 0 });
+      if (context.edge) {
+        next = ops.insertOnConnection(next, context.edge, added);
+        // Make room: everything right of the insert point moves one column.
+        const at = result.node.position[0];
+        const shift: Record<string, [number, number]> = {};
+        for (const node of next.nodes) if (node.name !== added && node.position[0] >= at) shift[node.name] = [node.position[0] + 160, node.position[1]];
+        next = ops.moveNodes(next, shift);
+      }
+      return next;
+    }, { selection: [] });
+    store.select(added ? [added] : []);
+    setCreator(null);
+    if (added && type.type !== "core.stickyNote") setNdv(added);
+  }, [store, viewportCenter, typesByName, serverPorts]);
+
+  const writeClipboard = useCallback((fragment: WorkflowFragment) => {
+    const text = JSON.stringify(fragment, null, 2);
+    memoryClipboard = text;
+    void navigator.clipboard?.writeText(text).catch(() => undefined);
+  }, []);
+
+  const pasteText = useCallback((text: string | null, at?: [number, number]) => {
+    const fragment = text ? parseFragment(text) : null;
+    if (!fragment || !fragment.nodes.length) return false;
+    let pasted: string[] = [];
+    let dropped: string[] = [];
+    store.apply("paste", (draft) => {
+      const result = pasteFragment(draft, fragment, at ?? pointer.current ?? undefined);
+      pasted = result.names;
+      dropped = result.droppedCredentials;
+      return result.workflow;
+    });
+    store.select(pasted);
+    if (dropped.length) setBanner({ kind: "info", text: t("workflows.editor.credentialsDropped", { nodes: dropped.join(", ") }) });
+    return true;
+  }, [store, t]);
+
+  const lastOutput = useCallback((name: string): Item[] | undefined => {
+    const runs = run.detail?.runData?.[name];
+    return runs?.[runs.length - 1]?.data?.main?.[0] ?? undefined;
+  }, [run.detail]);
+
+  const togglePin = useCallback((name: string) => {
+    const pinned = store.getSnapshot().workflow.pinData?.[name];
+    const items = pinned ? undefined : lastOutput(name);
+    if (!pinned && !items) {
+      setBanner({ kind: "info", text: t("workflows.editor.nothingToPin") });
+      return;
+    }
+    store.apply("pin", (draft) => ops.setPinData(draft, name, items));
+  }, [store, lastOutput, t]);
+
+  const toggleDisabled = useCallback((names: string[]) => {
+    if (!names.length) return;
+    store.apply("toggleDisabled", (draft) => {
+      const allDisabled = names.every((name) => draft.nodes.find((node) => node.name === name)?.disabled);
+      return names.reduce((next, name) => ops.updateNode(next, name, { disabled: allDisabled ? undefined : true }), draft);
+    });
+  }, [store]);
+
+  const removeNames = useCallback((names: string[]) => {
+    if (names.length) store.apply("removeNodes", (draft) => ops.removeNodes(draft, names), { selection: [] });
+  }, [store]);
+
+  const duplicate = useCallback((names: string[]) => {
+    if (!names.length) return;
+    const fragment = copyFragment(store.getSnapshot().workflow, names);
+    pasteText(JSON.stringify(fragment), undefined);
+  }, [store, pasteText]);
+
+  const addSticky = useCallback((at?: [number, number]) => {
+    const sticky = typesByName.get("core.stickyNote");
+    if (sticky) addNodeOfType(sticky, { mode: "all", at: at ?? viewportCenter() });
+  }, [typesByName, addNodeOfType, viewportCenter]);
+
+  const doTidyUp = useCallback(() => {
+    store.apply("tidyUp", (draft) => tidyUp(draft, boxOf));
+    window.setTimeout(() => flow.current?.fitView({ maxZoom: 1, padding: 0.25, duration: 200 }), 50);
+  }, [store, boxOf]);
+
+  const moveSelection = useCallback((direction: "left" | "right" | "up" | "down") => {
+    const current = store.getSnapshot();
+    const from = current.selection[0];
+    const nodes = current.workflow.nodes.filter((node) => node.type !== "core.stickyNote");
+    if (!from) {
+      const first = [...nodes].sort(compareByPosition)[0];
+      if (first) store.select([first.name]);
+      return;
+    }
+    const graph = buildGraph(current.workflow);
+    let next: string | undefined;
+    if (direction === "right") next = (graph.children.get(from) ?? []).map((edge) => graph.nodes.get(edge.node)!).sort(compareByPosition)[0]?.name;
+    else if (direction === "left") next = (graph.parents.get(from) ?? []).map((edge) => graph.nodes.get(edge.node)!).sort(compareByPosition)[0]?.name;
+    else {
+      const self = graph.nodes.get(from);
+      if (!self) return;
+      const parent = (graph.parents.get(from) ?? [])[0]?.node;
+      const siblings = parent
+        ? (graph.children.get(parent) ?? []).map((edge) => graph.nodes.get(edge.node)!).filter(Boolean)
+        : nodes.filter((node) => node.position[0] === self.position[0]);
+      const sorted = [...new Set(siblings)].sort((left, right) => left.position[1] - right.position[1]);
+      const index = sorted.findIndex((node) => node.name === from);
+      next = sorted[direction === "up" ? index - 1 : index + 1]?.name;
+    }
+    if (next) {
+      store.select([next]);
+      const node = current.workflow.nodes.find((entry) => entry.name === next);
+      if (node && flow.current) {
+        const box = boxOf(node.name);
+        flow.current.setCenter(node.position[0] + box.width / 2, node.position[1] + box.height / 2, { zoom: flow.current.getZoom(), duration: 150 });
+      }
+    }
+  }, [store, boxOf]);
+
+  const runAction = useCallback((action: EditorAction) => {
+    const current = store.getSnapshot();
+    const first = current.selection[0];
+    switch (action) {
+      case "openCreator": if (!mobile) setCreator({ mode: current.workflow.nodes.some((node) => typesByName.get(node.type)?.isTrigger) ? "action" : "trigger" }); break;
+      case "executeWorkflow": void startRun(); break;
+      case "executeStep": if (first) void startRun(first); break;
+      case "save": void save(); break;
+      case "openNdv": if (first) setNdv(first); break;
+      case "rename": if (first) setRename(first); break;
+      case "toggleDisabled": toggleDisabled(current.selection); break;
+      case "togglePin": if (first) togglePin(first); break;
+      case "addSticky": addSticky(pointer.current ?? undefined); break;
+      case "selectAll": store.select(current.workflow.nodes.map((node) => node.name)); break;
+      case "duplicate": duplicate(current.selection); break;
+      case "undo": store.undo(); break;
+      case "redo": store.redo(); break;
+      case "delete": removeNames(current.selection); break;
+      case "zoomFit": flow.current?.fitView({ maxZoom: 1, padding: 0.25, duration: 200 }); break;
+      case "zoomReset": flow.current?.zoomTo(1, { duration: 200 }); break;
+      case "zoomIn": flow.current?.zoomIn({ duration: 150 }); break;
+      case "zoomOut": flow.current?.zoomOut({ duration: 150 }); break;
+      case "tidyUp": doTidyUp(); break;
+      case "selectLeft": moveSelection("left"); break;
+      case "selectRight": moveSelection("right"); break;
+      case "selectUp": moveSelection("up"); break;
+      case "selectDown": moveSelection("down"); break;
+      case "escape":
+        if (menu) setMenu(null);
+        else if (creator) setCreator(null);
+        else if (help) setHelp(false);
+        else store.select([]);
+        break;
+      case "help": setHelp(true); break;
+      default: break;
+    }
+  }, [store, mobile, typesByName, startRun, save, toggleDisabled, togglePin, addSticky, duplicate, removeNames, doTidyUp, moveSelection, menu, creator, help]);
+
+  // Keyboard: only on the Editor tab and while no modal of its own is open (the NDV handles Esc).
+  useEffect(() => {
+    if (tab !== "editor") return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const typing = isTypingTarget(event.target);
+      const action = editorActionFor(event, typing);
+      if (!action) return;
+      if (action === "copy" || action === "cut" || action === "paste") return; // native clipboard events below
+      if ((ndv || rename) && action !== "save" && action !== "executeWorkflow") return;
+      if (creator && action !== "save" && action !== "executeWorkflow" && action !== "escape") return;
+      event.preventDefault();
+      runAction(action);
+    };
+    const onCopy = (event: ClipboardEvent) => {
+      if (isTypingTarget(event.target) || ndv) return;
+      const names = store.getSnapshot().selection;
+      if (!names.length) return;
+      const text = JSON.stringify(copyFragment(store.getSnapshot().workflow, names), null, 2);
+      memoryClipboard = text;
+      event.clipboardData?.setData("text/plain", text);
+      event.preventDefault();
+      if (event.type === "cut") removeNames(names);
+    };
+    const onPaste = (event: ClipboardEvent) => {
+      if (isTypingTarget(event.target) || ndv || mobile) return;
+      if (pasteText(event.clipboardData?.getData("text/plain") ?? memoryClipboard)) event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("cut", onCopy);
+    document.addEventListener("paste", onPaste);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("cut", onCopy);
+      document.removeEventListener("paste", onPaste);
+    };
+  }, [tab, ndv, rename, creator, runAction, store, removeNames, pasteText, mobile]);
+
+  const actions = useMemo<CanvasNodeActions>(() => ({
+    open: (name) => setNdv(name),
+    addFromOutput: (name, output) => setCreator({ mode: "action", from: { node: name, output } }),
+    executeStep: (name) => void startRun(name),
+    toggleDisabled: (name) => toggleDisabled([name]),
+    remove: (name) => removeNames([name]),
+    menu: (name, at) => {
+      if (!store.getSnapshot().selection.includes(name)) store.select([name]);
+      setMenu({ kind: "node", name, x: at.x, y: at.y });
+    },
+    resizeSticky: (name, size) => store.apply("updateParameters", (draft) => {
+      const node = draft.nodes.find((entry) => entry.name === name);
+      return node ? ops.updateNode(draft, name, { parameters: { ...node.parameters, width: size.width, height: size.height } }) : draft;
+    }),
+  }), [startRun, toggleDisabled, removeNames, store]);
+
+  const ndvNode = ndv ? workflow.nodes.find((node) => node.name === ndv) : undefined;
+  const empty = workflow.nodes.filter((node) => node.type !== "core.stickyNote").length === 0;
+
+  const setTab = (next: "editor" | "executions") => {
+    if (next === tab) return;
+    navigate(next === "editor" ? `/workflows/${encodeURIComponent(workflow.id)}` : `/workflows/${encodeURIComponent(workflow.id)}/executions`, { withinEditor: true });
+  };
+
+  const commitName = (name: string) => {
+    const trimmed = name.trim();
+    if (trimmed && trimmed !== workflow.name) store.apply("workflowMeta", (draft) => ({ ...draft, name: trimmed }));
+  };
+
+  return (
+    <div className="wf-editor">
+      <header className="wf-editor-head">
+        <button type="button" className="wf-icon-btn" onClick={() => navigate("/workflows")} aria-label={t("workflows.back")}><WfIcon name="back" size={18} /></button>
+        <input
+          key={workflow.name}
+          className="wf-title-input"
+          defaultValue={workflow.name}
+          aria-label={t("workflows.editor.name")}
+          onBlur={(event) => commitName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") (event.target as HTMLInputElement).blur();
+            if (event.key === "Escape") {
+              (event.target as HTMLInputElement).value = workflow.name;
+              (event.target as HTMLInputElement).blur();
+            }
+          }}
+        />
+        <span className="wf-tags">
+          {workflow.tags.map((tag) => (
+            <span key={tag} className="wf-tag">
+              {tag}
+              <button type="button" className="wf-tag-x" aria-label={t("workflows.editor.removeTag", { tag })} onClick={() => store.apply("workflowMeta", (draft) => ({ ...draft, tags: draft.tags.filter((entry) => entry !== tag) }))}>×</button>
+            </span>
+          ))}
+          {tagDraft === null ? (
+            <button type="button" className="wf-tag wf-tag-add" onClick={() => setTagDraft("")} aria-label={t("workflows.editor.addTag")}>+</button>
+          ) : (
+            <input
+              className="wf-input wf-tag-input"
+              autoFocus
+              value={tagDraft}
+              aria-label={t("workflows.editor.addTag")}
+              onChange={(event) => setTagDraft(event.target.value)}
+              onBlur={() => {
+                const tag = tagDraft.trim();
+                if (tag && !workflow.tags.includes(tag)) store.apply("workflowMeta", (draft) => ({ ...draft, tags: [...draft.tags, tag] }));
+                setTagDraft(null);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") (event.target as HTMLInputElement).blur();
+                if (event.key === "Escape") setTagDraft(null);
+              }}
+            />
+          )}
+        </span>
+        <span className="wf-spacer" />
+        <div className="wf-seg wf-editor-tabs" role="tablist" aria-label={t("workflows.editor.tabs")}>
+          <button type="button" role="tab" aria-selected={tab === "editor"} className={tab === "editor" ? "is-on" : ""} onClick={() => setTab("editor")}>{t("workflows.editor.tabEditor")}</button>
+          <button type="button" role="tab" aria-selected={tab === "executions"} className={tab === "executions" ? "is-on" : ""} onClick={() => setTab("executions")}>{t("workflows.editor.tabExecutions")}</button>
+        </div>
+        <span className="wf-spacer" />
+        {dirty && <span className="wf-dirty" role="status">{t("workflows.editor.unsaved")}</span>}
+        <button type="button" className="wf-btn wf-btn-primary" disabled={!dirty || saving} onClick={() => void save()} title="Ctrl+S">
+          {saving ? <Spinner size={14} /> : null}
+          {dirty ? t("workflows.save") : t("workflows.saved")}
+        </button>
+      </header>
+
+      {banner && (
+        <div className={`wf-banner wf-banner-${banner.kind === "error" ? "error" : banner.kind === "info" ? "info" : "warning"}`} role={banner.kind === "error" ? "alert" : "status"}>
+          <span>{banner.text}</span>
+          <span className="wf-spacer" />
+          {(banner.kind === "conflict" || banner.kind === "external") && (
+            <>
+              <button type="button" className="wf-btn wf-btn-sm" onClick={() => void reloadFromServer()}>{t("workflows.editor.reload")}</button>
+              <button type="button" className="wf-btn wf-btn-sm wf-btn-ghost" onClick={() => void keepMine(banner.versionId)}>{t("workflows.editor.keepMine")}</button>
+            </>
+          )}
+          <button type="button" className="wf-icon-btn" aria-label={t("workflows.close")} onClick={() => setBanner(null)}><WfIcon name="x" size={14} /></button>
+        </div>
+      )}
+
+      {tab === "executions" ? (
+        <div className="wf-editor-executions">
+          <div className="wf-editor-exec-list">
+            <ExecutionsList
+              workflowId={workflow.id}
+              compact
+              {...(executionId ? { selectedId: executionId } : {})}
+              onOpen={(execution) => navigate(`/workflows/${encodeURIComponent(workflow.id)}/executions/${encodeURIComponent(execution.id)}`, { withinEditor: true })}
+              onNewest={(execution) => navigate(`/workflows/${encodeURIComponent(workflow.id)}/executions/${encodeURIComponent(execution.id)}`, { replace: true, withinEditor: true })}
+            />
+          </div>
+          <div className="wf-editor-exec-detail">
+            {executionId ? (
+              <ExecutionDetail key={executionId} executionId={executionId} onDeleted={() => navigate(`/workflows/${encodeURIComponent(workflow.id)}/executions`, { withinEditor: true })} />
+            ) : (
+              <p className="wf-muted wf-data-empty">{t("workflows.exec.pick")}</p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="wf-editor-body">
+          <div
+            className="wf-canvas-host"
+            ref={hostRef}
+            onPointerMove={(event) => {
+              if (!flow.current) return;
+              const point = flow.current.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+              pointer.current = [point.x, point.y];
+            }}
+          >
+            <WorkflowCanvas
+              workflow={workflow}
+              types={typesByName}
+              run={run.view}
+              issues={issues}
+              serverPorts={serverPorts}
+              selection={selection}
+              actions={actions}
+              onInit={(instance) => {
+                flow.current = instance;
+              }}
+              onSelect={(names) => store.select(names)}
+              onMove={(positions) => store.apply("moveNodes", (draft) => ops.moveNodes(draft, positions))}
+              onConnect={(input) => store.apply("connect", (draft) => ops.connect(draft, input))}
+              onDisconnect={(input) => store.apply("disconnect", (draft) => ops.disconnect(draft, input))}
+              onInsertOnEdge={(edge) => setCreator({ mode: "action", edge })}
+              onPaneMenu={(at) => {
+                const point = flow.current?.screenToFlowPosition(at) ?? { x: 0, y: 0 };
+                setMenu({ kind: "pane", x: at.x, y: at.y, flow: [point.x, point.y] });
+              }}
+            />
+            {empty && !mobile && (
+              <div className="wf-empty-canvas">
+                <button type="button" className="wf-add-first" onClick={() => setCreator({ mode: "trigger" })}>
+                  <WfIcon name="plus" size={28} />
+                  <span>{t("workflows.editor.addFirst")}</span>
+                </button>
+              </div>
+            )}
+            {mobile && <p className="wf-mobile-hint">{t("workflows.editor.mobileHint")}</p>}
+            <footer className="wf-canvas-footer">
+              <div className="wf-canvas-tools" role="toolbar" aria-label={t("workflows.editor.canvasTools")}>
+                <button type="button" className="wf-icon-btn" onClick={() => runAction("zoomFit")} title={`${t("workflows.editor.zoomFit")} (1)`} aria-label={t("workflows.editor.zoomFit")}><WfIcon name="fit" size={16} /></button>
+                <button type="button" className="wf-icon-btn" onClick={() => runAction("zoomIn")} title={`${t("workflows.editor.zoomIn")} (+)`} aria-label={t("workflows.editor.zoomIn")}><WfIcon name="plus" size={16} /></button>
+                <button type="button" className="wf-icon-btn" onClick={() => runAction("zoomOut")} title={`${t("workflows.editor.zoomOut")} (-)`} aria-label={t("workflows.editor.zoomOut")}><WfIcon name="minus" size={16} /></button>
+                <button type="button" className="wf-icon-btn" onClick={() => runAction("zoomReset")} title={`${t("workflows.editor.zoomReset")} (0)`} aria-label={t("workflows.editor.zoomReset")}><WfIcon name="zoom-reset" size={16} /></button>
+                {!mobile && (
+                  <>
+                    <button type="button" className="wf-icon-btn" onClick={doTidyUp} title={`${t("workflows.editor.tidyUp")} (Shift+Alt+T)`} aria-label={t("workflows.editor.tidyUp")}><WfIcon name="workflow" size={16} /></button>
+                    <button type="button" className="wf-icon-btn" onClick={() => store.undo()} disabled={!state.canUndo} title={`${t("workflows.editor.undo")} (Ctrl+Z)`} aria-label={t("workflows.editor.undo")}><WfIcon name="undo" size={16} /></button>
+                    <button type="button" className="wf-icon-btn" onClick={() => store.redo()} disabled={!state.canRedo} title={`${t("workflows.editor.redo")} (Ctrl+Shift+Z)`} aria-label={t("workflows.editor.redo")}><WfIcon name="redo" size={16} /></button>
+                    <button type="button" className="wf-icon-btn" onClick={() => setHelp(true)} title={`${t("workflows.editor.shortcuts")} (?)`} aria-label={t("workflows.editor.shortcuts")}>?</button>
+                  </>
+                )}
+              </div>
+              <div className="wf-execute">
+                {triggers.length > 1 && (
+                  <select className="wf-input wf-input-narrow" value={trigger || triggers[0].name} onChange={(event) => setTrigger(event.target.value)} aria-label={t("workflows.editor.trigger")}>
+                    {triggers.map((node) => <option key={node.id} value={node.name}>{node.name}</option>)}
+                  </select>
+                )}
+                {running ? (
+                  <button type="button" className="wf-btn wf-btn-lg" onClick={() => void stopRun()}>
+                    <Spinner size={16} /> {t("workflows.editor.stop")}
+                  </button>
+                ) : (
+                  <button type="button" className="wf-btn wf-btn-primary wf-btn-lg" onClick={() => void startRun()} disabled={empty} title="Ctrl+Enter">
+                    <WfIcon name="play" size={16} /> {t("workflows.editor.execute")}
+                  </button>
+                )}
+                {run.view.status && isFinished(run.view.status) && (
+                  <button type="button" className="wf-link wf-run-result" onClick={() => run.executionId && navigate(`/workflows/${encodeURIComponent(workflow.id)}/executions/${encodeURIComponent(run.executionId)}`, { withinEditor: true })}>
+                    {t(`workflows.status.${run.view.status}`)}
+                  </button>
+                )}
+              </div>
+            </footer>
+          </div>
+          {creator && (
+            <NodeCreator types={types} mode={creator.mode} onClose={() => setCreator(null)} onPick={(type) => addNodeOfType(type, creator)} />
+          )}
+        </div>
+      )}
+
+      {menu && (
+        <ContextMenu menu={menu} onClose={() => setMenu(null)} items={menu.kind === "node" ? [
+          { label: t("workflows.menu.open"), shortcut: "Enter", run: () => setNdv(menu.name) },
+          { label: t("workflows.node.executeStep"), shortcut: "Shift+Enter", run: () => void startRun(menu.name) },
+          { label: t("workflows.menu.rename"), shortcut: "F2", run: () => setRename(menu.name) },
+          { label: t("workflows.menu.duplicate"), shortcut: "Ctrl+D", run: () => duplicate(store.getSnapshot().selection) },
+          { label: t("workflows.menu.copy"), shortcut: "Ctrl+C", run: () => writeClipboard(copyFragment(store.getSnapshot().workflow, store.getSnapshot().selection)) },
+          { label: workflow.nodes.find((node) => node.name === menu.name)?.disabled ? t("workflows.node.enable") : t("workflows.node.disable"), shortcut: "D", run: () => toggleDisabled(store.getSnapshot().selection) },
+          { label: workflow.pinData?.[menu.name] ? t("workflows.ndv.unpin") : t("workflows.ndv.pin"), shortcut: "P", run: () => togglePin(menu.name) },
+          { label: t("workflows.node.delete"), shortcut: "Del", danger: true, run: () => removeNames(store.getSnapshot().selection) },
+        ] : [
+          { label: t("workflows.menu.addNode"), shortcut: "Tab", run: () => setCreator({ mode: empty ? "trigger" : "all", at: menu.flow }) },
+          { label: t("workflows.menu.addSticky"), shortcut: "Shift+S", run: () => addSticky(menu.flow) },
+          { label: t("workflows.menu.selectAll"), shortcut: "Ctrl+A", run: () => store.select(workflow.nodes.map((node) => node.name)) },
+          { label: t("workflows.editor.tidyUp"), shortcut: "Shift+Alt+T", run: doTidyUp },
+          { label: t("workflows.menu.paste"), shortcut: "Ctrl+V", run: () => {
+            const fallback = () => pasteText(memoryClipboard, menu.flow);
+            if (navigator.clipboard?.readText) void navigator.clipboard.readText().then((text) => pasteText(text, menu.flow) || fallback()).catch(fallback);
+            else fallback();
+          } },
+        ]} />
+      )}
+
+      {rename && (
+        <RenameDialog
+          name={rename}
+          onClose={() => setRename(null)}
+          onRename={(next) => {
+            let renamed = rename;
+            store.apply("rename", (draft) => {
+              const result = ops.renameNode(draft, rename, next);
+              renamed = result.name;
+              return result.workflow;
+            });
+            setRun((current) => renameInRun(current, rename, renamed));
+            store.select([renamed]);
+            setRename(null);
+          }}
+        />
+      )}
+
+      {help && <ShortcutHelp onClose={() => setHelp(false)} />}
+
+      {ndvNode && (
+        <NodeDetailsView
+          node={ndvNode}
+          description={typesByName.get(ndvNode.type)}
+          workflow={workflow}
+          runData={run.detail?.runData}
+          agentRuns={run.detail?.agentRuns}
+          serverPorts={serverPorts}
+          issues={issues}
+          running={running}
+          onClose={() => setNdv(null)}
+          onRename={(next) => {
+            let renamed = ndvNode.name;
+            store.apply("rename", (draft) => {
+              const result = ops.renameNode(draft, ndvNode.name, next);
+              renamed = result.name;
+              return result.workflow;
+            });
+            setRun((current) => renameInRun(current, ndvNode.name, renamed));
+            setNdv(renamed);
+          }}
+          onParameter={(name, value, key) => store.apply("updateParameters", (draft) => ops.setParameter(draft, ndvNode.name, name, value), { coalesceKey: key })}
+          onSettings={(patch, key) => store.apply("updateSettings", (draft) => ops.updateNode(draft, ndvNode.name, patch), key ? { coalesceKey: key } : {})}
+          onExecuteStep={() => void startRun(ndvNode.name)}
+          onPin={(items) => store.apply("pin", (draft) => ops.setPinData(draft, ndvNode.name, items))}
+        />
+      )}
+    </div>
+  );
+}
+
+function ContextMenu({ menu, items, onClose }: { menu: NonNullable<MenuState>; items: { label: string; shortcut?: string; danger?: boolean; run: () => void }[]; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>("button")?.focus();
+    const close = (event: MouseEvent) => {
+      if (!ref.current?.contains(event.target as Node)) onClose();
+    };
+    window.addEventListener("mousedown", close);
+    return () => window.removeEventListener("mousedown", close);
+  }, [onClose]);
+  const left = Math.min(menu.x, (typeof window !== "undefined" ? window.innerWidth : 1000) - 240);
+  const top = Math.min(menu.y, (typeof window !== "undefined" ? window.innerHeight : 800) - items.length * 36 - 16);
+  return (
+    <div ref={ref} className="wf-menu wf-context-menu" role="menu" style={{ left, top }} onKeyDown={(event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const buttons = [...(ref.current?.querySelectorAll<HTMLElement>("button") ?? [])];
+        const index = buttons.indexOf(document.activeElement as HTMLElement);
+        buttons[(index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length]?.focus();
+      }
+    }}>
+      {items.map((item) => (
+        <button key={item.label} type="button" role="menuitem" className={item.danger ? "is-danger" : ""} onClick={() => {
+          onClose();
+          item.run();
+        }}>
+          <span>{item.label}</span>
+          {item.shortcut && <kbd>{item.shortcut}</kbd>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function RenameDialog({ name, onRename, onClose }: { name: string; onRename: (name: string) => void; onClose: () => void }) {
+  const { t } = useI18n();
+  const [value, setValue] = useState(name);
+  return (
+    <div className="wf-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <form className="wf-dialog" role="dialog" aria-modal="true" aria-label={t("workflows.menu.rename")} onSubmit={(event) => {
+        event.preventDefault();
+        onRename(value);
+      }} onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          onClose();
+        }
+      }}>
+        <h2>{t("workflows.menu.rename")}</h2>
+        <input className="wf-input" autoFocus value={value} onChange={(event) => setValue(event.target.value)} onFocus={(event) => event.target.select()} aria-label={t("workflows.ndv.name")} />
+        <div className="wf-row wf-dialog-actions">
+          <button type="button" className="wf-btn wf-btn-ghost" onClick={onClose}>{t("workflows.cancel")}</button>
+          <button type="submit" className="wf-btn wf-btn-primary" disabled={!value.trim()}>{t("workflows.menu.rename")}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function ShortcutHelp({ onClose }: { onClose: () => void }) {
+  const { t } = useI18n();
+  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+  return (
+    <div className="wf-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <div className="wf-dialog wf-help" role="dialog" aria-modal="true" aria-label={t("workflows.editor.shortcuts")} onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          onClose();
+        }
+      }}>
+        <header className="wf-row">
+          <h2>{t("workflows.editor.shortcuts")}</h2>
+          <span className="wf-spacer" />
+          <button type="button" className="wf-icon-btn" autoFocus onClick={onClose} aria-label={t("workflows.close")}><WfIcon name="x" size={16} /></button>
+        </header>
+        <table className="wf-table">
+          <tbody>
+            {SHORTCUT_TABLE.map(([keys, label]) => (
+              <tr key={label}>
+                <td><kbd>{mac ? keys.replace(/Ctrl/g, "⌘") : keys}</kbd></td>
+                <td>{t(label)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+

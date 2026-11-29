@@ -1,0 +1,166 @@
+"use client";
+
+// [agentic-fork] The workflow area (09-ui.md §1): its own narrow left navigation and the views
+// behind /workflows/**, chosen from the URL. Loaded lazily from app/workflows, so the chat bundle
+// does not carry it.
+
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "@/hooks/useI18n";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import type { NodeTypeDescription } from "@/lib/workflows/node-types";
+import { workflowApi } from "@/lib/workflows/client/api";
+import { WfIcon } from "./icons";
+import { WorkflowList } from "./WorkflowList";
+import { ExecutionsPage } from "./executions/ExecutionsPage";
+import { VariablesPage } from "./VariablesPage";
+import { WorkflowEditor } from "./editor/WorkflowEditor";
+
+interface WorkflowsContextValue {
+  types: NodeTypeDescription[];
+  typesByName: Map<string, NodeTypeDescription>;
+  typesError: string | null;
+  /** Client-side navigation that asks the open editor first when it has unsaved changes. */
+  navigate: (href: string, options?: { replace?: boolean; withinEditor?: boolean }) => void;
+  /** The editor registers a guard; it returns false to stay. */
+  setLeaveGuard: (guard: (() => boolean) | null) => void;
+}
+
+const WorkflowsContext = createContext<WorkflowsContextValue | null>(null);
+
+export function useWorkflows(): WorkflowsContextValue {
+  const context = useContext(WorkflowsContext);
+  if (!context) throw new Error("useWorkflows must be used inside WorkflowsApp");
+  return context;
+}
+
+type View =
+  | { kind: "list" }
+  | { kind: "executions" }
+  | { kind: "variables" }
+  | { kind: "new" }
+  | { kind: "editor"; id: string; tab: "editor" | "executions"; executionId?: string };
+
+export function viewFromSlug(slug: readonly string[] | undefined): View {
+  const parts = slug ?? [];
+  if (parts.length === 0) return { kind: "list" };
+  if (parts.length === 1 && parts[0] === "executions") return { kind: "executions" };
+  if (parts.length === 1 && parts[0] === "variables") return { kind: "variables" };
+  if (parts.length === 1 && parts[0] === "new") return { kind: "new" };
+  const [id, tab, executionId] = parts;
+  return { kind: "editor", id, tab: tab === "executions" ? "executions" : "editor", ...(executionId ? { executionId } : {}) };
+}
+
+function NewWorkflow() {
+  const { t } = useI18n();
+  const { navigate } = useWorkflows();
+  const [error, setError] = useState<string | null>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    workflowApi.create(t("workflows.list.untitled"))
+      .then(({ workflow }) => navigate(`/workflows/${encodeURIComponent(workflow.id)}`, { replace: true }))
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
+  }, [navigate, t]);
+  return <div className="wf-page-center">{error ? <p className="wf-banner wf-banner-error">{error}</p> : <p className="wf-muted">{t("workflows.loading")}</p>}</div>;
+}
+
+export function WorkflowsApp() {
+  const { t } = useI18n();
+  const router = useRouter();
+  const params = useParams<{ slug?: string[] }>();
+  const view = viewFromSlug(params.slug);
+  const mobile = useIsMobile();
+  const [collapsed, setCollapsed] = useState(false);
+  const [types, setTypes] = useState<NodeTypeDescription[]>([]);
+  const [typesError, setTypesError] = useState<string | null>(null);
+  const guard = useRef<(() => boolean) | null>(null);
+
+  useEffect(() => {
+    workflowApi.nodeTypes()
+      .then((body) => setTypes(body.nodeTypes))
+      .catch((reason: unknown) => setTypesError(reason instanceof Error ? reason.message : String(reason)));
+  }, []);
+
+  const navigate = useCallback((href: string, options: { replace?: boolean; withinEditor?: boolean } = {}) => {
+    // Editor ⇄ Executions of the same workflow keeps the editor (and its unsaved state) mounted.
+    if (!options.withinEditor && guard.current && !guard.current()) return;
+    if (options.replace) router.replace(href);
+    else router.push(href);
+  }, [router]);
+
+  const value = useMemo<WorkflowsContextValue>(() => ({
+    types,
+    typesByName: new Map(types.map((type) => [type.type, type])),
+    typesError,
+    navigate,
+    setLeaveGuard: (next) => {
+      guard.current = next;
+    },
+  }), [types, typesError, navigate]);
+
+  const nav: { href: string; icon: string; label: string; on: boolean }[] = [
+    { href: "/workflows", icon: "workflow", label: t("workflows.nav.workflows"), on: view.kind === "list" || view.kind === "editor" || view.kind === "new" },
+    { href: "/workflows/executions", icon: "executions", label: t("workflows.nav.executions"), on: view.kind === "executions" },
+    { href: "/workflows/variables", icon: "variables", label: t("workflows.nav.variables"), on: view.kind === "variables" },
+  ];
+
+  const onNavClick = (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    navigate(href);
+  };
+
+  const inEditor = view.kind === "editor";
+  return (
+    <WorkflowsContext.Provider value={value}>
+      <div className={`wf-app${collapsed || (inEditor && !mobile) ? " is-collapsed" : ""}${mobile ? " is-mobile" : ""}`}>
+        <nav className="wf-nav" aria-label={t("workflows.nav.label")}>
+          <div className="wf-nav-brand">
+            <span className="wf-nav-logo" aria-hidden="true">π</span>
+            <span className="wf-nav-title">{t("workflows.nav.title")}</span>
+          </div>
+          <ul className="wf-nav-list">
+            {nav.map((entry) => (
+              <li key={entry.href}>
+                <Link href={entry.href} className={`wf-nav-item${entry.on ? " is-on" : ""}`} aria-current={entry.on ? "page" : undefined} title={entry.label} onClick={(event) => onNavClick(event, entry.href)}>
+                  <WfIcon name={entry.icon} size={18} />
+                  <span className="wf-nav-label">{entry.label}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <span className="wf-spacer" />
+          <ul className="wf-nav-list">
+            <li>
+              <Link href="/" className="wf-nav-item" title={t("workflows.nav.chats")} onClick={(event) => {
+                if (guard.current && !guard.current()) event.preventDefault();
+              }}>
+                <WfIcon name="chat" size={18} />
+                <span className="wf-nav-label">{t("workflows.nav.chats")}</span>
+              </Link>
+            </li>
+            {!mobile && (
+              <li>
+                <button type="button" className="wf-nav-item" onClick={() => setCollapsed((value) => !value)} aria-pressed={collapsed} title={collapsed ? t("workflows.nav.expand") : t("workflows.nav.collapse")}>
+                  <WfIcon name="sidebar" size={18} />
+                  <span className="wf-nav-label">{collapsed ? t("workflows.nav.expand") : t("workflows.nav.collapse")}</span>
+                </button>
+              </li>
+            )}
+          </ul>
+        </nav>
+        <main className="wf-main">
+          {typesError && <p className="wf-banner wf-banner-error">{t("workflows.typesFailed", { message: typesError })}</p>}
+          {view.kind === "list" && <WorkflowList />}
+          {view.kind === "executions" && <ExecutionsPage />}
+          {view.kind === "variables" && <VariablesPage />}
+          {view.kind === "new" && <NewWorkflow />}
+          {view.kind === "editor" && <WorkflowEditor key={view.id} id={view.id} tab={view.tab} {...(view.executionId ? { executionId: view.executionId } : {})} />}
+        </main>
+      </div>
+    </WorkflowsContext.Provider>
+  );
+}

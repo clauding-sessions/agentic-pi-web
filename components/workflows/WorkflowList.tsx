@@ -1,0 +1,162 @@
+"use client";
+
+// [agentic-fork] Overview › Workflows (09-ui.md §2.1): search (`/` focuses it), sort, rows with tags,
+// update time, trigger icons, last run and 7-day cost; menu with open, duplicate, export, delete.
+// Activation arrives with the trigger manager (P2).
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "@/hooks/useI18n";
+import { formatRelativeTime } from "@/lib/i18n/format";
+import { workflowApi, type WorkflowListItem } from "@/lib/workflows/client/api";
+import { useWorkflows } from "./WorkflowsApp";
+import { ExecutionStatusBadge } from "./StatusBadge";
+import { formatCost } from "./format";
+import { NodeTypeIcon, WfIcon } from "./icons";
+
+type Sort = "updated" | "name";
+
+export function WorkflowList() {
+  const { t, locale } = useI18n();
+  const { navigate, typesByName } = useWorkflows();
+  const [items, setItems] = useState<WorkflowListItem[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<Sort>("updated");
+  const [menu, setMenu] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(() => {
+    workflowApi.list({ sort })
+      .then((body) => {
+        setItems(body.items);
+        setError(null);
+      })
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
+  }, [sort]);
+
+  useEffect(load, [load]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const tag = (event.target as HTMLElement | null)?.tagName;
+      if (event.key === "/" && tag !== "INPUT" && tag !== "TEXTAREA") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      }
+      if (event.key === "Escape") setMenu(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const shown = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    const list = (items ?? []).filter((item) => !needle || item.name.toLowerCase().includes(needle) || item.tags.some((tag) => tag.toLowerCase().includes(needle)));
+    return sort === "name" ? [...list].sort((left, right) => left.name.localeCompare(right.name)) : list;
+  }, [items, query, sort]);
+
+  const act = async (action: "duplicate" | "export" | "delete", item: WorkflowListItem) => {
+    setMenu(null);
+    try {
+      if (action === "duplicate") {
+        await workflowApi.duplicate(item.id);
+        load();
+      } else if (action === "delete") {
+        if (!window.confirm(t("workflows.list.confirmDelete", { name: item.name }))) return;
+        await workflowApi.remove(item.id);
+        load();
+      } else {
+        const { workflow } = await workflowApi.get(item.id);
+        const blob = new Blob([JSON.stringify(workflow, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${item.name.replace(/[^\w.-]+/g, "_") || "workflow"}.json`;
+        link.click();
+        URL.revokeObjectURL(url);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    }
+  };
+
+  return (
+    <div className="wf-page">
+      <header className="wf-page-head">
+        <h1>{t("workflows.nav.workflows")}</h1>
+        <span className="wf-spacer" />
+        <button type="button" className="wf-btn wf-btn-primary" onClick={() => navigate("/workflows/new")}>
+          <WfIcon name="plus" size={16} /> {t("workflows.list.create")}
+        </button>
+      </header>
+      <div className="wf-toolbar">
+        <label className="wf-search wf-search-inline">
+          <WfIcon name="search" size={14} />
+          <input ref={searchRef} className="wf-input" type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("workflows.list.search")} aria-label={t("workflows.list.search")} />
+        </label>
+        <label className="wf-inline-field">
+          <span className="wf-sr-only">{t("workflows.list.sort")}</span>
+          <select className="wf-input" value={sort} onChange={(event) => setSort(event.target.value as Sort)} aria-label={t("workflows.list.sort")}>
+            <option value="updated">{t("workflows.list.sortUpdated")}</option>
+            <option value="name">{t("workflows.list.sortName")}</option>
+          </select>
+        </label>
+      </div>
+      {error && <p className="wf-banner wf-banner-error" role="alert">{error}</p>}
+      {items === null && !error && <p className="wf-muted">{t("workflows.loading")}</p>}
+      {items !== null && items.length === 0 && (
+        <div className="wf-empty">
+          <div className="wf-empty-art" aria-hidden="true"><span /><span /><span /></div>
+          <h2>{t("workflows.list.emptyTitle")}</h2>
+          <button type="button" className="wf-btn wf-btn-primary" onClick={() => navigate("/workflows/new")}><WfIcon name="plus" size={16} /> {t("workflows.list.create")}</button>
+        </div>
+      )}
+      {shown.length > 0 && (
+        <ul className="wf-rows" aria-label={t("workflows.nav.workflows")}>
+          {shown.map((item) => (
+            <li key={item.id} className="wf-row-item">
+              <Link href={`/workflows/${encodeURIComponent(item.id)}`} className="wf-row-main" onClick={(event) => {
+                if (event.metaKey || event.ctrlKey) return;
+                event.preventDefault();
+                navigate(`/workflows/${encodeURIComponent(item.id)}`);
+              }}>
+                <span className="wf-row-title">
+                  {item.issueCount > 0 && <span className="wf-warn-mark" title={t("workflows.list.issues", { count: item.issueCount })}><WfIcon name="alert" size={14} label={t("workflows.list.issues", { count: item.issueCount })} /></span>}
+                  <span className="wf-row-name">{item.name}</span>
+                  {item.tags.map((tag) => <span key={tag} className="wf-tag">{tag}</span>)}
+                </span>
+                <span className="wf-row-meta">
+                  {t("workflows.list.updated", { time: formatRelativeTime(item.updatedAt, locale) })}
+                  {item.triggerTypes.length > 0 && (
+                    <span className="wf-row-triggers">
+                      {item.triggerTypes.map((type) => <NodeTypeIcon key={type} icon={typesByName.get(type)?.icon} size={13} label={typesByName.get(type)?.displayName ?? type} />)}
+                    </span>
+                  )}
+                </span>
+              </Link>
+              <span className="wf-row-side">
+                {item.lastExecution && <ExecutionStatusBadge status={item.lastExecution.status} />}
+                <span className="wf-row-cost" title={t("workflows.list.cost7d")}>{formatCost(item.cost7dUsd)}</span>
+                <span className="wf-menu-anchor">
+                  <button type="button" className="wf-icon-btn" aria-haspopup="menu" aria-expanded={menu === item.id} aria-label={t("workflows.list.actions", { name: item.name })} onClick={() => setMenu(menu === item.id ? null : item.id)}>
+                    <WfIcon name="more" size={16} />
+                  </button>
+                  {menu === item.id && (
+                    <span className="wf-menu" role="menu">
+                      <button type="button" role="menuitem" onClick={() => navigate(`/workflows/${encodeURIComponent(item.id)}`)}>{t("workflows.list.open")}</button>
+                      <button type="button" role="menuitem" onClick={() => void act("duplicate", item)}>{t("workflows.list.duplicate")}</button>
+                      <button type="button" role="menuitem" onClick={() => void act("export", item)}>{t("workflows.list.export")}</button>
+                      <button type="button" role="menuitem" className="is-danger" onClick={() => void act("delete", item)}>{t("workflows.list.delete")}</button>
+                    </span>
+                  )}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {items !== null && items.length > 0 && shown.length === 0 && <p className="wf-muted">{t("workflows.list.noMatch")}</p>}
+    </div>
+  );
+}

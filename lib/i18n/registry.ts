@@ -2,8 +2,17 @@ import { enLocale } from "./messages/en";
 import { zhCNLocale } from "./messages/zh-CN";
 import { zhTWLocale } from "./messages/zh-TW";
 import type { Locale, LocalePlugin } from "./types";
+// [agentic-fork] The workflow area keeps its texts beside its code; they join each locale here.
+import { workflowMessagesEn } from "../workflows/client/messages/en";
+import { workflowMessagesZhCN } from "../workflows/client/messages/zh-CN";
+import { workflowMessagesZhTW } from "../workflows/client/messages/zh-TW";
 
-const localePlugins: LocalePlugin[] = [enLocale, zhCNLocale, zhTWLocale];
+const withMessages = (plugin: LocalePlugin, extra: Record<string, string>): LocalePlugin => ({ ...plugin, messages: { ...plugin.messages, ...extra } }); // [agentic-fork]
+const localePlugins: LocalePlugin[] = [
+  withMessages(enLocale, workflowMessagesEn),
+  withMessages(zhCNLocale, workflowMessagesZhCN),
+  withMessages(zhTWLocale, workflowMessagesZhTW),
+]; // [agentic-fork]
 
 /**
  * 根据标识获取已注册的语言包。

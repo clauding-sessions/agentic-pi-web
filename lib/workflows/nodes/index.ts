@@ -7,8 +7,9 @@ import { ifNode, manualTrigger, noOp } from "./basic";
 import { mergeNode } from "./merge";
 import { piAgent } from "./pi-agent";
 import { setNode } from "./set";
+import { stickyNote } from "./sticky-note";
 
-export const CORE_NODES: readonly NodeType[] = [noOp, ifNode, mergeNode, setNode];
+export const CORE_NODES: readonly NodeType[] = [noOp, ifNode, mergeNode, setNode, stickyNote];
 export const PI_NODES: readonly NodeType[] = [manualTrigger, piAgent];
 
 export function registerBuiltinNodes(registry: NodeTypeRegistry, extra: { pi?: readonly NodeType[] } = {}): NodeTypeRegistry {
