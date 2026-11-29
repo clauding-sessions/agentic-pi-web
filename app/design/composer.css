@@ -27,6 +27,20 @@
   opacity: 1;
 }
 
+/* An empty composer is one line: a placeholder wider than the field ends in
+   an ellipsis instead of being cut mid-word at the field's edge. */
+.pw-composer .chat-input-textarea:placeholder-shown {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pw-composer .chat-input-textarea::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* The controls: the card's bottom half. */
 .pw-composer .chat-input-controls {
   margin-top: 0 !important;

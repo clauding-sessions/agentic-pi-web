@@ -88,6 +88,116 @@
   background: var(--bg-selected);
 }
 
+/* ---- Touch: Sessions | Files as a segmented control ------------------------ */
+
+/* On touch the two tabs are one control: a quiet track with the chosen
+   segment lifted onto it as a small card (as iOS and Claude's own apps draw
+   a two-way choice), instead of two loose 44px boxes. The track keeps the
+   44px target; the segments inside it are drawn smaller. */
+@media (max-width: 640px), (pointer: coarse) {
+  .sidebar-tabs-list {
+    flex: 1 1 auto;
+    align-self: center;
+    min-width: 0;
+    height: var(--tap-min);
+    box-sizing: border-box;
+    padding: 3px;
+    border-radius: var(--r-lg);
+    background: var(--bg-hover);
+    box-shadow: inset 0 0 0 var(--border-w) color-mix(in srgb, var(--border) 60%, transparent);
+    gap: 2px;
+  }
+
+  .sidebar-tabs-list .sidebar-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+    padding: 0 var(--space-2);
+    border-radius: calc(var(--r-lg) - 3px);
+    background: transparent;
+    color: var(--text-muted);
+    font-weight: 500;
+    transition: background var(--t) var(--ease), color var(--t) var(--ease), box-shadow var(--t) var(--ease);
+  }
+
+  .sidebar-tabs-list .sidebar-tab.is-selected {
+    background: var(--bg-card);
+    color: var(--text);
+    box-shadow: 0 0 0 var(--border-w) var(--border), 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+
+  .sidebar-tabs-list .sidebar-tab:active:not(.is-selected) {
+    color: var(--text);
+  }
+
+  .sidebar-tab-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sidebar-tab.is-selected .sidebar-tab-icon {
+    color: var(--text);
+  }
+
+  .sidebar-tab-count {
+    min-width: 16px;
+    padding: 0 5px;
+    border-radius: var(--r-pill);
+    background: var(--bg-selected);
+    color: var(--text-muted);
+    line-height: 16px;
+    text-align: center;
+  }
+
+  /* The control takes a row of its own under New, search and Sort by date,
+     the full width of the panel, so both names always fit beside their
+     icons: no fit level has to drop them, nothing is cut. */
+  .sidebar-header:has(.sidebar-tabs-list) {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+    height: auto;
+    padding: var(--space-1) var(--space-3) var(--space-2);
+  }
+
+  .sidebar-header:has(.sidebar-tabs-list) .sidebar-tabs-list {
+    order: 2;
+    flex: 1 0 100%;
+  }
+
+  .sidebar-header:has(.sidebar-tabs-list) .sidebar-new-button {
+    order: -1;
+    width: auto;
+    padding: 0 var(--space-2) 0 var(--space-1);
+  }
+
+  .sidebar-header:has(.sidebar-tabs-list) .sidebar-new-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+
+  .sidebar-header:has(.sidebar-tabs-list) .sidebar-tab-label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+  }
+
+  /* New at the start, search and Sort by date together at the end. */
+  .sidebar-header:has(.sidebar-tabs-list) .sidebar-new-button + .sidebar-search-toggle {
+    margin-left: auto;
+  }
+
+  .sidebar-tabs-list ~ .sidebar-search-toggle {
+    width: var(--tap-min);
+    height: var(--tap-min);
+    padding: 0;
+    border-radius: 50%;
+  }
+}
+
 /* ---- Session tree ----------------------------------------------------------- */
 
 .session-tree-session {
@@ -189,6 +299,11 @@ html:not(.dark) .session-tree-session.is-selected {
 /* ---- Footer: Models, Skills, Settings --------------------------------------- */
 
 .pw-sidebar-footer {
+  /* Its buttons' labels must not set its width: as a flex item it would
+     otherwise be at least their sum and run past the panel's edge. */
+  align-self: stretch;
+  width: auto;
+  min-width: 0;
   margin: 0 var(--space-2);
   padding: var(--space-2) 0 !important;
   border-top: var(--border-w) solid var(--border);
@@ -202,6 +317,21 @@ html:not(.dark) .session-tree-session.is-selected {
   color: var(--text-muted) !important;
   font-size: var(--fs-control) !important;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease) !important;
+  /* Three equal cells: a long label (a narrow sidebar, a longer language)
+     ends in an ellipsis inside its cell instead of pushing past the edge. */
+  min-width: 0;
+  padding: 0 var(--space-1) !important;
+}
+
+.pw-sidebar-footer > button > svg {
+  flex: none;
+}
+
+.pw-sidebar-footer > button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @media (hover: hover) {
