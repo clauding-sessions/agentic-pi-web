@@ -571,4 +571,12 @@ export const workflowMessagesZhTW: Record<string, string> = {
   "workflows.credentials.connected": "已連線",
   "workflows.credentials.connect": "連線",
   "workflows.credentials.reconnect": "重新連線",
+  "workflows.plugins.title": "工作流程外掛",
+  "workflows.plugins.reload": "重新載入",
+  "workflows.plugins.none": "未載入工作流程外掛。",
+  "workflows.plugins.package": "套件",
+  "workflows.plugins.bundled": "內建",
+  "workflows.plugins.failed": "未載入",
+  "workflows.plugins.trust": "在「設定 › 外掛」中安裝套件。工作流程外掛像擴充功能一樣在 Pi Web 中以完整權限執行。",
+  "workflows.plugins.packageHasNodes": "工作流程節點（以完整權限執行）",
 };

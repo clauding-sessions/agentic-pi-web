@@ -24,6 +24,15 @@ export function hasWorkflowManifest(dir: string): boolean {
   }
 }
 
+/** Whether an installed package (its folder or a file in it) has a workflow manifest. */
+export function isWorkflowPackage(installedPath: string): boolean {
+  try {
+    return hasWorkflowManifest(statSync(installedPath).isDirectory() ? installedPath : dirname(installedPath));
+  } catch {
+    return false;
+  }
+}
+
 export function bundledPluginsDir(environment: NodeJS.ProcessEnv = process.env): string | undefined {
   const setting = environment.PI_WEB_WORKFLOW_BUNDLED_PLUGINS;
   if (setting === "0") return undefined;

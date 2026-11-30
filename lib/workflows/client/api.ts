@@ -77,6 +77,18 @@ export interface WorkflowListItem {
   projectCwd?: string;
 }
 
+export interface WorkflowPluginInfo {
+  name: string;
+  version: string;
+  dir: string;
+  namespace?: string;
+  nodeTypes: string[];
+  credentialTypes: string[];
+  errors: string[];
+  origin?: "bundled" | "package";
+  source?: string;
+}
+
 export interface WorkflowProjectFolder {
   cwd: string;
   addedAt: string;
@@ -162,6 +174,8 @@ export const workflowApi = {
   },
   create: (name?: string, workflow?: Partial<WorkflowFile>, projectCwd?: string) => request<WorkflowResponse>("/api/workflows", { method: "POST", json: { ...(name ? { name } : {}), ...(workflow ? { workflow } : {}), ...(projectCwd ? { scope: "project", projectCwd } : {}) } }),
   projects: () => request<{ projects: WorkflowProjectFolder[] }>("/api/workflows/projects"),
+  plugins: () => request<{ plugins: WorkflowPluginInfo[]; registryErrors: { source: string; message: string }[] }>("/api/workflows/plugins"),
+  reloadPlugins: () => request<{ plugins: WorkflowPluginInfo[]; registryErrors: { source: string; message: string }[] }>("/api/workflows/plugins", { method: "POST", json: {} }),
   addProject: (cwd: string, trust = false) => request<{ projects: WorkflowProjectFolder[] }>("/api/workflows/projects", { method: "POST", json: { cwd, ...(trust ? { trust: true } : {}) } }),
   removeProject: (cwd: string) => request<{ projects: WorkflowProjectFolder[] }>("/api/workflows/projects", { method: "DELETE", json: { cwd } }),
   get: (id: string) => request<WorkflowResponse>(`/api/workflows/${encodeURIComponent(id)}`),

@@ -571,4 +571,12 @@ export const workflowMessagesZhCN: Record<string, string> = {
   "workflows.credentials.connected": "已连接",
   "workflows.credentials.connect": "连接",
   "workflows.credentials.reconnect": "重新连接",
+  "workflows.plugins.title": "工作流插件",
+  "workflows.plugins.reload": "重新加载",
+  "workflows.plugins.none": "未加载工作流插件。",
+  "workflows.plugins.package": "软件包",
+  "workflows.plugins.bundled": "内置",
+  "workflows.plugins.failed": "未加载",
+  "workflows.plugins.trust": "在“设置 › 插件”中安装软件包。工作流插件像扩展一样在 Pi Web 中以完全权限运行。",
+  "workflows.plugins.packageHasNodes": "工作流节点（以完全权限运行）",
 };

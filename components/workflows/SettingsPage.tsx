@@ -8,6 +8,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { workflowApi, type AuditEntry, type GlobalSettings } from "@/lib/workflows/client/api";
 import { formatTime } from "./format";
 import { Spinner, WfIcon } from "./icons";
+import { PluginsSection } from "./PluginsSection";
 
 function NumberField({ label, value, onChange, min, max }: { label: string; value: number; onChange: (value: number) => void; min: number; max: number }) {
   return (
@@ -181,6 +182,8 @@ export function SettingsPage() {
           </section>
         </div>
       )}
+
+      <PluginsSection />
 
       <section className="wf-card wf-audit" aria-labelledby="wf-set-audit">
         <div className="wf-row">

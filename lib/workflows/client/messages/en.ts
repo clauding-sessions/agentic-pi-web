@@ -571,4 +571,12 @@ export const workflowMessagesEn: Record<string, string> = {
   "workflows.credentials.connected": "Connected",
   "workflows.credentials.connect": "Connect",
   "workflows.credentials.reconnect": "Connect again",
+  "workflows.plugins.title": "Workflow plugins",
+  "workflows.plugins.reload": "Reload",
+  "workflows.plugins.none": "No workflow plugin loaded.",
+  "workflows.plugins.package": "Package",
+  "workflows.plugins.bundled": "Built in",
+  "workflows.plugins.failed": "Not loaded",
+  "workflows.plugins.trust": "Install packages in Settings › Plugins. Workflow plugins run inside Pi Web with full access, like extensions.",
+  "workflows.plugins.packageHasNodes": "workflow nodes (run with full access)",
 };

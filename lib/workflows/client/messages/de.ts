@@ -570,4 +570,12 @@ export const workflowMessagesDe: Record<string, string> = {
   "workflows.credentials.connected": "Verbunden",
   "workflows.credentials.connect": "Verbinden",
   "workflows.credentials.reconnect": "Neu verbinden",
+  "workflows.plugins.title": "Workflow-Plugins",
+  "workflows.plugins.reload": "Neu laden",
+  "workflows.plugins.none": "Kein Workflow-Plugin geladen.",
+  "workflows.plugins.package": "Paket",
+  "workflows.plugins.bundled": "Mitgeliefert",
+  "workflows.plugins.failed": "Nicht geladen",
+  "workflows.plugins.trust": "Pakete installieren Sie unter Einstellungen › Plugins. Workflow-Plugins laufen mit vollem Zugriff in Pi Web, wie Extensions.",
+  "workflows.plugins.packageHasNodes": "Workflow-Nodes (laufen mit vollem Zugriff)",
 };

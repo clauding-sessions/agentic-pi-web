@@ -129,14 +129,15 @@ app/api/
   workflows/agents/route.ts        GET ?cwd= enabled agent profiles for nodes | POST { scope, cwd?, profile } save one (saveSubagentProfile)
   workflows/expression/preview/route.ts POST { workflow, nodeName, expression, itemIndex?, runData? } → { ok, value, type } | { ok: false, error }
   workflows/credentials/route.ts   GET ?type= (never values, usedBy, keyStatus) | POST { name, type, data } · [id] GET masked ("__secret__") | PUT | DELETE ?force=1 · [id]/test POST
-  workflows/credential-types/route.ts GET credential types and their form properties
+  workflows/credential-types/route.ts GET credential types (built-in and plugins') with their form properties, and the OAuth2 redirect URL
+  workflows/credentials/[id]/test    POST: required fields, then a plugin type's test() or an OAuth2 token
   workflows/validate/route.ts      POST { workflow, forActivation? } issues, plus ports of nodes whose type computes them
   workflows/settings/route.ts      GET/PUT global workflow settings · workflows/variables/route.ts GET/PUT $vars
   workflows/health/route.ts        GET status ready|passive|starting|migration_failed|error (no login: only { status }, see proxy.ts; logged in also counts, lock owner, key state, unprotectedHost)
   workflows/backup/route.ts        POST { target, binary? } back up into a new folder inside the allowed roots · prune/route.ts POST prune now
   workflows/audit/route.ts         GET ?action=&workflowId=&before=&limit= audit log, newest first
   workflows/import/route.ts        POST { workflow } import a Pi Web or n8n workflow → 201 { workflow, warnings } (inactive)
-  workflows/plugins/route.ts       GET loaded workflow plugins, their node types and errors
+  workflows/plugins/route.ts       GET loaded workflow plugins (bundled workflow-plugins/*, packages of Settings › Plugins), their node types and errors | POST find and reload them
   workflows/insights/route.ts      GET ?from=&to=&workflowId=&tests=1 totals (and the range before), per day, workflow, model, top errors, builder cost
   workflows/templates/route.ts     GET bundled templates · templates/[templateId] POST { name? } → 201 inactive workflow with meta.templateId
   workflows/[id]/evaluations/route.ts GET runs | POST start → 202 { runId } · dataset GET/PUT { rows } · runs/[runId] GET | DELETE · runs/[runId]/cancel POST
@@ -146,6 +147,8 @@ app/webhook-waiting/[executionId]/[token]/route.ts ALL public resume of a Wait n
 app/form/[...path]/route.ts        GET/POST public hosted Form Trigger page (form-test/: while the editor listens)
 app/form-waiting/[executionId]/[token]/route.ts GET/POST the next page of a form (Form node wait, one-time token)
 app/chat/[...path]/route.ts        GET page | POST { sessionId, chatInput } → NDJSON stream; chat-test/: while the editor listens
+app/workflows/oauth2/auth/route.ts GET ?credentialId= start an OAuth2 authorization (behind the password; not /api: the provider's redirect back is cross-site)
+app/workflows/oauth2/callback/route.ts GET the provider's redirect: one-time state, code exchange (PKCE), token saved in the credential
 ```
 
 ---
