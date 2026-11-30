@@ -379,7 +379,9 @@ Nicht gegen echte Dienste geprüft (keine Zugänge in der Umgebung): SMTP/IMAP-S
 
 ### Prüfung
 
-Typecheck und Lint grün. Workflow-Tests (lib/workflows, SDK, Plugins): 194 von 194. E2E gegen den Dev-Server: siehe unten. Browser-Smoke der neuen Oberflächen (Projektordner, Picker im NDV, HTTP-Request-NDV, Verlassen-Dialog, Plugin-Liste, OAuth2-Dialog): ohne Konsolenfehler.
+Typecheck und Lint grün. Workflow-Tests (lib/workflows, SDK, Plugins): 194 von 194. E2E gegen den Dev-Server (`e2e/workflows/*`: editor, triggers, flow-data, extras, agents, builder; je 13 Themes × Desktop und Telefon): alle grün. Browser-Smoke der neuen Oberflächen (Projektordner, Picker im NDV, HTTP-Request-NDV, Verlassen-Dialog, Plugin-Liste, OAuth2-Dialog; Ausführung mit virtueller Tabelle, Hover-Verknüpfung und Spaltenbreite, großer Expression-Editor, Code-Vervollständigung, Override-Markierungen mit Agentenprofil, Versionsvergleich): ohne Konsolenfehler. Die Smoke-Läufe fanden drei Fehler, alle behoben: die Farbschicht des Expression-Felds trug dessen Klasse, die Index-Spalte der virtuellen Tabelle verschwand nach dem Ziehen einer Spalte, und der Modell-Picker blieb leer, wenn der Ordner des Agenten außerhalb der erlaubten Wurzeln liegt (jetzt globale Liste; die Prüfung meldet den Ordner).
+
+Nicht hier prüfbar: echte Modelle (`e2e/workflows/builder-golden-live.mjs`), echte externe Dienste (Telegram, GitHub, IMAP/SMTP, OAuth2-Anbieter), WebKit, Docker-Image, 24-h-Dauerlauf.
 
 Nicht geprüft: echte Modelle für den Golden-Prompt-Lauf, echte externe Dienste, WebKit, Docker, 24-Stunden-Soak.
 
