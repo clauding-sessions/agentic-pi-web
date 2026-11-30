@@ -6,7 +6,7 @@ import { randomBytes, timingSafeEqual } from "crypto";
 import { hashResumeToken } from "../engine/manager";
 import type { RunResult } from "../engine/runner";
 import { subscribeExecutionEvents } from "../engine/events";
-import type { HostedFormPage } from "../node-types";
+import type { HostedFormPage, WebhookResponse } from "../node-types";
 import { withDefaults } from "../parameters";
 import type { WorkflowService } from "../service";
 import type { ExecutionSummary, Item, WorkflowFile } from "../types";
@@ -39,28 +39,43 @@ function shuttingDown(service: WorkflowService): boolean {
   return service.triggers.status === "draining" || service.triggers.status === "stopped";
 }
 
+interface Completion {
+  title: string;
+  message: string;
+  redirectUrl?: string;
+}
+
+/** The completion page, or a redirect to an http(s) address. */
+function completionResponse(completion: Completion, status = 200): Response {
+  if (completion.redirectUrl && /^https?:\/\//i.test(completion.redirectUrl)) {
+    return new Response(null, { status: 303, headers: { Location: completion.redirectUrl, "Cache-Control": "no-store" } });
+  }
+  return notice(status, completion.title, completion.message);
+}
+
 /** The completion a Form node (operation `completion`) produced in this run, latest first. */
-function completionOf(workflow: WorkflowFile, result: RunResult | undefined): { title: string; message: string } | undefined {
+function completionOf(workflow: WorkflowFile, result: RunResult | undefined): Completion | undefined {
   if (!result) return undefined;
-  let best: { at: number; value: { title: string; message: string } } | undefined;
+  let best: { at: number; value: Completion } | undefined;
   for (const node of workflow.nodes) {
     if (node.type !== FORM_NODE_TYPE || node.parameters.operation !== "completion") continue;
     for (const run of result.runData[node.name] ?? []) {
-      const value = (run.data?.main?.[0]?.[0]?.json as { formCompletion?: { title?: unknown; message?: unknown } } | undefined)?.formCompletion;
+      const value = (run.data?.main?.[0]?.[0]?.json as { formCompletion?: { title?: unknown; message?: unknown; redirectUrl?: unknown } } | undefined)?.formCompletion;
       if (!value || (best && best.at > run.startTime)) continue;
-      best = { at: run.startTime, value: { title: String(value.title ?? ""), message: String(value.message ?? "") } };
+      best = { at: run.startTime, value: { title: String(value.title ?? ""), message: String(value.message ?? ""), ...(typeof value.redirectUrl === "string" && value.redirectUrl ? { redirectUrl: value.redirectUrl } : {}) } };
     }
   }
   return best?.value;
 }
 
-function triggerCompletion(workflow: WorkflowFile, service: WorkflowService): { title: string; message: string; responseMode: string } {
+function triggerCompletion(workflow: WorkflowFile, service: WorkflowService): Completion & { responseMode: string } {
   const node = workflow.nodes.find((entry) => entry.type === FORM_TRIGGER_TYPE);
   const definition = service.registry.get(FORM_TRIGGER_TYPE)?.definition;
   const params = node && definition ? withDefaults(definition.properties, node.parameters) : {};
   return {
     title: String(params.completionTitle ?? "Thank you"),
     message: String(params.completionMessage ?? ""),
+    ...(params.completionType === "redirect" && typeof params.redirectUrl === "string" && params.redirectUrl.trim() ? { redirectUrl: params.redirectUrl.trim() } : {}),
     responseMode: String(params.responseMode ?? "onReceived"),
   };
 }
@@ -68,7 +83,7 @@ function triggerCompletion(workflow: WorkflowFile, service: WorkflowService): { 
 /** After a submission: the next page (a form wait), the completion, or "received" when it takes long. */
 async function answerAfterSubmit(service: WorkflowService, workflow: WorkflowFile, started: Started, waitForEnd: boolean): Promise<Response> {
   const fallback = triggerCompletion(workflow, service);
-  if (!waitForEnd) return notice(200, fallback.title, fallback.message);
+  if (!waitForEnd) return completionResponse(fallback);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<"timeout">((resolve) => {
     timer = setTimeout(() => resolve("timeout"), webhookSyncTimeoutMs());
@@ -82,8 +97,7 @@ async function answerAfterSubmit(service: WorkflowService, workflow: WorkflowFil
       return new Response(null, { status: 303, headers: { Location: `/form-waiting/${encodeURIComponent(started.executionId)}/${result.resumeToken}`, "Cache-Control": "no-store" } });
     }
     if (!result || result.status === "error") return notice(500, "Something went wrong", "The form was received, but the workflow failed. Please try again later.");
-    const completion = completionOf(workflow, result) ?? fallback;
-    return notice(200, completion.title, completion.message);
+    return completionResponse(completionOf(workflow, result) ?? fallback);
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -142,6 +156,13 @@ export async function handleHostedForm(service: WorkflowService, request: Reques
     return notice(500, "Form not available", "The form could not be processed.");
   }
   if (outcome.reject) return respond(outcome.reject);
+  // "Respond to Webhook" answers the browser itself (any status, HTML, a redirect).
+  let answer: ((response: WebhookResponse) => void) | undefined;
+  const answered = new Promise<WebhookResponse>((resolve) => {
+    answer = resolve;
+  });
+  let answeredOnce = false;
+  const byResponseNode = params.responseMode === "responseNode";
   let started: Started;
   try {
     started = service.run({
@@ -150,6 +171,14 @@ export async function handleHostedForm(service: WorkflowService, request: Reques
       triggerNode: route.node.name,
       triggerItems: outcome.items ?? [],
       secrets: [...secrets],
+      ...(byResponseNode ? {
+        sendWebhookResponse: (response: WebhookResponse) => {
+          if (answeredOnce) return false;
+          answeredOnce = true;
+          answer?.(response);
+          return true;
+        },
+      } : {}),
     });
   } catch (error) {
     const code = (error as { code?: string }).code;
@@ -157,7 +186,27 @@ export async function handleHostedForm(service: WorkflowService, request: Reques
   }
   service.triggers.consumeTest(route);
   console.log(`[pi-web:workflow] wf=${route.workflow.id} node=${route.node.name} kind=${kind} exec=${started.executionId} form submitted`);
+  if (byResponseNode) return answerByResponseNode(started, answered, () => answeredOnce);
   return answerAfterSubmit(service, route.workflow, started, hasFormPages(route.workflow) || params.responseMode === "lastNode");
+}
+
+async function answerByResponseNode(started: Started, answered: Promise<WebhookResponse>, isAnswered: () => boolean): Promise<Response> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<"timeout">((resolve) => {
+    timer = setTimeout(() => resolve("timeout"), webhookSyncTimeoutMs());
+    timer.unref?.();
+  });
+  try {
+    const first = await Promise.race([answered, started.done.then(() => "finished" as const), timeout]);
+    if (first === "timeout") return notice(202, "Received", "Your answer was received and is being processed.");
+    if (first === "finished") {
+      if (isAnswered()) return respond(await answered);
+      return notice(500, "Something went wrong", "The form was received, but the workflow sent no answer.");
+    }
+    return respond(first);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 // ------------------------------------------------------------------ /form-waiting/<execution>/<token>

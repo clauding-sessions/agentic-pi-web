@@ -351,6 +351,21 @@ export class ExecutionRepository {
       const marks = batch.map(() => "?").join(",");
       sessionIds.push(...(this.db.prepare(`SELECT DISTINCT session_id FROM execution_agent_runs WHERE execution_id IN (${marks})`).all(...batch) as { session_id: string }[]).map((row) => row.session_id));
       transaction(this.db, () => {
+        // Insights keep what pruning removes, folded per day (migration 7).
+        this.db.prepare(`INSERT INTO insights_daily (day, workflow_id, mode, workflow_name, runs, success, failed, canceled, runtime_sum, runtime_count, cost_usd, tokens)
+          SELECT substr(created_at, 1, 10), workflow_id, mode, MAX(workflow_name), COUNT(*),
+            SUM(status = 'success'), SUM(status IN ('error', 'crashed')), SUM(status = 'canceled'),
+            COALESCE(SUM(CASE WHEN started_at IS NOT NULL AND stopped_at IS NOT NULL THEN MAX(0, (julianday(stopped_at) - julianday(started_at)) * 86400000.0) END), 0),
+            SUM(started_at IS NOT NULL AND stopped_at IS NOT NULL), SUM(cost_usd), SUM(tokens_input + tokens_output)
+          FROM executions WHERE id IN (${marks}) AND ${finished} GROUP BY 1, 2, 3
+          ON CONFLICT (day, workflow_id, mode) DO UPDATE SET workflow_name = excluded.workflow_name, runs = runs + excluded.runs,
+            success = success + excluded.success, failed = failed + excluded.failed, canceled = canceled + excluded.canceled,
+            runtime_sum = runtime_sum + excluded.runtime_sum, runtime_count = runtime_count + excluded.runtime_count,
+            cost_usd = cost_usd + excluded.cost_usd, tokens = tokens + excluded.tokens`).run(...batch);
+        this.db.prepare(`INSERT INTO insights_daily_models (day, workflow_id, mode, provider, model_id, runs, cost_usd, tokens)
+          SELECT substr(e.created_at, 1, 10), e.workflow_id, e.mode, COALESCE(r.provider, ''), COALESCE(r.model_id, ''), COUNT(*), SUM(r.cost_usd), SUM(r.tokens_input + r.tokens_output)
+          FROM execution_agent_runs r JOIN executions e ON e.id = r.execution_id WHERE e.id IN (${marks}) AND e.${finished} GROUP BY 1, 2, 3, 4, 5
+          ON CONFLICT (day, workflow_id, mode, provider, model_id) DO UPDATE SET runs = runs + excluded.runs, cost_usd = cost_usd + excluded.cost_usd, tokens = tokens + excluded.tokens`).run(...batch);
         this.db.prepare(`DELETE FROM executions WHERE id IN (${marks}) AND ${finished}`).run(...batch);
       });
     }

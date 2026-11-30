@@ -164,11 +164,17 @@ export const formTrigger: NodeType = {
       options: [
         { name: "When the form is submitted", value: "onReceived" },
         { name: "When the workflow finishes", value: "lastNode" },
+        { name: "Using a Respond to Webhook node", value: "responseNode" },
       ],
       hint: "A Form node later in the workflow always shows its pages and its completion",
     },
-    { name: "completionTitle", displayName: "Completion title", type: "string", default: "Thank you", noDataExpression: true },
-    { name: "completionMessage", displayName: "Completion message", type: "string", default: "Your answer was sent.", noDataExpression: true, typeOptions: { rows: 2 } },
+    { name: "completionType", displayName: "Completion", type: "options", default: "message", noDataExpression: true, displayOptions: { hide: { responseMode: ["responseNode"] } }, options: [
+      { name: "Show a message", value: "message" },
+      { name: "Redirect to a URL", value: "redirect" },
+    ] },
+    { name: "completionTitle", displayName: "Completion title", type: "string", default: "Thank you", noDataExpression: true, displayOptions: { show: { completionType: ["message"] }, hide: { responseMode: ["responseNode"] } } },
+    { name: "completionMessage", displayName: "Completion message", type: "string", default: "Your answer was sent.", noDataExpression: true, typeOptions: { rows: 2 }, displayOptions: { show: { completionType: ["message"] }, hide: { responseMode: ["responseNode"] } } },
+    { name: "redirectUrl", displayName: "Redirect URL", type: "string", default: "", noDataExpression: true, placeholder: "https://example.com/thanks", displayOptions: { show: { completionType: ["redirect"] }, hide: { responseMode: ["responseNode"] } } },
     ...AUTH_PROPERTIES,
   ],
   credentials: BASIC_AUTH_CREDENTIAL,
@@ -186,7 +192,7 @@ export const formTrigger: NodeType = {
       const path = typeof params.path === "string" ? params.path.trim().replace(/^\/+|\/+$/g, "") : "";
       return `${FORM_ROUTE_PREFIX}${path || node.webhookId || node.id}`;
     },
-    responseMode: (params) => (params.responseMode === "lastNode" ? "lastNode" : "onReceived"),
+    responseMode: (params) => (params.responseMode === "lastNode" || params.responseMode === "responseNode" ? params.responseMode : "onReceived"),
     handle: handleFormRequest,
   },
 };
@@ -226,8 +232,13 @@ export const formNode: NodeType = {
       default: "",
       displayOptions: { show: { operation: ["page"] } },
     },
-    { name: "completionTitle", displayName: "Title", type: "string", default: "Thank you", displayOptions: { show: { operation: ["completion"] } } },
-    { name: "completionMessage", displayName: "Message", type: "string", default: "", typeOptions: { rows: 3 }, displayOptions: { show: { operation: ["completion"] } } },
+    { name: "completionType", displayName: "Completion", type: "options", default: "message", displayOptions: { show: { operation: ["completion"] } }, options: [
+      { name: "Show a message", value: "message" },
+      { name: "Redirect to a URL", value: "redirect" },
+    ] },
+    { name: "completionTitle", displayName: "Title", type: "string", default: "Thank you", displayOptions: { show: { operation: ["completion"], completionType: ["message"] } } },
+    { name: "completionMessage", displayName: "Message", type: "string", default: "", typeOptions: { rows: 3 }, displayOptions: { show: { operation: ["completion"], completionType: ["message"] } } },
+    { name: "redirectUrl", displayName: "Redirect URL", type: "string", default: "", placeholder: "https://example.com/thanks", displayOptions: { show: { operation: ["completion"], completionType: ["redirect"] } } },
   ],
   async execute(ctx) {
     const input = ctx.getInputData();
@@ -235,7 +246,9 @@ export const formNode: NodeType = {
     if (operation === "completion") {
       const title = String(ctx.getNodeParameter<string>("completionTitle", 0, "Thank you"));
       const message = String(ctx.getNodeParameter<string>("completionMessage", 0, ""));
-      return [(input.length ? input : [{ json: {} }]).map((item, index) => ({ json: { ...item.json, formCompletion: { title, message } }, pairedItem: { item: index } }))];
+      const redirectUrl = ctx.getNodeParameter<string>("completionType", 0, "message") === "redirect" ? String(ctx.getNodeParameter<string>("redirectUrl", 0, "") ?? "").trim() : "";
+      if (redirectUrl && !/^https?:\/\//i.test(redirectUrl)) throw new WorkflowError("invalid_parameter", "The redirect URL must start with http:// or https://");
+      return [(input.length ? input : [{ json: {} }]).map((item, index) => ({ json: { ...item.json, formCompletion: { title, message, ...(redirectUrl ? { redirectUrl } : {}) } }, pairedItem: { item: index } }))];
     }
     const resumed = ctx.getResumeData();
     if (resumed) {

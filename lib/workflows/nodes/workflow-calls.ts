@@ -219,28 +219,48 @@ export const executeWorkflow: NodeType = {
       if (!id.trim()) throw new WorkflowError("invalid_parameter", "Choose a workflow to execute", { itemIndex });
       return { workflowId: id.trim() };
     };
-    const call = async (batch: Item[], itemIndex: number): Promise<Item[]> => {
-      const result = await ctx.executeWorkflow({ ...target(itemIndex), items: batch, waitForCompletion: wait });
-      if (!wait) return batch;
-      if (result.status !== "success") {
-        throw new WorkflowError(result.error?.code ?? "subworkflow_failed", `Sub-workflow failed: ${result.error?.message ?? result.status ?? "unknown error"}`, {
+    // A sub-workflow that waits parks this execution too (WaitRequest.subExecution); its end
+    // resumes it here. `state` keeps the finished batches across the wait.
+    const state = ctx.getNodeContext() as { next?: number; outputs?: Item[]; pending?: string };
+    const resumed = ctx.getResumeData()?.subExecution;
+    const finish = (status: string | undefined, error: { message: string; code?: string } | undefined, executionId: string, itemIndex: number, produced: Item[] | undefined): Item[] => {
+      if (status !== "success") {
+        throw new WorkflowError(error?.code ?? "subworkflow_failed", `Sub-workflow failed: ${error?.message ?? status ?? "unknown error"}`, {
           itemIndex,
-          description: `Execution ${result.executionId}`,
+          description: `Execution ${executionId}`,
         });
       }
-      return result.items ?? [];
+      return produced ?? [];
     };
-    if (mode === "each") {
-      const output: Item[] = [];
-      for (let index = 0; index < items.length; index += 1) {
-        const produced = await call([items[index]], index);
-        output.push(...produced.map((item) => ({ json: item.json, ...(item.binary ? { binary: item.binary } : {}), pairedItem: { item: index } })));
+    const call = async (batch: Item[], itemIndex: number): Promise<Item[]> => {
+      if (resumed && state.pending === resumed.executionId) {
+        delete state.pending;
+        return finish(resumed.status, resumed.error, resumed.executionId, itemIndex, ctx.getResumeData()?.items);
       }
+      const result = await ctx.executeWorkflow({ ...target(itemIndex), items: batch, waitForCompletion: wait });
+      if (!wait) return batch;
+      if (result.status === "waiting") {
+        state.pending = result.executionId;
+        ctx.putExecutionToWait({ subExecution: result.executionId, reason: `Waiting for sub-workflow execution ${result.executionId}` });
+      }
+      return finish(result.status, result.error, result.executionId, itemIndex, result.items);
+    };
+    const pairItems = (produced: Item[], pairedItem: Item["pairedItem"]): Item[] => produced.map((item) => ({ json: item.json, ...(item.binary ? { binary: item.binary } : {}), ...(pairedItem ? { pairedItem } : {}) }));
+    if (mode === "each") {
+      state.outputs ??= [];
+      for (let index = state.next ?? 0; index < items.length; index += 1) {
+        const produced = await call([items[index]], index);
+        state.outputs.push(...pairItems(produced, { item: index }));
+        state.next = index + 1;
+      }
+      const output = state.outputs;
+      delete state.outputs;
+      delete state.next;
       return [output];
     }
     const produced = await call(items, 0);
     if (!wait) return [items];
-    return [produced.map((item) => ({ json: item.json, ...(item.binary ? { binary: item.binary } : {}), pairedItem: items.map((_, index) => ({ item: index })) }))];
+    return [pairItems(produced, items.map((_, index) => ({ item: index })))];
   },
 };
 

@@ -158,6 +158,8 @@ export interface WaitRequest {
   webhook?: { method: string; responseMode: "onReceived" | "lastNode" };
   /** A page the browser fills in at `/form-waiting/<execution>/<token>` (`$execution.resumeFormUrl`, P6). */
   form?: HostedFormPage;
+  /** Execute Workflow: until this sub-workflow execution ends; it resumes the caller with its result. */
+  subExecution?: string;
   reason: string;
 }
 
@@ -191,6 +193,8 @@ export interface ResumeData {
   items?: Item[];
   /** The time limit ran out (a webhook wait with `limitWaitTime`). */
   timeout?: boolean;
+  /** The sub-workflow a `subExecution` wait waited for ended (Execute Workflow). */
+  subExecution?: { executionId: string; status: string; error?: { message: string; code?: string } };
 }
 
 export interface WebhookResponse {

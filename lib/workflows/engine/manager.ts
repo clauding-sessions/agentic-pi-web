@@ -419,6 +419,8 @@ export class ExecutionManager {
 
   private complete(executionId: string, input: StartExecutionInput, result: RunResult): ExecutionSummary {
     if (result.status === "waiting") return this.parkWaiting(executionId, input, result);
+    // A sub-workflow that had parked its caller ends: the caller goes on with its result.
+    queueMicrotask(() => this.resumeWaitingCaller(executionId, result));
     this.resumeTokens.delete(executionId);
     const workflowSettings = effectiveSettings(input.workflow.settings);
     const keepData = input.mode === "evaluation"
@@ -533,6 +535,22 @@ export class ExecutionManager {
     return { done: started.done, result: started.result };
   }
 
+  /** Resumes the execution that waits for sub-workflow `executionId` (WaitRequest.subExecution). */
+  private resumeWaitingCaller(executionId: string, result: RunResult): void {
+    const parentId = this.deps.executions.get(executionId)?.parentExecutionId;
+    if (!parentId) return;
+    const state = this.waitingState(parentId);
+    if (state?.request.subExecution !== executionId) return;
+    this.resume(parentId, {
+      items: result.lastNodeOutput ?? [],
+      subExecution: {
+        executionId,
+        status: result.status,
+        ...(result.error ? { error: { message: result.error.message, ...("code" in result.error && typeof result.error.code === "string" ? { code: result.error.code } : {}) } } : {}),
+      },
+    });
+  }
+
   /** The waiting state of an execution (the resume webhook checks the token and method). */
   waitingState(executionId: string): WaitingState | undefined {
     const summary = this.deps.executions.get(executionId);
@@ -607,6 +625,9 @@ export class ExecutionManager {
     const data = this.deps.executions.getData(executionId);
     const summary = this.deps.executions.get(executionId);
     if (summary?.status !== "waiting" || !this.deps.executions.claimWaiting(executionId)) return false;
+    // A caller that waits for a sub-workflow takes it along.
+    const child = (data?.waitingState as WaitingState | undefined)?.request.subExecution;
+    if (child) this.stop(child);
     this.deps.executions.finish(executionId, {
       status: "canceled",
       runData: data?.runData ?? {},

@@ -10,6 +10,7 @@ import * as m003 from "./migrations/003-agent-sessions";
 import * as m004 from "./migrations/004-builder";
 import * as m005 from "./migrations/005-extras";
 import * as m006 from "./migrations/006-projects";
+import * as m007 from "./migrations/007-insights-index";
 
 export interface Migration {
   version: number;
@@ -19,7 +20,7 @@ export interface Migration {
   up(db: DatabaseSync): void;
 }
 
-export const MIGRATIONS: readonly Migration[] = [m001, m002, m003, m004, m005, m006];
+export const MIGRATIONS: readonly Migration[] = [m001, m002, m003, m004, m005, m006, m007];
 
 export class MigrationError extends Error {
   constructor(readonly version: number, cause: unknown) {
