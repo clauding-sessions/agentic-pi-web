@@ -4,6 +4,8 @@ services:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
+    # [agentic-fork] Running executions get PI_WEB_WORKFLOW_SHUTDOWN_GRACE_MS (30 s) to finish.
+    stop_grace_period: 45s
     environment:
       PORT: "30141"
       PI_WEB_HOSTNAME: 0.0.0.0
@@ -13,6 +15,10 @@ services:
       PI_WEB_ALLOWED_HOSTS: ${PI_WEB_ALLOWED_HOSTS:-}
       PI_WEB_FRAME_ANCESTORS: ${PI_WEB_FRAME_ANCESTORS:-}
       PI_WEB_SKIP_VERSION_CHECK: "1"
+      # [agentic-fork] Workflows (docs/workflows-deploy.md): the public base of webhook URLs and the
+      # credential key; without a key a workflows.key file is created in the agent volume.
+      PI_WEB_PUBLIC_URL: ${PI_WEB_PUBLIC_URL:-}
+      PI_WEB_ENCRYPTION_KEY: ${PI_WEB_ENCRYPTION_KEY:-}
     ports:
       - "127.0.0.1:${PI_WEB_PORT:-30141}:30141"
     volumes:

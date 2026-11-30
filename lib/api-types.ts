@@ -889,6 +889,8 @@ export interface PluginPackageInfo {
   counts: PluginResourceCounts;
   resources: PluginResourceInfo[];
   status: "loaded" | "installed" | "missing" | "disabled";
+  /** [agentic-fork] The package has workflow nodes (package.json `pi.workflow`). */
+  workflowNodes?: boolean;
 }
 
 export interface PluginsResponse {

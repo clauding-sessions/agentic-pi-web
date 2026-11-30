@@ -34,7 +34,8 @@ export type RecentSection = "today" | "yesterday" | "week" | "earlier";
 export const RECENT_SECTIONS: readonly RecentSection[] = ["today", "yesterday", "week", "earlier"];
 export type SidebarRowKind =
   | "pinned-header" | "session" | "pinned-more" | "group" | "group-more" | "group-empty"
-  | "recent-header" | "spacer" | "footer-open" | "footer-archived" | "archive-group";
+  | "recent-header" | "spacer" | "footer-open" | "footer-archived" | "archive-group"
+  | "workflow-runs" | "workflow-runs-all"; // [agentic-fork]
 
 /**
  * The sidebar's two row sizes, app/globals.css's --row-height and
@@ -47,7 +48,7 @@ export const ROW_SIZES: Record<SidebarLayout, { regular: number; compact: number
 };
 
 function rowHeightsFor({ regular, compact }: { regular: number; compact: number }): Record<SidebarRowKind, number> {
-  return { "pinned-header": regular, session: regular, "pinned-more": compact, group: regular, "group-more": compact, "group-empty": regular, "recent-header": regular, spacer: 8, "footer-open": regular, "footer-archived": regular, "archive-group": regular };
+  return { "pinned-header": regular, session: regular, "pinned-more": compact, group: regular, "group-more": compact, "group-empty": regular, "recent-header": regular, spacer: 8, "footer-open": regular, "footer-archived": regular, "archive-group": regular, "workflow-runs": regular, "workflow-runs-all": compact };
 }
 
 /**
@@ -90,7 +91,11 @@ export type SidebarRow =
   | { kind: "spacer"; key: "top-spacer" | "pinned-spacer" | "footer-spacer" | `group-spacer:${string}` | `recent-spacer:${RecentSection}` }
   | { kind: "footer-open"; key: "footer-open" }
   | { kind: "footer-archived"; key: "footer-archived"; count: number }
-  | { kind: "archive-group"; key: string; project: SidebarProject; count: number; expanded: boolean };
+  | { kind: "archive-group"; key: string; project: SidebarProject; count: number; expanded: boolean }
+  // [agentic-fork] A project's workflow sessions (agent runs, builder), folded into one header.
+  | { kind: "workflow-runs"; key: `workflow-runs:${string}`; projectKey: string; count: number; expanded: boolean; running: number; awaiting: number; unread: number }
+  // [agentic-fork] More workflow sessions than the header shows: a link to Workflows › Executions.
+  | { kind: "workflow-runs-all"; key: `workflow-runs-all:${string}`; projectKey: string; hidden: number };
 
 export interface SessionTreeInput {
   /** The full catalog (allSessions), subagents included. */
@@ -115,6 +120,16 @@ export interface SessionTreeInput {
   listMode?: SidebarListMode;
   /** The recent list's inputs: see RecentListInput. */
   recent?: RecentListInput;
+  /** [agentic-fork] Projects whose "Workflow runs" header is open (folded by default). */
+  workflowRunsExpanded?: ReadonlySet<string>;
+}
+
+/** [agentic-fork] Shown at most in a project's open "Workflow runs" (06-pi-agent.md §10). */
+export const WORKFLOW_RUNS_VISIBLE_LIMIT = 20;
+
+/** [agentic-fork] A family started by a workflow: an agent node's run or the builder. */
+export function isWorkflowFamily(family: SessionFamily): boolean {
+  return family.root.relation?.kind === "workflow";
 }
 
 /**
@@ -605,12 +620,30 @@ export function buildSessionTree(input: SessionTreeInput): SessionTreeModel {
     // A gap between two groups, open or folded (#1338): headers right on the
     // rows above them read as one list.
     if (index > 0) rows.push({ kind: "spacer", key: `group-spacer:${project.key}` });
-    const groupFamilies = projectFamilies.get(project.key) ?? [];
+    // [agentic-fork] Workflow sessions fold into one header below the project's own sessions.
+    const allGroupFamilies = projectFamilies.get(project.key) ?? [];
+    const groupFamilies = allGroupFamilies.filter((family) => !isWorkflowFamily(family));
+    const workflowFamilies = allGroupFamilies.filter(isWorkflowFamily);
     const expanded = isGroupExpanded(project, input.groupExpansion);
-    const { running, awaiting, unread } = activityCounts(groupFamilies, input);
+    const { running, awaiting, unread } = activityCounts(allGroupFamilies, input);
     rows.push({ kind: "group", key: `group:${project.key}`, project, expanded, running, awaiting, unread });
 
-    if (expanded) {
+    if (expanded && workflowFamilies.length > 0) {
+      if (groupFamilies.length > 0) {
+        const { visible, revealed, nextShown } = visibleFamilies(groupFamilies, GROUP_VISIBLE_LIMIT, shownMoreFor(input.moreShown, project.key), input);
+        for (const family of visible) rows.push(sessionRow(family, "group", project, input));
+        const more = moreRowState(groupFamilies.length, visible.length, revealed);
+        if (more) rows.push({ kind: "group-more", key: `more:${project.key}`, projectKey: project.key, ...more, nextShown });
+      }
+      // The open session's row shows: its header opens with it.
+      const open = (input.workflowRunsExpanded?.has(project.key) ?? false)
+        || (input.selectedSessionId !== null && workflowFamilies.some((family) => familyIds(family).includes(input.selectedSessionId!)));
+      rows.push({ kind: "workflow-runs", key: `workflow-runs:${project.key}`, projectKey: project.key, count: workflowFamilies.length, expanded: open, ...activityCounts(workflowFamilies, input) });
+      if (open) for (const family of workflowFamilies.slice(0, WORKFLOW_RUNS_VISIBLE_LIMIT)) rows.push(sessionRow(family, "group", project, input));
+      if (open && workflowFamilies.length > WORKFLOW_RUNS_VISIBLE_LIMIT) {
+        rows.push({ kind: "workflow-runs-all", key: `workflow-runs-all:${project.key}`, projectKey: project.key, hidden: workflowFamilies.length - WORKFLOW_RUNS_VISIBLE_LIMIT });
+      }
+    } else if (expanded) {
       if (groupFamilies.length === 0) {
         rows.push({ kind: "group-empty", key: `empty:${project.key}`, project });
       } else {

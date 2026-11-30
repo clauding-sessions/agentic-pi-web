@@ -673,7 +673,14 @@ export function readSubagentSessionResources(
 ): SubagentSessionResources | null {
   const data = subagentMetadataData(entries);
   if (!data) return null;
-  const snapshot = data.resourceSnapshot;
+  return parseSubagentResourceSnapshot(data.resourceSnapshot);
+}
+
+/**
+ * [agentic-fork] The validation of a persisted resource snapshot, shared with workflow agent
+ * sessions (lib/workflows/agent/resources.ts), which keep theirs in the workflow-run entry.
+ */
+export function parseSubagentResourceSnapshot(snapshot: unknown): SubagentSessionResources | null {
   // A malformed list narrows to what it names, never back to the whole catalog.
   const skills = isRecord(snapshot) && "skills" in snapshot ? subagentNameList(snapshot.skills) : undefined;
   const extensions = isRecord(snapshot) && "extensions" in snapshot ? subagentNameList(snapshot.extensions) : undefined;

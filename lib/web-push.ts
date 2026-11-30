@@ -33,6 +33,8 @@ export interface WebPushNotifier {
   addSubscription: (subscription: PushSubscriptionRecord) => void;
   /** `sessionName` titles the notification; without one it reads "Session complete". */
   notifySessionComplete: (sessionId: string, sessionName?: string) => Promise<void>;
+  /** [agentic-fork] A workflow notification (Pi Notify, settings.notify); resolves the number of devices. */
+  notifyPayload: (payload: { title: string; body: string; url: string; tag: string }) => Promise<number>;
 }
 
 function stateFilePath(): string {
@@ -130,6 +132,25 @@ export function createWebPushNotifier(environment: WebPushEnvironment): WebPushN
       ];
       saveState();
     },
+    // [agentic-fork] Same delivery and pruning as notifySessionComplete, with a given payload.
+    async notifyPayload(payload) {
+      let delivered = 0;
+      let pruned = false;
+      for (const subscription of [...state.subscriptions]) {
+        try {
+          await environment.send(subscription, JSON.stringify(payload), state.vapidKeys);
+          delivered += 1;
+        } catch (error) {
+          const statusCode = pushStatusCode(error);
+          if (statusCode === 404 || statusCode === 410) {
+            state.subscriptions = state.subscriptions.filter((s) => s.endpoint !== subscription.endpoint);
+            pruned = true;
+          }
+        }
+      }
+      if (pruned) saveState();
+      return delivered;
+    },
     async notifySessionComplete(sessionId, sessionName) {
       if (state.subscriptions.length === 0) return;
       const payloadFor = (locale: string) => ({
@@ -177,6 +198,12 @@ export function getVapidPublicKey(): Promise<string> {
 
 export function addSubscription(subscription: PushSubscriptionRecord): Promise<void> {
   return getNotifier().then((notifier) => notifier.addSubscription(subscription));
+}
+
+// [agentic-fork] Web push for workflows (05 Pi Notify, 01 §2.2 settings.notify).
+export async function notifyWorkflow(payload: { title: string; body: string; url: string; tag: string }): Promise<number> {
+  const notifier = await getNotifier();
+  return notifier.notifyPayload(payload);
 }
 
 export async function notifySessionComplete(sessionId: string, sessionName?: string): Promise<void> {

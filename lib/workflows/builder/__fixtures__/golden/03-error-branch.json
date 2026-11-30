@@ -1,0 +1,35 @@
+{
+  "prompt": "Füge einen Fehlerzweig hinzu, der mich benachrichtigt.",
+  "base": {
+    "name": "Daily summary",
+    "nodes": [
+      { "id": "start", "name": "Start", "type": "pi.manualTrigger", "typeVersion": 1, "position": [0, 0], "parameters": {} },
+      { "id": "agent", "name": "Summarise", "type": "pi.agent", "typeVersion": 1, "position": [260, 0], "parameters": { "cwd": "{{PROJECT}}", "prompt": "Summarise yesterday" } }
+    ],
+    "connections": { "Start": { "main": [[{ "node": "Summarise", "type": "main", "index": 0 }]] } }
+  },
+  "steps": [
+    { "tool": "workflow_get", "args": {} },
+    { "tool": "node_type_get", "args": { "type": "pi.notify" } },
+    {
+      "tool": "workflow_propose",
+      "args": {
+        "summary": "When the summary fails, you get a push notification with the error.",
+        "patch": [
+          { "op": "add", "path": "/nodes/1/onError", "value": "continueErrorOutput" },
+          { "op": "add", "path": "/nodes/-", "value": { "name": "Notify me", "type": "pi.notify", "parameters": { "title": "Daily summary failed", "body": "={{ $json.error.message }}" } } },
+          { "op": "add", "path": "/connections/Summarise", "value": { "main": [[], [{ "node": "Notify me", "type": "main", "index": 0 }]] } }
+        ]
+      }
+    },
+    { "text": "Added an error branch that notifies you." }
+  ],
+  "expect": {
+    "nodeTypes": ["pi.manualTrigger", "pi.agent", "pi.notify"],
+    "edges": [["pi.manualTrigger", "pi.agent", "main"], ["pi.agent", "pi.notify", "main"]],
+    "parameters": [],
+    "nodeFields": [["pi.agent", "onError", "continueErrorOutput"]],
+    "diff": { "added": ["Notify me"], "changed": ["Summarise"], "removed": [] },
+    "forbidden": []
+  }
+}

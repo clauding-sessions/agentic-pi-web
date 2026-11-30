@@ -58,6 +58,8 @@ function routeRequest(request: NextRequest): NextResponse {
     if (request.nextUrl.pathname === "/login") {
       return NextResponse.redirect(new URL("/", request.url));
     }
+    // [agentic-fork] Without a password every caller is the user.
+    if (request.nextUrl.pathname === "/api/workflows/health") return workflowHealthRequest(request, true);
     return NextResponse.next();
   }
 
@@ -81,6 +83,9 @@ function routeRequest(request: NextRequest): NextResponse {
       : NextResponse.next();
   }
   if (request.nextUrl.pathname === "/api/web-auth") return NextResponse.next();
+  // [agentic-fork] The workflow health check answers Docker without a login, then only its
+  // status (lib/workflows, 08-api.md §6). The header is always set here, so no caller forges it.
+  if (request.nextUrl.pathname === "/api/workflows/health") return workflowHealthRequest(request, authenticated);
 
   if (!authenticated) {
     if (!isApiRequest) {
@@ -102,4 +107,13 @@ function routeRequest(request: NextRequest): NextResponse {
   return NextResponse.next();
 }
 
-export const config = { matcher: ["/", "/login", "/api/:path*"] };
+// [agentic-fork]
+function workflowHealthRequest(request: NextRequest, authenticated: boolean): NextResponse {
+  const headers = new Headers(request.headers);
+  headers.set("x-pi-web-authenticated", authenticated ? "1" : "0");
+  return NextResponse.next({ request: { headers } });
+}
+
+// [agentic-fork] /workflows pages sit behind the password like "/"; public webhook routes
+// (/webhook*, later) stay outside the matcher with their own auth.
+export const config = { matcher: ["/", "/login", "/api/:path*", "/workflows", "/workflows/:path*"] };

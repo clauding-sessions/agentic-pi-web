@@ -217,6 +217,21 @@ export interface DebugServerGlobal {
     exited: number;
     nextCleanupAt: number | null;
   };
+  /** [agentic-fork] The workflow manager (12 §8.6); null while no workflow service runs. */
+  workflows?: DebugWorkflows | null;
+}
+
+/** [agentic-fork] The Debug panel's workflow line. */
+export interface DebugWorkflows {
+  status: string;
+  lockOwnerPid?: number;
+  running: number;
+  queued: number;
+  waiting: number;
+  activeWorkflows: number;
+  webhookRoutes: number;
+  nextDue: { workflowId: string; nextDueAt: string }[];
+  dbSizeBytes: number;
 }
 
 export interface DebugSnapshotResponse {

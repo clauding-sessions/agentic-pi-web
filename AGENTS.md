@@ -110,6 +110,45 @@ app/api/
   push/config/route.ts             GET VAPID public key
   push/subscribe/route.ts          POST register a push subscription
   app-update/route.ts              GET current vs latest published pi-web version
+  workflows/route.ts               [agentic-fork] GET ?q=&tag=&active=&sort=&scope=&project= list | POST { name?, workflow?, scope?: global|project, projectCwd? } create (project: in <cwd>/.pi/workflows, trusted folders only)
+  workflows/projects/route.ts      GET project folders (trust, counts) | POST { cwd, trust? } add (trust: record the decision) | DELETE { cwd } forget (files stay)
+  workflows/[id]/route.ts          GET | PUT { workflow, versionId, source? } (409 version_conflict) | PATCH { name?, tags?, settings?, versionId } | DELETE ?keepExecutions=1
+  workflows/[id]/duplicate/route.ts POST { name? } inactive copy
+  workflows/[id]/activate/route.ts POST { active, cancelRunning? } → { activation } (422 activation_failed with details.issues, 409 manager_passive)
+  workflows/[id]/test-webhook/route.ts POST { nodeName, workflow? } listen 120 s → { testUrl, expiresAt } | GET | DELETE
+  workflows/[id]/run/route.ts      POST { workflow?, triggerNode?, destinationNode?, previousExecutionId?, pinData?, startItems? } manual run → 202 { executionId }
+  workflows/[id]/versions/route.ts GET versions · versions/[versionId]/route.ts GET one · versions/[versionId]/restore POST { versionId } (the current one)
+  workflows/[id]/export/route.ts   GET ?format=n8n|pi the workflow as a JSON file (credentials as { id, name })
+  workflows/[id]/builder/route.ts  [agentic-fork] GET { sessionId? } | POST { message, provider?, modelId?, thinkingLevel? } open or create the builder session, send
+  workflows/[id]/builder/proposal/route.ts GET { proposal? } · proposal/[proposalId] POST { action: accept|reject, versionId, nodeNames? } (409 version_conflict) · builder/draft PUT { workflow } the editor's unsaved state
+  workflows/executions/route.ts    GET ?workflowId=&status=&mode=&from=&to=&customKey=&customValue=&cursor=&limit= | DELETE { ids }
+  workflows/executions/[id]/route.ts GET ?includeData=1 with run data and agent runs | DELETE · [id]/stop POST (also cancels a wait) · [id]/retry POST { useCurrentWorkflow? } · [id]/resume POST { data? } · [id]/binary/[binaryId] GET ?download=1
+  workflows/executions/events/route.ts GET SSE ?executionId= | ?workflowId= execution events
+  workflows/node-types/route.ts    GET node catalog with parameter schemas
+  workflows/node-options/route.ts  POST { method: "projects"|"workflows"|"agentProfiles"|"skills"|"mcpServers"|"sessions", nodeType, parameters, cwd? } dynamic parameter options (models come from GET /api/models)
+  workflows/agents/route.ts        GET ?cwd= enabled agent profiles for nodes | POST { scope, cwd?, profile } save one (saveSubagentProfile)
+  workflows/expression/preview/route.ts POST { workflow, nodeName, expression, itemIndex?, runData? } → { ok, value, type } | { ok: false, error }
+  workflows/credentials/route.ts   GET ?type= (never values, usedBy, keyStatus) | POST { name, type, data } · [id] GET masked ("__secret__") | PUT | DELETE ?force=1 · [id]/test POST
+  workflows/credential-types/route.ts GET credential types (built-in and plugins') with their form properties, and the OAuth2 redirect URL
+  workflows/credentials/[id]/test    POST: required fields, then a plugin type's test() or an OAuth2 token
+  workflows/validate/route.ts      POST { workflow, forActivation? } issues, plus ports of nodes whose type computes them
+  workflows/settings/route.ts      GET/PUT global workflow settings · workflows/variables/route.ts GET/PUT $vars
+  workflows/health/route.ts        GET status ready|passive|starting|migration_failed|error (no login: only { status }, see proxy.ts; logged in also counts, lock owner, key state, unprotectedHost)
+  workflows/backup/route.ts        POST { target, binary? } back up into a new folder inside the allowed roots · prune/route.ts POST prune now
+  workflows/audit/route.ts         GET ?action=&workflowId=&before=&limit= audit log, newest first
+  workflows/import/route.ts        POST { workflow } import a Pi Web or n8n workflow → 201 { workflow, warnings } (inactive)
+  workflows/plugins/route.ts       GET loaded workflow plugins (bundled workflow-plugins/*, packages of Settings › Plugins), their node types and errors | POST find and reload them
+  workflows/insights/route.ts      GET ?from=&to=&workflowId=&tests=1 totals (and the range before), per day, workflow, model, top errors, builder cost
+  workflows/templates/route.ts     GET bundled templates · templates/[templateId] POST { name? } → 201 inactive workflow with meta.templateId
+  workflows/[id]/evaluations/route.ts GET runs | POST start → 202 { runId } · dataset GET/PUT { rows } · runs/[runId] GET | DELETE · runs/[runId]/cancel POST
+app/webhook/[...path]/route.ts     [agentic-fork] ALL public production webhooks (outside the proxy matcher; the node's own auth)
+app/webhook-test/[...path]/route.ts ALL public test webhooks while the editor listens
+app/webhook-waiting/[executionId]/[token]/route.ts ALL public resume of a Wait node (one-time token)
+app/form/[...path]/route.ts        GET/POST public hosted Form Trigger page (form-test/: while the editor listens)
+app/form-waiting/[executionId]/[token]/route.ts GET/POST the next page of a form (Form node wait, one-time token)
+app/chat/[...path]/route.ts        GET page | POST { sessionId, chatInput } → NDJSON stream; chat-test/: while the editor listens
+app/workflows/oauth2/auth/route.ts GET ?credentialId= start an OAuth2 authorization (behind the password; not /api: the provider's redirect back is cross-site)
+app/workflows/oauth2/callback/route.ts GET the provider's redirect: one-time state, code exchange (PKCE), token saved in the credential
 ```
 
 ---
@@ -129,6 +168,7 @@ Design decisions and traps live in `docs/agents/`, one note per area. Read every
 - [settings-ui.md](docs/agents/settings-ui.md): General settings, the Plugins and Skills routes, sidebar group switches, the shared `SettingsUi` blocks. Files: `app/api/plugins/**`, `app/api/skills/**`, `app/api/queue-modes/**`, `lib/skills-service.ts`, `components/SettingsUi.tsx`, `components/settings-ui-helpers.ts`, `components/SkillsConfig.tsx`, `components/PluginsConfig.tsx`, `hooks/useFilesPlacement.ts`; also before adding a settings section or add pane.
 - [side-sessions.md](docs/agents/side-sessions.md): side chats (ADR 0007): the fork copy, the tool allow-list, the hidden boundary message, the shared tab, usage. Files: `lib/side-session.ts`, `lib/session-fork.ts`, `lib/session-family.ts`, `lib/session-delete.ts`, `lib/session-reader.ts`, side handling in `lib/rpc-manager.ts`, `app/api/sessions/[id]/fork/route.ts`, `app/api/sessions/stats/route.ts`, `components/SessionChatPanel.tsx`, `components/TabBar.tsx`, `components/AgentSessionPanel.tsx`, `components/ChatInput.tsx`, `components/QuoteSelectionPopover.tsx`, `hooks/useAgentSession.ts`, `lib/side-chat-client.ts`, side handling in `components/AppShell.tsx`.
 - [subagents.md](docs/agents/subagents.md): the built-in subagent setting, profiles, run status, completion notifications, the subagent tab, the Agents strip. Files: `lib/subagent*.ts`, `app/api/subagents/**`, `components/AgentsConfig.tsx`, `components/SessionChatPanel.tsx`, `components/AgentMiniStrip.tsx`, `lib/agent-strip-lock.ts`, `components/LockToggle.tsx`.
+- [workflows.md](docs/agents/workflows.md) (agentic fork): n8n-style workflows, engine, expressions sandbox, agent node sessions, workflow DB and files, triggers (lock, activation, schedule, webhooks, session/file/git), credentials, agent profiles and sub-nodes (plan, resources from the workflow-run entry, subagent policy, session modes), Build with pi (builder session, proposals, dry runs), the `/workflows` editor (canvas, NDV, executions, credentials, expression autocomplete). Files: `lib/workflows/**`, `app/api/workflows/**`, `app/workflows/**`, `components/workflows/**`, `e2e/workflows/**`, `app/webhook*/**`, the `[agentic-fork]` lines in `proxy.ts`, `instrumentation-node.ts`, `lib/session-list-scanner.ts`, `lib/session-reader.ts`, `lib/types.ts`, `lib/i18n/registry.ts`, `components/SessionSidebar.tsx`, `lib/rpc-manager.ts` (session trigger events, workflow agent resources), `lib/subagent-runtime.ts` (workflow subagent policy), `lib/subagents.ts` (`parseSubagentResourceSnapshot`), `lib/builtin-extensions.ts` (`selectMcpServers`), `lib/web-push.ts` (`notifyWorkflow`), `lib/session-tree.ts` and `components/SessionTree.tsx` (Workflow runs group), `components/ChatWindow.tsx` (origin line, builder tools fixed), `app/api/plugins/route.ts`, `lib/api-types.ts` and `components/PluginsConfig.tsx` (workflow plugin packages), `lib/session-html-export.ts`, `workflow-plugins/**` (bundled connectors), `Dockerfile`, `compose.yaml`; deployment in `docs/workflows-deploy.md`.
 - [client-platform.md](docs/agents/client-platform.md): global shortcuts, the mobile keyboard and viewport, the terminal (shell, keys, theme, font size), the completion sound, the launcher. Files: `hooks/useKeyboardShortcuts.ts`, `hooks/useViewportHeight.ts`, `hooks/useAudio.ts`, `lib/done-chime.ts`, `terminalShell()` in `lib/terminal-manager.ts`, `components/TerminalExtraKeys.tsx`, `lib/terminal-extra-keys.ts`, `lib/terminal-theme.ts`, `hooks/useTerminalTheme.ts`, `terminalFontSize()` in `hooks/useChatAppearance.ts`, the keyboard-open CSS, `bin/browser-opener.js`, the browser opening in `bin/pi-web.js`.
 
 ---

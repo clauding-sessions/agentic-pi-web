@@ -37,6 +37,8 @@ const COMMAND_OPTIONS = {
   stop: { port: { type: "string", short: "p" } },
   open: { port: { type: "string", short: "p" } },
   update: { check: { type: "boolean" } },
+  // [agentic-fork] pi-web workflows backup <folder> | rotate-key
+  workflows: { "no-binary": { type: "boolean" }, "new-key": { type: "string" }, "agent-dir": { type: "string" } },
 };
 
 function getHelpText() {
@@ -50,6 +52,10 @@ Commands:
   stop [--port <port>]       Stop a running server
   open [--port <port>]       Open a running server in the browser
   update [--check]           Update a global npm install to the latest version
+  workflows backup <folder> [--no-binary]
+                             Back up workflows, their database and files (not the key)
+  workflows rotate-key [--new-key <key>]
+                             Re-encrypt workflow credentials with a new key
 
 Options:
   -p, --port <port>          Server port (default: 30141, or PORT)
@@ -88,17 +94,20 @@ function parseCommandLine(args = process.argv.slice(2), env = process.env) {
   }
 
   let values;
+  let positionals = [];
   try {
-    ({ values } = parseArgs({
+    ({ values, positionals } = parseArgs({
       args: args.slice(1),
       options: { ...COMMAND_OPTIONS[command], help: { type: "boolean", short: "h" } },
       strict: true,
-      allowPositionals: false,
+      allowPositionals: command === "workflows", // [agentic-fork]
     }));
   } catch (error) {
     throw toParseError(error);
   }
   if (values.help) return { command, help: true };
+  // [agentic-fork] The workflows command keeps its sub-action and options.
+  if (command === "workflows") return { command, help: false, positionals, values };
   return {
     command,
     help: false,

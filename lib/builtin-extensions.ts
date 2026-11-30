@@ -475,8 +475,12 @@ export async function createSubagentMcpExtensions(options: {
   codemode: boolean;
   /** Timing overrides for tests. */
   mcpHost?: Pick<McpHostOptions, "idleMs" | "promptWaitMs">;
+  /** [agentic-fork] Only these servers of mcp.json (a workflow agent's selection, 06 §5.3). */
+  servers?: readonly string[];
+  /** [agentic-fork] One exposure for every server the session connects. */
+  exposure?: "direct" | "toolSearch" | "codemode";
 }): Promise<PiWebBuiltinExtensions> {
-  return createMcpBuiltins(await loadMcpRuntime(), {
+  return createMcpBuiltins(selectMcpServers(await loadMcpRuntime(), options.servers, options.exposure), {
     agentDir: options.agentDir,
     codemodeAvailable: () => options.codemode,
     ...(options.mcpHost ? { mcpHost: options.mcpHost } : {}),
@@ -489,6 +493,31 @@ export async function createSubagentMcpExtensions(options: {
       if (switches[name].enabled) await factory(pi);
     },
   });
+}
+
+/**
+ * [agentic-fork] The runtime with `loadMcpConfig` narrowed to the named servers and their exposure
+ * set, so the host connects nothing else; Settings › MCP still reads the files unfiltered.
+ */
+export function selectMcpServers(
+  runtime: McpRuntimeResult,
+  servers: readonly string[] | undefined,
+  exposure: "direct" | "toolSearch" | "codemode" | undefined,
+): McpRuntimeResult {
+  if (!runtime.available || (servers === undefined && exposure === undefined)) return runtime;
+  const allowed = servers ? new Set(servers) : undefined;
+  // pi's names: tool search lists `deferred` tools.
+  const forced = exposure === "toolSearch" ? "deferred" : exposure;
+  const loadMcpConfig: PiSdkInternals["loadMcpConfig"] = (loadOptions) => {
+    const loaded = runtime.internals.loadMcpConfig(loadOptions);
+    return {
+      ...loaded,
+      servers: loaded.servers
+        .filter((entry) => !allowed || allowed.has(entry.name))
+        .map((entry) => (forced ? { ...entry, config: { ...entry.config, exposure: forced } as typeof entry.config } : entry)),
+    };
+  };
+  return { available: true, internals: { ...runtime.internals, loadMcpConfig } };
 }
 
 export interface PiWebBuiltinExtensionsOptions {

@@ -54,6 +54,8 @@ import {
   subagentExtensionLoaderOptions,
   subagentToolOptions,
   SUBAGENT_CONTROL_TOOL_NAMES,
+  selectSubagentExtensionTools, // [agentic-fork]
+  withSubagentExtensionTools, // [agentic-fork]
 } from "./subagents";
 import {
   hasSideMetadata,
@@ -82,6 +84,11 @@ import {
   validateSessionToolSelection,
 } from "./session-tool-selection";
 import { isThinkingLevel } from "./thinking-levels";
+import { publishSessionRunSettled, publishSessionStarted } from "./workflows/triggers/session-events"; // [agentic-fork]
+import { allowedSubagentProfiles, readWorkflowSessionResources, workflowToolOptions } from "./workflows/agent/resources"; // [agentic-fork]
+import { createWorkflowToolsExtension } from "./workflows/agent/workflow-tools-extension"; // [agentic-fork]
+import { createWorkflowBuilderExtension } from "./workflows/builder/extension"; // [agentic-fork]
+import { BUILDER_TOOL_NAMES } from "./workflows/builder/meta"; // [agentic-fork]
 
 // ============================================================================
 // Types
@@ -318,6 +325,11 @@ const CUSTOM_UI_KEYBINDINGS = new TuiKeybindingsManager(TUI_KEYBINDINGS);
 // and pi-web's subagent tools, which the built-in subagent setting switches on for the whole
 // session. Navigation keeps them although the target branch was recorded without them.
 const SESSION_TOOL_NAMES = new Set<string>(["codemode", "tool_search", ...SUBAGENT_CONTROL_TOOL_NAMES]);
+
+// [agentic-fork] A subagent's or a workflow agent's tools come from its resource snapshot.
+function hasFixedSessionResources(entries: readonly SessionEntry[]): boolean {
+  return Boolean(readSubagentSessionResources(entries) ?? readWorkflowSessionResources(entries)?.resources);
+}
 
 /**
  * The active tools for a coding tool selection. The selection replaces only the coding
@@ -753,6 +765,7 @@ export class AgentSessionWrapper {
       this.checkExtensionShutdown();
     });
     this.resetIdleTimer();
+    publishSessionStarted(this); // [agentic-fork] Pi Session Trigger
   }
 
   /**
@@ -843,6 +856,7 @@ export class AgentSessionWrapper {
   private notifyAgentRunCompleteIfIdle(): void {
     if (!this.agentRunNeedsCompletion || this.isRunning()) return;
     this.agentRunNeedsCompletion = false;
+    publishSessionRunSettled(this, this.lastRunAborted); // [agentic-fork] Pi Session Trigger
     try {
       this.onDirectTurnSettled?.(this.lastRunAborted);
     } catch (error) {
@@ -1208,7 +1222,7 @@ export class AgentSessionWrapper {
     if (result.cancelled || this.chatOnly) return { cancelled: result.cancelled };
 
     const entries = this.inner.sessionManager.getEntries() as unknown as SessionEntry[];
-    if (!readSubagentSessionResources(entries)) {
+    if (!hasFixedSessionResources(entries)) { // [agentic-fork] also a workflow agent's
       const activeAfter = this.inner.getActiveToolNames();
       const isToolChanged = activeBefore.length !== activeAfter.length
         || activeBefore.some((name) => !activeAfter.includes(name));
@@ -3296,7 +3310,7 @@ export async function setRpcSessionTools(
       throw Object.assign(new Error("Session not found"), { status: 404 });
     }
     const manager = SessionManager.open(sessionFile, undefined);
-    if (readSubagentSessionResources(manager.getEntries() as unknown as SessionEntry[])) {
+    if (hasFixedSessionResources(manager.getEntries() as unknown as SessionEntry[])) { // [agentic-fork]
       throw new Error("Subagent tool selection is fixed by its profile");
     }
     if (hasSideMetadata(manager.getEntries() as unknown as SessionEntry[])) {
@@ -3310,7 +3324,7 @@ export async function setRpcSessionTools(
   }
 
   if (existing.isRunning()) throw new Error("Cannot change tools while the session is running");
-  if (readSubagentSessionResources(existing.inner.sessionManager.getEntries() as unknown as SessionEntry[])) {
+  if (hasFixedSessionResources(existing.inner.sessionManager.getEntries() as unknown as SessionEntry[])) { // [agentic-fork]
     throw new Error("Subagent tool selection is fixed by its profile");
   }
   if (hasSideMetadata(existing.inner.sessionManager.getEntries() as unknown as SessionEntry[])) {
@@ -3682,9 +3696,14 @@ export async function startRpcSession(
   const sessionCwd = sessionManager.getCwd();
   const sessionEntries = sessionManager.getEntries() as unknown as SessionEntry[];
   const hasPersistedSubagentSnapshot = sessionFile && hasSubagentResourceSnapshot(sessionEntries);
+  // [agentic-fork] A workflow agent session keeps its resources in its workflow-run entry and is
+  // built like a subagent from them (docs/specs/workflows/06-pi-agent.md §5.1, §10).
+  const workflowSession = sessionFile && !hasPersistedSubagentSnapshot ? readWorkflowSessionResources(sessionEntries) : null;
+  if (workflowSession?.invalid) throw new Error("Invalid workflow agent resource snapshot");
   const subagentResources = sessionFile
-    ? readSubagentSessionResources(sessionEntries)
+    ? readSubagentSessionResources(sessionEntries) ?? (workflowSession?.resources ? { ...workflowSession.resources, tools: [...workflowSession.resources.tools] } : null)
     : null;
+  const workflowResources = workflowSession?.resources ? workflowSession : null;
   if (hasPersistedSubagentSnapshot && !subagentResources) {
     throw new Error("Invalid subagent resource snapshot");
   }
@@ -3773,6 +3792,8 @@ export async function startRpcSession(
           cwd: sessionCwd,
           projectTrusted: () => settingsManager.isProjectTrusted(),
           codemode: subagentResources.codemode === true,
+          ...(workflowResources?.mcpServers ? { servers: workflowResources.mcpServers } : {}), // [agentic-fork]
+          ...(workflowResources?.mcpExposure ? { exposure: workflowResources.mcpExposure } : {}), // [agentic-fork]
         })
       : undefined;
     const skillsBinding = subagentResources ? createSubagentSkillsBinding({
@@ -3788,6 +3809,18 @@ export async function startRpcSession(
         ? [...subagentMcp.extensions, createSubagentMcpPolicyExtension(() => subagentResources)]
         : []),
       ...(skillsBinding?.loaderOptions.extensionFactories ?? []),
+      // [agentic-fork] A workflow agent may delegate to the profiles its node allows (06 §5.2),
+      // and call the sub-workflows wired to it as tools (06 §5.3).
+      ...(workflowResources && workflowResources.policy.mode !== "none"
+        ? [createSubagentExtension(
+            SUBAGENT_CONTROLLER.extensionRuntime,
+            () => allowedSubagentProfiles(listSubagentProfiles(sessionCwd), workflowResources.policy),
+            isBuiltInSubagentsEnabled,
+          )]
+        : []),
+      ...(workflowSession?.workflowTools.length ? [createWorkflowToolsExtension(workflowSession.workflowTools)] : []),
+      // [agentic-fork] A workflow's builder session: its tools (10-builder.md §2).
+      ...(workflowSession?.builder ? [createWorkflowBuilderExtension(workflowSession.builder.workflowId)] : []),
     ];
     const services = await createAgentSessionServices({
       cwd: sessionCwd,
@@ -3800,7 +3833,8 @@ export async function startRpcSession(
             extensionFactories: subagentExtensionFactories,
             noPromptTemplates: true,
             noThemes: true,
-            noContextFiles: true,
+            // [agentic-fork] A workflow agent has no parent to take context from: AGENTS.md loads.
+            noContextFiles: !workflowResources,
             ...(chatOnly
               ? {
                   systemPrompt: " ",
@@ -3823,9 +3857,11 @@ export async function startRpcSession(
               createProjectCommandPowerShellExtension({ cwd: sessionCwd }),
               createSubagentExtension(
                 SUBAGENT_CONTROLLER.extensionRuntime,
-                () => listSubagentProfiles(sessionCwd),
-                isBuiltInSubagentsEnabled,
+                // [agentic-fork] A workflow agent lists only the profiles its node allows.
+                () => workflowSession ? allowedSubagentProfiles(listSubagentProfiles(sessionCwd), workflowSession.policy) : listSubagentProfiles(sessionCwd),
+                () => isBuiltInSubagentsEnabled() && workflowSession?.policy.mode !== "none",
               ),
+              ...(workflowSession?.workflowTools.length ? [createWorkflowToolsExtension(workflowSession.workflowTools)] : []), // [agentic-fork]
             ],
             extensionsOverride: (base) => preferUserPowerShellExtension(
               preferUserBashExtension(preferPiWebSubagentExtension(base)),
@@ -3836,6 +3872,21 @@ export async function startRpcSession(
     if (subagentResources?.codemode
       && !services.resourceLoader.getExtensions().extensions.some((extension) => extension.tools.has("codemode"))) {
       throw new Error("Code mode is unavailable: builtin:codemode was not registered");
+    }
+    // [agentic-fork] A workflow profile's `ext:` selectors resolve against what loaded, as a
+    // subagent's do at spawn; its subagent and workflow tools join the allowlist.
+    if (workflowResources && subagentResources) {
+      const extensions = services.resourceLoader.getExtensions().extensions;
+      if (workflowResources.extensionToolSelectors?.length && !subagentResources.allExtensionTools) {
+        subagentResources.tools = withSubagentExtensionTools(subagentResources.tools, selectSubagentExtensionTools(
+          extensions, workflowResources.extensionToolSelectors, workflowResources.disallowedExtensionToolSelectors,
+        ));
+      }
+      subagentResources.tools = [...new Set([
+        ...subagentResources.tools,
+        ...workflowResources.workflowTools.map((tool) => tool.name),
+        ...(workflowResources.builder ? BUILDER_TOOL_NAMES : []),
+      ])];
     }
     const enabledModels = services.settingsManager.getEnabledModels();
     const scope = await resolveVisibleModels(services.modelRuntime, enabledModels);
@@ -3927,7 +3978,7 @@ export async function startRpcSession(
       ...(initial?.thinkingLevel ? { thinkingLevel: initial.thinkingLevel } : {}),
       ...(scope.scopedModels.length > 0 ? { scopedModels: [...scope.scopedModels] } : {}),
       ...(subagentResources
-        ? subagentToolOptions(subagentResources)
+        ? workflowToolOptions(subagentToolOptions(subagentResources), workflowResources && workflowResources.policy.mode !== "none" && isBuiltInSubagentsEnabled()) // [agentic-fork]
         : toolsOption !== undefined ? { tools: toolsOption } : {}),
     });
 
@@ -3940,6 +3991,10 @@ export async function startRpcSession(
       inner.setActiveToolsByName(
         resolveActiveToolNames(inner, selectedToolNames ?? initialToolNames, initialToolNames),
       );
+    }
+    // [agentic-fork] A workflow agent whose node allows no subagents gets no subagent tools.
+    if (workflowSession?.policy.mode === "none" && !subagentResources) {
+      inner.setActiveToolsByName(inner.getActiveToolNames().filter((name) => !(SUBAGENT_CONTROL_TOOL_NAMES as readonly string[]).includes(name)));
     }
 
     skillsBinding?.setActiveToolsGetter(() => inner.getActiveToolNames());
@@ -3995,7 +4050,7 @@ export async function startRpcSession(
         });
       },
       suppressCompletionNotifications: Boolean(subagentResources) || isSideChat,
-      ...(subagentResources
+      ...(subagentResources && !workflowResources // [agentic-fork] a workflow agent is no subagent
         ? { onDirectTurnSettled: (aborted: boolean) => SUBAGENT_CONTROLLER.settleDirectTurn(inner.sessionId, aborted) }
         : {}),
       ...(mcpHost ? { mcpHost } : {}),

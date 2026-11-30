@@ -27,6 +27,7 @@ import type {
   PluginToggleResult,
 } from "@/lib/api-types";
 import { errorMessage } from "@/lib/errors";
+import { isWorkflowPackage } from "@/lib/workflows/plugins/discover"; // [agentic-fork]
 
 export const dynamic = "force-dynamic";
 
@@ -384,6 +385,7 @@ async function readPlugins(cwd: string): Promise<PluginsResponse> {
       counts,
       resources,
       status: disabled ? "disabled" : resourceCount > 0 ? "loaded" : pkg.installedPath ? "installed" : "missing",
+      ...(pkg.installedPath && isWorkflowPackage(pkg.installedPath) ? { workflowNodes: true } : {}), // [agentic-fork]
     } satisfies PluginPackageInfo;
   });
 
@@ -510,5 +512,7 @@ export async function POST(req: Request) {
     // extension factory cache, when the runtime is next built (at the latest
     // when it expires).
     invalidateModelRuntimeWithExtensions();
+    // [agentic-fork] Workflow plugins (11 §4): reload their node and credential types too.
+    void import("@/lib/workflows/service").then(({ getWorkflowService }) => getWorkflowService().syncPlugins()).catch(() => undefined);
   }
 }

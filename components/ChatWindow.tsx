@@ -3,6 +3,7 @@ import { registerAbortHandler } from "@/hooks/useKeyboardShortcuts";
 import { isHiddenRelation, SIDE_BOUNDARY_MESSAGE_TYPE } from "@/lib/session-family";
 import Image from "next/image";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { WorkflowOrigin } from "./workflows/WorkflowOrigin"; // [agentic-fork]
 import type { AgentMessage, AssistantContentBlock, AssistantMessage, BashExecutionMessage, BlockingExtensionUiRequest, ExtensionUiRequest, SessionInfo, SessionTreeNode, ToolResultMessage, UserMessage } from "@/lib/types";
 import type { FileLinkTarget } from "@/lib/file-links";
 import { normalizeCustomPanelLines, stripAnsi } from "@/lib/ansi";
@@ -921,7 +922,8 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
       onDismissCompactError={dismissCompactError}
       compactResult={compactResult}
       toolPreset={toolPreset}
-      onToolPresetChange={(session && !isHiddenRelation(session.relation)) || isNew ? handleToolPresetChange : undefined}
+      // [agentic-fork] A workflow builder session's tools are fixed (10-builder.md §1).
+      onToolPresetChange={(session && !isHiddenRelation(session.relation) && !(session.relation?.kind === "workflow" && session.relation.builder)) || isNew ? handleToolPresetChange : undefined}
       thinkingLevel={thinkingLevel}
       isAutoThinkingSelection={isAutoThinkingSelection}
       onThinkingLevelChange={session || isNew ? handleThinkingLevelChange : undefined}
@@ -1275,6 +1277,8 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
               const hasMore = startIndex > 0 || hasEarlierMessages;
               return (
                 <>
+                  {/* [agentic-fork] Where a workflow session came from (06-pi-agent.md §10). */}
+                  {!hasMore && session?.relation?.kind === "workflow" && <WorkflowOrigin relation={session.relation} />}
                   {hasMore && (
                      <div ref={setSentinel} className="py-3 text-center text-xs text-text-muted">
                        {t("chat.loadEarlier")}

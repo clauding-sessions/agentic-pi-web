@@ -115,6 +115,7 @@ function resourceSummary(pkg: PluginPackageInfo, t: Translate): string {
     pkg.counts.skills ? t("i18n.resourceCount", { count: pkg.counts.skills, label: t("i18n.skillShort") }) : "",
     pkg.counts.prompts ? t("i18n.resourceCount", { count: pkg.counts.prompts, label: t("i18n.promptShort") }) : "",
     pkg.counts.themes ? t("i18n.resourceCount", { count: pkg.counts.themes, label: t("i18n.themeShort") }) : "",
+    pkg.workflowNodes ? t("workflows.plugins.packageHasNodes") : "", // [agentic-fork]
   ].filter(Boolean);
   return parts.length ? parts.join(" · ") : t("i18n.noResources");
 }

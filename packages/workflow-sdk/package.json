@@ -1,0 +1,12 @@
+{
+  "name": "@agentic-pi-web/workflow-sdk",
+  "version": "1.0.0",
+  "description": "Types, helpers and a test harness for Pi Web workflow plugins (apiVersion 1)",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": ["src", "README.md"]
+}
