@@ -592,4 +592,6 @@ export const workflowMessagesEn: Record<string, string> = {
   "workflows.data.resizeColumn": "Resize column {column}",
   "workflows.expr.openLarge": "Open in a large editor",
   "workflows.expr.editor": "Expression",
+  "workflows.ndv.changedParameters": "{count} changed parameter(s)",
+  "workflows.ndv.parameter": "Parameter",
 };

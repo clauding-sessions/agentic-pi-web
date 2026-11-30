@@ -60,7 +60,7 @@ export interface WorkflowCanvasProps {
   /** Agent profiles by name: colour and model on the agent card. */
   agentCatalog?: Map<string, { displayName: string; color?: string; model?: string }>;
   /** The builder's proposal (10 §4): each node's part by name, and the new edges (`source>target`). */
-  preview?: { nodes: Map<string, "added" | "changed" | "removed">; edges: Set<string> };
+  preview?: { nodes: Map<string, "added" | "changed" | "removed">; edges: Set<string>; removedEdges?: Set<string> };
 }
 
 export function WorkflowCanvas(props: WorkflowCanvasProps) {
@@ -169,6 +169,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
                 success: count !== undefined && run.nodes[target.node]?.status !== "error",
                 sub: type !== "main",
                 ...(preview?.edges.has(`${source}>${target.node}`) ? { proposed: true } : {}),
+                ...(preview?.removedEdges?.has(`${source}>${target.node}`) ? { removed: true } : {}),
                 readOnly: !editable,
                 onInsert: (edge) => onInsertOnEdge?.(parseEdgeId(edge)),
                 onDelete: (edge) => onDisconnect?.(parseEdgeId(edge)),

@@ -110,6 +110,7 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   const [serverPorts, setServerPorts] = useState<ServerPorts>({});
   const [creator, setCreator] = useState<CreatorState>(null);
   const [ndv, setNdv] = useState<string | null>(null);
+  const [previewNdv, setPreviewNdv] = useState<string | null>(null);
   const [menu, setMenu] = useState<MenuState>(null);
   const [rename, setRename] = useState<string | null>(null);
   const [help, setHelp] = useState(false);
@@ -760,8 +761,10 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   }, [tab, ndv, rename, creator, runAction, store, removeNames, pasteText, mobile]);
 
   const actions = useMemo<CanvasNodeActions>(() => ({
+    // In a preview (builder proposal, old version) a node opens read-only, with its previous values.
     open: (name) => {
-      if (!previewing.current) setNdv(name);
+      if (previewing.current) setPreviewNdv(name);
+      else setNdv(name);
     },
     addFromOutput: (name, output) => setCreator({ mode: "action", from: { node: name, output } }),
     addSubNode: (name, port) => setCreator({ mode: "action", subnode: { agent: name, port } }),
@@ -780,6 +783,10 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   }), [startRun, toggleDisabled, removeNames, store]);
 
   const ndvNode = ndv ? workflow.nodes.find((node) => node.name === ndv) : undefined;
+  const previewNode = previewNdv && preview ? preview.workflow.nodes.find((node) => node.name === previewNdv) : undefined;
+  useEffect(() => {
+    if (!preview) setPreviewNdv(null);
+  }, [preview]);
   const ndvWebhook = useMemo<WebhookInfo | undefined>(() => {
     if (!ndvNode || !typesByName.get(ndvNode.type)?.isWebhook) return undefined;
     const rawPath = typeof ndvNode.parameters.path === "string" ? ndvNode.parameters.path.trim() : "";
@@ -1132,6 +1139,20 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
             </div>
           </div>
         </div>
+      )}
+
+      {previewNode && preview && (
+        <NodeDetailsView
+          node={previewNode}
+          agentCatalog={agentCatalog}
+          description={typesByName.get(previewNode.type)}
+          workflow={preview.workflow}
+          runData={undefined}
+          issues={[]}
+          readOnly
+          {...(preview.nodes.get(previewNode.name) === "changed" ? { previousParameters: (versionView ? versionBase?.workflow ?? workflow : workflow).nodes.find((node) => node.id === previewNode.id || node.name === previewNode.name)?.parameters ?? {} } : {})}
+          onClose={() => setPreviewNdv(null)}
+        />
       )}
 
       {rename && (

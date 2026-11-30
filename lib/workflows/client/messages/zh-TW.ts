@@ -592,4 +592,6 @@ export const workflowMessagesZhTW: Record<string, string> = {
   "workflows.data.resizeColumn": "調整欄 {column} 的寬度",
   "workflows.expr.openLarge": "在大型編輯器中開啟",
   "workflows.expr.editor": "運算式",
+  "workflows.ndv.changedParameters": "{count} 個參數已變更",
+  "workflows.ndv.parameter": "參數",
 };

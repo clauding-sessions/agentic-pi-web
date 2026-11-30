@@ -633,6 +633,11 @@ textarea.wf-input { resize: vertical; line-height: var(--lh-snug, 1.35); padding
 .wf-expr-expand { position: absolute; top: 4px; right: 4px; display: inline-flex; padding: 2px; border: 0; border-radius: 4px; background: transparent; color: var(--text-dim); cursor: pointer; opacity: 0; }
 .wf-expr-box:hover .wf-expr-expand, .wf-expr-expand:focus-visible { opacity: 1; }
 @media (pointer: coarse) { .wf-expr-expand { opacity: 1; } }
+.wf-param-changes { margin-bottom: var(--space-3, 12px); padding: var(--space-2, 8px); border: var(--border-w, 1px) solid color-mix(in srgb, var(--accent) 50%, var(--border)); border-radius: var(--wf-radius); }
+.wf-param-changes summary { cursor: pointer; font-weight: 600; font-size: var(--fs-small, 12px); }
+.wf-param-changes .wf-table td { white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
+.wf-cell-before { color: var(--danger); text-decoration: line-through; }
+.wf-cell-after { color: var(--success); }
 .wf-condition-expr, .wf-assignment-expr { flex: 1 1 160px; min-width: 0; }
 .wf-expr-dialog { width: min(820px, calc(100vw - 32px)); }
 .wf-complete {
@@ -714,6 +719,7 @@ textarea.wf-input { resize: vertical; line-height: var(--lh-snug, 1.35); padding
 .wf-node.is-preview-removed { opacity: 0.45; }
 .wf-node.is-preview-removed + .wf-node-label, .wf-node-wrap:has(.is-preview-removed) .wf-node-label, .wf-node.is-preview-removed .wf-agent-name { text-decoration: line-through; }
 .react-flow__edge-path.wf-edge.is-proposed { stroke: var(--accent); stroke-width: 2.5; }
+.react-flow__edge-path.wf-edge.is-removed { stroke: var(--danger); stroke-dasharray: 6 5; opacity: 0.8; }
 @media (max-width: 640px) {
   .wf-builder { position: absolute; inset: 0; width: auto !important; border-left: 0; z-index: 20; }
   .wf-builder-resize { display: none; }

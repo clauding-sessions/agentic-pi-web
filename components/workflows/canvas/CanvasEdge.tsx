@@ -15,6 +15,8 @@ export interface CanvasEdgeData extends Record<string, unknown> {
   sub?: boolean;
   /** New in the builder's proposal (10 §4). */
   proposed?: boolean;
+  /** A connection the builder's proposal removes (shown during the preview). */
+  removed?: boolean;
   readOnly: boolean;
   onInsert(edgeId: string): void;
   onDelete(edgeId: string): void;
@@ -37,7 +39,7 @@ function CanvasEdgeView({ id, sourceX, sourceY, targetX, targetY, sourcePosition
   const [path, labelX, labelY] = backwards
     ? loopPath(sourceX, sourceY, targetX, targetY)
     : getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
-  const className = ["wf-edge", data?.success ? "is-success" : "", data?.sub ? "is-sub" : "", data?.proposed ? "is-proposed" : "", selected ? "is-selected" : "", hover ? "is-hover" : ""].filter(Boolean).join(" ");
+  const className = ["wf-edge", data?.success ? "is-success" : "", data?.sub ? "is-sub" : "", data?.proposed ? "is-proposed" : "", data?.removed ? "is-removed" : "", selected ? "is-selected" : "", hover ? "is-hover" : ""].filter(Boolean).join(" ");
   return (
     <>
       <path d={path} className="wf-edge-hit" fill="none" strokeWidth={20} stroke="transparent" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} />

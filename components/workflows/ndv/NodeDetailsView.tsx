@@ -76,6 +76,16 @@ export interface NodeDetailsViewProps {
   liveSessions?: string[];
   /** After "Save as agent profile". */
   onProfilesChanged?: () => void;
+  /** A preview (builder proposal, old version): the node's parameters before, shown where they changed. */
+  previousParameters?: Params;
+}
+
+/** The parameters whose value differs from before, with both values (preview NDV). */
+export function changedParameters(before: Params, after: Params): { name: string; before: unknown; after: unknown }[] {
+  const names = [...new Set([...Object.keys(before), ...Object.keys(after)])];
+  return names
+    .filter((name) => JSON.stringify(before[name] ?? null) !== JSON.stringify(after[name] ?? null))
+    .map((name) => ({ name, before: before[name], after: after[name] }));
 }
 
 type Column = "input" | "parameters" | "output";
@@ -211,6 +221,27 @@ export function NodeDetailsView(props: NodeDetailsViewProps) {
             {props.credentials && props.onCredential && (
               <CredentialsBlock node={node} description={description} credentials={props.credentials} readOnly={readOnly} onChange={props.onCredential} onCreated={() => props.onCredentialsChanged?.()} />
             )}
+            {props.previousParameters && (() => {
+              const changes = changedParameters(props.previousParameters, node.parameters);
+              if (!changes.length) return null;
+              return (
+                <details className="wf-param-changes" open>
+                  <summary>{t("workflows.ndv.changedParameters", { count: changes.length })}</summary>
+                  <table className="wf-table">
+                    <thead><tr><th scope="col">{t("workflows.ndv.parameter")}</th><th scope="col">{t("workflows.builder.before")}</th><th scope="col">{t("workflows.builder.after")}</th></tr></thead>
+                    <tbody>
+                      {changes.map((change) => (
+                        <tr key={change.name}>
+                          <td>{change.name}</td>
+                          <td className="wf-mono wf-cell-before">{change.before === undefined ? "—" : JSON.stringify(change.before)}</td>
+                          <td className="wf-mono wf-cell-after">{change.after === undefined ? "—" : JSON.stringify(change.after)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </details>
+              );
+            })()}
             <CodeEditorContext.Provider value={codeContext}>
             <ParameterForm properties={description?.properties ?? []} values={values} nodeType={node.type} readOnly={readOnly}
               overrides={profileOverrides(node, values, props.agentCatalog)}
