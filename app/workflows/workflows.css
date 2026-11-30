@@ -572,6 +572,11 @@ textarea.wf-input { resize: vertical; line-height: var(--lh-snug, 1.35); padding
   border-radius: var(--radius-card, 12px); box-shadow: var(--shadow-pop); font-size: var(--fs-small, 12px);
 }
 .wf-credential-dialog, .wf-settings-dialog { width: min(520px, calc(100vw - 32px)); }
+.wf-versions-base { padding: 0 var(--space-3, 12px) var(--space-2, 8px); }
+.wf-override-dot { display: inline-block; width: 7px; height: 7px; margin-left: var(--space-1, 4px); border-radius: 50%; background: var(--accent); vertical-align: middle; }
+.wf-reset-profile { font-size: var(--fs-small, 12px); margin-left: auto; }
+.wf-picker-field { min-width: 0; flex-wrap: nowrap; }
+.wf-picker-field > .wf-input { flex: 1 1 auto; min-width: 0; }
 .wf-plugins { list-style: none; margin: 0 0 var(--space-2, 8px); padding: 0; display: grid; gap: var(--space-2, 8px); }
 .wf-plugin-row { display: grid; gap: var(--space-1, 4px); padding: var(--space-2, 8px); border: var(--border-w, 1px) solid var(--border); border-radius: var(--wf-radius); }
 .wf-badge-danger { color: var(--danger); border-color: var(--danger); }

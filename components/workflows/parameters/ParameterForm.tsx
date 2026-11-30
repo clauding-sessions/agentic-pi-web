@@ -14,6 +14,7 @@ import { WfIcon } from "../icons";
 import { AssignmentEditor } from "./AssignmentEditor";
 import { FilterEditor, storedValue } from "./FilterEditor";
 import { useDynamicOptions } from "./dynamic-options";
+import { FolderField, ModelField } from "./PiPickers";
 import { droppedSnippet, ExpressionInput, isFieldDrag } from "./ExpressionInput";
 import { insertIntoValue } from "@/lib/workflows/client/expression-complete";
 
@@ -24,6 +25,8 @@ export interface ParameterFormProps {
   readOnly?: boolean;
   /** Plain values only (credential forms): no Fixed | Expression switch, no field drops. */
   noExpressions?: boolean;
+  /** Fields that override an agent profile (06 §13), by name. */
+  overrides?: Record<string, { unset: ParameterValue; profileValue?: string }> | undefined;
   /** `coalesceKey` groups keystrokes in one field into one undo step. */
   onChange: (name: string, value: ParameterValue | undefined, coalesceKey: string) => void;
 }
@@ -32,7 +35,7 @@ function isOptionValue(option: OptionValue | NodeProperty): option is OptionValu
   return "value" in option;
 }
 
-export function ParameterForm({ properties, values, nodeType, readOnly, noExpressions, onChange }: ParameterFormProps) {
+export function ParameterForm({ properties, values, nodeType, readOnly, noExpressions, overrides, onChange }: ParameterFormProps) {
   const { t } = useI18n();
   const visible = properties.filter((property) => matchesDisplayOptions(property.displayOptions, values));
   if (!visible.length) return <p className="wf-muted wf-form-empty">{t("workflows.ndv.noParameters")}</p>;
@@ -47,6 +50,7 @@ export function ParameterForm({ properties, values, nodeType, readOnly, noExpres
           nodeType={nodeType}
           readOnly={readOnly}
           {...(noExpressions ? { noExpressions } : {})}
+          {...(overrides?.[property.name] ? { override: overrides[property.name], onReset: () => onChange(property.name, overrides[property.name].unset, property.name) } : {})}
           onChange={(value, key) => onChange(property.name, value, key ?? property.name)}
           path={property.name}
         />
@@ -56,6 +60,9 @@ export function ParameterForm({ properties, values, nodeType, readOnly, noExpres
 }
 
 interface FieldProps {
+  /** The field overrides the agent's profile (06 §13): a marker and "Reset to profile". */
+  override?: { unset: ParameterValue; profileValue?: string };
+  onReset?: () => void;
   property: NodeProperty;
   value: ParameterValue | undefined;
   siblings: Params;
@@ -83,7 +90,7 @@ function fieldError(property: NodeProperty, value: ParameterValue | undefined, t
   return null;
 }
 
-export function ParameterField({ property, value, siblings, nodeType, readOnly, noExpressions, path, onChange }: FieldProps) {
+export function ParameterField({ property, value, siblings, nodeType, readOnly, noExpressions, path, override, onReset, onChange }: FieldProps) {
   const { t } = useI18n();
   const id = useId();
   const expression = isExpressionValue(value);
@@ -141,7 +148,15 @@ export function ParameterField({ property, value, siblings, nodeType, readOnly, 
         <label htmlFor={id} className="wf-field-label">
           {property.displayName}
           {property.required && <span className="wf-required" aria-label={t("workflows.form.requiredMark")}>*</span>}
+          {override && (
+            <span className="wf-override-dot" role="img"
+              aria-label={override.profileValue ? t("workflows.form.overridesProfileValue", { value: override.profileValue }) : t("workflows.form.overridesProfile")}
+              title={override.profileValue ? t("workflows.form.overridesProfileValue", { value: override.profileValue }) : t("workflows.form.overridesProfile")} />
+          )}
         </label>
+        {override && onReset && !readOnly && (
+          <button type="button" className="wf-link wf-reset-profile" onClick={onReset}>{t("workflows.form.resetToProfile")}</button>
+        )}
         {canExpress && !readOnly && (
           <div className="wf-seg wf-seg-sm" role="group" aria-label={t("workflows.form.mode")}>
             <button type="button" className={!expression ? "is-on" : ""} aria-pressed={!expression} onClick={() => expression && toggle(false)}>{t("workflows.form.fixed")}</button>
@@ -175,6 +190,14 @@ function FixedControl({ id, property, value, siblings, nodeType, readOnly, path,
       const text = value === undefined || value === null ? "" : String(value);
       if (rows > 1) {
         return <textarea id={id} className="wf-input" rows={rows} value={text} placeholder={property.placeholder} readOnly={readOnly} onChange={(event) => onChange(storedValue(event.target.value))} />;
+      }
+      // Pi Web's own pickers: the chat's model selector, the folder browser.
+      if (loadMethod === "models") {
+        const cwd = typeof siblings.cwd === "string" && !siblings.cwd.startsWith("=") ? siblings.cwd : undefined;
+        return <ModelField id={id} value={text} {...(property.placeholder ? { placeholder: property.placeholder } : {})} {...(readOnly ? { readOnly } : {})} {...(cwd ? { cwd } : {})} onChange={(next) => onChange(storedValue(next))} />;
+      }
+      if (loadMethod === "projects" && property.type === "string") {
+        return <FolderField id={id} value={text} {...(property.placeholder ? { placeholder: property.placeholder } : {})} {...(readOnly ? { readOnly } : {})} suggestions={dynamic.options.map((option) => String(option.value))} onChange={(next) => onChange(storedValue(next))} />;
       }
       const listId = dynamic.options.length ? `${id}-list` : undefined;
       return (

@@ -27,8 +27,8 @@ interface WorkflowsContextValue {
   typesError: string | null;
   /** Client-side navigation that asks the open editor first when it has unsaved changes. */
   navigate: (href: string, options?: { replace?: boolean; withinEditor?: boolean }) => void;
-  /** The editor registers a guard; it returns false to stay. */
-  setLeaveGuard: (guard: (() => boolean) | null) => void;
+  /** The editor registers a guard; it resolves false to stay. */
+  setLeaveGuard: (guard: (() => boolean | Promise<boolean>) | null) => void;
 }
 
 const WorkflowsContext = createContext<WorkflowsContextValue | null>(null);
@@ -90,7 +90,7 @@ export function WorkflowsApp() {
   const [collapsed, setCollapsed] = useState(false);
   const [types, setTypes] = useState<NodeTypeDescription[]>([]);
   const [typesError, setTypesError] = useState<string | null>(null);
-  const guard = useRef<(() => boolean) | null>(null);
+  const guard = useRef<(() => boolean | Promise<boolean>) | null>(null);
   const [health, setHealth] = useState<{ status: string; lockOwnerPid?: number; unprotectedHost?: string } | null>(null);
 
   // 07 §1.1: another Pi Web process on this agent directory runs the triggers.
@@ -112,10 +112,17 @@ export function WorkflowsApp() {
   }, []);
 
   const navigate = useCallback((href: string, options: { replace?: boolean; withinEditor?: boolean } = {}) => {
+    const go = () => {
+      if (options.replace) router.replace(href);
+      else router.push(href);
+    };
     // Editor ⇄ Executions of the same workflow keeps the editor (and its unsaved state) mounted.
-    if (!options.withinEditor && guard.current && !guard.current()) return;
-    if (options.replace) router.replace(href);
-    else router.push(href);
+    if (options.withinEditor || !guard.current) return go();
+    void Promise.resolve(guard.current()).then((proceed) => {
+      if (!proceed) return;
+      guard.current = null;
+      go();
+    });
   }, [router]);
 
   const value = useMemo<WorkflowsContextValue>(() => ({
@@ -167,7 +174,13 @@ export function WorkflowsApp() {
           <ul className="wf-nav-list">
             <li>
               <Link href="/" className="wf-nav-item" title={t("workflows.nav.chats")} onClick={(event) => {
-                if (guard.current && !guard.current()) event.preventDefault();
+                if (!guard.current) return;
+                event.preventDefault();
+                void Promise.resolve(guard.current()).then((proceed) => {
+                  if (!proceed) return;
+                  guard.current = null;
+                  router.push("/");
+                });
               }}>
                 <WfIcon name="chat" size={18} />
                 <span className="wf-nav-label">{t("workflows.nav.chats")}</span>

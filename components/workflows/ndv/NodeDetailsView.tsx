@@ -13,19 +13,44 @@ import type { NodeTypeDescription } from "@/lib/workflows/node-types";
 import { withDefaults } from "@/lib/workflows/parameters";
 import { mainOutputs, outputLabel, resolveNodePorts, type ServerPorts } from "@/lib/workflows/client/ports";
 import type { NodePatch } from "@/lib/workflows/client/editor-ops";
-import type { AgentRunRecord, BinaryRef, Issue, Item, NodeRun, ParameterValue, RunData, WorkflowFile, WorkflowNode } from "@/lib/workflows/types";
+import type { AgentRunRecord, BinaryRef, Issue, Item, NodeRun, ParameterValue, Params, RunData, WorkflowFile, WorkflowNode } from "@/lib/workflows/types";
 import { NodeTypeIcon, Spinner, WfIcon } from "../icons";
 import { ParameterForm } from "../parameters/ParameterForm";
 import { ExpressionEnvironmentContext, type ExpressionEnvironment } from "../parameters/ExpressionInput";
-import { workflowApi, type CredentialListItem } from "@/lib/workflows/client/api";
+import { workflowApi, type AgentCatalogEntry, type CredentialListItem } from "@/lib/workflows/client/api";
 import { schemaOf } from "@/lib/workflows/client/data-view";
 import { DataModeSwitch, ItemsView, type DataMode } from "./DataPanel";
 import { CredentialsBlock, WebhookBlock, type WebhookInfo } from "./NodeExtras";
 import { AgentTranscript, agentCostLine, SaveProfileDialog } from "./AgentExtras";
 import { OptionsCwdContext } from "../parameters/dynamic-options";
 
+/** Fields of a Pi Agent with a profile that override it, with the profile's value where known (06 §13). */
+const PROFILE_FIELDS: Record<string, { unset: unknown; profile: (entry: AgentCatalogEntry) => string | undefined }> = {
+  model: { unset: "", profile: (entry) => entry.model },
+  thinking: { unset: "", profile: (entry) => entry.thinking },
+  systemPromptMode: { unset: "profile", profile: () => undefined },
+  isolation: { unset: "", profile: () => undefined },
+};
+
+export function profileOverrides(node: WorkflowNode, values: Params, catalog: Map<string, AgentCatalogEntry> | undefined): Record<string, { unset: ParameterValue; profileValue?: string }> | undefined {
+  if (node.type !== "pi.agent") return undefined;
+  const name = typeof values.agentProfile === "string" ? values.agentProfile : "";
+  if (!name) return undefined;
+  const entry = catalog?.get(name);
+  const out: Record<string, { unset: ParameterValue; profileValue?: string }> = {};
+  for (const [field, rule] of Object.entries(PROFILE_FIELDS)) {
+    const value = values[field];
+    if (value === undefined || value === rule.unset || value === null) continue;
+    const profileValue = entry ? rule.profile(entry) : undefined;
+    out[field] = { unset: rule.unset as ParameterValue, ...(profileValue ? { profileValue } : {}) };
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
 export interface NodeDetailsViewProps {
   node: WorkflowNode;
+  /** Agent profiles by name: a Pi Agent's fields that override its profile get a marker (06 §13). */
+  agentCatalog?: Map<string, AgentCatalogEntry>;
   description: NodeTypeDescription | undefined;
   workflow: WorkflowFile;
   runData: RunData | undefined;
@@ -176,7 +201,9 @@ export function NodeDetailsView(props: NodeDetailsViewProps) {
             {props.credentials && props.onCredential && (
               <CredentialsBlock node={node} description={description} credentials={props.credentials} readOnly={readOnly} onChange={props.onCredential} onCreated={() => props.onCredentialsChanged?.()} />
             )}
-            <ParameterForm properties={description?.properties ?? []} values={values} nodeType={node.type} readOnly={readOnly} onChange={(param, value, key) => props.onParameter?.(param, value, `${node.id}:${key}`)} />
+            <ParameterForm properties={description?.properties ?? []} values={values} nodeType={node.type} readOnly={readOnly}
+              overrides={profileOverrides(node, values, props.agentCatalog)}
+              onChange={(param, value, key) => props.onParameter?.(param, value, `${node.id}:${key}`)} />
           </ExpressionEnvironmentContext.Provider>
           </OptionsCwdContext.Provider>
         ) : (

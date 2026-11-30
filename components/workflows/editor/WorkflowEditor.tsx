@@ -18,7 +18,7 @@ import { EditorStore } from "@/lib/workflows/client/editor-store";
 import { tidyUp } from "@/lib/workflows/client/layout";
 import { defaultNodeName } from "@/lib/workflows/client/node-search";
 import { mainOutputs, resolveNodePorts, type ServerPorts } from "@/lib/workflows/client/ports";
-import { EMPTY_RUN_VIEW, isFinished, reduceRunEvent, renameInRun, runViewFromRunData, type RunView } from "@/lib/workflows/client/run-state";
+import { EMPTY_RUN_VIEW, isFinished, reduceRunEvent, renameAllInRun, renamesBetween, runViewFromRunData, type RunView } from "@/lib/workflows/client/run-state";
 import { editorActionFor, isTypingTarget, SHORTCUT_TABLE, type EditorAction } from "@/lib/workflows/client/shortcuts";
 import type { ConnectionType, ExecutionEvent, Issue, Item } from "@/lib/workflows/types";
 import { WorkflowCanvas } from "../canvas/WorkflowCanvas";
@@ -116,6 +116,13 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   const [saving, setSaving] = useState(false);
   const [banner, setBanner] = useState<{ kind: "error" | "info" | "conflict" | "external"; text: string; versionId?: string } | null>(null);
   const [run, setRun] = useState<EditorRun>({ view: EMPTY_RUN_VIEW });
+  // The last run follows every rename, also one an undo or redo makes (node ids stay).
+  const namesBefore = useRef(state.workflow.nodes);
+  useEffect(() => {
+    const changes = renamesBetween(namesBefore.current, state.workflow.nodes);
+    namesBefore.current = state.workflow.nodes;
+    if (changes.length) setRun((current) => renameAllInRun(current, changes));
+  }, [state.workflow.nodes]);
   const [trigger, setTrigger] = useState<string>("");
   const [tagDraft, setTagDraft] = useState<string | null>(null);
   const [activation, setActivation] = useState<ActivationState>(initial?.activation ?? { active: state.workflow.active });
@@ -135,6 +142,8 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   // Versions (09 §9): the panel and the version shown on the canvas.
   const [versionsOpen, setVersionsOpen] = useState(false);
   const [versionView, setVersionView] = useState<{ versionId: string; workflow: WorkflowFile } | null>(null);
+  // The version compared against (09 §9): another saved version, or null for the current state.
+  const [versionBase, setVersionBase] = useState<{ versionId: string; workflow: WorkflowFile } | null>(null);
   const listeningRef = useRef<typeof listening>(null);
   listeningRef.current = listening;
   const flow = useRef<ReactFlowInstance<WfFlowNode, WfFlowEdge> | null>(null);
@@ -176,9 +185,11 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   }, []);
   useEffect(loadCredentials, [loadCredentials]);
 
-  // Unsaved changes: ask before leaving.
+  // Unsaved changes: ask before leaving, with Save / Discard / Cancel (09 §2.3).
+  const saveRef = useRef<() => Promise<boolean>>(async () => false);
+  const [leaving, setLeaving] = useState<((proceed: boolean) => void) | null>(null);
   useEffect(() => {
-    setLeaveGuard(dirty ? () => window.confirm(t("workflows.editor.confirmLeave")) : null);
+    setLeaveGuard(dirty ? () => new Promise<boolean>((resolve) => setLeaving(() => resolve)) : null);
     if (!dirty) return () => setLeaveGuard(null);
     const onUnload = (event: BeforeUnloadEvent) => {
       event.preventDefault();
@@ -361,11 +372,24 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   // A shown version reuses the builder's preview: its differences to the current state.
   const preview = useMemo(() => {
     if (versionView) {
-      const pseudo = { id: versionView.versionId, summary: "", workflow: versionView.workflow, diff: diffWorkflows(workflow, versionView.workflow), issues: [], baseVersionId: workflow.versionId, createdAt: "" };
-      return previewWorkflow(pseudo, workflow);
+      const base = versionBase?.workflow ?? workflow;
+      const pseudo = { id: versionView.versionId, summary: "", workflow: versionView.workflow, diff: diffWorkflows(base, versionView.workflow), issues: [], baseVersionId: base.versionId, createdAt: "" };
+      return previewWorkflow(pseudo, base);
     }
     return proposal ? previewWorkflow(proposal, workflow) : null;
-  }, [proposal, workflow, versionView]);
+  }, [proposal, workflow, versionView, versionBase]);
+  const showBase = useCallback(async (versionId: string | null) => {
+    if (!versionId) {
+      setVersionBase(null);
+      return;
+    }
+    try {
+      const { workflow: version } = await workflowApi.version(workflow.id, versionId);
+      setVersionBase({ versionId, workflow: version });
+    } catch (reason) {
+      setBanner({ kind: "error", text: reason instanceof Error ? reason.message : String(reason) });
+    }
+  }, [workflow.id]);
   const showVersion = useCallback(async (versionId: string | null) => {
     if (!versionId) {
       setVersionView(null);
@@ -441,6 +465,8 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
       setSaving(false);
     }
   }, [store, t]);
+
+  saveRef.current = save;
 
   /** Activation runs the saved version, so unsaved changes are saved first (n8n asks the same). */
   const toggleActive = useCallback(async (next: boolean) => {
@@ -944,7 +970,10 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
                   <WfIcon name="history" size={16} />
                   <p className="wf-proposal-summary">{t("workflows.versions.viewing")}</p>
                   <span className="wf-spacer" />
-                  <button type="button" className="wf-btn wf-btn-sm" onClick={() => setVersionView(null)}>{t("workflows.versions.back")}</button>
+                  <button type="button" className="wf-btn wf-btn-sm" onClick={() => {
+                    setVersionView(null);
+                    setVersionBase(null);
+                  }}>{t("workflows.versions.back")}</button>
                   <button type="button" className="wf-btn wf-btn-primary wf-btn-sm" onClick={() => void restoreVersion()}>{t("workflows.versions.restore")}</button>
                 </div>
               </div>
@@ -1028,9 +1057,16 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
             </footer>
           </div>
           {versionsOpen && (
-            <VersionsPanel workflowId={workflow.id} currentVersionId={workflow.versionId} selected={versionView?.versionId ?? null} onSelect={(versionId) => void showVersion(versionId)} onClose={() => {
+            <VersionsPanel workflowId={workflow.id} currentVersionId={workflow.versionId} selected={versionView?.versionId ?? null} baseId={versionBase?.versionId ?? null}
+              onSelect={(versionId) => {
+                if (versionId === versionBase?.versionId) setVersionBase(null);
+                void showVersion(versionId);
+              }}
+              onBase={(versionId) => void showBase(versionId)}
+              onClose={() => {
               setVersionsOpen(false);
               setVersionView(null);
+              setVersionBase(null);
             }} />
           )}
           {builderOpen && (
@@ -1065,6 +1101,39 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
         ]} />
       )}
 
+      {leaving && (
+        <div className="wf-modal-backdrop">
+          <div className="wf-dialog" role="alertdialog" aria-modal="true" aria-labelledby="wf-leave-title" onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.stopPropagation();
+              leaving(false);
+              setLeaving(null);
+            }
+          }}>
+            <h2 id="wf-leave-title">{t("workflows.editor.leaveTitle")}</h2>
+            <p className="wf-muted">{t("workflows.editor.confirmLeave")}</p>
+            <div className="wf-row wf-dialog-actions">
+              <button type="button" className="wf-btn wf-btn-ghost" onClick={() => {
+                leaving(false);
+                setLeaving(null);
+              }}>{t("workflows.cancel")}</button>
+              <span className="wf-spacer" />
+              <button type="button" className="wf-btn" onClick={() => {
+                leaving(true);
+                setLeaving(null);
+              }}>{t("workflows.editor.discard")}</button>
+              <button type="button" className="wf-btn wf-btn-primary" autoFocus disabled={saving} onClick={() => {
+                const resolve = leaving;
+                void saveRef.current().then((saved) => {
+                  resolve(saved);
+                  setLeaving(null);
+                });
+              }}>{saving && <Spinner size={14} />} {t("workflows.save")}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {rename && (
         <RenameDialog
           name={rename}
@@ -1076,7 +1145,6 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
               renamed = result.name;
               return result.workflow;
             });
-            setRun((current) => renameInRun(current, rename, renamed));
             store.select([renamed]);
             setRename(null);
           }}
@@ -1088,6 +1156,7 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
       {ndvNode && (
         <NodeDetailsView
           node={ndvNode}
+          agentCatalog={agentCatalog}
           description={typesByName.get(ndvNode.type)}
           workflow={workflow}
           runData={run.detail?.runData}
@@ -1103,7 +1172,6 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
               renamed = result.name;
               return result.workflow;
             });
-            setRun((current) => renameInRun(current, ndvNode.name, renamed));
             setNdv(renamed);
           }}
           onParameter={(name, value, key) => store.apply("updateParameters", (draft) => ops.setParameter(draft, ndvNode.name, name, value), { coalesceKey: key })}

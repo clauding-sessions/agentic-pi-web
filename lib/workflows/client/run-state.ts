@@ -120,3 +120,26 @@ export function renameInRun<T extends { view: RunView; detail?: { runData?: RunD
     ...(run.detail ? { detail: { ...run.detail, ...(runData ? { runData } : {}) } } : {}),
   };
 }
+
+/** Renames between two node lists (by node id), also swaps: what an undo or redo of a rename does. */
+export function renamesBetween(before: readonly { id: string; name: string }[], after: readonly { id: string; name: string }[]): [string, string][] {
+  const previous = new Map(before.map((node) => [node.id, node.name]));
+  const changes: [string, string][] = [];
+  for (const node of after) {
+    const old = previous.get(node.id);
+    if (old !== undefined && old !== node.name) changes.push([old, node.name]);
+  }
+  return changes;
+}
+
+/** Applies several renames at once (through temporary names, so a swap works). */
+export function renameAllInRun<T extends { view: RunView; detail?: { runData?: RunData } }>(run: T, changes: readonly [string, string][]): T {
+  let next = run;
+  changes.forEach(([oldName], index) => {
+    next = renameInRun(next, oldName, `\u0000rename-${index}`);
+  });
+  changes.forEach(([, newName], index) => {
+    next = renameInRun(next, `\u0000rename-${index}`, newName);
+  });
+  return next;
+}
