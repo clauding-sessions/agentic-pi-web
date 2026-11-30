@@ -61,7 +61,7 @@ Neue Session starten und schreiben:
 
 ## Phase 1: Fundament
 
-- [ ] **T1.1 `packages/pi-rpc`: RPC-Client**
+- [x] **T1.1 `packages/pi-rpc`: RPC-Client**
   - **Schritte:**
     - pi starten, JSONL-Framing streng nach pi's `docs/rpc.md` (nur LF trennt Datensätze; kein `readline`).
     - Antworten per `id` zuordnen, Events verteilen.
@@ -70,6 +70,7 @@ Neue Session starten und schreiben:
     - Zod-Schemas für Responses und Events (unbekannte Felder durchlassen).
   - **Tests:** gegen ein Fake-pi-Skript; ein Integrationstest gegen echtes `pi`, falls installiert (sonst übersprungen).
   - **Abnahme:** `prompt`, `abort`, `get_state`, `get_commands`, `compact` und ein Extension-Dialog funktionieren im Test.
+  - **Ergebnis:** `RpcClient` (~230 Zeilen), JSONL-Decoder mit Größenlimit und Resync, typisierte Helfer für die benötigten Befehle. 22 Tests: Fake-pi für Fehlerfälle (Absturz, Timeout, kaputte Ausgabe, fehlendes Binary, SIGTERM/SIGKILL), dazu 4 Tests gegen das **echte pi 1.7.0 mit einem Mock-LLM** (`@pi2web/pi-rpc/testing`: OpenAI-kompatibler Server und `--agent-dir`). Damit laufen auch alle späteren E2E-Tests ohne API-Key. Die CI installiert pi 1.7.0.
 
 - [ ] **T1.2 pi finden und prüfen**
   - **Schritte:**

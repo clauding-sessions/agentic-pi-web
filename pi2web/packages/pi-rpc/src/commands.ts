@@ -1,0 +1,71 @@
+// Typed wrappers for the commands the server depends on. Everything else goes
+// through RpcClient.request() and is validated at the route that sends it.
+import { z } from "zod";
+import type { RpcClient, RequestOptions } from "./client.ts";
+
+export const StateSchema = z.looseObject({
+  sessionId: z.string(),
+  sessionFile: z.string().optional(),
+  sessionName: z.string().optional(),
+  isStreaming: z.boolean(),
+  isCompacting: z.boolean(),
+  messageCount: z.number(),
+  pendingMessageCount: z.number(),
+  thinkingLevel: z.string().optional(),
+  model: z.looseObject({ id: z.string(), provider: z.string() }).optional(),
+});
+export type SessionState = z.infer<typeof StateSchema>;
+
+export const CommandInfoSchema = z.looseObject({
+  name: z.string(),
+  description: z.string().optional(),
+  source: z.string(),
+});
+export type CommandInfo = z.infer<typeof CommandInfoSchema>;
+
+const CommandsSchema = z.looseObject({ commands: z.array(CommandInfoSchema) });
+
+export const DispositionSchema = z.enum(["started", "queued", "handled"]);
+export type Disposition = z.infer<typeof DispositionSchema>;
+const DispositionResult = z.looseObject({ disposition: DispositionSchema });
+
+export interface ImageContent {
+  type: "image";
+  data: string;
+  mimeType: string;
+}
+
+export interface PromptInput {
+  message: string;
+  images?: ImageContent[];
+  /** Required while pi is streaming; pi rejects the prompt otherwise. */
+  streamingBehavior?: "steer" | "followUp";
+}
+
+export async function getState(client: RpcClient, options?: RequestOptions): Promise<SessionState> {
+  return StateSchema.parse(await client.request({ type: "get_state" }, options));
+}
+
+export async function getCommands(client: RpcClient, options?: RequestOptions): Promise<CommandInfo[]> {
+  return CommandsSchema.parse(await client.request({ type: "get_commands" }, options)).commands;
+}
+
+export async function prompt(client: RpcClient, input: PromptInput, options?: RequestOptions): Promise<Disposition> {
+  const data = await client.request({ type: "prompt", ...input }, options);
+  return DispositionResult.parse(data).disposition;
+}
+
+/** Waits until pi is idle again, so it gets no deadline by default. */
+export async function abort(client: RpcClient, options: RequestOptions = { timeoutMs: 0 }): Promise<void> {
+  await client.request({ type: "abort" }, options);
+}
+
+/** Summarizes with the model, so it gets no deadline by default. */
+export async function compact(
+  client: RpcClient,
+  customInstructions?: string,
+  options: RequestOptions = { timeoutMs: 0 },
+): Promise<unknown> {
+  const command = customInstructions ? { type: "compact", customInstructions } : { type: "compact" };
+  return client.request(command, options);
+}

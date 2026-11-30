@@ -1,0 +1,73 @@
+// A stand-in for `pi --mode rpc` in unit tests. Each command type triggers one
+// scripted behavior; see client.test.ts.
+import { JsonlDecoder, encodeRecord } from "../jsonl.ts";
+
+const out = (record: unknown) => process.stdout.write(encodeRecord(record));
+const respond = (id: unknown, command: string, data?: unknown) =>
+  out({ type: "response", id, command, success: true, data });
+const waiting = new Map<string, (answer: Record<string, unknown>) => void>();
+
+function handle(command: Record<string, unknown>): void {
+  const { id, type } = command;
+  switch (type) {
+    case "get_state":
+      respond(id, "get_state", {
+        sessionId: "fake",
+        isStreaming: false,
+        isCompacting: false,
+        messageCount: 0,
+        pendingMessageCount: 0,
+        extra: "kept",
+      });
+      return;
+    case "get_commands":
+      respond(id, "get_commands", { commands: [{ name: "fake-cmd", source: "extension" }] });
+      return;
+    case "prompt":
+      respond(id, "prompt", { disposition: "started" });
+      out({ type: "agent_start" });
+      out({ type: "message_update", assistantMessageEvent: { type: "text_delta", delta: "a b" } });
+      out({ type: "agent_settled", aborted: false });
+      return;
+    case "fail":
+      out({ type: "response", id, command: "fail", success: false, error: "nope" });
+      return;
+    case "ask":
+      waiting.set("ui-1", (answer) => respond(id, "ask", answer));
+      out({ type: "extension_ui_request", id: "ui-1", method: "select", title: "Pick", options: ["A", "B"] });
+      return;
+    case "extension_ui_response":
+      waiting.get(String(command.id))?.(command);
+      return;
+    case "garbage":
+      process.stdout.write("not json\n");
+      out({ type: "response", command: "parse", success: false, error: "Failed to parse" });
+      respond(id, "garbage");
+      return;
+    case "big":
+      respond(id, "big", { text: "x".repeat(4 * 1024 * 1024) });
+      return;
+    case "crash":
+      process.stderr.write("boom\n");
+      process.exit(3);
+      return;
+    case "silent":
+      return;
+    default:
+      out({ type: "response", id, command: String(type), success: false, error: `Unknown command: ${String(type)}` });
+  }
+}
+
+const decoder = new JsonlDecoder({
+  onLine: (line) => handle(JSON.parse(line) as Record<string, unknown>),
+  onOverflow: () => {},
+  maxLineBytes: 64 * 1024 * 1024,
+});
+process.stdin.on("data", (chunk: Buffer) => decoder.push(chunk));
+// Like pi: stdin EOF starts an orderly shutdown, unless told to hang.
+process.stdin.on("end", () => {
+  if (!process.argv.includes("--ignore-eof")) process.exit(0);
+});
+if (process.argv.includes("--ignore-sigterm")) process.on("SIGTERM", () => {});
+// Stay alive after stdin closes, like a pi that is still finishing work.
+if (process.argv.includes("--ignore-eof")) setInterval(() => {}, 60_000);
