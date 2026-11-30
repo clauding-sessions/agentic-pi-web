@@ -1,12 +1,14 @@
 # Plan: Neuaufbau auf dem System-pi, mit der bestehenden UI
 
-Stand 2026-11-30. Arbeitsdokument. Die Projektdoku im neuen Repository wird englisch.
+Stand 2026-11-30. Arbeitsdokument. Die Projektdoku des neuen Projekts wird englisch.
 
 Zugehörige Dokumente:
 - REVIEW.md (nicht im Repo, beim Nutzer): Befunde, die der Neuaufbau beheben muss (S1–S13, W1–W4, B1–B10).
 - [TASKS.md](TASKS.md): die Schritte, nacheinander abzuarbeiten.
 
 ## 1. Ziel
+
+**Ort:** Das neue Projekt entsteht in diesem Repo im Unterordner **`v2/`** (Arbeitsname). Der alte Code in der Wurzel bleibt bis zur Umstellung (T11.4) unverändert daneben und dient als Quelle zum Kopieren und als Referenz. `v2/` hat eigene `package.json`, eigenes Lockfile, eigene Checks und einen eigenen CI-Workflow. Die Wurzel-Werkzeuge ignorieren `v2/`.
 
 **Übernehmen:**
 - Die fertige UI aus diesem Repo: Pi-Web-Oberfläche, Design-Layer und Workflow-Editor.
@@ -38,7 +40,7 @@ Die UI ruft heute etwa 116 `/api/*`-Routen auf, davon 46 für Workflows. Pfade u
 
 - Sie wird in Hono nachgebaut, mit einem Zod-Schema für Eingabe und Antwort.
 - Dahinter steht statt des In-Prozess-SDK der RPC-Client, die pi-CLI oder ein Dateizugriff.
-- Was sich ändern muss (z. B. Sicherheitsfixes), wird in `docs/api-contract.md` des neuen Repos notiert.
+- Was sich ändern muss (z. B. Sicherheitsfixes), wird in `v2/docs/api-contract.md` notiert.
 
 Auch das Event-Format bleibt: Das SSE-Stream-Format (`/api/agent/[id]/events`) sind pi's Session-Events, und `pi --mode rpc` liefert dieselben Events (`docs/json.md` im pi-Paket). `hooks/useAgentSession.ts` sollte daher weitgehend unverändert laufen. Das prüft Task T3.1 als Erstes.
 
@@ -49,7 +51,7 @@ Gering ist der Anpassungsbedarf in der UI:
 ## 3. Architektur
 
 ```
-repo/
+v2/
   packages/
     pi-rpc/       JSONL-Client für `pi --mode rpc` (keine Abhängigkeiten außer zod)
     server/       Hono-App: Auth, Sicherheit, SSE, Prozessverwaltung, Modul-Registry

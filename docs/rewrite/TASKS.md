@@ -9,14 +9,17 @@ Neue Session starten und schreiben:
 > Führe Task **T<x.y>** aus `docs/rewrite/TASKS.md` aus. Lies vorher PLAN.md und die in der Task genannten Quellen.
 
 **Begriffe:**
-- **Quelle:** Branch `ccr-bc3c3c42-ecjjxh` in `clauding-sessions/agentic-pi-web` (UI, Workflows, Server-Logik zum Portieren), plus Commit `d7ed4dc`.
-- **Ziel:** das neue Repository (Name folgt, Arbeitsname `pi-cockpit`).
+- **Quelle:** der bestehende Code im Wurzelverzeichnis dieses Repos (`app/`, `components/`, `hooks/`, `lib/`, …) auf dem Stand des Workflow-Branches `ccr-bc3c3c42-ecjjxh` plus Commit `d7ed4dc` (wird in T0.1 auf `main` zusammengeführt).
+- **Ziel:** der Unterordner **`v2/`** in diesem Repo. Der Name ist ein Arbeitsname; umbenennen geht jederzeit mit `git mv` und dem Ersetzen von `v2/` in diesen Dateien.
+- Alt und neu liegen nebeneinander, bis T11.4 umstellt. Die Quelle wird bis dahin nicht verändert, nur gelesen und nach `v2/` kopiert.
+
+**Branches:** Jede Session arbeitet auf ihrem eigenen Branch und **startet vom aktuellen `main`**. Am Ende einer Task kommt ein Pull Request nach `main`. Der Nutzer merged ihn, erst dann beginnt die nächste Task.
 
 **Für jede Task gilt (Definition of Done):**
-1. Tests, Typecheck (`tsc --noEmit`) und Lint sind grün. Neue Logik hat Tests; übernommene Tests laufen mit.
+1. In `v2/` sind Tests, Typecheck (`tsc --noEmit`) und Lint grün. Neue Logik hat Tests; übernommene Tests laufen mit. Die Checks der Wurzel bleiben ebenfalls grün.
 2. Jede neue Route hat ein Zod-Schema, kurze Fehlertexte und kein `String(error)`.
 3. Sicherheits-Checkliste der Task abgehakt (falls vorhanden).
-4. Ein Commit pro Task, Nachricht `T<x.y>: …`, gepusht.
+4. Ein Commit pro Task, Nachricht `T<x.y>: …`, gepusht, Pull Request nach `main`.
 5. In dieser Datei: Kästchen abhaken und eine Zeile „Ergebnis/Notizen“ ergänzen.
 6. Abweichungen vom Plan erst mit dem Nutzer klären, dann in PLAN.md eintragen.
 
@@ -26,22 +29,31 @@ Neue Session starten und schreiben:
 
 ## Phase 0: Vorbereitung
 
-- [ ] **T0.1 Repository anlegen**
-  - **Ziel:** ein neues privates Repo mit Grundgerüst.
+- [ ] **T0.1 ⛳ Quellstand auf `main` zusammenführen**
+  - **Ziel:** `main` enthält den vollständigen Stand, der übernommen wird.
   - **Schritte:**
-    - Name beim Nutzer erfragen.
-    - npm-Workspaces (`packages/*`, `modules/*`), Node 22.19+, TypeScript strict, ESLint, `node:test`.
-    - `.editorconfig`, `.gitignore`.
-    - `LICENSE` (MIT, Zeile „Copyright (c) 2026 agegr“ behalten und eigene ergänzen).
-    - `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, README-Gerüst, alles englisch.
-    - CI-Workflow mit per SHA gepinnten Actions, Dependabot.
-    - `docs/rewrite/` aus diesem Repo übernehmen.
-  - **Abnahme:** Die CI läuft grün auf einem leeren Gerüst.
+    - Ein Pull Request führt `ccr-bc3c3c42-ecjjxh` (Workflows, Design) und Commit `d7ed4dc` (Design-Fix) nach `main`. Konflikte auflösen, die Checks der Wurzel laufen lassen.
+    - Dokumentations-Branches (Screenshots, `ccr-c0092c00-tk27m9`) nur übernehmen, wenn der Nutzer das will.
+  - ⛳ Der Nutzer prüft und merged den PR.
+  - **Abnahme:** `main` enthält `lib/workflows/`, und die Checks der Wurzel sind wie vorher (bis auf die 4 bekannten umgebungsbedingten Testfehler).
 
-- [ ] **T0.2 Quellstand festhalten und API-Vertrag inventarisieren**
+- [ ] **T0.2 Unterordner `v2/` anlegen**
+  - **Ziel:** ein eigenständiges Projekt in `v2/`, das die Wurzel nicht stört.
+  - **Schritte in `v2/`:**
+    - Eigene `package.json` mit npm-Workspaces (`packages/*`, `modules/*`) und eigenem Lockfile, Node 22.19+, TypeScript strict, ESLint, `node:test`.
+    - `.editorconfig`, `.gitignore`.
+    - `README.md`, `SECURITY.md`, `CONTRIBUTING.md`, alles englisch.
+    - `LICENSE` als Verweis auf die Wurzel-Lizenz; dort die Zeile „Copyright (c) 2026 agegr“ behalten und eine eigene ergänzen.
+  - **Schritte in der Wurzel:**
+    - `v2/` von den Wurzel-Werkzeugen ausnehmen: `tsconfig.json` (`exclude`), `eslint.config.mjs` (`ignores`), `.dockerignore`.
+    - Das npm-Paket der Wurzel (`files`) enthält `v2/` nicht.
+  - **CI:** ein eigener Workflow `v2.yml` mit `working-directory: v2`, per SHA gepinnten Actions und Dependabot für `v2/`.
+  - **Abnahme:** Die CI für `v2/` läuft grün auf dem leeren Gerüst; die Wurzel-Checks sind unverändert grün.
+
+- [ ] **T0.3 Quellstand festhalten und API-Vertrag inventarisieren**
   - **Schritte:**
-    - `docs/PROVENANCE.md` anlegen: Quell-Branch und SHA, übernommener Design-Commit, Lizenzhinweis zum Original.
-    - `docs/api-contract.md` anlegen: alle `/api/*`-Aufrufe der UI (aus `components/`, `hooks/`, `lib/workflows/client/`), je mit Methode, Parametern, Antwortform, zuständigem Modul und künftigem Backend (RPC, CLI, Datei).
+    - `v2/docs/PROVENANCE.md` anlegen: Commit-SHA von `main` nach T0.1, Lizenzhinweis zum Original (agegr/pi-web, MIT).
+    - `v2/docs/api-contract.md` anlegen: alle `/api/*`-Aufrufe der UI (aus `components/`, `hooks/`, `lib/workflows/client/`), je mit Methode, Parametern, Antwortform, zuständigem Modul und künftigem Backend (RPC, CLI, Datei).
   - **Abnahme:** Jede Route aus `app/api/**` der Quelle steht in der Tabelle, auch ungenutzte (diese markiert).
 
 ## Phase 1: Fundament
@@ -97,7 +109,7 @@ Neue Session starten und schreiben:
 ## Phase 2: UI übernehmen
 
 - [ ] **T2.1 `packages/web`: Vite-Gerüst und Übernahme**
-  - **Kopieren:** `components/`, `hooks/`, die Client-Teile von `lib/` (Markdown, i18n, Typen, Helfer), `app/*.css`, `app/design/`, `components/workflows/`, `lib/workflows/client/`, `public/`.
+  - **Kopieren** (aus der Wurzel nach `v2/packages/web/`, die Originale bleiben unverändert): `components/`, `hooks/`, die Client-Teile von `lib/` (Markdown, i18n, Typen, Helfer), `app/*.css`, `app/design/`, `components/workflows/`, `lib/workflows/client/`, `public/`.
   - **Ersetzen:**
     - `next/link`, `next/navigation`, `next/dynamic`, `next/image`, `next/font` (9 Dateien) durch Router, `React.lazy`, `<img>` und lokale Schriften.
     - pi-Typimporte durch lokale Typen; `parseStreamingJson` als kleine eigene Funktion.
@@ -113,7 +125,7 @@ Neue Session starten und schreiben:
   - **Abnahme:** Login funktioniert, die Seite lädt unter der CSP ohne Konsolenfehler.
 
 - [ ] **T2.3 Client-Tests übernehmen**
-  - **Umfang:** Die `*.test.mjs` aus `components/`, `hooks/`, `lib/` (Client-Teil) und `lib/workflows/client/` laufen im neuen Repo.
+  - **Umfang:** Die `*.test.mjs` aus `components/`, `hooks/`, `lib/` (Client-Teil) und `lib/workflows/client/` laufen in `v2/`.
   - **Abnahme:** Alle laufen. Tests, die nur Next betreffen, sind gelöscht und mit Begründung notiert.
 
 ## Phase 3: Chat über RPC
@@ -297,9 +309,9 @@ Neue Session starten und schreiben:
 
 ## Phase 11: Release
 
-- [ ] **T11.1 ⛳ Sicherheits-Review des neuen Repos**
+- [ ] **T11.1 ⛳ Sicherheits-Review von `v2/`**
   - **Umfang:** alle Punkte S1–S13 und W1–W4 aus REVIEW.md abhaken, Umgehungsversuche live wiederholen, `npm audit`.
-  - **Ergebnis:** `docs/threat-model.md`.
+  - **Ergebnis:** `v2/docs/threat-model.md`.
   - ⛳ Dem Nutzer berichten.
 
 - [ ] **T11.2 Doku und Paketierung**
@@ -311,9 +323,18 @@ Neue Session starten und schreiben:
   - **Umfang:** E2E in der CI, Zeilenbudget-Prüfung pro Modul, Release-Workflow (Tag → npm und GHCR), Issue- und PR-Templates.
   - **Abnahme:** Ein Test-Release in die CI läuft durch.
 
+- [ ] **T11.4 ⛳ Umstellung**
+  - **Ziel:** `v2/` wird das Projekt.
+  - **Schritte:**
+    - Den alten Code der Wurzel entfernen (`app/`, `components/`, `hooks/`, `lib/`, `bin/`, `demo/`, `e2e/`, Next-Konfiguration, alte Workflows).
+    - Den Inhalt von `v2/` per `git mv` in die Wurzel verschieben, damit die Historie erhalten bleibt.
+    - CI, README, LICENSE und `docs/rewrite/` anpassen; das letzte Release des alten Stands taggen.
+  - ⛳ Erst nach Freigabe durch den Nutzer.
+  - **Abnahme:** Die Wurzel enthält nur noch das neue Projekt, und alle Checks sind grün.
+
 ---
 
-## Offene Punkte aus dem alten Repo (nicht übernehmen, nur prüfen)
+## Offene Punkte aus dem alten Code (nicht übernehmen, nur prüfen)
 
 - B1–B3 (nicht hermetische Tests): Beim Übernehmen der Tests in T2.3, T6.1 und T9.1 hermetisch machen (Umgebungsvariablen leeren, nicht als root voraussetzen).
 - B10 (Reload-Schleife im Next-Dev-Server): entfällt mit Vite.
