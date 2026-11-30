@@ -1,0 +1,29 @@
+# Provenance
+
+Pi2Web is a rebuild of the web UI in this repository, which started as a fork of
+[agegr/pi-web](https://github.com/agegr/pi-web) (MIT, Copyright (c) 2026 agegr).
+The UI components, styles, design layer, translations and the workflow system are
+taken over from that code and adapted; the server, process model and security
+layer are new.
+
+## Source state
+
+| What | Commit |
+| --- | --- |
+| Source tree copied from (root of this repository) | `fc5d14d7d0981841cef09885a73676e9a8984562` |
+| Workflow system (branch `ccr-bc3c3c42-ecjjxh`) merged in | `47c1d5c2562cdffacf6fb15a54b454cea8784cd1` via merge `dd8ca0d` |
+| Design fix (from `ccr-c0092c00-tk27m9`) | `d7ed4dc`, applied as `b6220f7` |
+
+Files copied later name their origin in the commit that copies them
+(`copied from <path> at fc5d14d`), so `git log` leads back to the original
+history until the cutover moves Pi2Web to the repository root.
+
+## License
+
+The original MIT notice is kept in [LICENSE](../LICENSE), next to the line for
+Pi2Web's contributors. Third-party code and assets keep their own licenses;
+those copied with the UI are listed here as they arrive:
+
+| Component | License | Source |
+| --- | --- | --- |
+| _none yet_ | | |

@@ -1,0 +1,190 @@
+# API contract
+
+The UI copied from the source calls these routes. Pi2Web keeps every path, method
+and JSON shape so the components move over almost unchanged. Each route gets a Zod
+schema for its input when it is ported; the schema in the module's `schemas.ts` is
+then the precise contract, and this file lists the route, its owner and backend.
+
+Generated from the source on commit `fc5d14d` (see [PROVENANCE.md](PROVENANCE.md)):
+every `route.ts` under `app/`, its exported methods and the query parameters it
+reads. Body and response shapes are taken from the route source when the route is
+ported, together with its tests.
+
+Totals: 127 routes, 116 under `/api` (46 of them `/api/workflows`), 10 public
+workflow endpoints and the web manifest.
+
+**Backend** says what replaces the in-process pi SDK:
+- **RPC**: the session's `pi --mode rpc` process, or the control process (`--no-session`).
+- **CLI**: a one-shot `pi …` command.
+- **File**: pi's documented files (`~/.pi/agent/…`) or the project folder.
+- **Bridge**: the bundled pi extension, talking to the server over its socket.
+
+## Intentional changes
+
+| Change | Reason |
+| --- | --- |
+| Session export is always served with `Content-Security-Policy: sandbox` | S3: an export ran scripts in the UI's origin |
+| Public workflow routes (`/webhook*`, `/form*`, `/chat*`, `*-waiting`) move to their own listener and port | W1: they shared the admin origin |
+| `/api/app-update` checks Pi2Web's own npm package | B4 |
+| The PowerShell switch in `/api/tools/settings` is gone | Linux and macOS only |
+| `/api/workflows/:id/versions/:versionId/restore` is dropped unless a caller appears | unused by the UI |
+| Error bodies carry a short message only | S11 |
+
+## Routes
+
+### Core
+
+| Route | Methods | Query | Module | Backend | Task | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/api/agent/:id` | POST, GET | `systemPrompt` | chat | RPC | T3.1 |  |
+| `/api/agent/:id/bash-output` | GET | `path`, `download` | chat | File (pi's bash output file) | T3.4 |  |
+| `/api/agent/:id/events` | GET | `holder` | chat | RPC | T3.1 | RPC `message_update` is delta-only, as the UI already expects (`lib/agent-event-wire.ts`); T3.1 keeps the tool-call metadata projection |
+| `/api/agent/:id/lease` | POST |  | chat | RPC | T3.1 |  |
+| `/api/agent/debug` | GET | `session` | server | Server status | T10.1 |  |
+| `/api/agent/new` | POST |  | chat | RPC (new process) | T3.1 |  |
+| `/api/agent/running` | GET |  | chat | RPC | T3.1 |  |
+| `/api/app-update` | GET |  | settings | File `settings.json` / npm registry | T6.6 | B4: check Pi2Web's own package, not `@agegr/pi-web` |
+| `/api/auth/api-key/:provider` | POST, DELETE |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
+| `/api/auth/login/:provider` | POST, GET |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
+| `/api/auth/logout/:provider` | POST |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
+| `/api/auth/providers` | GET |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
+| `/api/cwd/browse` | GET, POST | `path` | files | File / OS | T5.4 |  |
+| `/api/cwd/validate` | POST |  | files | File / OS | T5.4 |  |
+| `/api/default-cwd` | POST |  | files | File / OS | T5.4 |  |
+| `/api/file-index` | GET | `cwd`, `q` | files | File | T5.1 |  |
+| `/api/files/:path*` | POST, GET | `type`, `conflict`, `sessionId`, `offset`, `hidden` | files | File | T5.1 | S7: document what the allow-list means; B8: short errors |
+| `/api/git/diff` | GET | `cwd`, `path` | git | git CLI (hardened) | T5.2 | S5: hardened git |
+| `/api/git/status` | GET | `cwd` | git | git CLI (hardened) | T5.2 | S5: hardened git |
+| `/api/home` | GET |  | files | File / OS | T5.4 |  |
+| `/api/http-proxy` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
+| `/api/mcp` | GET, POST | `cwd` | settings | `mcp.json`, `pi mcp` | T6.5 |  |
+| `/api/mcp/sign-in` | POST |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
+| `/api/mcp/sign-in/:flowId` | GET, POST, DELETE |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
+| `/api/mcp/test` | POST |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
+| `/api/models` | GET | `cwd`, `scope` | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
+| `/api/models-config` | GET, PUT |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
+| `/api/models-config/catalog` | GET | `q`, `provider`, `baseUrl`, `limit` | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
+| `/api/models-config/discover` | POST |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
+| `/api/models-config/test` | POST |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
+| `/api/models/default` | PUT |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
+| `/api/models/enabled` | GET, PUT | `cwd` | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
+| `/api/models/refresh` | POST |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
+| `/api/notices` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
+| `/api/open-in-explorer` | GET, POST |  | files | File / OS | T5.4 | loopback clients only |
+| `/api/plugins` | GET, POST | `cwd` | settings | `pi install/update/remove` | T6.4 |  |
+| `/api/plugins/check` | POST |  | settings | `pi install/update/remove` | T6.4 |  |
+| `/api/project-trust` | GET, POST | `cwd` | settings | pi trust files | T5.4 |  |
+| `/api/provider-usage/query` | POST |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
+| `/api/push/config` | GET |  | notify | web-push | T10.1 |  |
+| `/api/push/subscribe` | POST |  | notify | web-push | T10.1 | S12: limit endpoints |
+| `/api/queue-modes` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
+| `/api/sessions` | GET | `force`, `summary` | sessions | File (session reader) | T4.1 |  |
+| `/api/sessions/:id` | GET, PATCH, DELETE | `force`, `tree`, `tail` | sessions | File (session reader) | T4.1 |  |
+| `/api/sessions/:id/auto-name` | POST |  | sessions | RPC (control process) | T4.2 |  |
+| `/api/sessions/:id/context` | GET | `leafId`, `tail`, `before` | sessions | File (session reader) | T4.1 |  |
+| `/api/sessions/:id/entries/:entryId/thinking` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
+| `/api/sessions/:id/entries/:entryId/tool-result-image` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
+| `/api/sessions/:id/export` | GET | `inline` | sessions | RPC `export_html` / `pi --export` | T4.4 | S3: always `Content-Security-Policy: sandbox` |
+| `/api/sessions/:id/fork` | POST |  | sessions | RPC `fork`/`clone`, files | T4.3 |  |
+| `/api/sessions/:id/state` | GET |  | chat | RPC `get_state` | T3.1 |  |
+| `/api/sessions/delete` | POST |  | sessions | File | T4.2 |  |
+| `/api/sessions/search` | GET | `q` | sessions | File (session reader) | T4.1 |  |
+| `/api/sessions/stats` | POST |  | sessions | File | T4.2 |  |
+| `/api/sessions/ui-state` | GET, POST |  | sessions | File | T4.2 |  |
+| `/api/skills` | GET, PATCH | `cwd` | settings | Skill folders, `npx skills@<pinned>` | T6.3 |  |
+| `/api/skills/check` | POST |  | settings | Skill folders, `npx skills@<pinned>` | T6.3 |  |
+| `/api/skills/content` | GET | `cwd`, `filePath`, `document` | settings | Skill folders, `npx skills@<pinned>` | T6.3 |  |
+| `/api/skills/install` | POST |  | settings | Skill folders, `npx skills@<pinned>` | T6.3 | S8: pinned `skills@<version>` and `--` before user input |
+| `/api/skills/search` | POST |  | settings | Skill folders, `npx skills@<pinned>` | T6.3 |  |
+| `/api/skills/update` | POST |  | settings | Skill folders, `npx skills@<pinned>` | T6.3 |  |
+| `/api/subagents/:id` | GET, POST |  | chat | Bridge | T7.3 |  |
+| `/api/subagents/profiles` | GET, PUT, PATCH, DELETE | `cwd` | chat | Bridge | T7.3 |  |
+| `/api/subagents/settings` | GET, PUT |  | settings | File `settings.json` | T6.6 |  |
+| `/api/terminal` | POST |  | terminal | node-pty | T5.3 |  |
+| `/api/terminal/:id` | GET, POST, DELETE |  | terminal | node-pty | T5.3 |  |
+| `/api/terminal/:id/events` | GET | `after` | terminal | node-pty | T5.3 |  |
+| `/api/tools/settings` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 | PowerShell switch drops (Linux/macOS only) |
+| `/api/web-auth` | GET, POST, DELETE |  | server | Server auth | T1.3 |  |
+
+### Workflows
+
+| Route | Methods | Query | Module | Backend | Task | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/api/workflows` | GET, POST | `active`, `q`, `tag`, `scope`, `project`, `sort` | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/:id` | GET, PUT, PATCH, DELETE | `keepExecutions` | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/:id/activate` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/:id/builder` | GET, POST |  | workflows | RPC + Bridge | T9.3 |  |
+| `/api/workflows/:id/builder/draft` | PUT |  | workflows | RPC + Bridge | T9.3 |  |
+| `/api/workflows/:id/builder/proposal` | GET |  | workflows | RPC + Bridge | T9.3 |  |
+| `/api/workflows/:id/builder/proposal/:proposalId` | POST |  | workflows | RPC + Bridge | T9.3 |  |
+| `/api/workflows/:id/duplicate` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/:id/evaluations` | GET, POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/:id/evaluations/dataset` | GET, PUT |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/:id/evaluations/runs/:runId` | GET, DELETE |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/:id/evaluations/runs/:runId/cancel` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/:id/export` | GET | `format` | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/:id/run` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/:id/test-webhook` | POST, GET, DELETE |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/:id/versions` | GET | `limit` | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/:id/versions/:versionId` | GET |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/:id/versions/:versionId/restore` | POST |  | workflows | Workflow engine (SQLite) | T9.2 | **unused** by the UI (restore saves via `PUT /api/workflows/:id` with `source: "restore"`); drop unless needed |
+| `/api/workflows/agents` | GET, POST | `cwd` | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/audit` | GET |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/backup` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/credential-types` | GET |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/credentials` | GET, POST | `type` | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/credentials/:id` | GET, PUT, DELETE | `force` | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/credentials/:id/test` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/executions` | GET, DELETE | `limit`, `workflowId`, `status`, `mode`, `from`, `to`, `customKey`, `customValue`, `cursor` | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/executions/:id` | GET, DELETE | `includeData` | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/executions/:id/binary/:binaryId` | GET | `download` | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/executions/:id/resume` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/executions/:id/retry` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/executions/:id/stop` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/executions/events` | GET | `executionId`, `workflowId` | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/expression/preview` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/health` | GET |  | workflows | Workflow engine (SQLite) | T9.2 | no login; status only |
+| `/api/workflows/import` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/insights` | GET |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/node-options` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/node-types` | GET |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/plugins` | GET, POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/projects` | GET, POST, DELETE |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/prune` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/settings` | GET, PUT |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/templates` | GET |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/templates/:templateId` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/validate` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+| `/api/workflows/variables` | GET, PUT |  | workflows | Workflow engine (SQLite) | T9.2 |  |
+
+### Core
+
+| Route | Methods | Query | Module | Backend | Task | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/api/worktrees` | GET, POST, DELETE | `cwd` | git | git CLI (hardened) | T5.2 | S5: hardened git |
+
+### Public workflow endpoints (separate listener)
+
+| Route | Methods | Query | Module | Backend | Task | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/chat-test/:path*` | GET, HEAD, POST, OPTIONS |  | workflows | Public listener | T9.4 |  |
+| `/chat/:path*` | GET, HEAD, POST, OPTIONS |  | workflows | Public listener | T9.4 |  |
+| `/form-test/:path*` | GET, HEAD, POST |  | workflows | Public listener | T9.4 |  |
+| `/form-waiting/:executionId/:token` | GET, HEAD, POST |  | workflows | Public listener | T9.4 |  |
+| `/form/:path*` | GET, HEAD, POST |  | workflows | Public listener | T9.4 |  |
+
+### Other
+
+| Route | Methods | Query | Module | Backend | Task | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/manifest.webmanifest` | GET |  | web | Static (app name) | T2.2 |  |
+
+### Public workflow endpoints (separate listener)
+
+| Route | Methods | Query | Module | Backend | Task | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| `/webhook-test/:path*` | GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS |  | workflows | Public listener | T9.4 |  |
+| `/webhook-waiting/:executionId/:token` | GET, POST, PUT, PATCH, DELETE |  | workflows | Public listener | T9.4 |  |
+| `/webhook/:path*` | GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS |  | workflows | Public listener | T9.4 |  |
+| `/workflows/oauth2/auth` | GET | `credentialId` | workflows | Workflow engine | T9.5 |  |
+| `/workflows/oauth2/callback` | GET |  | workflows | Workflow engine | T9.5 | reached by the OAuth provider's redirect, not by UI code |

@@ -52,11 +52,12 @@ Neue Session starten und schreiben:
   - **Abnahme:** Die CI für `pi2web/` läuft grün auf dem leeren Gerüst; die Wurzel-Checks sind unverändert grün.
   - **Ergebnis:** `npm run check` (Typecheck, Lint, Zeilenbudget `tools/loc-budget.ts`, Tests) grün. CI `.github/workflows/pi2web.yml` auf Linux und macOS, Actions per SHA. Dependabot für `pi2web/` und Actions. Die Zeilenbudget-Prüfung aus T11.3 ist damit schon da.
 
-- [ ] **T0.3 Quellstand festhalten und API-Vertrag inventarisieren**
+- [x] **T0.3 Quellstand festhalten und API-Vertrag inventarisieren**
   - **Schritte:**
     - `pi2web/docs/PROVENANCE.md` anlegen: Commit-SHA von `main` nach T0.1, Lizenzhinweis zum Original (agegr/pi-web, MIT).
     - `pi2web/docs/api-contract.md` anlegen: alle `/api/*`-Aufrufe der UI (aus `components/`, `hooks/`, `lib/workflows/client/`), je mit Methode, Parametern, Antwortform, zuständigem Modul und künftigem Backend (RPC, CLI, Datei).
   - **Abnahme:** Jede Route aus `app/api/**` der Quelle steht in der Tabelle, auch ungenutzte (diese markiert).
+  - **Ergebnis:** 127 Routen (116 `/api`, davon 46 Workflows, 10 öffentliche, Manifest) mit Methoden, Query-Parametern, Modul, Backend und Task. Body- und Antwortformen werden beim Portieren als Zod-Schema festgehalten, nicht vorab. Ungenutzt: `/api/workflows/:id/versions/:versionId/restore`. Erkenntnis: Die UI erwartet `message_update` schon heute ohne kumulierte Nachricht, genau wie das RPC-Protokoll.
 
 ## Phase 1: Fundament
 
