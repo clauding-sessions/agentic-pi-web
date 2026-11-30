@@ -1,0 +1,210 @@
+// The HTTP app. Every request passes one chain, in this order:
+// request guard (Host, Origin) → authentication → body limit → route.
+// Security headers are added on the way out. Modules add routes with one
+// line in modules.ts and never see an unauthenticated request.
+import { Hono, type Context } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { HTTPException } from "hono/http-exception";
+import { z } from "zod";
+import { SESSION_COOKIE, SESSION_MAX_AGE_S, retryAfterSeconds, type AuthThrottle, type Authenticator } from "./auth.ts";
+import type { Config } from "./config.ts";
+import { apiHeaders, pageHeaders } from "./headers.ts";
+import { jsonError, readJson } from "./http.ts";
+import type { PiCheck } from "./pi-binary.ts";
+import { guard } from "./request-guard.ts";
+import { PLACEHOLDER_HTML, indexFile, readStatic } from "./static.ts";
+
+export interface Logger {
+  info(message: string): void;
+  warn(message: string): void;
+  error(message: string, error?: unknown): void;
+}
+
+export interface ServerContext {
+  config: Config;
+  auth: Authenticator;
+  throttle: AuthThrottle;
+  log: Logger;
+  /** Result of the startup check; the UI shows its message when pi is unusable. */
+  pi: PiCheck;
+  version: string;
+}
+
+export type AppEnv = { Variables: { ctx: ServerContext } };
+export type App = Hono<AppEnv>;
+
+export interface P2wModule {
+  name: string;
+  /** Larger request bodies for specific API paths (uploads); the default is 1 MiB. */
+  bodyLimits?: { path: RegExp; maxBytes: number }[];
+  /** Paths a user may open from an opaque-origin page (see request-guard.ts). */
+  navigationPaths?: RegExp[];
+  routes(app: App, ctx: ServerContext): void;
+}
+
+const DEFAULT_BODY_LIMIT = 1024 * 1024;
+/** Reachable without login: the login page and what it needs to render. */
+const PUBLIC_PAGE = /^\/(login|manifest\.webmanifest|sw\.js|favicon\.ico|icons\/.+|assets\/.+)$/;
+const PUBLIC_API = new Set(["/api/web-auth", "/api/health"]);
+
+const isApi = (path: string) => path === "/api" || path.startsWith("/api/");
+const isSecure = (c: Context) =>
+  new URL(c.req.url).protocol === "https:" || c.req.header("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
+
+export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): App {
+  const app = new Hono<AppEnv>();
+  const navigationPaths = modules.flatMap((m) => m.navigationPaths ?? []);
+  const bodyLimits = modules.flatMap((m) => m.bodyLimits ?? []);
+
+  // Outermost, so refusals get the headers too.
+  app.use(async (c, next) => {
+    await next();
+    // Routes may set their own CSP (exports, previews); the rest get ours.
+    const headers = isApi(c.req.path) ? apiHeaders() : pageHeaders({ frameAncestors: ctx.config.frameAncestors });
+    for (const [name, value] of headers) {
+      if (name === "Content-Security-Policy" && c.res.headers.has(name)) continue;
+      c.res.headers.set(name, value);
+    }
+  });
+
+  app.use(async (c, next) => {
+    c.set("ctx", ctx);
+    const verdict = guard(
+      { method: c.req.method, url: c.req.url, header: (name) => c.req.header(name) },
+      { allowedHosts: ctx.config.allowedHosts, navigationPaths },
+    );
+    if (verdict === "bad-host") return c.text("Untrusted host", 403);
+    if (verdict === "cross-origin") return jsonError(c, 403, "Cross-origin request refused");
+    return next();
+  });
+
+  app.use(async (c, next) => {
+    const path = c.req.path;
+    if (!ctx.auth.enabled || PUBLIC_API.has(path) || (!isApi(path) && PUBLIC_PAGE.test(path))) return next();
+    if (ctx.auth.verifySession(getCookie(c, SESSION_COOKIE))) return next();
+
+    const token = !isApi(path) && c.req.method === "GET" ? c.req.query("token") : undefined;
+    if (token !== undefined) return tokenLogin(c, ctx, token);
+
+    const authorization = isApi(path) ? c.req.header("authorization") : undefined;
+    if (authorization && /^Basic\s/i.test(authorization)) {
+      // Every Basic header is a guess, so it shares the login throttle. While
+      // blocked even the right credential is refused, or the answer would leak.
+      const retryAfterMs = ctx.throttle.retryAfterMs();
+      if (retryAfterMs > 0) return tooManyAttempts(c, retryAfterMs);
+      if (ctx.auth.checkBasic(authorization)) return next();
+      ctx.throttle.recordFailure();
+    }
+    if (isApi(path)) {
+      c.header("WWW-Authenticate", 'Basic realm="Pi2Web", charset="UTF-8"');
+      return jsonError(c, 401, "Authentication required");
+    }
+    const url = new URL(c.req.url);
+    const nextPath = url.pathname === "/" && !url.search ? "" : `?next=${encodeURIComponent(url.pathname + url.search)}`;
+    return c.redirect(`/login${nextPath}`, 302);
+  });
+
+  app.use("/api/*", async (c, next) => {
+    const custom = bodyLimits.find((limit) => limit.path.test(c.req.path));
+    const limit = bodyLimit({
+      maxSize: custom?.maxBytes ?? DEFAULT_BODY_LIMIT,
+      onError: (c) => jsonError(c, 413, "Request body too large"),
+    });
+    return limit(c, next);
+  });
+
+  authRoutes(app, ctx);
+  app.get("/api/health", (c) => c.json({ ok: true }));
+  app.get("/api/status", (c) =>
+    c.json({
+      version: ctx.version,
+      pi: ctx.pi.ok ? { ok: true, version: ctx.pi.version } : { ok: false, message: ctx.pi.message },
+    }),
+  );
+  for (const module of modules) module.routes(app, ctx);
+
+  app.all("/api/*", (c) => jsonError(c, 404, "Not found"));
+  app.get("*", (c) => serveSpa(c, ctx));
+
+  app.onError((error, c) => {
+    if (error instanceof HTTPException) return jsonError(c, error.status, error.message || "Request failed");
+    ctx.log.error(`${c.req.method} ${c.req.path} failed`, error);
+    return jsonError(c, 500, "Internal error");
+  });
+  app.notFound((c) => (isApi(c.req.path) ? jsonError(c, 404, "Not found") : c.text("Not found", 404)));
+  return app;
+}
+
+function authRoutes(app: App, ctx: ServerContext): void {
+  app.get("/api/web-auth", (c) => {
+    c.header("Cache-Control", "no-store");
+    const authenticated = !ctx.auth.enabled || ctx.auth.verifySession(getCookie(c, SESSION_COOKIE));
+    return c.json({ enabled: ctx.auth.enabled, mode: ctx.config.auth, authenticated });
+  });
+
+  app.post("/api/web-auth", async (c) => {
+    if (!ctx.auth.enabled) return jsonError(c, 404, "Authentication is disabled");
+    const { password } = await readJson(c, z.object({ password: z.string().max(4096) }));
+    const retryAfterMs = ctx.throttle.retryAfterMs();
+    if (retryAfterMs > 0) return tooManyAttempts(c, retryAfterMs);
+    if (!ctx.auth.checkCredential(password)) {
+      ctx.throttle.recordFailure();
+      return jsonError(c, 401, ctx.config.auth === "token" ? "Wrong access token" : "Wrong password");
+    }
+    ctx.throttle.recordSuccess();
+    startSession(c, ctx);
+    return c.json({ ok: true });
+  });
+
+  app.delete("/api/web-auth", (c) => {
+    deleteCookie(c, SESSION_COOKIE, { path: "/", secure: isSecure(c), httpOnly: true, sameSite: "Lax" });
+    return c.json({ ok: true });
+  });
+}
+
+/** `/?token=…` from the startup URL: set the cookie, then drop the token from the address bar. */
+function tokenLogin(c: Context, ctx: ServerContext, token: string): Response {
+  const retryAfterMs = ctx.throttle.retryAfterMs();
+  if (retryAfterMs > 0) return tooManyAttempts(c, retryAfterMs);
+  if (ctx.config.auth !== "token" || !ctx.auth.checkCredential(token)) {
+    ctx.throttle.recordFailure();
+    return c.redirect("/login", 302);
+  }
+  ctx.throttle.recordSuccess();
+  startSession(c, ctx);
+  const url = new URL(c.req.url);
+  url.searchParams.delete("token");
+  c.header("Referrer-Policy", "no-referrer");
+  return c.redirect(url.pathname + url.search, 303);
+}
+
+function startSession(c: Context, ctx: ServerContext): void {
+  setCookie(c, SESSION_COOKIE, ctx.auth.issueSession(), {
+    path: "/",
+    httpOnly: true,
+    // Lax keeps the cookie on top-level navigations into the app; the request
+    // guard, not SameSite, is what stops cross-site requests.
+    sameSite: "Lax",
+    secure: isSecure(c),
+    maxAge: SESSION_MAX_AGE_S,
+  });
+}
+
+function tooManyAttempts(c: Context, retryAfterMs: number): Response {
+  c.header("Retry-After", String(retryAfterSeconds(retryAfterMs)));
+  c.header("Cache-Control", "no-store");
+  return c.json({ error: "Too many failed attempts", retryAfterMs }, 429);
+}
+
+async function serveSpa(c: Context, ctx: ServerContext): Promise<Response> {
+  const root = ctx.config.webDir;
+  if (!root) return c.html(PLACEHOLDER_HTML);
+  const found = await readStatic(root, c.req.path);
+  if (!found && c.req.path.startsWith("/assets/")) return c.text("Not found", 404);
+  const file = found ?? (await indexFile(root));
+  if (!file) return c.html(PLACEHOLDER_HTML);
+  c.header("Content-Type", file.type);
+  c.header("Cache-Control", file.immutable ? "public, max-age=31536000, immutable" : "no-cache");
+  return c.body(new Uint8Array(file.body));
+}

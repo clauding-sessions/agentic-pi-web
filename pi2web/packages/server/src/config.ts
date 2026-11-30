@@ -1,0 +1,96 @@
+// Server configuration from the environment, validated once at startup.
+// Anything unsafe fails here, before a socket is opened (fail closed).
+import { isIP } from "node:net";
+import { homedir } from "node:os";
+import { isAbsolute, join } from "node:path";
+import { z } from "zod";
+import { isFrameAncestorSource } from "./headers.ts";
+
+export interface Config {
+  host: string;
+  port: number;
+  /** "token" or "password": the one credential that unlocks the UI; "none" only on loopback. */
+  auth: "token" | "password" | "none";
+  password: string | undefined;
+  /** Extra hostnames (besides loopback names and IP literals) the Host header may name. */
+  allowedHosts: string[];
+  /** Origins besides our own that may frame the UI. */
+  frameAncestors: string[];
+  /** Pi2Web's own state: server key, access token. Created with mode 0700. */
+  stateDir: string;
+  /** Built SPA to serve; undefined serves a placeholder page. */
+  webDir: string | undefined;
+}
+
+export const DEFAULT_PORT = 31415;
+/** A network-reachable password must resist guessing beyond the throttle. */
+export const MIN_NETWORK_PASSWORD_LENGTH = 12;
+
+const list = (value: string | undefined) =>
+  (value ?? "").split(",").map((entry) => entry.trim()).filter(Boolean);
+
+const EnvSchema = z.object({
+  P2W_HOST: z.string().trim().min(1).default("127.0.0.1"),
+  P2W_PORT: z.coerce.number().int().min(0).max(65_535).default(DEFAULT_PORT),
+  P2W_PASSWORD: z.string().optional(),
+  P2W_AUTH: z.enum(["token", "password", "none"]).optional(),
+  P2W_ALLOWED_HOSTS: z.string().optional(),
+  P2W_FRAME_ANCESTORS: z.string().optional(),
+  P2W_STATE_DIR: z.string().optional(),
+  P2W_WEB_DIR: z.string().optional(),
+});
+
+export class ConfigError extends Error {
+  override name = "ConfigError";
+}
+
+export function isLoopbackHost(host: string): boolean {
+  const h = host.toLowerCase().replace(/^\[|\]$/g, "");
+  if (h === "localhost" || h.endsWith(".localhost") || h === "::1") return true;
+  return isIP(h) === 4 && h.startsWith("127.");
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv): Config {
+  const parsed = EnvSchema.safeParse(env);
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path.join(".") ?? "environment";
+    throw new ConfigError(`Invalid ${field}.`);
+  }
+  const e = parsed.data;
+  const password = e.P2W_PASSWORD === "" ? undefined : e.P2W_PASSWORD;
+  const auth = e.P2W_AUTH ?? (password ? "password" : "token");
+  const loopback = isLoopbackHost(e.P2W_HOST);
+
+  if (auth === "password" && !password) {
+    throw new ConfigError("P2W_AUTH=password needs P2W_PASSWORD.");
+  }
+  if (auth !== "password" && password) {
+    throw new ConfigError(`P2W_PASSWORD is set but P2W_AUTH=${auth}; remove one of them.`);
+  }
+  if (auth === "none" && !loopback) {
+    throw new ConfigError(`Refusing to listen on ${e.P2W_HOST} without authentication.`);
+  }
+  if (auth === "password" && !loopback && (password?.length ?? 0) < MIN_NETWORK_PASSWORD_LENGTH) {
+    throw new ConfigError(
+      `P2W_PASSWORD must have at least ${MIN_NETWORK_PASSWORD_LENGTH} characters when listening on ${e.P2W_HOST}.`,
+    );
+  }
+  for (const [name, value] of [["P2W_STATE_DIR", e.P2W_STATE_DIR], ["P2W_WEB_DIR", e.P2W_WEB_DIR]] as const) {
+    if (value !== undefined && !isAbsolute(value)) throw new ConfigError(`${name} must be an absolute path.`);
+  }
+
+  const frameAncestors = list(e.P2W_FRAME_ANCESTORS);
+  const badSource = frameAncestors.find((source) => !isFrameAncestorSource(source));
+  if (badSource !== undefined) throw new ConfigError(`P2W_FRAME_ANCESTORS: invalid source ${JSON.stringify(badSource)}.`);
+
+  return {
+    host: e.P2W_HOST,
+    port: e.P2W_PORT,
+    auth,
+    password,
+    allowedHosts: list(e.P2W_ALLOWED_HOSTS),
+    frameAncestors,
+    stateDir: e.P2W_STATE_DIR ?? join(env.HOME ?? homedir(), ".pi", "pi2web"),
+    webDir: e.P2W_WEB_DIR,
+  };
+}

@@ -112,6 +112,7 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 | MCP-Sign-in, -Test, Code-Mode-Status | Heute über SDK-Interna | `pi mcp …`-Befehle; Lücken als Feature-Requests an pi |
 | Workflow-Agent und Builder nutzen In-Prozess-Extensions | Rückkanal zum Server | Bridge-Kanal (T7.1) |
 | Session-Liste ohne SDK | Format-Drift | Eigener Leser nach `docs/session-format.md`, Test gegen echte pi-Dateien |
+| Cookies gelten für alle Ports eines Hosts | Ein vom Agenten gestarteter Dev-Server auf `localhost:3000` bekommt das Session-Cookie, wenn der Browser ihn aufruft | Ohne Sandbox ohnehin gleiche Rechte; mit Sandbox (T8.1) Netzwerk-Isolation, sonst wäre das ein Ausbruch |
 
 ## 6. Funktionsabdeckung (nichts geht verloren)
 

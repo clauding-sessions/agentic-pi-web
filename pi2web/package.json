@@ -12,6 +12,9 @@
     "linux",
     "darwin"
   ],
+  "bin": {
+    "pi2web": "packages/server/src/main.ts"
+  },
   "workspaces": [
     "packages/*",
     "modules/*"
@@ -19,9 +22,10 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "node --test \"packages/*/src/**/*.test.ts\" \"modules/*/src/**/*.test.ts\" \"tools/**/*.test.ts\"",
+    "test": "node --test --test-timeout=60000 \"packages/*/src/**/*.test.ts\" \"modules/*/src/**/*.test.ts\" \"tools/**/*.test.ts\"",
     "loc": "node tools/loc-budget.ts",
-    "check": "npm run typecheck && npm run lint && npm run loc && npm test"
+    "check": "npm run typecheck && npm run lint && npm run loc && npm test",
+    "start": "node packages/server/src/main.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

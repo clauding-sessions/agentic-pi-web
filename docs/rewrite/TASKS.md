@@ -80,7 +80,7 @@ Neue Session starten und schreiben:
   - **Abnahme:** Tests für gefunden, fehlt und zu alt.
   - **Ergebnis:** `packages/server/src/pi-binary.ts`. `P2W_PI_BIN` (absoluter Pfad oder Befehlsname) oder `pi` im `PATH`; relative PATH-Einträge werden nie durchsucht. Mindestversion 1.7.0. Meldungen nennen Installationsweg bzw. `pi update`. Den UI-Hinweis liefert der Status-Endpunkt aus T1.3.
 
-- [ ] **T1.3 `packages/server`: Hono-Kern und Sicherheit**
+- [x] **T1.3 `packages/server`: Hono-Kern und Sicherheit**
   - **Quelle zum Portieren:** `lib/request-security.ts`, `lib/web-auth.ts`, `lib/auth-throttle.ts`, `lib/frame-ancestors.ts`, `proxy.ts` und ihre Tests.
   - **Schritte:**
     - Host-Allowlist, Origin- und Fetch-Metadata-Prüfung.
@@ -90,6 +90,14 @@ Neue Session starten und schreiben:
     - `secureHeaders` mit CSP für die SPA (S4), Body-Limits, Fehler-Handler ohne Interna (S11), SSE-Helfer, Auslieferung der SPA, Modul-Registry.
   - **Sicherheits-Checkliste:** S1, S2, S4, S9, S11. Die Umgehungsversuche aus dem Review nachstellen (kodierte Pfade, Host-Header, Cross-Site-POST).
   - **Abnahme:** Die Sicherheitstests sind grün, und ein Modul lässt sich mit einer Zeile registrieren.
+  - **Ergebnis:**
+    - Kette: Request-Guard → Auth → Body-Limit (1 MiB, pro Pfad erweiterbar) → Route; Sicherheits-Header außen, auch auf Ablehnungen.
+    - Auth: Zugangstoken als Standard (`~/.pi/pi2web/access-token`, 0600, Start-URL `/?token=…`, danach aus der Adresse entfernt), Passwort optional (`P2W_PASSWORD`), `P2W_AUTH=none` nur auf Loopback. Fail closed: kein Netzwerk-Bind ohne Auth oder mit Passwort unter 12 Zeichen.
+    - Cookie mit eigenem Server-Schlüssel signiert und an das aktuelle Credential gebunden; `pi2web rotate-secrets` meldet alle ab (S9).
+    - Neu gegenüber Pi Web: `Sec-Fetch-Site: same-site` wird abgelehnt. Der alte Code ließ solche Anfragen ohne Origin durch, z. B. GETs mit Cookie von einem Dev-Server auf `localhost:3000`.
+    - SSE-Helfer mit Heartbeat und Abbruch langsamer Clients (sonst unbegrenzter Puffer).
+    - Status-Endpunkt `/api/status` meldet den pi-Check (UI-Hinweis aus T1.2).
+    - Live nachgestellt: falscher/doppelter/fehlender Host, absolute-form, `//api`, `..`/`%2e%2e`, `x-middleware-subrequest`, Cross-Site-Login: alle abgewiesen.
 
 - [ ] **T1.4 Session-Prozessverwaltung**
   - **Schritte:**
