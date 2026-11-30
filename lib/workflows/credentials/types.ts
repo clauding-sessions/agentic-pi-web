@@ -93,6 +93,16 @@ export const CREDENTIAL_TYPES: readonly CredentialTypeDescription[] = [
       },
     ],
   },
+  {
+    name: "gitToken",
+    displayName: "Git (HTTPS token)",
+    description: "A user name and access token for pushing to and pulling from HTTPS remotes",
+    properties: [
+      { name: "user", displayName: "User", type: "string", default: "x-access-token", required: true },
+      { name: "token", displayName: "Token", type: "string", default: "", required: true, typeOptions: { password: true } },
+    ],
+    secretFields: ["token"],
+  },
 ];
 
 export function credentialType(name: string): CredentialTypeDescription | undefined {

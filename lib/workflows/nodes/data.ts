@@ -1,6 +1,7 @@
 // [agentic-fork] Data nodes of P4 (05-core-nodes.md "Daten-Nodes"): Sort, Limit, Aggregate, Split Out,
 // Remove Duplicates, Summarize, Rename Keys. Fields take dot notation ("a.b.c").
 
+import { runJavaScript } from "../code/js-runner";
 import { WorkflowError } from "../errors";
 import type { ExecuteContext, NodeProperty, NodeType } from "../node-types";
 import type { Item } from "../types";
@@ -73,11 +74,52 @@ const transform = (name: string, displayName: string, description: string, alias
 
 // ---- Sort ----------------------------------------------------------------------------------
 
+const SORT_CODE_EXAMPLE = `// a and b are two items; compare their fields in a.json and b.json
+const field = "myField";
+if (a.json[field] < b.json[field]) return -1;
+if (a.json[field] > b.json[field]) return 1;
+return 0;`;
+
+/** Sorts with the author's compare function, run in the Code node's JavaScript worker. */
+async function sortByCode(items: Item[], code: string, signal: AbortSignal): Promise<Item[]> {
+  const source = `const __items = $input.all();
+const __compare = (a, b) => {
+${code}
+};
+const __order = __items.map((_, index) => index);
+__order.sort((x, y) => { const r = Number(__compare(__items[x], __items[y])); return Number.isFinite(r) ? r : 0; });
+return __order;`;
+  const { result } = await runJavaScript({
+    code: source,
+    mode: "runOnceForAllItems",
+    items: items.map((item) => ({ json: structuredClone(item.json) })),
+    context: { outputs: {}, vars: {}, env: {}, workflow: {}, execution: {} },
+    allowModules: [],
+  }, 30_000, signal);
+  const order = Array.isArray(result) ? result : [];
+  const seen = new Set(order);
+  if (order.length !== items.length || seen.size !== items.length || order.some((index) => typeof index !== "number" || !items[index])) {
+    throw new WorkflowError("code_invalid_return", "The compare function did not sort the items");
+  }
+  return order.map((index: number) => items[index]);
+}
+
 export const sortNode = transform("sort", "Sort", "Sorts items by fields, or shuffles them", ["order", "order by", "shuffle"], [
   { name: "type", displayName: "Type", type: "options", default: "simple", noDataExpression: true, options: [
     { name: "By fields", value: "simple" },
     { name: "Random", value: "random" },
+    { name: "Code", value: "code" },
   ] },
+  {
+    name: "code",
+    displayName: "Compare function",
+    type: "code",
+    default: SORT_CODE_EXAMPLE,
+    noDataExpression: true,
+    typeOptions: { editor: "javaScript", rows: 10 },
+    displayOptions: { show: { type: ["code"] } },
+    description: "The body of compare(a, b): a negative number puts a first, a positive one b, 0 keeps the order",
+  },
   {
     name: "sortFieldsUi",
     displayName: "Fields to sort by",
@@ -92,7 +134,12 @@ export const sortNode = transform("sort", "Sort", "Sorts items by fields, or shu
   },
 ], async (ctx) => {
   const items = ctx.getInputData().map((item, index) => ({ ...item, pairedItem: { item: index } }));
-  if (ctx.getNodeParameter<string>("type", 0, "simple") === "random") {
+  const type = ctx.getNodeParameter<string>("type", 0, "simple");
+  if (type === "code") {
+    const raw = ctx.node.parameters.code;
+    return [await sortByCode(items, typeof raw === "string" ? raw : SORT_CODE_EXAMPLE, ctx.signal)];
+  }
+  if (type === "random") {
     for (let index = items.length - 1; index > 0; index -= 1) {
       const swap = Math.floor(Math.random() * (index + 1));
       [items[index], items[swap]] = [items[swap], items[index]];

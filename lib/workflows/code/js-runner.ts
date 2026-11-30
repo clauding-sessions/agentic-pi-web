@@ -30,6 +30,8 @@ const { createRequire } = require("module");
 const path = require("path");
 let luxon;
 try { luxon = require("luxon"); } catch { luxon = undefined; }
+let jmespath;
+try { jmespath = require("jmespath"); } catch { jmespath = undefined; }
 
 function format(value) {
   if (typeof value === "string") return value;
@@ -68,6 +70,10 @@ parentPort.on("message", async (task) => {
       $prevNode: ctx.prevNode, $runIndex: ctx.runIndex,
       $now: luxon ? luxon.DateTime.now().setZone(ctx.timezone) : new Date(),
       $today: luxon ? luxon.DateTime.now().setZone(ctx.timezone).startOf("day") : new Date(new Date().toDateString()),
+      $jmespath: (data, expression) => {
+        if (!jmespath) throw new Error("$jmespath is not available");
+        return jmespath.search(data, String(expression));
+      },
       DateTime: luxon && luxon.DateTime, Duration: luxon && luxon.Duration, Interval: luxon && luxon.Interval,
       setTimeout, clearTimeout, URL, URLSearchParams, TextEncoder, TextDecoder, structuredClone,
       ...scope,

@@ -204,6 +204,7 @@ export const SANDBOX_BOOTSTRAP = String.raw`(function (bridge) {
     $min: function () { return function () { return Math.min.apply(null, arguments); }; },
     $max: function () { return function () { return Math.max.apply(null, arguments); }; },
     $agent: function () { return call("agent"); },
+    $jmespath: function () { return function (obj, expr) { return call("jmespath", { data: exportValue(obj, 0), expr: String(expr) }); }; },
     DateTime: function () { return L ? L.DateTime : undefined; },
     Duration: function () { return L ? L.Duration : undefined; },
     Interval: function () { return L ? L.Interval : undefined; },

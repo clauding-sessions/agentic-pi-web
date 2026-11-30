@@ -994,7 +994,15 @@ export class WorkflowRunner {
         const type = this.registry.get(target.type);
         return type ? withDefaults(type.definition.properties, target.parameters) : target.parameters;
       },
-      nodeContext: () => ({}),
+      nodeContext: (name) => {
+        requireNode(name);
+        // A node's own keys start with "_"; the rest is public (n8n's `$('Loop').context`).
+        const out: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(this.nodeContexts[name] ?? {})) {
+          if (!key.startsWith("_")) out[key] = value;
+        }
+        return out;
+      },
       prevNode: () => {
         const source = entry.source[firstInput];
         return source ? { name: source.previousNode, outputIndex: source.previousNodeOutput ?? 0, runIndex: source.previousNodeRun ?? 0 } : undefined;

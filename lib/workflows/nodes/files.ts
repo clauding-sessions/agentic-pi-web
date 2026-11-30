@@ -1,11 +1,12 @@
 // [agentic-fork] File conversion nodes of P4 (05 "Daten-Nodes"): Convert to File, Extract from File
-// (CSV, TSV, JSON, text, HTML table, ICS), Compression (zip, gzip). XLSX/ODS are not in (05: only
-// with a lookbehind-free MIT parser; see the status document).
+// (CSV, TSV, JSON, text, HTML table, ICS, XLSX, ODS), Compression (zip, gzip). The spreadsheet
+// formats are read and written in ./spreadsheet.ts.
 
 import { WorkflowError } from "../errors";
 import type { ExecuteContext, NodeType } from "../node-types";
 import type { BinaryRef, Item } from "../types";
 import { getField } from "./data";
+import { itemsFromRows, ODS_MIME, readOds, readXlsx, rowsFromItems, writeOds, writeXlsx, XLSX_MIME } from "./spreadsheet";
 
 // ---- CSV -----------------------------------------------------------------------------------
 
@@ -107,13 +108,15 @@ function parseIcs(text: string): Record<string, unknown>[] {
 const FORMATS = [
   { name: "CSV", value: "csv" }, { name: "TSV", value: "tsv" }, { name: "JSON", value: "json" }, { name: "Text", value: "text" },
   { name: "HTML table", value: "html" }, { name: "iCalendar (ICS)", value: "ics" },
+  { name: "Excel (XLSX)", value: "xlsx" }, { name: "OpenDocument spreadsheet (ODS)", value: "ods" },
 ];
+const SPREADSHEETS = ["xlsx", "ods"];
 
 export const convertToFileNode: NodeType = {
   apiVersion: 1,
   name: "convertToFile",
   displayName: "Convert to File",
-  description: "Turns items into a CSV, TSV, JSON, text, HTML or ICS file",
+  description: "Turns items into a CSV, TSV, JSON, text, HTML, ICS, XLSX or ODS file",
   icon: "builtin:file",
   group: ["transform"],
   aliases: ["csv", "export", "spreadsheet", "file"],
@@ -131,16 +134,23 @@ export const convertToFileNode: NodeType = {
     { name: "binaryPropertyName", displayName: "Put the file in", type: "string", default: "data" },
     { name: "options", displayName: "Options", type: "collection", default: {}, options: [
       { name: "fileName", displayName: "File name", type: "string", default: "" },
-      { name: "headerRow", displayName: "Header row (CSV/TSV)", type: "boolean", default: true },
+      { name: "headerRow", displayName: "Header row (CSV/TSV/XLSX/ODS)", type: "boolean", default: true },
       { name: "delimiter", displayName: "Delimiter (CSV)", type: "string", default: "," },
+      { name: "sheetName", displayName: "Sheet name (XLSX/ODS)", type: "string", default: "Sheet1" },
     ] },
   ],
   async execute(ctx) {
     const items = ctx.getInputData();
     const format = ctx.getNodeParameter<string>("operation", 0, "csv");
     const property = ctx.getNodeParameter<string>("binaryPropertyName", 0, "data") || "data";
-    const options = ctx.getNodeParameter<{ fileName?: string; headerRow?: boolean; delimiter?: string }>("options", 0, {}) ?? {};
+    const options = ctx.getNodeParameter<{ fileName?: string; headerRow?: boolean; delimiter?: string; sheetName?: string }>("options", 0, {}) ?? {};
     const all = items.map((_, index) => ({ item: index }));
+    if (SPREADSHEETS.includes(format)) {
+      const rows = rowsFromItems(items.map((item) => item.json), options.headerRow !== false);
+      const data = format === "xlsx" ? writeXlsx(rows, options.sheetName) : writeOds(rows, options.sheetName);
+      const binary = await ctx.helpers.prepareBinaryData(Buffer.from(data), options.fileName?.trim() || `data.${format}`, format === "xlsx" ? XLSX_MIME : ODS_MIME);
+      return [[{ json: {}, binary: { [property]: binary }, pairedItem: all }]];
+    }
     const file = async (content: string, defaultName: string, mime: string): Promise<Record<string, BinaryRef>> => ({
       [property]: await ctx.helpers.prepareBinaryData(Buffer.from(content, "utf8"), options.fileName?.trim() || defaultName, mime),
     });
@@ -175,10 +185,10 @@ export const extractFromFileNode: NodeType = {
   apiVersion: 1,
   name: "extractFromFile",
   displayName: "Extract from File",
-  description: "Reads rows or data out of a CSV, TSV, JSON, text or ICS file",
+  description: "Reads rows or data out of a CSV, TSV, JSON, text, ICS, XLSX or ODS file",
   icon: "builtin:file",
   group: ["transform"],
-  aliases: ["csv", "import", "parse file", "read csv"],
+  aliases: ["csv", "import", "parse file", "read csv", "excel", "xlsx", "spreadsheet"],
   versions: [1],
   defaultVersion: 1,
   inputs: [{ type: "main" }],
@@ -187,18 +197,31 @@ export const extractFromFileNode: NodeType = {
     { name: "operation", displayName: "Format", type: "options", default: "csv", noDataExpression: true, options: FORMATS.filter((format) => format.value !== "html") },
     { name: "binaryPropertyName", displayName: "File in", type: "string", default: "data" },
     { name: "options", displayName: "Options", type: "collection", default: {}, options: [
-      { name: "headerRow", displayName: "First row is the header (CSV/TSV)", type: "boolean", default: true },
+      { name: "headerRow", displayName: "First row is the header (CSV/TSV/XLSX/ODS)", type: "boolean", default: true },
       { name: "delimiter", displayName: "Delimiter (CSV)", type: "string", default: "," },
+      { name: "sheetName", displayName: "Sheet name (XLSX/ODS; empty: the first)", type: "string", default: "" },
       { name: "destinationKey", displayName: "Field for text", type: "string", default: "data" },
     ] },
   ],
   async execute(ctx: ExecuteContext) {
     const format = ctx.getNodeParameter<string>("operation", 0, "csv");
     const property = ctx.getNodeParameter<string>("binaryPropertyName", 0, "data") || "data";
-    const options = ctx.getNodeParameter<{ headerRow?: boolean; delimiter?: string; destinationKey?: string }>("options", 0, {}) ?? {};
+    const options = ctx.getNodeParameter<{ headerRow?: boolean; delimiter?: string; sheetName?: string; destinationKey?: string }>("options", 0, {}) ?? {};
     const output: Item[] = [];
     for (const itemIndex of ctx.getInputData().keys()) {
-      const text = (await ctx.helpers.getBinaryDataBuffer(itemIndex, property)).toString("utf8");
+      const buffer = await ctx.helpers.getBinaryDataBuffer(itemIndex, property);
+      if (SPREADSHEETS.includes(format)) {
+        let sheet;
+        try {
+          sheet = format === "xlsx" ? await readXlsx(buffer, options.sheetName?.trim() || undefined) : await readOds(buffer, options.sheetName?.trim() || undefined);
+        } catch (error) {
+          if (error instanceof WorkflowError) error.itemIndex ??= itemIndex;
+          throw error;
+        }
+        for (const json of itemsFromRows(sheet.rows, options.headerRow !== false)) output.push({ json: json as Item["json"], pairedItem: { item: itemIndex } });
+        continue;
+      }
+      const text = buffer.toString("utf8");
       if (format === "csv" || format === "tsv") {
         const rows = parseCsv(text, format === "tsv" ? "\t" : options.delimiter || ",");
         const header = options.headerRow !== false ? rows.shift() ?? [] : [];

@@ -6,6 +6,7 @@ import { createHash } from "crypto";
 import { existsSync, readFileSync } from "fs";
 import { createRequire } from "module";
 import { dirname, join } from "path";
+import jmespath from "jmespath";
 import vm from "vm";
 import { WorkflowError } from "../errors";
 import type { Item, Params } from "../types";
@@ -166,6 +167,8 @@ export class ExpressionSandbox {
         if (!HASH_ALGORITHMS.has(alg)) throw new Error(`Unsupported hash algorithm: ${alg}`);
         return createHash(alg).update(String(arg?.text ?? "")).digest("hex");
       }
+      case "jmespath":
+        return jmespath.search(arg?.data ?? null, String(arg?.expr ?? ""));
       case "base64":
         return arg?.decode
           ? Buffer.from(String(arg?.text ?? ""), "base64").toString("utf8")

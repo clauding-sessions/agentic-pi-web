@@ -218,10 +218,27 @@ export const readWriteFilesNode: NodeType = {
 
 // ---- Git -----------------------------------------------------------------------------------
 
-async function git(ctx: ExecuteContext, cwd: string, args: string[]): Promise<string> {
+/**
+ * Git configuration for an HTTPS token: an `Authorization` header through `GIT_CONFIG_*`, so the
+ * token is neither in the command line (visible in `ps`) nor written to the repository's config.
+ */
+export function gitAuthEnvironment(auth: { user?: unknown; token?: unknown } | undefined, base: NodeJS.ProcessEnv): Record<string, string> {
+  const token = typeof auth?.token === "string" ? auth.token : "";
+  if (!token) return {};
+  const user = typeof auth?.user === "string" && auth.user ? auth.user : "x-access-token";
+  const index = Math.max(0, Number(base.GIT_CONFIG_COUNT) || 0);
+  return {
+    GIT_CONFIG_COUNT: String(index + 1),
+    [`GIT_CONFIG_KEY_${index}`]: "http.extraHeader",
+    [`GIT_CONFIG_VALUE_${index}`]: `Authorization: Basic ${Buffer.from(`${user}:${token}`).toString("base64")}`,
+  };
+}
+
+async function git(ctx: ExecuteContext, cwd: string, args: string[], auth?: { user?: unknown; token?: unknown }): Promise<string> {
   const { projectGitEnvironment } = await import("../../git-environment");
   try {
-    const { stdout } = await execFileAsync("git", args, { cwd, env: { ...projectGitEnvironment(), GIT_TERMINAL_PROMPT: "0" }, timeout: 120_000, maxBuffer: 16 * 1024 * 1024, signal: ctx.signal });
+    const base = projectGitEnvironment();
+    const { stdout } = await execFileAsync("git", args, { cwd, env: { ...base, ...gitAuthEnvironment(auth, base), GIT_TERMINAL_PROMPT: "0" }, timeout: 120_000, maxBuffer: 16 * 1024 * 1024, signal: ctx.signal });
     return stdout;
   } catch (error) {
     const failure = error as { stderr?: string; message?: string };
@@ -257,7 +274,12 @@ export const gitNode: NodeType = {
     { name: "branch", displayName: "Branch", type: "string", default: "", displayOptions: { show: { operation: ["push", "pull", "createBranch", "checkout"] } } },
     { name: "remote", displayName: "Remote", type: "string", default: "origin", displayOptions: { show: { operation: ["push", "pull"] } } },
     { name: "tagName", displayName: "Tag", type: "string", default: "", displayOptions: { show: { operation: ["tag"] } } },
+    { name: "authentication", displayName: "Authentication", type: "options", default: "none", noDataExpression: true, displayOptions: { show: { operation: ["push", "pull"] } }, options: [
+      { name: "The environment's Git login", value: "none" },
+      { name: "Token (HTTPS)", value: "gitToken" },
+    ] },
   ],
+  credentials: [{ name: "gitToken", required: true, displayOptions: { show: { authentication: ["gitToken"], operation: ["push", "pull"] } } }],
   async execute(ctx) {
     const input = ctx.getInputData();
     const items = input.length ? input : [{ json: {} }];
@@ -313,7 +335,8 @@ export const gitNode: NodeType = {
             if (remote.startsWith("-")) throw new WorkflowError("invalid_parameter", "The remote may not start with \"-\"");
             const branch = text("branch");
             if (branch.startsWith("-")) throw new WorkflowError("invalid_parameter", "The branch may not start with \"-\"");
-            const result = await git(ctx, cwd, [operation, remote, ...(branch ? [branch] : [])]);
+            const auth = ctx.getNodeParameter<string>("authentication", itemIndex, "none") === "gitToken" ? await ctx.getCredentials<{ user?: string; token?: string }>("gitToken") : undefined;
+            const result = await git(ctx, cwd, [operation, remote, ...(branch ? [branch] : [])], auth);
             json = { [operation === "push" ? "pushed" : "pulled"]: true, output: result.trim() };
             break;
           }
@@ -348,7 +371,7 @@ export const piSessionNode: NodeType = {
   apiVersion: 1,
   name: "session",
   displayName: "Pi Session",
-  description: "Renames, pins, archives a Pi session, or reads its stats and transcript",
+  description: "Renames, pins, archives a Pi session, or reads its stats and transcript, or exports it",
   icon: "builtin:chat",
   group: ["action"],
   aliases: ["session", "transcript", "archive"],
@@ -360,6 +383,7 @@ export const piSessionNode: NodeType = {
   properties: [
     { name: "operation", displayName: "Operation", type: "options", default: "getStats", noDataExpression: true, options: [
       { name: "Get stats", value: "getStats" }, { name: "Get transcript (Markdown)", value: "getTranscript" }, { name: "Export Markdown file", value: "exportMarkdown" },
+      { name: "Export HTML file", value: "exportHtml" },
       { name: "Rename", value: "rename" }, { name: "Pin", value: "pin" }, { name: "Unpin", value: "unpin" }, { name: "Archive", value: "archive" }, { name: "Unarchive", value: "unarchive" },
     ] },
     { name: "sessionId", displayName: "Session", type: "string", default: "={{ $agent.sessionId }}", typeOptions: { loadOptionsMethod: "sessions" } },
@@ -389,6 +413,16 @@ export const piSessionNode: NodeType = {
             const { markdown, messageCount, omittedMessages } = sessionToMarkdown(entries(), null, operation === "exportMarkdown" ? { maxMessages: 10_000, maxChars: 10_000_000 } : {});
             if (operation === "getTranscript") return { json: { sessionId, markdown, messageCount, omittedMessages }, pairedItem: { item: itemIndex } };
             return { json: { sessionId, messageCount }, binary: { data: await ctx.helpers.prepareBinaryData(Buffer.from(markdown, "utf8"), `session-${sessionId}.md`, "text/markdown") }, pairedItem: { item: itemIndex } };
+          }
+          case "exportHtml": {
+            const { exportSessionHtml } = await import("../../session-html-export");
+            let html: string;
+            try {
+              html = await exportSessionHtml(path);
+            } catch (error) {
+              throw new WorkflowError("export_failed", `The session could not be exported: ${error instanceof Error ? error.message : String(error)}`);
+            }
+            return { json: { sessionId }, binary: { data: await ctx.helpers.prepareBinaryData(Buffer.from(html, "utf8"), `pi-session-${basename(path, ".jsonl")}.html`, "text/html") }, pairedItem: { item: itemIndex } };
           }
           case "rename": {
             const name = String(ctx.getNodeParameter("name", itemIndex, "") ?? "").trim();

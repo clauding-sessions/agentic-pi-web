@@ -169,7 +169,19 @@ export const filterNode: NodeType = {
 
 // ---- Loop Over Items -----------------------------------------------------------------------
 
+/**
+ * Keys with a leading underscore are the node's own; the rest is what
+ * `$('Loop Over Items').context` shows (n8n's names).
+ */
 interface LoopState {
+  _remaining?: Item[];
+  _results?: Item[];
+  _runs?: number;
+  noItemsLeft?: boolean;
+  currentRunIndex?: number;
+  maxRunIndex?: number;
+  done?: boolean;
+  /** Before the underscore names: a parked execution may still carry these. */
   remaining?: Item[];
   results?: Item[];
   runs?: number;
@@ -197,26 +209,40 @@ export const loopOverItemsNode: NodeType = {
   async execute(ctx: ExecuteContext) {
     const input = ctx.getInputData();
     const state = ctx.getNodeContext() as LoopState;
-    const size = Math.max(1, Math.floor(Number(ctx.getNodeParameter<number>("batchSize", 0, 1))) || 1);
-    const reset = ctx.getNodeParameter<{ reset?: boolean }>("options", 0, {})?.reset === true;
-    if (!state.remaining || reset) {
-      // First run: the input is the list to loop over.
-      state.remaining = input.map((item, index) => ({ json: item.json, ...(item.binary ? { binary: item.binary } : {}), pairedItem: { item: index } }));
-      state.results = [];
-      state.runs = 0;
-    } else {
-      // A run from the loop's end: its items are this batch's results.
-      state.results = [...(state.results ?? []), ...input.map((item) => ({ json: item.json, ...(item.binary ? { binary: item.binary } : {}) }))];
-    }
-    state.runs = (state.runs ?? 0) + 1;
-    if (state.remaining.length === 0) {
-      const results = state.results ?? [];
+    if (state.remaining && !state._remaining) {
+      state._remaining = state.remaining;
+      state._results = state.results;
+      state._runs = state.runs;
       delete state.remaining;
       delete state.results;
       delete state.runs;
+    }
+    const size = Math.max(1, Math.floor(Number(ctx.getNodeParameter<number>("batchSize", 0, 1))) || 1);
+    const reset = ctx.getNodeParameter<{ reset?: boolean }>("options", 0, {})?.reset === true;
+    if (!state._remaining || reset) {
+      // First run: the input is the list to loop over.
+      state._remaining = input.map((item, index) => ({ json: item.json, ...(item.binary ? { binary: item.binary } : {}), pairedItem: { item: index } }));
+      state._results = [];
+      state._runs = 0;
+      state.maxRunIndex = Math.ceil(state._remaining.length / size);
+    } else {
+      // A run from the loop's end: its items are this batch's results.
+      state._results = [...(state._results ?? []), ...input.map((item) => ({ json: item.json, ...(item.binary ? { binary: item.binary } : {}) }))];
+    }
+    state.currentRunIndex = state._runs ?? 0;
+    state._runs = (state._runs ?? 0) + 1;
+    if (state._remaining.length === 0) {
+      const results = state._results ?? [];
+      delete state._remaining;
+      delete state._results;
+      delete state._runs;
+      state.noItemsLeft = true;
+      state.done = true;
       return [results.map((item, index) => ({ ...item, pairedItem: { item: Math.min(index, Math.max(input.length - 1, 0)) } })), []];
     }
-    const batch = state.remaining.splice(0, size);
+    const batch = state._remaining.splice(0, size);
+    state.noItemsLeft = state._remaining.length === 0;
+    state.done = false;
     return [[], batch.map((item, index) => ({ ...item, pairedItem: { item: Math.min(index, Math.max(input.length - 1, 0)) } }))];
   },
 };

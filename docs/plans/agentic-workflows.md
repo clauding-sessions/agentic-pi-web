@@ -15,7 +15,7 @@ Status: in Umsetzung · **MVP (P0–P3b) und P4–P6 umgesetzt** (2026-11-30); P
 | D8 | Agent-Profile | **Eine gemeinsame Quelle** mit den Chat-Subagents | wie §3.2 |
 | D9 | Budget | **Kein globales Budget**, nur Grenzen pro Workflow und pro Agent-Node | kein systemweites Limit |
 | D10 | Theme | **Pi-Web-Themes und Tokens, n8n-Layout** | wie §8.7 |
-| D11 | Erste Plugins | Reihenfolge: **HTTP Request → E-Mail (SMTP/IMAP) → GitHub → Chat-Dienst** | P7; welcher Chat-Dienst, ist noch offen |
+| D11 | Erste Plugins | Reihenfolge: **HTTP Request → E-Mail (SMTP/IMAP) → GitHub → Telegram** | P7; Chat-Dienst ist **Telegram** (entschieden 2026-11-30) |
 
 Die Detailspezifikation zu diesem Plan liegt in [`docs/specs/workflows/`](../specs/workflows/README.md).
 
@@ -556,6 +556,4 @@ Grobe Aufwände für einen erfahrenen Entwickler (Personenwochen), parallelisier
 
 ## 12. Offene Fragen an euch
 
-Alle Fragen der ersten beiden Runden sind beantwortet (D1–D11, siehe Kopf des Dokuments). Offen ist nur noch:
-
-1. **Chat-Dienst für das vierte Plugin** (D11): Slack, Telegram, Mattermost oder ein anderer? Das betrifft erst P7.
+Alle Fragen sind beantwortet (D1–D11, siehe Kopf des Dokuments). Der Chat-Dienst für das vierte Plugin (D11) ist Telegram.

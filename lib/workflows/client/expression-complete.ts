@@ -46,6 +46,7 @@ export const ROOT_VARIABLES: readonly { label: string; detail: string; apply?: s
   { label: "$agent", detail: "Output of the nearest Pi Agent" },
   { label: "$if", detail: "$if(condition, then, else)" },
   { label: "$ifEmpty", detail: "$ifEmpty(value, fallback)" },
+  { label: "$jmespath", detail: "$jmespath(object, expression)" },
   { label: "$min", detail: "Smallest number" },
   { label: "$max", detail: "Largest number" },
   { label: "DateTime", detail: "Luxon DateTime" },
