@@ -13,7 +13,7 @@
     "darwin"
   ],
   "bin": {
-    "pi2web": "packages/server/src/main.ts"
+    "pi2web": "src/main.ts"
   },
   "workspaces": [
     "packages/*",
@@ -22,10 +22,14 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "node --test --test-timeout=60000 \"packages/*/src/**/*.test.ts\" \"modules/*/src/**/*.test.ts\" \"tools/**/*.test.ts\"",
+    "test": "node --test --test-timeout=60000 \"src/**/*.test.ts\" \"packages/*/src/**/*.test.ts\" \"modules/*/src/**/*.test.ts\" \"tools/**/*.test.ts\"",
     "loc": "node tools/loc-budget.ts",
     "check": "npm run typecheck && npm run lint && npm run loc && npm test",
-    "start": "node packages/server/src/main.ts"
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@pi2web/module-chat": "0.0.0",
+    "@pi2web/server": "0.0.0"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

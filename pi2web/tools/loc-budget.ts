@@ -5,7 +5,7 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const MAX_LINES = 400;
-const ROOTS = ["packages", "modules"];
+const ROOTS = ["src", "packages", "modules"];
 const SOURCE = /\.(ts|tsx)$/;
 const SKIP_DIRS = new Set(["node_modules", "dist"]);
 

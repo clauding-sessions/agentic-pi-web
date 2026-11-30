@@ -39,13 +39,32 @@ step during development.
 ## Layout
 
 ```
+src/         The `pi2web` command: configuration, startup, the list of modules
 packages/
-  pi-rpc/    JSONL client for `pi --mode rpc`
-  server/    Hono server: auth, security headers, SSE, process manager
+  pi-rpc/    JSONL client for `pi --mode rpc`, plus test helpers (fake pi, mock model)
+  server/    Hono server: auth, request guard, security headers, SSE, pi processes
   web/       Vite + React single-page app
   bridge/    pi extension for features RPC lacks (tree navigation, subagents, approvals)
-modules/     One folder per feature area: routes, service, schemas, tests
+modules/     One package per feature area (chat, sessions, files, …): routes, schemas, tests
 ```
+
+## Configuration
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `P2W_HOST` | `127.0.0.1` | Address to listen on |
+| `P2W_PORT` | `31415` | Port |
+| `P2W_PASSWORD` | unset | Use a password instead of the access token (12+ characters off loopback) |
+| `P2W_AUTH` | `token` | `token`, `password`, or `none` (loopback only) |
+| `P2W_ALLOWED_HOSTS` | unset | Extra host names the browser may use, comma-separated |
+| `P2W_FRAME_ANCESTORS` | unset | Origins that may embed the UI in a frame |
+| `P2W_STATE_DIR` | `~/.pi/pi2web` | Server key and access token (mode 0700) |
+| `P2W_IDLE_TIMEOUT_MS` | `600000` | Stop an idle session's pi after this long; `0` never |
+| `P2W_MAX_PROCESSES` | `20` | Most pi session processes at once |
+| `P2W_PI_BIN` | `pi` on `PATH` | The pi executable |
+| `P2W_DEV` | `0` | `1` adds a bare chat page at `/dev/chat` |
+
+`pi2web rotate-secrets` replaces the server key and access token, which logs every browser out.
 
 ## License
 

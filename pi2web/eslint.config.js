@@ -10,6 +10,12 @@ export default tseslint.config(
       // Errors reach clients only through the central handler (see SECURITY.md).
       "no-console": ["error", { allow: ["warn", "error"] }],
       "@typescript-eslint/consistent-type-imports": "error",
+      // `{ type: _type, ...rest }` drops a field on purpose.
+      "@typescript-eslint/no-unused-vars": ["error", { ignoreRestSiblings: true, argsIgnorePattern: "^_" }],
     },
+  },
+  {
+    files: ["**/*.test.ts"],
+    rules: { "@typescript-eslint/no-non-null-assertion": "off" },
   },
 );

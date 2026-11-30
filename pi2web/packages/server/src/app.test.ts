@@ -197,6 +197,7 @@ test("internal errors are logged, never sent", async () => {
   assert.equal(res.status, 500);
   assert.deepEqual(await res.json(), { error: "Internal error" });
   assert.equal(errors.length, 1);
+  assert.match(res.headers.get("content-security-policy") ?? "", /sandbox/, "error answers get security headers");
 });
 
 test("request bodies are limited, with per-path exceptions", async () => {

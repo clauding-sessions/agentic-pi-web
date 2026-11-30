@@ -1,0 +1,56 @@
+import { z } from "zod";
+
+/**
+ * pi RPC commands the browser may send (docs/rpc-commands.md). Commands that
+ * replace the process's session (new_session, switch_session, fork, clone)
+ * and export_html, which writes a file, get their own routes instead.
+ */
+export const FORWARDED_COMMANDS = [
+  "prompt",
+  "steer",
+  "follow_up",
+  "abort",
+  "clear_queue",
+  "get_state",
+  "get_messages",
+  "set_model",
+  "cycle_model",
+  "get_available_models",
+  "set_thinking_level",
+  "cycle_thinking_level",
+  "get_available_thinking_levels",
+  "set_steering_mode",
+  "set_follow_up_mode",
+  "compact",
+  "set_auto_compaction",
+  "set_auto_retry",
+  "abort_retry",
+  "bash",
+  "abort_bash",
+  "get_session_stats",
+  "get_fork_messages",
+  "get_entries",
+  "get_tree",
+  "get_last_assistant_text",
+  "set_session_name",
+  "get_commands",
+] as const;
+
+/** Commands that wait for model work or for pi to become idle. */
+export const UNBOUNDED_COMMANDS: ReadonlySet<string> = new Set(["abort", "compact", "bash"]);
+
+// Fields besides `type` pass through: pi validates its own commands.
+export const CommandSchema = z.looseObject({ type: z.enum(FORWARDED_COMMANDS) });
+
+export const UiResponseSchema = z.union([
+  z.object({ type: z.literal("extension_ui_response"), id: z.string().min(1).max(200), value: z.string() }),
+  z.object({ type: z.literal("extension_ui_response"), id: z.string().min(1).max(200), confirmed: z.boolean() }),
+  z.object({ type: z.literal("extension_ui_response"), id: z.string().min(1).max(200), cancelled: z.literal(true) }),
+]);
+
+export const SessionIdSchema = z.string().regex(/^[\w.-]{1,128}$/);
+
+export const NewSessionSchema = z.looseObject({
+  cwd: z.string().min(1).max(4096),
+  type: z.union([z.literal("ensure_session"), z.enum(FORWARDED_COMMANDS)]),
+});

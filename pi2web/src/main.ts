@@ -4,13 +4,24 @@ import { readFileSync, realpathSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
-import { createApp, type Logger, type ServerContext } from "./app.ts";
-import { AuthThrottle, Authenticator } from "./auth.ts";
-import { ConfigError, isLoopbackHost, loadConfig, type Config } from "./config.ts";
+import {
+  AuthThrottle,
+  Authenticator,
+  ConfigError,
+  InsecureStateError,
+  ProcessManager,
+  checkPi,
+  childEnv,
+  createApp,
+  isLoopbackHost,
+  loadConfig,
+  loadSecrets,
+  rotateSecrets,
+  type Config,
+  type Logger,
+  type ServerContext,
+} from "@pi2web/server";
 import { MODULES } from "./modules.ts";
-import { checkPi } from "./pi-binary.ts";
-import { ProcessManager, childEnv } from "./processes.ts";
-import { InsecureStateError, loadSecrets, rotateSecrets } from "./secrets.ts";
 
 const log: Logger = {
   info: (message) => console.warn(`[pi2web] ${message}`),
@@ -19,7 +30,7 @@ const log: Logger = {
 };
 
 function version(): string {
-  const pkg = JSON.parse(readFileSync(new URL("../../../package.json", import.meta.url), "utf8")) as { version: string };
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
   return pkg.version;
 }
 

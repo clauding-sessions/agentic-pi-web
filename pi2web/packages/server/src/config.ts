@@ -24,6 +24,8 @@ export interface Config {
   idleTimeoutMs: number;
   /** Most pi session processes at once. */
   maxProcesses: number;
+  /** Development helpers such as the bare chat page at /dev/chat. */
+  devTools: boolean;
 }
 
 export const DEFAULT_PORT = 31415;
@@ -44,6 +46,7 @@ const EnvSchema = z.object({
   P2W_WEB_DIR: z.string().optional(),
   P2W_IDLE_TIMEOUT_MS: z.coerce.number().int().min(0).max(2_147_483_647).default(10 * 60_000),
   P2W_MAX_PROCESSES: z.coerce.number().int().min(1).max(1_000).default(20),
+  P2W_DEV: z.enum(["0", "1"]).default("0"),
 });
 
 export class ConfigError extends Error {
@@ -100,5 +103,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     webDir: e.P2W_WEB_DIR,
     idleTimeoutMs: e.P2W_IDLE_TIMEOUT_MS,
     maxProcesses: e.P2W_MAX_PROCESSES,
+    devTools: e.P2W_DEV === "1",
   };
 }

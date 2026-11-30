@@ -117,10 +117,16 @@ Neue Session starten und schreiben:
     - Herunterfahren: erst pi-Prozesse geordnet, dann der HTTP-Server.
     - Getestet mit Fake-pi (11 Tests) und echtem pi (neue Session gespeichert, wieder geöffnet).
 
-- [ ] **T1.5 Minimaler Chat-Durchstich (Wegwerf-Seite)**
+- [x] **T1.5 Minimaler Chat-Durchstich (Wegwerf-Seite)**
   - **Ziel:** eine einfache HTML-Seite im Server, nicht die echte UI.
   - **Umfang:** Session öffnen, Prompt senden, Streaming sehen, `/compact`, ein Extension-Dialog.
   - **Abnahme:** Funktioniert gegen echtes System-pi.
+  - **Ergebnis:**
+    - Statt Wegwerf-Routen gleich das Modul `modules/chat` mit den echten Routen aus dem API-Vertrag: `/api/agent/new`, `/api/agent/:id` (GET/POST), `/events` (SSE), `/lease`. Nur die Seite `/dev/chat` (mit `P2W_DEV=1`) ist Wegwerf-Code.
+    - Befehle laufen über eine Allowlist; Befehle, die die Session des Prozesses wechseln (`new_session`, `switch_session`, `fork`, `clone`) oder Dateien schreiben (`export_html`), sind gesperrt, bis T4.3/T4.4 sie über eigene Routen anbieten.
+    - Ablehnungen von pi gehen mit `code: prompt_rejected` an die UI, interne Fehler nicht.
+    - Startpunkt (`main.ts`, Modulliste) nach `pi2web/src/` verschoben, damit Server und Module keinen Zyklus bilden.
+    - Browser-E2E (Playwright) gegen das echte pi mit Mock-LLM: Antwort streamen, `/compact`, Extension-Dialog, keine Konsolenfehler unter der CSP.
 
 - [ ] **T1.6 ⛳ Messen und Go/No-Go**
   - **Messen:** Speicher und Startzeit pro Session-Prozess (1, 5, 20 Sessions), Zeit bis zum ersten Token im Vergleich zu Pi Web.

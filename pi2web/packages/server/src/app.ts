@@ -132,7 +132,10 @@ export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): Ap
   app.get("*", (c) => serveSpa(c, ctx));
 
   app.onError((error, c) => {
-    if (error instanceof HTTPException) return jsonError(c, error.status, error.message || "Request failed");
+    // A route may attach a complete answer (extra fields such as `code`).
+    if (error instanceof HTTPException) {
+      return error.res ? error.getResponse() : jsonError(c, error.status, error.message || "Request failed");
+    }
     if (error instanceof ProcessError) return jsonError(c, error.status, error.message);
     ctx.log.error(`${c.req.method} ${c.req.path} failed`, error);
     return jsonError(c, 500, "Internal error");
