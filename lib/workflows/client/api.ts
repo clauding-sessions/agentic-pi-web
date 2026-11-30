@@ -61,6 +61,19 @@ export interface WorkflowResponse {
   testWebhook?: { path: string; expiresAt: string };
 }
 
+export interface AgentCatalogEntry {
+  name: string;
+  displayName: string;
+  description: string;
+  color?: string;
+  scope: string;
+  model?: string;
+  thinking?: string;
+  skills?: string[];
+  mcp: boolean;
+  tools: string[];
+}
+
 export interface CredentialListItem {
   id: string;
   name: string;
@@ -108,8 +121,11 @@ export const workflowApi = {
     request<{ executionId: string }>(`/api/workflows/${encodeURIComponent(id)}/run`, { method: "POST", json: body }),
   validate: (workflow: WorkflowFile) => request<{ issues: Issue[]; ports?: ServerPorts }>("/api/workflows/validate", { method: "POST", json: { workflow } }),
   nodeTypes: () => request<{ nodeTypes: NodeTypeDescription[]; registryErrors: { source: string; message: string }[] }>("/api/workflows/node-types"),
-  nodeOptions: (method: string, nodeType: string, parameters: Record<string, unknown>) =>
-    request<{ options: { name: string; value: string; description?: string }[] }>("/api/workflows/node-options", { method: "POST", json: { method, nodeType, parameters } }),
+  nodeOptions: (method: string, nodeType: string, parameters: Record<string, unknown>, cwd?: string) =>
+    request<{ options: { name: string; value: string; description?: string }[] }>("/api/workflows/node-options", { method: "POST", json: { method, nodeType, parameters, ...(cwd ? { cwd } : {}) } }),
+  agents: (cwd?: string) => request<{ profiles: AgentCatalogEntry[] }>(`/api/workflows/agents${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ""}`),
+  saveAgentProfile: (body: { scope: "global" | "project"; cwd?: string; profile: Record<string, unknown> }) =>
+    request<{ profile: { name: string; scope: string } }>("/api/workflows/agents", { method: "POST", json: body }),
   executions: (params: { workflowId?: string; status?: string; cursor?: string; limit?: number } = {}) => {
     const search = new URLSearchParams();
     for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== "") search.set(key, String(value));

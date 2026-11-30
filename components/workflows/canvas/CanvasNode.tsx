@@ -8,6 +8,7 @@ import { itemsLabel } from "../format";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { memo } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import type { ConnectionType } from "@/lib/workflows/types";
 import type { NodeTypeDescription, PortSpec } from "@/lib/workflows/node-types";
 import { mainInputs, mainOutputs, outputLabel, type ResolvedPorts } from "@/lib/workflows/client/ports";
 import type { NodeRunView } from "@/lib/workflows/client/run-state";
@@ -24,6 +25,10 @@ export interface CanvasNodeData extends Record<string, unknown> {
   pinned: boolean;
   readOnly: boolean;
   connectedOutputs: Set<number>;
+  /** Sub-node ports already at their maximum (no "+"). */
+  fullSubPorts?: Set<string>;
+  /** An agent node's profile, its colour and the model it runs (06 §13). */
+  agent?: { profile?: string; color?: string; model?: string };
   actions: CanvasNodeActions;
 }
 
@@ -35,12 +40,20 @@ export interface CanvasNodeActions {
   remove(name: string): void;
   menu(name: string, at: { x: number; y: number }): void;
   resizeSticky(name: string, size: { width: number; height: number }): void;
+  /** "+" on an agent's sub-node port: the Node Creator with the matching sub-nodes. */
+  addSubNode?(name: string, port: ConnectionType): void;
+}
+
+/** A profile colour as CSS, or undefined (never arbitrary text in a style). */
+export function safeColor(value: string | undefined): string | undefined {
+  return value && /^#[0-9a-f]{3,8}$/i.test(value.trim()) ? value.trim() : undefined;
 }
 
 export type WfFlowNode = Node<CanvasNodeData, "wfNode" | "wfSticky">;
 
 export const NODE_SIZE = { width: 100, height: 100 };
-export const AGENT_SIZE = { width: 240, height: 100 };
+/** Wide enough for its eight sub-node ports with their short labels (06 §13). */
+export const AGENT_SIZE = { width: 400, height: 100 };
 
 export function nodeBox(node: Pick<WorkflowNode, "type" | "parameters">, description?: NodeTypeDescription): { width: number; height: number } {
   if (node.type === "core.stickyNote") return { width: Number(node.parameters.width) || 240, height: Number(node.parameters.height) || 160 };
@@ -59,7 +72,7 @@ const SUB_PORT_LABEL: Record<string, string> = {
   ai_skills: "Skills",
   ai_mcp: "MCP",
   ai_tools: "Tools",
-  ai_tool: "Tools",
+  ai_tool: "Flows",
   ai_memory: "Memory",
   ai_outputParser: "Output",
 };
@@ -145,7 +158,8 @@ function OutputHandles({ data, ports }: { data: CanvasNodeData; ports: ResolvedP
   );
 }
 
-function InputHandles({ ports, readOnly }: { ports: ResolvedPorts; readOnly: boolean }) {
+function InputHandles({ ports, readOnly, data }: { ports: ResolvedPorts; readOnly: boolean; data: CanvasNodeData }) {
+  const { t } = useI18n();
   const inputs = mainInputs(ports);
   const sub = ports.inputs.filter((port) => port.type !== "main");
   return (
@@ -159,7 +173,22 @@ function InputHandles({ ports, readOnly }: { ports: ResolvedPorts; readOnly: boo
       {sub.map((port: PortSpec, index) => (
         <div key={`sub-${port.type}`}>
           <Handle type="target" position={Position.Bottom} id={`in-${port.type}-0`} style={{ left: spread(index, sub.length) }} className="wf-handle is-diamond" isConnectable={!readOnly} />
-          <span className="wf-port-label is-sub" style={{ left: spread(index, sub.length) }}>{port.displayName ?? SUB_PORT_LABEL[port.type] ?? port.type}</span>
+          <span className={`wf-port-label is-sub${index % 2 ? " is-low" : ""}`} style={{ left: spread(index, sub.length) }} title={port.displayName ?? SUB_PORT_LABEL[port.type] ?? port.type}>{SUB_PORT_LABEL[port.type] ?? port.displayName ?? port.type}</span>
+          {!readOnly && data.actions.addSubNode && !data.fullSubPorts?.has(port.type) && (
+            <button
+              type="button"
+              className="wf-port-add is-sub nodrag"
+              style={{ left: spread(index, sub.length) }}
+              aria-label={t("workflows.node.addSub", { port: port.displayName ?? SUB_PORT_LABEL[port.type] ?? port.type })}
+              title={t("workflows.node.addSub", { port: port.displayName ?? SUB_PORT_LABEL[port.type] ?? port.type })}
+              onClick={(event) => {
+                event.stopPropagation();
+                data.actions.addSubNode?.(data.node.name, port.type);
+              }}
+            >
+              <WfIcon name="plus" size={12} />
+            </button>
+          )}
         </div>
       ))}
     </>
@@ -172,8 +201,8 @@ function CanvasNodeView({ data, selected }: NodeProps<WfFlowNode>) {
   const isTrigger = description?.isTrigger ?? false;
   const isAgent = description?.group.includes("agent") ?? false;
   const isSub = description?.group.includes("subnode") ?? false;
-  const subtitle = isAgent && typeof node.parameters.model === "string" && node.parameters.model && !node.parameters.model.startsWith("=")
-    ? node.parameters.model
+  const subtitle = isAgent
+    ? [data.agent?.profile, data.agent?.model].filter(Boolean).join(" · ") || undefined
     : undefined;
   const statusText = run ? t(`workflows.status.${run.status}`) : issues.length ? t("workflows.status.issues") : "";
   const classes = [
@@ -198,7 +227,7 @@ function CanvasNodeView({ data, selected }: NodeProps<WfFlowNode>) {
         role="group"
         aria-label={`${node.name}, ${description?.displayName ?? node.type}${statusText ? `, ${statusText}` : ""}${node.disabled ? `, ${t("workflows.node.disabled")}` : ""}`}
       >
-        {isAgent && <span className="wf-node-bar" aria-hidden="true" />}
+        {isAgent && <span className="wf-node-bar" aria-hidden="true" style={safeColor(data.agent?.color) ? { background: safeColor(data.agent?.color) } : undefined} />}
         <NodeTypeIcon icon={description?.icon} size={isAgent ? 32 : 40} className="wf-node-icon" />
         {isAgent && (
           <span className="wf-agent-text">
@@ -210,7 +239,7 @@ function CanvasNodeView({ data, selected }: NodeProps<WfFlowNode>) {
         <StatusBadge run={run} issues={issues} pinned={data.pinned} />
         {data.pinned && run?.status === "success" && <span className="wf-node-pin" aria-hidden="true"><WfIcon name="pin" size={12} /></span>}
         {node.notes && !node.notesInFlow && <span className="wf-node-note" title={node.notes}><WfIcon name="note" size={12} label={t("workflows.settings.notes")} /></span>}
-        <InputHandles ports={ports} readOnly={data.readOnly} />
+        <InputHandles ports={ports} readOnly={data.readOnly} data={data} />
         {isSub && <Handle type="source" position={Position.Top} id={`out-${ports.outputs[0]?.type ?? "ai_tool"}-0`} className="wf-handle is-diamond" isConnectable={!data.readOnly} />}
         {!isSub && <OutputHandles data={data} ports={ports} />}
       </div>

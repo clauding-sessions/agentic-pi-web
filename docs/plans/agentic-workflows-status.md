@@ -1,6 +1,6 @@
 # Agentic Workflows: Stand der Umsetzung
 
-Stand: 2026-11-29 · Branch `ccr-6321e6b7-99niwv` (setzt auf P1 aus `ccr-7e6f3020-nz81wl` auf) · P2 umgesetzt
+Stand: 2026-11-29 · Branch `ccr-6321e6b7-99niwv` (setzt auf P1 aus `ccr-7e6f3020-nz81wl` auf) · P2 und P3a umgesetzt
 
 Bezug: [Plan](agentic-workflows.md) · [Spezifikation](../specs/workflows/README.md) · [Topic-Note mit Fallstricken](../agents/workflows.md) · [ADR 0008](../adr/0008-agentic-workflows.md)
 
@@ -11,8 +11,8 @@ Bezug: [Plan](agentic-workflows.md) · [Spezifikation](../specs/workflows/README
 | **P0 Fundament** | Datenmodell, SQLite, Registry, Engine, Expressions, Kern-Nodes, Pi Agent, API | **fertig** |
 | **P1 Editor** | `/workflows`, Liste, Canvas, Node Creator, NDV, Executions-Ansicht | **fertig** |
 | **P2 Trigger & Betrieb** | Trigger-Manager, Schedule, Webhook, Credentials, Aktivierung, Workflow-Settings, Expression-Autocomplete, Drag-Mapping, … | **fertig** |
-| P3a Agent-Vollausbau | Agent-Profile, Sub-Nodes, Session-Modi, Worktree | **nächste Phase** |
-| P3b Build with pi | Builder-Session, Vorschau-Diff | offen |
+| **P3a Agent-Vollausbau** | Agent-Profile, Sub-Nodes, Session-Modi, Worktree | **fertig** |
+| P3b Build with pi | Builder-Session, Vorschau-Diff | **nächste Phase** |
 | P4–P7 | Flow-/Daten-Nodes, Härtung, Extras, Plugins | offen |
 
 ## 2. Ergebnisse P0 (Kurzfassung)
@@ -109,7 +109,36 @@ Tests: 32 neue Unit-Tests (Trigger, Webhooks, Credentials, Vorschau, Autocomplet
 
 `lib/rpc-manager.ts` (zwei Aufrufe für den Session-Trigger und ein Import), `lib/web-push.ts` (`notifyWorkflow`, `notifyPayload`), `Dockerfile`, `compose.yaml`, `AGENTS.md` (Routen, Topic-Note), `package.json` (`croner` 10.0.1 exakt; 11.x ist eine junge Major-Version).
 
-## 5. Abweichungen von der Spezifikation und offene Punkte
+## 5. Ergebnisse P3a (Agent-Vollausbau)
+
+Abnahmekriterien (Spezifikation 13 §4):
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| A3.1 Kern-Use-Case: Profil aus Settings › Agents per Cron, eigener Prompt und Modell, zwei Subagents mit **unterschiedlichen Modellen**, ausgewählte Skills und MCP-Server, alles in den Sessions nachweisbar | erfüllt | `lib/workflows/agent-profiles.integration.test.mjs` mit echten Pi-Sessions (Faux-Provider) und echtem MCP-Server (`lib/__fixtures__/mcp-env-server.mjs`): Lauf über den Schedule-Trigger; der Lead läuft auf dem Profilmodell mit Profil-Prompt und dem ausgewählten Skill im Systemprompt; nur der ausgewählte MCP-Server ist verbunden (`mcp__fix__*`, nicht `mcp__other__*`); die Subagents laufen auf den Modellen ihrer Sub-Nodes (auch gegen das Modell im Tool-Aufruf und im Profil), in ihren eigenen Session-Dateien nachweisbar; ein nicht erlaubtes Profil wird mit `subagent_profile_not_allowed` abgelehnt; das Profil ist in `execution_data.resolved_profiles` eingefroren |
+| A3.2 Budgets, Limits, Structured Output, Session-Modi, Worktree, Fallback-Modell | erfüllt | ebd.: Structured Output mit Korrektur in derselben Session; Fallback-Modell bei 429; persistente Session je Memory-Key (zweiter Lauf hängt an, geänderte Konfiguration beginnt neu); `forkTemplate` (Meta-Eintrag direkt nach dem Header); Fenster-Gedächtnis; Worktree je Lauf, nach Erfolg entfernt; Knoten-Budget (`budget_exceeded`); Workflow als Tool (`builtin:workflow-tools`, Lauf `integrated`). Unit-Tests `lib/workflows/agent/plan.test.mjs` (Vorrang Profil/Node/Sub-Node, Policy, Schema-Teilmenge, Fehlerklassen) |
+| A3.3 Transkript-Tab zeigt den Lauf live; Steer und Stop wirken | erfüllt (Steer und Stop sind die des eingebetteten Chat-Panels; im E2E wird die Live-Anzeige geprüft) | `node e2e/workflows/agents.mjs` gegen einen Dev-Server auf `e2e/workflows/agents-setup.mjs`: Profil aus dem Node Creator, Subagent am Port, Agent-Karte mit Profil und Modell, Lauf mit Live-Transkript, Kostenzeile, „Als Agent-Profil speichern“, 13 Themes × Desktop und Telefon |
+
+Tests: 15 neue Unit- und Integrationstests (Workflow-Tests gesamt 107, alle grün; die Integrationstests brauchen ca. 15 s). Typecheck und Lint grün. Die Subagent-, RPC- und Builtin-Extension-Suites laufen unverändert (614 Tests, nur der bekannte umgebungsbedingte Fehlschlag #804). E2E: `agents.mjs` (neu), `editor.mjs` und `triggers.mjs` weiterhin grün.
+
+### Funktionsumfang
+
+- **Plan** (`lib/workflows/agent/plan.ts`): Profil → Node-Overrides → Sub-Nodes ergeben Modell (auch `provider/model:level`), Reasoning, Fallbacks, Ressourcen-Snapshot, Tool-Preset, Subagent-Policy, Workflow-Tools, Turns, Isolation, Output-Schema, Gedächtnis und einen `profileHash`. Fehler (`agent_profile_not_found`, `model_not_found`, `subagents_disabled`, `invalid_parameter`) werden nicht wiederholt.
+- **Ressourcen wie bei Subagents** (06 §5.1): Der Snapshot steht im `pi-web:workflow-run`-Eintrag, `startRpcSession()` baut die Session daraus (Tools, Skills, Extensions, MCP-Auswahl samt Exposure, Code mode, Systemprompt) und lädt zusätzlich AGENTS.md, die erlaubten Subagent-Tools und die Workflow-Tools. Eine im Chat wieder geöffnete Workflow-Session behält damit ihre Konfiguration.
+- **Sub-Nodes**: `pi.model` (Fallbacks nach Fehlerklasse), `pi.subagent` (Profil, Modell, Reasoning, Turns, Isolation, Hintergrund), `pi.skills`, `pi.mcp` (Server, Exposure), `pi.tools` (Preset, Extensions, `ext:`-Tools), `pi.workflowTool` (Name, Beschreibung, Ziel, Schema aus dem Execute Workflow Trigger), `pi.memory` (Session oder Fenster), `pi.outputParser` (aus Beispiel oder JSON Schema, Korrekturen).
+- **Subagent-Policy** in `lib/subagent-runtime.ts`: erlaubte Profile, Overrides mit Vorrang vor Aufruf und Profil; die Tool-Beschreibung nennt nur erlaubte Profile; Kosten der Subagent-Sessions zählen zum Knoten und zur Execution.
+- **Session-Modi**: `new`, `persistent` (Mutex je Schlüssel, neue Session bei geänderter Konfiguration, Option zum Behalten, Tabelle `persistent_agent_sessions` mit `profile_hash`, Migration 003), `forkTemplate`.
+- **Worktree je Lauf** (Branch `pi-workflow/<workflow>/<exec>-<node>`), Aufräumen *nach Erfolg* / *immer* (Änderungen als `worktreePatch` im Item) / *nie*.
+- **Ausgabe** nach 06 §11 inklusive `structured`, `usedFallback`, `subagents`, Worktree-Feldern, `memoryKey`, optionalem Transkript; Bildanhänge aus Binärfeldern.
+- **Sicherheitsprüfungen** (`agentMayWrite()`): die Warnung `untrusted_input_to_privileged_agent` und `unsafe_exposed_instance` sehen jetzt Profil, Tools- und MCP-Sub-Node.
+- **Editor**: Node Creator › *Agents* mit den Profilen (Farbe, Modell) und *Pi Agent* ohne Profil; „+“ an jedem Sub-Node-Port öffnet die passenden Sub-Nodes (am Subagents-Port die Profile); Agent-Karte mit Profilfarbe, Profil und Modell; Auswahllisten für Profile, Skills, MCP-Server und Sessions aus dem Projektordner des Agents; NDV mit Tab *Transkript* (eingebettetes Chat-Panel, live, Item-Navigation, Subagents darin öffnen), Kostenzeile und „Als Agent-Profil speichern“ (global oder Projekt); schmales NDV für Sub-Nodes.
+- **API**: `GET/POST /api/workflows/agents`; `node-options` um `agentProfiles`, `skills`, `mcpServers`, `sessions`.
+
+### Eingriffe in Upstream-Dateien in P3a (mit `[agentic-fork]` markiert)
+
+`lib/rpc-manager.ts` (Ressourcen aus dem Workflow-Eintrag, Subagent- und Workflow-Tools, feste Tool-Auswahl), `lib/subagent-runtime.ts` (Policy beim Start), `lib/subagents.ts` (`parseSubagentResourceSnapshot()` herausgelöst), `lib/builtin-extensions.ts` (`selectMcpServers()`, Optionen `servers`/`exposure`), `AGENTS.md`.
+
+## 6. Abweichungen von der Spezifikation und offene Punkte
 
 | Stelle | Abweichung | Wann klären |
 |---|---|---|
@@ -124,41 +153,44 @@ Tests: 32 neue Unit-Tests (Trigger, Webhooks, Credentials, Vorschau, Autocomplet
 | Webhook-IP | Route-Handler sehen keine Socket-Adresse; die IP-Liste nutzt den rechten Eintrag von `X-Forwarded-For` und braucht einen Reverse Proxy (dokumentiert) | bleibt |
 | Rate-Limit | zählt jeden Aufruf einer Route, auch abgelehnte (Reihenfolge laut Spezifikation vor der Authentifizierung) | bleibt |
 | Error-Workflow | nicht für Sub-Workflow-Executions (`integrated`); der Fehler landet im Aufrufer | bleibt (wie n8n) |
-| Sidebar (Chat) | Workflow-Sessions erscheinen noch als normale Zeilen, nicht gruppiert | P3a |
+| Sidebar (Chat) | Workflow-Sessions erscheinen als normale Zeilen, nicht in der Gruppe „Workflow-Läufe“; keine Kopfzeile „Gestartet von Workflow X“ im Chat. Beides greift tief in den Upstream-Sidebar-Baum (`lib/session-tree.ts`, `SessionTree.tsx`) und kommt mit P3b (Builder-Sessions brauchen dieselbe Gruppe) | P3b |
 | Expression-Editor (09 §6) | Textfeld mit eigenem Autocomplete-Popup und Vorschau statt CodeMirror; kein großer Expression-Editor (⤢), keine Syntaxfarben; in Edit-Fields-Werten und Bedingungen nur Drag-and-Drop, kein Autocomplete | P4 (mit CodeMirror für den Code-Node) |
 | CodeMirror 6 | nicht aufgenommen; `json`/`code` sind Textareas mit Monospace und JSON-Prüfung | P4 (Code-Node) |
-| Pi-Picker für Modell und Projektordner | Vorschlagsliste (datalist) aus `GET /api/models` bzw. `node-options`, nicht `ModelSelector`/`DirectoryPicker` | P3a (Agent-Profile) |
-| Node Creator *Agents* | nur *Pi Agent*; Profile als Einträge folgen mit den Profilen | P3a |
+| Pi-Picker für Modell und Projektordner | weiterhin Vorschlagslisten (datalist) aus `GET /api/models` bzw. `node-options`, nicht `ModelSelector`/`DirectoryPicker`; Profile, Skills, MCP-Server und Sessions ebenso | P5 |
+| Overrides im NDV (06 §13) | kein Punkt-Marker und kein „Auf Profil zurücksetzen“ an Feldern, die vom Profil abweichen | P5 |
+| Agent-Karte | 400 px statt 240 px breit, Port-Beschriftungen kurz und versetzt (acht Ports passen sonst nicht) | bleibt |
+| Agent-Parameter | `keepSessionAliveMs` fehlt (der Wrapper nutzt Pi Webs Idle-Zeit); Anhänge nur als Bilder (andere Dateien nicht ins `cwd` geschrieben, Hinweis am Lauf); Profile mit `codemode: inherit` laufen ohne Code mode | P4/P5 |
+| Subagent-Kosten | werden nach dem Lauf aus den Session-Dateien gelesen; ein Budget greift für Subagents daher erst am Ende des Laufs, nicht mitten im Subagent | P5 |
+| Profile ohne Extensions | laden auch keinen Provider, den eine Extension registriert (wie Subagents); das Profil muss die Extension nennen (`extensions: <name>`) | bleibt (dokumentiert) |
 | Executions-Aktionen | *Retry* und *Debug in editor* fehlen (keine Retry-Route) | P4 (A4.2) |
-| NDV | Spalten nicht verstellbar; keine Item-Verknüpfung beim Hover; Binary-Ansicht fehlt (noch keine Binärdaten); JSON ohne Syntaxfarben; Tabelle blättert in 200er-Schritten statt zu virtualisieren; kein Transkript-Tab | P2/P4, Transkript P3a |
+| NDV | Spalten nicht verstellbar; keine Item-Verknüpfung beim Hover; Binary-Ansicht fehlt (noch keine Binärdaten); JSON ohne Syntaxfarben; Tabelle blättert in 200er-Schritten statt zu virtualisieren | P4 |
 | Versionen-Panel (09 §9) | nicht gebaut (API vorhanden) | P5 |
 | Verlassen mit ungespeicherten Änderungen | Ja/Nein-Abfrage (`confirm`) statt *Speichern / Verwerfen / Abbrechen* | bei Bedarf |
 | Undo nach Umbenennen | der Name kehrt zurück, die Lauf-Anzeige des Editors behält den neuen Namen bis zum nächsten Lauf | klein, bei Bedarf |
 | Deutsch (`de`) | noch keine deutsche Sprache; die Workflow-Texte sind vorbereitet für weitere Sprachdateien | P5 |
 | WebKit-Smoke-Test | nicht gelaufen (in der Umgebung nur Chromium); statische Prüfung der Abhängigkeiten statt dessen | vor dem Release |
 
-## 6. Bekannte Lücken und Risiken
+## 7. Bekannte Lücken und Risiken
 
 - **Graceful Shutdown** (`lib/workflows/lifecycle.ts`): Ob Next.js den Prozess die 30 s Gnadenfrist leben lässt, ist ungetestet. Abgestürzte Läufe werden beim nächsten Start korrekt `crashed`. → P5.
 - **Produktionsbuild ungeprüft:** `next build` (Webpack) mit `node:sqlite`, der zur Laufzeit gelesenen Luxon-Datei, dem `/workflows`-Chunk und jetzt `croner`/`proper-lockfile` in den Webhook-Routen wurde nicht gebaut (laut `AGENTS.md` während der Entwicklung verboten). Im Turbopack-Dev-Server funktioniert alles. → vor dem ersten Docker-Release prüfen, dabei auch das Image selbst (Healthcheck, `WITH_PYTHON`, `stop_grace_period`) und A2.1/A2.2 im Container mit Reverse Proxy wiederholen.
 - **Docker und Reverse Proxy nicht ausprobiert:** in dieser Umgebung gibt es kein Docker; A2.1 und A2.2 wurden am echten Server-Prozess geprüft (siehe §4).
 - Noch nicht vorhanden: `$jmespath`, Pruning, `versionsMaxPerWorkflow`, Wait/Resume (`/webhook-waiting`), Retry von Executions.
-- Die Gesamtsuite zeigt weiterhin die vier umgebungsbedingten Fehlschläge, die schon vor P0 bestanden (siehe §8).
+- Die Gesamtsuite zeigt weiterhin die vier umgebungsbedingten Fehlschläge, die schon vor P0 bestanden (siehe §9).
 
-## 7. Übergabe an P3a (Agent-Vollausbau)
+## 8. Übergabe an P3b (Build with pi)
 
-Umfang laut Plan §11 und Spezifikation [06-pi-agent.md](../specs/workflows/06-pi-agent.md): Agent-Profile (Node Creator *Agents*, `GET/POST /api/workflows/agents`), Sub-Nodes (Model, Subagents, Skills, MCP, Tools, Memory, Output Parser) mit den Rauten-Anschlüssen am Canvas, Session-Modi (`persistent_agent_sessions`, `memoryKey`), Worktree-Isolation, Transkript-Tab im NDV, Pi-Picker (`ModelSelector`, `DirectoryPicker`) statt Datalists, Gruppierung der Workflow-Sessions in der Chat-Sidebar. Abnahme: A3a.*.
+Umfang laut Plan §11 und Spezifikation [10-builder.md](../specs/workflows/10-builder.md): Builder-Session je Workflow (`pi-web:workflow-builder`), eingebaute Extension `builtin:workflow-builder` mit den Tools (`workflow_get`, `node_types_list`, `node_type_get`, `agent_profiles_list`, `models_list`, `skills_list`, `mcp_servers_list`, `projects_list`, Vorschlag und Validierung), Vorschau-Diff auf dem Canvas mit *Übernehmen / Verwerfen* (auch je Node), Chat-Panel im Editor (Ctrl+I, Prompt-Feld im leeren Workflow), Dry-Run-Testläufe, Builder-Skill, Golden-Prompt-Tests, `/api/workflows/[id]/builder*`. Dazu die zurückgestellte Sidebar-Gruppe „Workflow-Läufe“ samt Builder-Sessions. Abnahme: A3b.*.
 
-Was P3a vorfindet:
-- **Trigger-Daten an Agents**: Webhook-, File- und Session-Trigger liefern nicht vertraute Daten; die Warnung `untrusted_input_to_privileged_agent` (Service, `untrustedInputIssues()`) und `unsafeExposureIssues()` (Trigger-Manager) prüfen heute das `tools`-Preset des Agent-Nodes – mit Profilen und Sub-Nodes müssen beide die aufgelösten Tools ansehen.
-- **Sub-Workflows als Tools** (`pi.workflowTool`) können `ctx.executeWorkflow()` nutzen; der Manager kennt Tiefe, `callerPolicy` und die Feld-Abbildung des Execute Workflow Triggers (`mapSubWorkflowInput`).
-- **Credentials für Agent-Tools**: `ctx.getCredentials(name)` verlangt die Deklaration in `NodeType.credentials`; die Werte werden pro Execution maskiert (`ExecutionManager.secretsOf`).
-- **Session-Ereignisse**: `lib/workflows/triggers/session-events.ts` ist der Bus; Agent-Node-Sessions tragen den `pi-web:workflow-run`-Eintrag, den der Session-Trigger zum Ausschließen liest.
-- **Expressions**: `$agent` und das Schema der Agent-Ausgabe erscheinen automatisch im Autocomplete, sobald Run-Daten vorliegen (`lib/workflows/client/expression-complete.ts`).
+Was P3b vorfindet:
+- **Session mit festen Ressourcen**: Der Builder kann denselben Weg nehmen wie ein Agent-Node (06 §5.1): ein `resourceSnapshot` mit `tools: ["read", …builderTools]`, `loadExtensions: false`, `loadSkills: false` und dem Skill als `appendSystemPrompt`. `readWorkflowSessionResources()` liest bisher nur den `pi-web:workflow-run`-Eintrag; für `pi-web:workflow-builder` ist dort ein zweiter Typ nötig (oder ein gemeinsamer Leser), die Builder-Tools werden analog zu `createWorkflowToolsExtension()` eingehängt.
+- **Kataloge für die Tools**: `GET /api/workflows/node-types` (Beschreibungen), `GET /api/workflows/agents` (`AgentCatalogEntry`), `node-options` (`skills`, `mcpServers`, `projects`, `workflows`), `/api/models`; Validierung über `service.validate()` und `POST /api/workflows/validate`.
+- **Vorschläge im Editor**: Der Editor-Store wendet Änderungen als Undo-Schritte an (`EditorStore.apply()`); ein Vorschlag kann als ein Schritt `applyProposal` übernommen werden. Das Diff sollte Nodes über ihre stabile `id` vergleichen (Namen ändern sich bei Umbenennungen).
+- **Chat-Panel**: `SessionChatPanel` lässt sich im Workflow-Bereich einbetten (siehe Transkript-Tab, `components/workflows/ndv/AgentExtras.tsx`, lazy über `next/dynamic`).
 
-Vor dem Start lesen: `docs/agents/workflows.md` (Traps, besonders Trigger-Manager, Masking, Test-Webhook), `docs/agents/subagents.md` (Profile), `docs/agents/sessions.md` (Sidebar-Gruppierung).
+Vor dem Start lesen: `docs/agents/workflows.md` (Traps, besonders Ressourcen im Workflow-Eintrag, Persistenz-Registrierung, Transkript), `docs/agents/sessions.md` (Sidebar-Baum für die Gruppe), `docs/agents/tools.md` (exakte Systemprompts, eingebaute Extensions).
 
-## 8. Arbeitsweise und Prüfbefehle
+## 9. Arbeitsweise und Prüfbefehle
 
 ```bash
 npm ci                                   # node_modules fehlen in einer frischen Session
@@ -168,6 +200,8 @@ node --experimental-strip-types --test "lib/workflows/**/*.test.mjs"
 npm run dev                              # Port 30141; nie next build
 node e2e/workflows/editor.mjs            # P1-Abnahme gegen den laufenden Dev-Server (Screenshots: test-results/workflows/)
 node e2e/workflows/triggers.mjs          # P2-Abnahme (Credentials, Webhook, Aktivierung, Expressions, Themes)
+PI_CODING_AGENT_DIR=$(node e2e/workflows/agents-setup.mjs) npm run dev   # Dev-Server mit Faux-Modellen und Profilen
+node e2e/workflows/agents.mjs            # P3a-Abnahme gegen diesen Server
 ```
 
 `next dev` kann `AGENTS.md` verändern (generierter Block) — vor dem Commit `git status` prüfen.

@@ -57,25 +57,56 @@ export interface WorkflowCanvasProps {
   onDisconnect?: (input: Required<ConnectInput>) => void;
   onPaneMenu?: (at: { x: number; y: number }) => void;
   onInit?: (instance: ReactFlowInstance<WfFlowNode, WfFlowEdge>) => void;
+  /** Agent profiles by name: colour and model on the agent card. */
+  agentCatalog?: Map<string, { displayName: string; color?: string; model?: string }>;
 }
 
 export function WorkflowCanvas(props: WorkflowCanvasProps) {
-  const { workflow, types, run, issues, serverPorts, selection, readOnly = false, actions } = props;
+  const { workflow, types, run, issues, serverPorts, selection, readOnly = false, actions, agentCatalog } = props;
   const mobile = useIsMobile();
   const editable = !readOnly && !mobile;
 
   const derivedNodes = useMemo<WfFlowNode[]>(() => {
     const selected = new Set(selection);
     const connected = new Map<string, Set<number>>();
+    // Sub-nodes per root and port: the model on the agent card, and full ports lose their "+".
+    const subs = new Map<string, Map<string, string[]>>();
     for (const [source, byType] of Object.entries(workflow.connections ?? {})) {
       (byType?.main ?? []).forEach((targets, index) => {
         if ((targets ?? []).length) (connected.get(source) ?? connected.set(source, new Set()).get(source)!).add(index);
       });
+      for (const [type, outputs] of Object.entries(byType ?? {})) {
+        if (type === "main") continue;
+        for (const target of (outputs ?? []).flat()) {
+          if (!target) continue;
+          const byPort = subs.get(target.node) ?? subs.set(target.node, new Map()).get(target.node)!;
+          byPort.set(type, [...(byPort.get(type) ?? []), source]);
+        }
+      }
     }
+    const byName = new Map(workflow.nodes.map((node) => [node.name, node]));
+    const fixedText = (value: unknown) => (typeof value === "string" && value && !value.startsWith("=") ? value : undefined);
     return workflow.nodes.map((node) => {
       const description = types.get(node.type);
       const sticky = node.type === "core.stickyNote";
       const box = nodeBox(node, description);
+      const ports = resolveNodePorts(node, description, serverPorts);
+      const nodeSubs = subs.get(node.name);
+      const fullSubPorts = new Set(ports.inputs
+        .filter((port) => port.type !== "main" && port.maxConnections !== undefined && (nodeSubs?.get(port.type)?.length ?? 0) >= port.maxConnections)
+        .map((port) => port.type));
+      let agent: { profile?: string; color?: string; model?: string } | undefined;
+      if (description?.group.includes("agent")) {
+        const profileName = fixedText(node.parameters.agentProfile);
+        const profile = profileName ? agentCatalog?.get(profileName) : undefined;
+        const modelNode = nodeSubs?.get("ai_model")?.map((name) => byName.get(name)).find(Boolean);
+        const model = fixedText(modelNode?.parameters.model) ?? fixedText(node.parameters.model) ?? profile?.model;
+        agent = {
+          ...(profileName ? { profile: profile?.displayName ?? profileName } : {}),
+          ...(profile?.color ? { color: profile.color } : {}),
+          ...(model ? { model } : {}),
+        };
+      }
       return {
         id: node.id,
         type: sticky ? "wfSticky" : "wfNode",
@@ -89,7 +120,9 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         data: {
           node,
           ...(description ? { description } : {}),
-          ports: resolveNodePorts(node, description, serverPorts),
+          ports,
+          ...(fullSubPorts.size ? { fullSubPorts } : {}),
+          ...(agent ? { agent } : {}),
           ...(run.nodes[node.name] ? { run: run.nodes[node.name] } : {}),
           issues: issues.filter((issue) => issue.nodeName === node.name),
           pinned: Boolean(workflow.pinData?.[node.name]),
@@ -99,7 +132,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         },
       };
     });
-  }, [workflow, types, run, issues, serverPorts, selection, editable, actions]);
+  }, [workflow, types, run, issues, serverPorts, selection, editable, actions, agentCatalog]);
 
   const [nodes, setNodes] = useState<WfFlowNode[]>(derivedNodes);
   useEffect(() => setNodes(derivedNodes), [derivedNodes]);

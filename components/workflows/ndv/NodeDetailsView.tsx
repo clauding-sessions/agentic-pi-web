@@ -21,6 +21,8 @@ import { workflowApi, type CredentialListItem } from "@/lib/workflows/client/api
 import { schemaOf } from "@/lib/workflows/client/data-view";
 import { DataModeSwitch, ItemsView, type DataMode } from "./DataPanel";
 import { CredentialsBlock, WebhookBlock, type WebhookInfo } from "./NodeExtras";
+import { AgentTranscript, agentCostLine, SaveProfileDialog } from "./AgentExtras";
+import { OptionsCwdContext } from "../parameters/dynamic-options";
 
 export interface NodeDetailsViewProps {
   node: WorkflowNode;
@@ -42,6 +44,10 @@ export interface NodeDetailsViewProps {
   onCredential?: (name: string, reference: { id: string; name: string } | undefined) => void;
   onCredentialsChanged?: () => void;
   webhook?: WebhookInfo;
+  /** Sessions of the agent's current run, live (by item). */
+  liveSessions?: string[];
+  /** After "Save as agent profile". */
+  onProfilesChanged?: () => void;
 }
 
 type Column = "input" | "parameters" | "output";
@@ -95,6 +101,18 @@ export function NodeDetailsView(props: NodeDetailsViewProps) {
 
   const isTrigger = description?.isTrigger ?? false;
   const isSticky = node.type === "core.stickyNote";
+  const isSub = description?.group.includes("subnode") ?? false;
+  const isAgent = node.type === "pi.agent";
+  const [saveProfile, setSaveProfile] = useState(false);
+  // Options of agents and their sub-nodes (profiles, skills, MCP servers) follow the agent's folder.
+  const optionsCwd = useMemo(() => {
+    const fixed = (value: unknown) => (typeof value === "string" && value && !value.startsWith("=") ? value : undefined);
+    if (isAgent) return fixed(node.parameters.cwd);
+    if (!isSub) return undefined;
+    const targets = Object.values(workflow.connections[node.name] ?? {}).flat().flat().filter(Boolean) as { node: string }[];
+    const agent = workflow.nodes.find((candidate) => candidate.type === "pi.agent" && targets.some((target) => target.node === candidate.name));
+    return fixed(agent?.parameters.cwd);
+  }, [isAgent, isSub, node, workflow]);
   const nodeIssues = props.issues.filter((issue) => issue.nodeName === node.name);
   const values = useMemo(() => withDefaults(description?.properties ?? [], node.parameters), [description, node.parameters]);
   const commitName = () => {
@@ -152,6 +170,7 @@ export function NodeDetailsView(props: NodeDetailsViewProps) {
       )}
       <div className="wf-ndv-scroll">
         {tab === "parameters" || isSticky ? (
+          <OptionsCwdContext.Provider value={optionsCwd}>
           <ExpressionEnvironmentContext.Provider value={expressionEnv}>
             {props.webhook && <WebhookBlock info={props.webhook} readOnly={readOnly} />}
             {props.credentials && props.onCredential && (
@@ -159,6 +178,7 @@ export function NodeDetailsView(props: NodeDetailsViewProps) {
             )}
             <ParameterForm properties={description?.properties ?? []} values={values} nodeType={node.type} readOnly={readOnly} onChange={(param, value, key) => props.onParameter?.(param, value, `${node.id}:${key}`)} />
           </ExpressionEnvironmentContext.Provider>
+          </OptionsCwdContext.Provider>
         ) : (
           <NodeSettings node={node} readOnly={readOnly} onSettings={props.onSettings} />
         )}
@@ -166,8 +186,8 @@ export function NodeDetailsView(props: NodeDetailsViewProps) {
     </section>
   );
 
-  const input = isTrigger || isSticky ? null : <InputColumn node={node} workflow={workflow} runData={runData} serverPorts={props.serverPorts} onRunPrevious={readOnly ? undefined : props.onExecuteStep} />;
-  const output = isSticky ? null : <OutputColumn {...props} />;
+  const input = isTrigger || isSticky || isSub ? null : <InputColumn node={node} workflow={workflow} runData={runData} serverPorts={props.serverPorts} onRunPrevious={readOnly ? undefined : props.onExecuteStep} />;
+  const output = isSticky || isSub ? null : <OutputColumn {...props} />;
 
   return (
     <div className="wf-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
@@ -187,6 +207,11 @@ export function NodeDetailsView(props: NodeDetailsViewProps) {
           />
           <span className="wf-ndv-type">{description?.displayName ?? node.type}</span>
           <span className="wf-spacer" />
+          {isAgent && !readOnly && (
+            <button type="button" className="wf-btn wf-btn-ghost wf-btn-sm" onClick={() => setSaveProfile(true)}>
+              <WfIcon name="bot" size={14} /> {t("workflows.agent.saveProfile")}
+            </button>
+          )}
           {!readOnly && !isSticky && props.onExecuteStep && (
             <button type="button" className="wf-btn wf-btn-primary wf-btn-sm" onClick={props.onExecuteStep} disabled={props.running}>
               {props.running ? <Spinner size={14} /> : <WfIcon name="play" size={14} />} {t("workflows.ndv.executeStep")}
@@ -196,6 +221,13 @@ export function NodeDetailsView(props: NodeDetailsViewProps) {
             <WfIcon name="x" size={18} />
           </button>
         </header>
+        {saveProfile && (
+          <SaveProfileDialog workflow={workflow} node={node} onClose={() => setSaveProfile(false)} onSaved={(name) => {
+            setSaveProfile(false);
+            props.onParameter?.("agentProfile", name, `${node.id}:agentProfile`);
+            props.onProfilesChanged?.();
+          }} />
+        )}
         {mobile ? (
           <>
             <div className="wf-seg wf-ndv-mobile-tabs" role="tablist">
@@ -306,9 +338,11 @@ function InputColumn({ node, workflow, runData, serverPorts, onRunPrevious }: { 
   );
 }
 
-function OutputColumn({ node, description, runData, agentRuns, serverPorts, readOnly, workflow, onPin }: NodeDetailsViewProps) {
+function OutputColumn({ node, description, runData, agentRuns, serverPorts, readOnly, workflow, onPin, liveSessions, running }: NodeDetailsViewProps) {
   const { t } = useI18n();
   const [mode, setMode] = useState<DataMode>("table");
+  const isAgent = node.type === "pi.agent";
+  const [view, setView] = useState<"output" | "transcript">(isAgent && running ? "transcript" : "output");
   const [output, setOutput] = useState(0);
   const [editing, setEditing] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
@@ -319,6 +353,8 @@ function OutputColumn({ node, description, runData, agentRuns, serverPorts, read
   const items = pinned && output === 0 ? pinned : run?.data?.main?.[output] ?? null;
   const sessions = agentRuns?.filter((entry) => entry.nodeName === node.name) ?? [];
   const sessionIds = sessions.length ? sessions.map((entry) => entry.sessionId) : (run?.metadata?.agentRuns ?? []).map((entry) => entry.sessionId);
+  const transcriptSessions = (liveSessions?.filter(Boolean).length ? liveSessions.filter(Boolean) : sessionIds) as string[];
+  const costLine = isAgent ? agentCostLine(items, t) : null;
 
   const saveEdit = () => {
     if (editing === null) return;
@@ -336,8 +372,13 @@ function OutputColumn({ node, description, runData, agentRuns, serverPorts, read
   return (
     <section className="wf-ndv-col wf-ndv-output" aria-label={t("workflows.ndv.output")}>
       <div className="wf-ndv-col-head">
-        <h3>{t("workflows.ndv.output")}</h3>
-        {outputs.length > 1 && (
+        {isAgent ? (
+          <div className="wf-seg wf-seg-sm" role="tablist" aria-label={t("workflows.ndv.output")}>
+            <button type="button" role="tab" aria-selected={view === "output"} className={view === "output" ? "is-on" : ""} onClick={() => setView("output")}>{t("workflows.ndv.output")}</button>
+            <button type="button" role="tab" aria-selected={view === "transcript"} className={view === "transcript" ? "is-on" : ""} onClick={() => setView("transcript")}>{t("workflows.agent.transcript")}</button>
+          </div>
+        ) : <h3>{t("workflows.ndv.output")}</h3>}
+        {view === "transcript" ? null : outputs.length > 1 && (
           <div className="wf-seg wf-seg-sm" role="tablist" aria-label={t("workflows.ndv.outputBranch")}>
             {outputs.map((_, index) => (
               <button key={index} type="button" role="tab" aria-selected={output === index} className={output === index ? "is-on" : ""} onClick={() => setOutput(index)}>
@@ -348,10 +389,13 @@ function OutputColumn({ node, description, runData, agentRuns, serverPorts, read
           </div>
         )}
         <span className="wf-spacer" />
-        <DataModeSwitch mode={mode} onMode={setMode} label={t("workflows.ndv.output")} />
+        {view === "output" && <DataModeSwitch mode={mode} onMode={setMode} label={t("workflows.ndv.output")} />}
       </div>
+      {view === "transcript" ? (
+        <AgentTranscript sessionIds={transcriptSessions} running={Boolean(running)} />
+      ) : (<>
       <div className="wf-ndv-toolbar">
-        {run && <span className="wf-data-meta">{itemsLabel(t, items?.length ?? 0)} · {formatMs(run.executionTime)}</span>}
+        {run && <span className="wf-data-meta">{itemsLabel(t, items?.length ?? 0)} · {formatMs(run.executionTime)}{costLine ? ` · ${costLine}` : ""}</span>}
         {pinned && <span className="wf-badge wf-badge-accent"><WfIcon name="pin" size={12} /> {t("workflows.ndv.pinned")}</span>}
         <span className="wf-spacer" />
         {!readOnly && onPin && (pinned || (items && items.length > 0)) && (
@@ -403,6 +447,7 @@ function OutputColumn({ node, description, runData, agentRuns, serverPorts, read
           </div>
         )}
       </div>
+      </>)}
     </section>
   );
 }

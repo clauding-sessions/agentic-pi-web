@@ -11,6 +11,8 @@ export interface NodeRunView {
   executionTime?: number;
   error?: NodeError;
   pinned?: boolean;
+  /** Agent sessions of the running node, by item (live transcript, 06 §13). */
+  sessions?: string[];
 }
 
 export interface RunView {
@@ -56,6 +58,13 @@ export function reduceRunEvent(view: RunView, event: ExecutionEvent): RunView {
         nodes: { ...view.nodes, [event.node]: { status: "running", itemCounts: previous?.itemCounts ?? [], runs: event.runIndex + 1 } },
       };
     }
+    case "node_progress": {
+      if (event.progress.kind !== "agent_session") return view;
+      const previous = view.nodes[event.node] ?? { status: "running" as const, itemCounts: [], runs: event.runIndex + 1 };
+      const sessions = [...(previous.sessions ?? [])];
+      sessions[event.progress.itemIndex] = event.progress.sessionId;
+      return { ...view, nodes: { ...view.nodes, [event.node]: { ...previous, sessions } } };
+    }
     case "node_finished":
       return {
         ...view,
@@ -63,6 +72,7 @@ export function reduceRunEvent(view: RunView, event: ExecutionEvent): RunView {
         nodes: {
           ...view.nodes,
           [event.node]: {
+            ...(view.nodes[event.node]?.sessions ? { sessions: view.nodes[event.node]!.sessions } : {}),
             status: event.status,
             itemCounts: event.itemCounts,
             runs: event.runIndex + 1,

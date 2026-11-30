@@ -1,6 +1,10 @@
 // [agentic-fork] Server helpers for the editor: per-node ports of dynamic node types (returned by
 // POST /api/workflows/validate) and the dynamic options of POST /api/workflows/node-options.
 
+import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import { existsSync, readFileSync } from "fs";
+import { join } from "path";
+import { getProjectTrustStatus } from "../project-trust";
 import { nodePorts, resolveOutputNames, type NodeTypeRegistry } from "./registry";
 import type { OptionValue, PortSpec } from "./node-types";
 import type { WorkflowFile } from "./types";
@@ -40,4 +44,22 @@ export async function projectOptions(): Promise<OptionValue[]> {
   return [...latest.entries()]
     .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
     .map(([folder]) => ({ name: folder.split(/[\\/]/).filter(Boolean).pop() ?? folder, value: folder, description: folder }));
+}
+
+/** Server names in mcp.json (global, and the project's when it is trusted): the MCP sub-node's picker. */
+export function readMcpServerNames(cwd: string | undefined): string[] {
+  const agentDir = getAgentDir();
+  const files = [join(agentDir, "mcp.json")];
+  if (cwd && getProjectTrustStatus(cwd, agentDir).trusted) files.push(join(cwd, ".pi", "mcp.json"));
+  const names = new Set<string>();
+  for (const file of files) {
+    if (!existsSync(file)) continue;
+    try {
+      const parsed = JSON.parse(readFileSync(file, "utf8")) as { mcpServers?: Record<string, unknown> };
+      for (const name of Object.keys(parsed.mcpServers ?? {})) names.add(name);
+    } catch {
+      // Settings › MCP reports an unreadable file.
+    }
+  }
+  return [...names].sort();
 }

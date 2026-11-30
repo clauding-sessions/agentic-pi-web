@@ -4,12 +4,20 @@
 // from POST /api/workflows/node-options; models from GET /api/models, which already applies
 // enabledModels and the selector's order. Each method is fetched once per page.
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import type { OptionValue } from "@/lib/workflows/node-types";
 import type { Params } from "@/lib/workflows/types";
 import { workflowApi } from "@/lib/workflows/client/api";
 
 const cache = new Map<string, Promise<OptionValue[]>>();
+
+/** The project folder options depend on (profiles, skills, MCP servers): the agent's, also for its sub-nodes. */
+export const OptionsCwdContext = createContext<string | undefined>(undefined);
+
+/** Drops cached lists, e.g. after a new agent profile was saved. */
+export function invalidateDynamicOptions(method?: string): void {
+  for (const key of [...cache.keys()]) if (!method || key.startsWith(`${method}:`)) cache.delete(key);
+}
 
 async function loadModels(cwd: string | undefined): Promise<OptionValue[]> {
   const search = cwd ? `?cwd=${encodeURIComponent(cwd)}` : "";
@@ -24,13 +32,13 @@ async function loadModels(cwd: string | undefined): Promise<OptionValue[]> {
 }
 
 export function loadDynamicOptions(method: string, nodeType: string, parameters: Params): Promise<OptionValue[]> {
-  const cwd = method === "models" && typeof parameters.cwd === "string" && parameters.cwd && !parameters.cwd.startsWith("=") ? parameters.cwd : undefined;
+  const cwd = typeof parameters.cwd === "string" && parameters.cwd && !parameters.cwd.startsWith("=") ? parameters.cwd : undefined;
   const key = `${method}:${cwd ?? ""}`;
   let pending = cache.get(key);
   if (!pending) {
     pending = method === "models"
       ? loadModels(cwd)
-      : workflowApi.nodeOptions(method, nodeType, parameters).then((body) => body.options);
+      : workflowApi.nodeOptions(method, nodeType, parameters, cwd).then((body) => body.options);
     pending = pending.catch(() => {
       cache.delete(key);
       return [];
@@ -42,11 +50,13 @@ export function loadDynamicOptions(method: string, nodeType: string, parameters:
 
 export function useDynamicOptions(method: string | undefined, nodeType: string, parameters: Params): { options: OptionValue[] } {
   const [options, setOptions] = useState<OptionValue[]>([]);
-  const cwd = typeof parameters.cwd === "string" ? parameters.cwd : "";
+  const contextCwd = useContext(OptionsCwdContext);
+  const own = typeof parameters.cwd === "string" && !parameters.cwd.startsWith("=") ? parameters.cwd : "";
+  const cwd = own || contextCwd || "";
   useEffect(() => {
     if (!method) return;
     let live = true;
-    void loadDynamicOptions(method, nodeType, method === "models" ? { cwd } : {}).then((next) => {
+    void loadDynamicOptions(method, nodeType, cwd ? { cwd } : {}).then((next) => {
       if (live) setOptions(next);
     });
     return () => {

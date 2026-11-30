@@ -10,7 +10,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { buildGraph, compareByPosition } from "@/lib/workflows/graph";
 import type { NodeTypeDescription } from "@/lib/workflows/node-types";
-import { subscribeExecutions, workflowApi, WorkflowApiError, type ActivationState, type CredentialListItem, type ExecutionDetail as Detail, type WorkflowResponse } from "@/lib/workflows/client/api";
+import { subscribeExecutions, workflowApi, WorkflowApiError, type ActivationState, type AgentCatalogEntry, type CredentialListItem, type ExecutionDetail as Detail, type WorkflowResponse } from "@/lib/workflows/client/api";
 import { copyFragment, parseFragment, pasteFragment, type WorkflowFragment } from "@/lib/workflows/client/clipboard";
 import * as ops from "@/lib/workflows/client/editor-ops";
 import { EditorStore } from "@/lib/workflows/client/editor-store";
@@ -19,7 +19,7 @@ import { defaultNodeName } from "@/lib/workflows/client/node-search";
 import { mainOutputs, resolveNodePorts, type ServerPorts } from "@/lib/workflows/client/ports";
 import { EMPTY_RUN_VIEW, isFinished, reduceRunEvent, renameInRun, runViewFromRunData, type RunView } from "@/lib/workflows/client/run-state";
 import { editorActionFor, isTypingTarget, SHORTCUT_TABLE, type EditorAction } from "@/lib/workflows/client/shortcuts";
-import type { ExecutionEvent, Issue, Item } from "@/lib/workflows/types";
+import type { ConnectionType, ExecutionEvent, Issue, Item } from "@/lib/workflows/types";
 import { WorkflowCanvas } from "../canvas/WorkflowCanvas";
 import { nodeBox, type CanvasNodeActions, type WfFlowNode } from "../canvas/CanvasNode";
 import type { WfFlowEdge } from "../canvas/CanvasEdge";
@@ -28,13 +28,13 @@ import { ExecutionsList } from "../executions/ExecutionsList";
 import { NodeDetailsView } from "../ndv/NodeDetailsView";
 import { useWorkflows } from "../WorkflowsApp";
 import { Spinner, WfIcon } from "../icons";
-import { NodeCreator } from "./NodeCreator";
+import { NodeCreator, type CreatorPreset } from "./NodeCreator";
 import { WorkflowSettingsDialog } from "./WorkflowSettingsDialog";
 import { ActiveToggle } from "../ActiveToggle";
 import type { WebhookInfo } from "../ndv/NodeExtras";
 
 type CreatorState =
-  | { mode: "trigger" | "action" | "all"; from?: { node: string; output: number }; edge?: ops.ConnectInput; at?: [number, number] }
+  | { mode: "trigger" | "action" | "all"; from?: { node: string; output: number }; edge?: ops.ConnectInput; at?: [number, number]; subnode?: { agent: string; port: ConnectionType } }
   | null;
 
 type MenuState = { kind: "node"; name: string; x: number; y: number } | { kind: "pane"; x: number; y: number; flow: [number, number] } | null;
@@ -141,6 +141,18 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
     }, 400);
     return () => window.clearTimeout(timer);
   }, [workflow]);
+
+  // Agent profiles for the Node Creator and the agent cards, for the folder of the first agent.
+  const [profiles, setProfiles] = useState<AgentCatalogEntry[]>([]);
+  const agentCwd = useMemo(() => {
+    const value = workflow.nodes.find((node) => node.type === "pi.agent")?.parameters.cwd;
+    return typeof value === "string" && value && !value.startsWith("=") ? value : undefined;
+  }, [workflow.nodes]);
+  const loadProfiles = useCallback(() => {
+    workflowApi.agents(agentCwd).then((body) => setProfiles(body.profiles)).catch(() => undefined);
+  }, [agentCwd]);
+  useEffect(loadProfiles, [loadProfiles]);
+  const agentCatalog = useMemo(() => new Map(profiles.map((profile) => [profile.name, profile])), [profiles]);
 
   const loadCredentials = useCallback(() => {
     workflowApi.credentials().then((body) => setCredentials(body.items)).catch(() => undefined);
@@ -314,9 +326,17 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
     return [point.x - 50, point.y - 50];
   }, []);
 
-  const addNodeOfType = useCallback((type: NodeTypeDescription, context: NonNullable<CreatorState>) => {
+  const addNodeOfType = useCallback((type: NodeTypeDescription, context: NonNullable<CreatorState>, preset?: CreatorPreset) => {
     const current = store.getSnapshot().workflow;
     let position = context.at ?? viewportCenter();
+    if (context.subnode) {
+      // Below the agent, next to the sub-nodes it already has.
+      const agent = current.nodes.find((node) => node.name === context.subnode!.agent);
+      if (agent) {
+        const existing = Object.entries(current.connections ?? {}).filter(([, byType]) => Object.entries(byType ?? {}).some(([portType, outputs]) => portType !== "main" && (outputs ?? []).flat().some((target) => target?.node === agent.name))).length;
+        position = [agent.position[0] + existing * 100, agent.position[1] + 200];
+      }
+    }
     if (context.from) {
       const source = current.nodes.find((node) => node.name === context.from!.node);
       if (source) {
@@ -331,9 +351,10 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
     }
     let added = "";
     store.apply(context.edge ? "insertNode" : "addNodes", (draft) => {
-      const result = ops.addNode(draft, { type: type.type, typeVersion: type.defaultVersion, name: defaultNodeName(type), position, webhook: type.isWebhook });
+      const result = ops.addNode(draft, { type: type.type, typeVersion: type.defaultVersion, name: preset?.name ?? defaultNodeName(type), position, webhook: type.isWebhook, ...(preset ? { parameters: preset.parameters } : {}) });
       added = result.node.name;
       let next = result.workflow;
+      if (context.subnode) next = ops.connect(next, { source: added, sourceOutput: 0, target: context.subnode.agent, targetInput: 0, type: context.subnode.port });
       if (context.from) next = ops.connect(next, { source: context.from.node, sourceOutput: context.from.output, target: added, targetInput: 0 });
       if (context.edge) {
         next = ops.insertOnConnection(next, context.edge, added);
@@ -347,7 +368,7 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
     }, { selection: [] });
     store.select(added ? [added] : []);
     setCreator(null);
-    if (added && type.type !== "core.stickyNote") setNdv(added);
+    if (added && type.type !== "core.stickyNote" && !(context.subnode && preset)) setNdv(added);
   }, [store, viewportCenter, typesByName, serverPorts]);
 
   const writeClipboard = useCallback((fragment: WorkflowFragment) => {
@@ -535,6 +556,7 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   const actions = useMemo<CanvasNodeActions>(() => ({
     open: (name) => setNdv(name),
     addFromOutput: (name, output) => setCreator({ mode: "action", from: { node: name, output } }),
+    addSubNode: (name, port) => setCreator({ mode: "action", subnode: { agent: name, port } }),
     executeStep: (name) => void startRun(name),
     toggleDisabled: (name) => toggleDisabled([name]),
     remove: (name) => removeNames([name]),
@@ -708,6 +730,7 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
             }}
           >
             <WorkflowCanvas
+              agentCatalog={agentCatalog}
               workflow={workflow}
               types={typesByName}
               run={run.view}
@@ -776,7 +799,7 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
             </footer>
           </div>
           {creator && (
-            <NodeCreator types={types} mode={creator.mode} onClose={() => setCreator(null)} onPick={(type) => addNodeOfType(type, creator)} />
+            <NodeCreator types={types} mode={creator.mode} profiles={profiles} {...(creator.subnode ? { subnodePort: creator.subnode.port } : {})} onClose={() => setCreator(null)} onPick={(type, preset) => addNodeOfType(type, creator, preset)} />
           )}
         </div>
       )}
@@ -858,6 +881,8 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
             return ops.updateNode(draft, ndvNode.name, { credentials: Object.keys(next).length ? next : undefined });
           })}
           onCredentialsChanged={loadCredentials}
+          onProfilesChanged={loadProfiles}
+          {...(run.view.nodes[ndvNode.name]?.sessions ? { liveSessions: run.view.nodes[ndvNode.name]!.sessions } : {})}
           {...(ndvWebhook ? { webhook: ndvWebhook } : {})}
         />
       )}
