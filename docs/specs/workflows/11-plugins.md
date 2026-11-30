@@ -155,3 +155,17 @@ Verbindlich ist ab P5 der Vertrag in `packages/workflow-sdk/src/types.ts` (aus `
 - **`CredentialType`**: `apiVersion`, `name`, `displayName`, `properties`, `icon?`, `documentationUrl?`, `extends?`, `test?`. `authenticate` und `oauth2` folgen mit P7 (additiv).
 - **Loader** (`lib/workflows/plugins/loader.ts`): prüft Manifest, `apiVersion` (unterstützt: 1), Namespace (Muster, reserviert, Kollision), Modulpfade (innerhalb des Pakets), Default-Exporte; ein fehlerhaftes Modul deaktiviert das ganze Plugin. `service.reloadPlugins(dirs)` baut die Registry neu auf und aktiviert betroffene Workflows erneut; laufende Executions behalten ihre Registry. `GET /api/workflows/plugins` zeigt Plugins und Fehler. Das Finden der Pakete (Settings › Plugins, Projekt-Trust), Icons und die UI folgen mit P7.
 - **SDK**: `defineNode`, `defineCredential`, `runNode`, `runTrigger`; Beispiel-Plugin unter `packages/workflow-sdk/examples/hello-plugin` (mit Tests) statt eines `create-pi-workflow-plugin`-Generators.
+
+## 10. P7 umgesetzt (2026-11-30)
+
+Additiv in `apiVersion 1` (SDK-Typen nachgezogen, `test/compat.ts` prüft weiter):
+
+- **`ExecuteContext.helpers.httpRequest(options)`** und **`TriggerContext.helpers.httpRequest(options)`**: `HttpRequestOptions` (Methode, URL, `qs`, Header, JSON-/Text-/Buffer-Body, `form`, `formData` mit Dateien, `responseType`, `returnFullResponse`, `ignoreHttpStatusErrors`, `timeoutMs`, `followRedirects`, `credential`). Mit `credential` wendet Pi Web die Anmeldung an; der Node sieht keine Werte.
+- **`TriggerContext`**: zusätzlich `getCredentials(name)` und `signal` (beim Deaktivieren abgebrochen, für Long-Polling).
+- **`CredentialTypeModule`** (§3): `description`, `authenticate(data, request)`, `oauth2` (feste Endpunkte, `grantType` authorizationCode | pkce | clientCredentials), `test` als Anfrage oder Funktion mit `ctx.httpRequest`. OAuth2-Typen bekommen das Bearer-Token automatisch; Tokens liegen im internen, verschlüsselten Feld `oauthTokenData`. Eingebaute generische Typen: `httpHeaderAuth`, `httpBasicAuth`, `httpBearerAuth`, `httpQueryAuth`, `oAuth2Api`, `gitToken`.
+- **`WaitRequest.subExecution`** und **`ResumeData.subExecution`**: ein wartender Sub-Workflow parkt seinen Aufrufer.
+- **OAuth2-Flow**: Start `GET /workflows/oauth2/auth?credentialId=`, Redirect-URL `<basis>/workflows/oauth2/callback` (nicht unter `/api`, weil der Rücksprung des Anbieters eine Cross-Site-Navigation ist, die `/api` ablehnt).
+
+**Laden (§4)**: `lib/workflows/plugins/discover.ts` findet die mitgelieferten Plugins in `workflow-plugins/*` (abschaltbar mit `PI_WEB_WORKFLOW_BUNDLED_PLUGINS=0`) und die **globalen** Pakete von Settings › Plugins mit `pi.workflow`, die dort nicht abgeschaltet sind. Projekt-Pakete werden bewusst nicht geladen: die Registry gilt für alle Workflows, Code eines Projekts liefe sonst für alle. Plugins laden vor dem Start der Trigger; Settings › Plugins lädt nach jeder Änderung neu, `POST /api/workflows/plugins` von Hand. Workflows › Einstellungen zeigt geladene Plugins und Fehler, Settings › Plugins markiert Pakete mit Workflow-Nodes.
+
+**Konnektoren (D11)** als mitgelieferte Plugins: `http.request` (HTTP Request), `email.send` und `email.imapTrigger` (SMTP über nodemailer, eigener IMAP-Client, postal-mime), `github.github` und `github.trigger` (Token oder OAuth2-App; Trigger pollt die Events-API mit ETag), `telegram.telegram` und `telegram.trigger` (Bot-Token nur in `authenticate()`; Trigger per Long-Polling, Chat-Filter).

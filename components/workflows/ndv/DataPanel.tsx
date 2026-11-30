@@ -13,7 +13,8 @@ import type { Item } from "@/lib/workflows/types";
 
 export type DataMode = "schema" | "table" | "json";
 
-const ROW_HEIGHT = 29;
+/** First guess of a row's height; the table measures its real rows (themes and touch differ). */
+const ROW_HEIGHT = 35;
 /** Larger JSON is shown without colours (tokenizing it would stall the page). */
 const MAX_COLOURED_JSON = 300_000;
 const MIN_COLUMN_WIDTH = 60;
@@ -75,6 +76,7 @@ function TableView({ items, side }: { items: readonly Item[]; side?: "input" | "
   const wrap = useRef<HTMLDivElement>(null);
   const [range, setRange] = useState<[number, number]>(() => [0, Math.min(items.length, 60)]);
   const [widths, setWidths] = useState<Record<string, number>>({});
+  const [rowHeight, setRowHeight] = useState(ROW_HEIGHT);
 
   // Virtual rows: the NDV column scrolls; only the rows in view (plus a margin) render.
   useEffect(() => {
@@ -82,9 +84,12 @@ function TableView({ items, side }: { items: readonly Item[]; side?: "input" | "
     const scroller = table?.closest(".wf-ndv-scroll") as HTMLElement | null;
     const update = () => {
       if (!table) return;
-      const top = scroller ? scroller.scrollTop - (table.offsetTop - scroller.offsetTop) - ROW_HEIGHT : 0;
+      const measured = table.querySelector<HTMLTableRowElement>("tbody tr:not(.wf-table-spacer)")?.offsetHeight;
+      const height = measured && measured > 0 ? measured : ROW_HEIGHT;
+      setRowHeight((current) => (current === height ? current : height));
+      const top = scroller ? scroller.scrollTop - (table.offsetTop - scroller.offsetTop) - height : 0;
       const viewport = scroller?.clientHeight ?? window.innerHeight;
-      const next = visibleRange(Math.max(0, top), viewport, ROW_HEIGHT, items.length);
+      const next = visibleRange(Math.max(0, top), viewport, height, items.length);
       setRange((current) => (current[0] === next[0] && current[1] === next[1] ? current : next));
     };
     update();
@@ -117,7 +122,7 @@ function TableView({ items, side }: { items: readonly Item[]; side?: "input" | "
     <div className="wf-table-wrap" tabIndex={0} ref={wrap} onMouseLeave={() => hover?.setHovered(null)}>
       <table className={`wf-table${Object.keys(widths).length ? " is-sized" : ""}`}>
         <colgroup>
-          <col className="wf-table-index" />
+          <col className="wf-table-index" style={{ width: 48 }} />
           {columns.map((column) => <col key={column} style={widths[column] ? { width: widths[column] } : undefined} />)}
         </colgroup>
         <thead>
@@ -132,7 +137,7 @@ function TableView({ items, side }: { items: readonly Item[]; side?: "input" | "
           </tr>
         </thead>
         <tbody>
-          {first > 0 && <tr className="wf-table-spacer" style={{ height: first * ROW_HEIGHT }} aria-hidden="true"><td colSpan={columns.length + 1} /></tr>}
+          {first > 0 && <tr className="wf-table-spacer" style={{ height: first * rowHeight }} aria-hidden="true"><td colSpan={columns.length + 1} /></tr>}
           {items.slice(first, last).map((item, offset) => {
             const index = first + offset;
             const linked = side && hover ? isLinkedRow(side, index, item, hover.hovered) : false;
@@ -152,7 +157,7 @@ function TableView({ items, side }: { items: readonly Item[]; side?: "input" | "
               </tr>
             );
           })}
-          {last < items.length && <tr className="wf-table-spacer" style={{ height: (items.length - last) * ROW_HEIGHT }} aria-hidden="true"><td colSpan={columns.length + 1} /></tr>}
+          {last < items.length && <tr className="wf-table-spacer" style={{ height: (items.length - last) * rowHeight }} aria-hidden="true"><td colSpan={columns.length + 1} /></tr>}
         </tbody>
       </table>
     </div>

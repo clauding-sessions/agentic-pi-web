@@ -14,6 +14,7 @@ Workflows run inside Pi Web (see [docker.md](docker.md) for the container itself
 | `/form-waiting/<execution>/<token>` | whoever has the one-time URL of the next form page (`$execution.resumeFormUrl`) | the token |
 | `/chat/<id>`, `/chat-test/<id>` | anyone who knows the URL (test: while the editor listens, renewed by each message) | the Chat Trigger's Basic Auth (optional), rate limit, CORS allow-list for the embedded mode |
 | `/api/workflows/health` | anyone | answers only `{ "status": … }` without a login |
+| `/workflows/oauth2/callback` | the OAuth2 provider's redirect, in the owner's browser | `PI_WEB_PASSWORD` (the owner is logged in), one-time `state` valid 10 min, PKCE where chosen |
 | everything else | the owner | `PI_WEB_PASSWORD` |
 
 A Webhook node without authentication shows a warning in the editor: anyone who knows its URL can start the workflow.
@@ -28,6 +29,11 @@ A Webhook node without authentication shows a warning in the editor: anyone who 
 | `PI_WEB_WORKFLOW_SHUTDOWN_GRACE_MS` | `30000` | How long running executions may finish on shutdown |
 | `PI_WEB_WEBHOOK_SYNC_TIMEOUT_MS` | `300000` | How long a webhook with *When the last node finishes* waits before it answers 504 |
 | `PI_WEB_WORKFLOW_ENV_ALLOW` | – | Names readable as `$env` in expressions |
+| `PI_WEB_WORKFLOW_BUNDLED_PLUGINS` | `1` | `0` leaves out the bundled connectors (HTTP Request, E-Mail, GitHub, Telegram); a path loads bundled plugins from another folder |
+
+**OAuth2 credentials** redirect to `<public URL>/workflows/oauth2/callback`; register exactly that URL with the service (the credential dialog shows it). Behind a reverse proxy, set `PI_WEB_PUBLIC_URL` so the URL is the one the browser sees.
+
+**Polling triggers need no public URL**: the Email Trigger (IMAP), the GitHub Trigger (repository events) and the Telegram Trigger (long polling) call out from Pi Web. A Telegram bot that has a webhook set elsewhere answers getUpdates with 409; the trigger then waits a minute and retries.
 
 Generate a key with `openssl rand -base64 32`. **Back it up separately**: without it, stored credentials cannot be decrypted, and Pi Web never replaces a missing key while encrypted credentials exist (the Credentials page then says the key does not match).
 

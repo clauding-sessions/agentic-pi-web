@@ -1,6 +1,6 @@
 # Agentic Workflows: Stand der Umsetzung
 
-Stand: 2026-11-30 · Branch `ccr-6321e6b7-99niwv` (setzt auf P1 aus `ccr-7e6f3020-nz81wl` auf) · MVP (P0–P3b) und P4–P6 umgesetzt
+Stand: 2026-11-30 · Branch `ccr-bc3c3c42-ecjjxh` (setzt auf `ccr-6321e6b7-99niwv` auf) · P0–P7 umgesetzt, offene Punkte aus §10/§11 nachgearbeitet (§15)
 
 Bezug: [Plan](agentic-workflows.md) · [Spezifikation](../specs/workflows/README.md) · [Topic-Note mit Fallstricken](../agents/workflows.md) · [ADR 0008](../adr/0008-agentic-workflows.md)
 
@@ -16,7 +16,7 @@ Bezug: [Plan](agentic-workflows.md) · [Spezifikation](../specs/workflows/README
 | **P4 Flow & Daten** | Flow-/Daten-Nodes, Code, Wait, Retry, Debug in editor | **fertig** |
 | **P5 Härtung** | Resilienz, Pruning, Versionen, Import/Export, Audit, Backups, Deutsch, Plugin-API | **fertig** |
 | **P6 Extras** | Chat- und Form-Trigger, Insights, Evaluations, Vorlagen | **fertig** |
-| P7 Plugins | fremde Plugins, Konnektoren (HTTP, E-Mail, GitHub, Chat-Dienst) | separat zu beauftragen |
+| **P7 Plugins** | fremde Plugins laden, Hot-Reload, Konnektoren HTTP Request, E-Mail (SMTP/IMAP), GitHub, Telegram (D11) | **fertig** (§15) |
 
 ## 2. Ergebnisse P0 (Kurzfassung)
 
@@ -230,39 +230,39 @@ Tests: 9 neue Unit-/Integrationstests (Workflow-Tests gesamt 168), Migration 5 m
 | `ExecuteContext` (02 §5) | zusätzlich `evaluateExpression()`, `assertCwdAllowed()`, `getInputCount()`, `addHint()`, `sendWebhookResponse()`, `executeWorkflow()` | in P5 in 02 §5 und 11 §9 nachgetragen (Teil von `apiVersion 1`) |
 | `NodeType` / `TriggerContext` (07 §1.3, 11) | `NodeType.webhook` (`methods`, `path`, `responseMode`, `handle`) statt eines eigenen Webhook-Kontexts; `TriggerImplementation.manualOnly`/`invokedOnly`; `TriggerContext` zusätzlich `settings`, `isWorkflowRunning()`, `assertPathAllowed()`; `emit` ist asynchron und liefert die Execution-ID | in P5 in 11 §9 nachgetragen |
 | `NodeProgressEvent` | neue Art `agent_run`, über die der Service `execution_agent_runs` schreibt | bleibt (intern, nicht Teil der Plugin-API) |
-| Projekt-Workflows | nur Scope `global` | offen (in P5 nicht umgesetzt) |
-| Pi-Session-Trigger | nur Sessions, die in Pi Web laufen (Hook in `lib/rpc-manager.ts`); Sessions der pi CLI über den Session-Listen-Scanner fehlen | offen (in P5 nicht umgesetzt) |
+| Projekt-Workflows | Scope `project`: Dateien in `<projekt>/.pi/workflows/`, nur in vertrauten Ordnern aktiv und lauffähig | erledigt (§15) |
+| Pi-Session-Trigger | Sessions der pi CLI über einen Beobachter der Session-Dateien (Option, Standard an) | erledigt (§15) |
 | Binärdaten | Webhook-Uploads und Raw Body bleiben inline (Base64) im Item: beim Lesen der Anfrage gibt es noch keine Execution; Binärdaten sind nicht pinbar (wie spezifiziert) | bleibt |
 | Settings › Workflows | eigene Seite im Workflow-Bereich (Workflows › Einstellungen) statt eines Abschnitts in Pi Webs Einstellungen; `allowUnprotectedActivation` bleibt die Umgebungsvariable `PI_WEB_ALLOW_UNPROTECTED_ACTIVATION=1`: eine Einstellung ließe sich auf einer ungeschützten Instanz gerade von dem setzen, vor dem sie schützen soll | bleibt |
 | CLI | `rotate-key` und `backup` gebaut; Wiederherstellen ist dokumentiertes Zurückkopieren bei gestopptem Pi Web, kein eigener Befehl | bleibt |
 | Webhook-IP | Route-Handler sehen keine Socket-Adresse; die IP-Liste nutzt den rechten Eintrag von `X-Forwarded-For` und braucht einen Reverse Proxy (dokumentiert) | bleibt |
 | Rate-Limit | zählt jeden Aufruf einer Route, auch abgelehnte (Reihenfolge laut Spezifikation vor der Authentifizierung) | bleibt |
 | Error-Workflow | nicht für Sub-Workflow-Executions (`integrated`); der Fehler landet im Aufrufer | bleibt (wie n8n) |
-| Sidebar (Chat) | Gruppe „Workflow-Läufe“ zeigt bis zu 20 Sessions ohne Link „Alle in Executions“; der Aufklapp-Zustand gilt nur für die Seite (nicht gespeichert); in der Liste *Zuletzt* stehen Workflow-Sessions normal | bei Bedarf |
+| Sidebar (Chat) | Link „N weitere in Executions“ ab 20 Sessions; Aufklapp-Zustand im Browser gespeichert; in der Liste *Zuletzt* stehen Workflow-Sessions weiterhin normal | erledigt (§15) |
 | Builder-Skill | `lib/workflows/builder/skill.ts` (versionierte Konstante) statt `SKILL.md`: der Server-Bundle liest keine Markdown-Datei zur Laufzeit zuverlässig | bleibt |
 | Builder-Ressourcen | lädt Extensions (sonst fehlen Modelle, die eine Extension bereitstellt); die Allowlist hält ihre Tools heraus | bleibt (dokumentiert) |
-| Builder-Vorschau | Parameter vorher/nachher in *Einzeln prüfen* statt im NDV; Doppelklick auf Nodes in der Vorschau öffnet nichts; entfernte Kanten werden nicht gezeichnet | bei Bedarf |
-| Builder-Qualität | monatlicher Lauf der Golden-Prompts gegen echte Modelle nicht eingerichtet (mit den Evaluations aus P6 möglich: Builder-Prompts als Datensatz); Builder-Kosten stehen seit P6 in den Insights | bei Bedarf |
-| Expression-Editor (09 §6) | Textfeld mit eigenem Autocomplete-Popup und Vorschau statt CodeMirror; kein großer Expression-Editor (⤢), keine Syntaxfarben; in Edit-Fields-Werten und Bedingungen nur Drag-and-Drop, kein Autocomplete | bei Bedarf |
-| Code-Editor (04 §1) | statt CodeMirror ein Textfeld über Pi Webs Prism (Syntaxfarben, Zeilennummern, Tab); kein Autocomplete für `$input`/`_input`, keine Fehlermarkierung in der Zeile (die Zeile steht in der Fehlermeldung) | bei Bedarf |
-| Daten-Nodes | XLSX/ODS fehlen in Convert to/Extract from File (05: nur mit einem lookbehind-freien MIT-Parser); Sort ohne Modus *Code*; Pi Session ohne *Export HTML*; Git ohne Token-Credential (nutzt die Git-Anmeldung der Umgebung); `$('Loop Over Items').context` gibt es in Expressions nicht | offen (auch in P6 nicht umgesetzt) |
+| Builder-Vorschau | Doppelklick öffnet den Node schreibgeschützt mit Parametern vorher/nachher; entfernte Kanten gestrichelt | erledigt (§15) |
+| Builder-Qualität | `e2e/workflows/builder-golden-live.mjs` für den monatlichen Lauf gegen ein echtes Modell; hier nicht gelaufen (kein Modell in der Umgebung) | eingerichtet, Lauf durch euch |
+| Expression-Editor (09 §6) | weiterhin Textfeld statt CodeMirror, jetzt mit Syntaxfarben, großem Editor (⤢) und Autocomplete auch in Edit-Fields-Werten und Bedingungen | erledigt (§15) |
+| Code-Editor (04 §1) | weiterhin Prism-Textfeld statt CodeMirror, jetzt mit Vorschlägen (`$input`/`_input`, Node-Namen …) und markierter Fehlerzeile | erledigt (§15) |
+| Daten-Nodes | XLSX/ODS (eigener Leser/Schreiber auf fflate + fast-xml-parser), Sort *Code*, Pi Session *Export HTML*, Git mit Token-Credential, `$('Loop Over Items').context` | erledigt (§15) |
 | Approval / Human in the loop | in P6 gebaut: `core.approval` (Send and Wait for Approval, Ausgänge *approved*/*rejected*, Push mit Link, Zeitlimit → *rejected*) und der Form-Node *Nächste Formularseite*; beide als Formular-Wait mit Einmal-URL | bleibt |
-| Sub-Workflow mit Wait | eine wartende `integrated`-Execution meldet dem Aufrufer `waiting` ohne Items; der Aufrufer wartet nicht auf ihr Ende | bei Bedarf |
-| Pi-Picker für Modell und Projektordner | weiterhin Vorschlagslisten (datalist) aus `GET /api/models` bzw. `node-options`, nicht `ModelSelector`/`DirectoryPicker`; Profile, Skills, MCP-Server und Sessions ebenso | offen (in P5 nicht umgesetzt) |
-| Overrides im NDV (06 §13) | kein Punkt-Marker und kein „Auf Profil zurücksetzen“ an Feldern, die vom Profil abweichen | offen (in P5 nicht umgesetzt) |
+| Sub-Workflow mit Wait | der Aufrufer wartet mit und läuft mit dem Ergebnis weiter | erledigt (§15) |
+| Pi-Picker für Modell und Projektordner | ModelSelector und DirectoryPicker im NDV | erledigt (§15) |
+| Overrides im NDV (06 §13) | Punkt-Marker und „Auf Profil zurücksetzen“ für Modell, Reasoning, Systemprompt-Modus, Isolation | erledigt (§15) |
 | Agent-Karte | 400 px statt 240 px breit, Port-Beschriftungen kurz und versetzt (acht Ports passen sonst nicht) | bleibt |
-| Agent-Parameter | `keepSessionAliveMs` fehlt (der Wrapper nutzt Pi Webs Idle-Zeit); Anhänge nur als Bilder (andere Dateien nicht ins `cwd` geschrieben, Hinweis am Lauf); Profile mit `codemode: inherit` laufen ohne Code mode | P4/P5 |
-| Subagent-Kosten | werden nach dem Lauf aus den Session-Dateien gelesen; ein Budget greift für Subagents daher erst am Ende des Laufs, nicht mitten im Subagent | offen (in P5 nicht umgesetzt) |
+| Agent-Parameter | `limits.keepSessionAliveMs` (Standard 2 min); Anhänge auch als Dateien im Projekt; Code mode `inherit` folgt dem Chat-Standard des Ordners | erledigt (§15) |
+| Subagent-Kosten | laufen während des Laufs ins Budget (Polling der Kind-Sessions); bei Überschreitung werden auch Hintergrund-Subagents gestoppt | erledigt (§15) |
 | Profile ohne Extensions | laden auch keinen Provider, den eine Extension registriert (wie Subagents); das Profil muss die Extension nennen (`extensions: <name>`) | bleibt (dokumentiert) |
-| NDV | Spalten nicht verstellbar; keine Item-Verknüpfung beim Hover; Dateien als Liste (Ansehen/Herunterladen) statt eigener Binary-Ansicht; JSON-Ausgabe ohne Syntaxfarben; Tabelle blättert in 200er-Schritten statt zu virtualisieren | bei Bedarf |
-| Versionen-Panel (09 §9) | gebaut; Vergleich nur mit dem aktuellen Stand, nicht zwischen zwei beliebigen Versionen | bei Bedarf |
-| Verlassen mit ungespeicherten Änderungen | Ja/Nein-Abfrage (`confirm`) statt *Speichern / Verwerfen / Abbrechen* | bei Bedarf |
-| Undo nach Umbenennen | der Name kehrt zurück, die Lauf-Anzeige des Editors behält den neuen Namen bis zum nächsten Lauf | klein, bei Bedarf |
+| NDV | verstellbare Spalten, Item-Verknüpfung beim Hover (pairedItem), Dateivorschau (Bild, Text), JSON mit Syntaxfarben, virtuelles Scrollen | erledigt (§15) |
+| Versionen-Panel (09 §9) | Vergleich zwischen zwei beliebigen Versionen | erledigt (§15) |
+| Verlassen mit ungespeicherten Änderungen | Dialog *Speichern / Verwerfen / Abbrechen* | erledigt (§15) |
+| Undo nach Umbenennen | die Lauf-Anzeige folgt jeder Umbenennung per Node-ID, auch Undo/Redo | erledigt (§15) |
 | Deutsch (`de`) | vollständig; Beschreibungen und Parameterbezeichnungen der Node-Typen bleiben Englisch (wie in n8n, sie kommen vom Server) | bleibt |
 | Chat Trigger | Adresse ist `/chat/<webhookId>` des Nodes statt `/chat/<workflowId>` (eindeutig je Trigger, nicht aus der Workflow-ID ableitbar); „Execute workflow“ im Editor startet mit einer Beispielnachricht statt eines Chat-Panels, getestet wird über `/chat-test/…` nach „Listen for test event“; Antwort ist das Feld `text`/`output`/`answer`/`message` des letzten Nodes (einstellbar), kein eigener „Respond to Chat“-Node | bleibt |
-| Form Trigger | Antwortmodi *beim Absenden* und *nach dem Workflow*; kein Modus „Respond to Webhook“; die Abschlussseite zeigt Text, keine Weiterleitung | bei Bedarf |
+| Form Trigger | Modus *Respond to Webhook*; Abschluss als Text oder Weiterleitung (auch Form-Node) | erledigt (§15) |
 | Evaluations | Datensatz in `workflows.db` statt einer Tabelle/Sheet; Zeilen laufen nacheinander; Metriken vom Typ LLM-Judge gibt es nicht als eigenen Typ (ein Agent-Node mit strukturierter Ausgabe und der Metrik-Art *Zahl* leistet das) | bleibt |
-| Insights | Aggregation bei jeder Anfrage aus `executions` (kein Vorab-Rollup); bei sehr vielen Executions langsamer, Pruning begrenzt die Menge | bei Bedarf |
+| Insights | Pruning verdichtet gelöschte Executions in ein Tages-Rollup (Migration 7); 30/90 Tage behalten ihre Geschichte; p95 und Top-Fehler aus den behaltenen Executions | erledigt (§15) |
 | Vorlagen | als TypeScript-Konstanten mitgeliefert (`lib/workflows/templates.ts`), keine Online-Galerie; Version der Vorlage wird nicht mitgeführt | bleibt |
 | WebKit-Smoke-Test | nicht gelaufen (in der Umgebung nur Chromium); statische Prüfung der Abhängigkeiten statt dessen | vor dem Release |
 
@@ -271,7 +271,7 @@ Tests: 9 neue Unit-/Integrationstests (Workflow-Tests gesamt 168), Migration 5 m
 - **Graceful Shutdown**: am Workflow-Service mit SIGTERM geprüft (Resilienz-Szenario 2); ob der Next.js-Produktionsserver die Gnadenfrist ebenso einhält, ist ungetestet. Abgestürzte Läufe werden beim nächsten Start `crashed` und je nach `autoResumeCrashed` fortgesetzt.
 - **Produktionsbuild:** am 2026-11-30 in einer separaten Kopie von HEAD gebaut (Turbopack, `next build`): erfolgreich. 19 Warnungen „Dynamic filesystem access causes tracing of the whole project“, davon fünf im Workflow-Code (Python-Aufruf, `.pi/mcp.json`-Lesen, Binärablage) und der Rest in Upstream-Dateien; sie betreffen nur die Größe eines Standalone-Outputs. Nicht geprüft: das Docker-Image selbst (Healthcheck, `WITH_PYTHON`, `stop_grace_period`) und A2.1/A2.2 im Container mit Reverse Proxy.
 - **Docker und Reverse Proxy nicht ausprobiert:** in dieser Umgebung gibt es kein Docker; A2.1 und A2.2 wurden am echten Server-Prozess geprüft (siehe §4).
-- Noch nicht vorhanden: `$jmespath` (03): braucht die Abhängigkeit `jmespath` (MIT); ihre Installation war in dieser Sitzung nicht freigegeben. Der 24-Stunden-Soak (`SOAK_MS=86400000`) ist nicht gelaufen, nur drei Minuten.
+- `$jmespath` ist seit §15 vorhanden (`jmespath` 0.16.0, Apache-2.0). Der 24-Stunden-Soak (`SOAK_MS=86400000`) ist nicht gelaufen, nur drei Minuten.
 - Die Gesamtsuite zeigt weiterhin die vier umgebungsbedingten Fehlschläge, die schon vor P0 bestanden (siehe §11).
 
 ## 12. Gesamtcheck P0–P6 (2026-11-30)
@@ -305,8 +305,8 @@ Offen gegenüber der Spezifikation (bewusst, mit Begründung in §10): `$jmespat
 | Mensch im Ablauf: Formularseiten, Freigabe mit Push | vorhanden |
 | KI: Agent mit Modellen, Tools, MCP, Skills, Subagents, Memory, strukturierter Ausgabe, Budgets, Worktree; Bauen per Chat; Evaluations | vorhanden, über n8n hinaus (Pi-Sessions als Agent) |
 | Betrieb: Credentials verschlüsselt, Variablen, Versionen, Import/Export (n8n), Vorlagen, Insights, Audit, Backups, Pruning, Crash-Recovery, Health, Push bei Fehlern, Deutsch | vorhanden |
-| **HTTP Request** und Konnektoren (E-Mail, GitHub, Slack …), generisches OAuth2 | **fehlt** – laut Plan P7 (separat zu beauftragen). Das ist die größte Lücke gegenüber n8n: heute gehen HTTP-Aufrufe nur über den Code-Node (`fetch`) oder Execute Command |
-| Mehrere Benutzer, Rollen, Teilen, Projekte/Ordner | nicht vorgesehen (D2: Single-User); Workflows nur global |
+| **HTTP Request** und Konnektoren (E-Mail, GitHub, Chat), generisches OAuth2 | vorhanden seit P7 (§15): HTTP Request, E-Mail (SMTP/IMAP), GitHub, Telegram als mitgelieferte Plugins; OAuth2 generisch und je Plugin |
+| Mehrere Benutzer, Rollen, Teilen, Projekte/Ordner | Benutzer und Rollen nicht vorgesehen (D2: Single-User); Projekt-Workflows seit §15 |
 | Skalierung (Queue-Modus, Worker), Prometheus-Metriken, Log-Streaming | nicht vorgesehen; ein Prozess mit Sperre und Passivmodus, `/api/workflows/health` |
 | Versionsverwaltung in Git | Workflows sind JSON-Dateien unter `~/.pi/agent/workflows/` und lassen sich von Hand mit Git versionieren; keine eingebaute Anbindung |
 | Datentabellen | fehlen (Variablen und `staticData` decken einfache Fälle) |
@@ -315,9 +315,9 @@ Offen gegenüber der Spezifikation (bewusst, mit Begründung in §10): `$jmespat
 
 Der Produktionsbuild lief in einer separaten Kopie (siehe §11) erfolgreich. Nicht prüfbar: Docker-Image und Reverse Proxy (kein Docker), WebKit/Safari (nur Chromium), 24-Stunden-Soak (nur 3 Minuten), echte Modelle beim Builder (nur Faux-Provider).
 
-## 13. Übergabe an P7 (Plugins)
+## 13. P7 (Plugins)
 
-P7 wird separat beauftragt (Plan §11): Laden fremder Workflow-Plugins mit UI in Settings › Plugins und Hot-Reload auf Basis des eingefrorenen `apiVersion 1` (Loader, `reloadPlugins()`, SDK und Beispiel-Plugin stehen), danach Konnektoren in der Reihenfolge HTTP Request, E-Mail (SMTP/IMAP), GitHub, Chat-Dienst. Offen ist die Wahl des Chat-Dienstes (D11).
+Umgesetzt in der Nacharbeit (§15). Chat-Dienst nach D11: Telegram.
 
 ## 14. Arbeitsweise und Prüfbefehle
 
@@ -336,6 +336,50 @@ node e2e/workflows/flow-data.mjs         # P4-Abnahme (beliebiger Dev-Server)
 node e2e/workflows/resilience/run.mjs    # P5: Resilienz-Szenarien als echte Prozesse (ohne Dev-Server)
 node e2e/workflows/resilience/soak.mjs   # P5: Soak, 3 Minuten; SOAK_MS=86400000 für 24 h
 node e2e/workflows/extras.mjs            # P6-Abnahme (Vorlagen, Formular, Chat, Evaluations, Insights; beliebiger Dev-Server)
+node --experimental-strip-types --test "workflow-plugins/**/*.test.mjs"   # P7: mitgelieferte Konnektoren
+node e2e/workflows/builder-golden-live.mjs --model provider/modelId       # Golden Prompts gegen ein echtes Modell (monatlich)
 ```
 
 `next dev` kann `AGENTS.md` verändern (generierter Block) — vor dem Commit `git status` prüfen.
+
+## 15. Nacharbeit: offene Punkte und P7 (2026-11-30)
+
+Auftrag: alle offenen Punkte aus §10–§12 schließen und P7 umsetzen; Chat-Dienst nach D11: **Telegram**.
+
+### P7 (Plugins)
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| Fremde Plugins laden, UI, Hot-Reload | erfüllt: globale Pakete aus Settings › Plugins mit `pi.workflow` und die mitgelieferten aus `workflow-plugins/*`; Neuladen nach jeder Änderung in Settings › Plugins und per Knopf; Workflows › Einstellungen zeigt Plugins, Node-Typen und Fehler; Settings › Plugins markiert Pakete mit Workflow-Nodes und deren vollen Zugriff | `lib/workflows/plugins/bundled.integration.test.mjs`, `lib/workflows/plugins/loader.test.mjs`, Browser-Smoke |
+| Credentials aus Plugins, `httpRequest`, OAuth2 | erfüllt: Credential-Typen in der Registry, `authenticate`/`oauth2`/`test`; OAuth2 mit Autorisierungs-Code (auch PKCE) und Client Credentials, Refresh bei Ablauf und nach 401, Tokens verschlüsselt und maskiert; Verbinden im Credential-Dialog | `lib/workflows/http/http.test.mjs` (lokaler Server: Body-Formate, alle Typen, Token holen, Refresh, Code-Tausch mit PKCE) |
+| HTTP Request | erfüllt (`http.request`): Methoden, Query, Header, JSON/Form/Multipart/Raw/Datei, Antwort als JSON, Text oder Datei, Arrays als Items, alle eingebauten Credential-Typen | Integrationstest mit maskiertem Schlüssel |
+| E-Mail | erfüllt: Send Email (SMTP, Anhänge, nodemailer 10.6.0), Email Trigger (IMAP, eigener Client, postal-mime 4.2.1, Cursor UIDVALIDITY + UID, als gelesen markieren, Anhänge) | `workflow-plugins/email/test` gegen Fake-SMTP- und Fake-IMAP-Server |
+| GitHub | erfüllt: Issues, Pull Requests, Kommentare, Dateien, Releases, Actions, Suche; Token oder OAuth2-App; GitHub Trigger pollt die Events-API mit ETag (keine öffentliche URL nötig) | `workflow-plugins/github/test` |
+| Telegram (D11) | erfüllt: Text (Formatierung, Buttons), Foto/Dokument aus Binärdaten, Bearbeiten, Löschen, Tippen, Button-Antwort, Chat lesen; Telegram Trigger per Long-Polling mit Chat-Filter; der Bot-Token steckt nur in `authenticate()` | `workflow-plugins/telegram/test` |
+
+Nicht gegen echte Dienste geprüft (keine Zugänge in der Umgebung): SMTP/IMAP-Server, GitHub, Telegram und OAuth2-Anbieter laufen in den Tests als Fakes bzw. lokale Server.
+
+### Offene Punkte aus §10/§11
+
+| Bereich | Umgesetzt |
+|---|---|
+| Daten-Nodes | `$jmespath` in Expressions und Code (jmespath 0.16.0, Apache-2.0); XLSX/ODS lesen und schreiben (geprüft gegen Dateien aus openpyxl und LibreOffice, eigene Dateien in beiden geöffnet); Sort *Code*; Pi Session *Export HTML* (pis Exporter, jetzt mit der Export-Route geteilt); Git mit Token-Credential (über `GIT_CONFIG_*`, nie in der Kommandozeile); `$('Loop Over Items').context` |
+| Agent | Anhänge als Dateien in `.pi-web/workflow-inputs` (git-ignoriert, nach dem Lauf entfernt), Bilder auch über 64 KB; Subagent-Kosten zählen während des Laufs, bei Überschreitung werden Lauf und Subagents gestoppt; Code mode `inherit`; `limits.keepSessionAliveMs` |
+| Projekt-Workflows | `<projekt>/.pi/workflows/`, Migration 6, Ordnerverwaltung mit Vertrauen, Filter und Ordner-Badge in der Liste, Nodes übernehmen den Projektordner, der Builder arbeitet darin |
+| Session-Trigger | Sessions der pi CLI über einen Beobachter der Session-Dateien |
+| Engine/Betrieb | Sub-Workflow mit Wait; Form Trigger mit *Respond to Webhook* und Weiterleitung; Insights über das Pruning hinaus (Tages-Rollup, Migration 7) |
+| Editor | Pi-Picker (ModelSelector, DirectoryPicker); Override-Marker; Verlassen-Dialog mit drei Optionen; Versionsvergleich beliebiger Versionen; Lauf-Anzeige folgt Umbenennungen auch bei Undo; NDV (virtuelle Tabelle, verstellbare Spalten, Hover-Verknüpfung, JSON-Farben, Dateivorschau); Expression-Editor (Farben, großer Editor, Autocomplete in Edit Fields und Bedingungen); Code-Editor (Vorschläge, Fehlerzeile); Builder-Vorschau (Node schreibgeschützt öffnen mit vorher/nachher, entfernte Kanten); Sidebar (Link zu Executions, gespeicherter Zustand); Skript für den monatlichen Golden-Prompt-Lauf |
+
+### Bewusst so belassen
+
+- Expression- und Code-Editor bleiben Textfelder mit Farbschicht statt CodeMirror (keine neue Editor-Bibliothek im Client-Bundle; native Eingabe, IME und Mobiltastaturen bleiben).
+- Projekt-Pakete von Settings › Plugins laden nicht als Workflow-Plugins (die Registry gilt für alle Workflows).
+- Insights: p95 und Top-Fehler nur über die behaltenen Executions; der Rollup hat Tagesauflösung.
+- Manuell gelöschte Executions gehen nicht in den Rollup (nur das Pruning verdichtet).
+
+### Prüfung
+
+Typecheck und Lint grün. Workflow-Tests (lib/workflows, SDK, Plugins): 194 von 194. E2E gegen den Dev-Server: siehe unten. Browser-Smoke der neuen Oberflächen (Projektordner, Picker im NDV, HTTP-Request-NDV, Verlassen-Dialog, Plugin-Liste, OAuth2-Dialog): ohne Konsolenfehler.
+
+Nicht geprüft: echte Modelle für den Golden-Prompt-Lauf, echte externe Dienste, WebKit, Docker, 24-Stunden-Soak.
+

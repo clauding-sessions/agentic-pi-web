@@ -579,7 +579,6 @@ textarea.wf-input { resize: vertical; line-height: var(--lh-snug, 1.35); padding
 .wf-json-boolean, .wf-json-null { color: var(--danger); }
 .wf-table.is-sized { table-layout: fixed; }
 .wf-table th { position: relative; }
-.wf-table tr { height: 29px; }
 .wf-table-spacer td { padding: 0; border: 0; }
 .wf-col-resize { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 1; touch-action: none; }
 .wf-col-resize:hover { background: color-mix(in srgb, var(--accent) 40%, transparent); }
@@ -619,7 +618,7 @@ textarea.wf-input { resize: vertical; line-height: var(--lh-snug, 1.35); padding
 .wf-expr { position: relative; display: grid; gap: var(--space-1, 4px); }
 /* Expression colours (09 §6): the layer has the textarea's box; the textarea's own text is invisible. */
 .wf-expr-box { position: relative; min-width: 0; }
-.wf-expr-layer { position: absolute; inset: 0; overflow: hidden; border-color: transparent; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
+.wf-expr-layer { position: absolute; inset: 0; overflow: hidden; border-color: transparent; background: color-mix(in srgb, var(--accent) 6%, var(--bg)); white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
 .wf-expr-layer > span { display: block; }
 .wf-expr-input { position: relative; display: block; background: transparent; color: transparent; caret-color: var(--text); resize: vertical; }
 .wf-expr-input::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); color: transparent; }

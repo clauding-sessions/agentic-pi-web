@@ -16,8 +16,9 @@ const modelCache = new Map<string, Promise<ModelSelectorOption[]>>();
 function loadModelOptions(cwd: string): Promise<ModelSelectorOption[]> {
   let pending = modelCache.get(cwd);
   if (!pending) {
+    // A folder Pi Web may not use (403) still gets the global list; the node reports the folder.
     pending = fetch(`/api/models${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ""}`)
-      .then((response) => (response.ok ? response.json() : {}))
+      .then((response) => (response.ok ? response.json() : cwd ? fetch("/api/models").then((global) => (global.ok ? global.json() : {})) : {}))
       .then((body: { modelList?: { id: string; name: string; provider: string; providerName?: string }[] }) => (body.modelList ?? []).map((model) => ({
         provider: model.provider,
         ...(model.providerName ? { providerName: model.providerName } : {}),

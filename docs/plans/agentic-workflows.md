@@ -1,6 +1,6 @@
 # Agentic Workflows für Pi Web: Implementierungsplan
 
-Status: in Umsetzung · **MVP (P0–P3b) und P4–P6 umgesetzt** (2026-11-30); P7 separat zu beauftragen · Branch `ccr-6321e6b7-99niwv` · Stand der Umsetzung: [`agentic-workflows-status.md`](agentic-workflows-status.md)
+Status: **P0–P7 umgesetzt** (2026-11-30), offene Punkte nachgearbeitet · Branch `ccr-bc3c3c42-ecjjxh` · Stand der Umsetzung: [`agentic-workflows-status.md`](agentic-workflows-status.md)
 
 ### Getroffene Entscheidungen
 | # | Frage | Entscheidung | Auswirkung im Plan |

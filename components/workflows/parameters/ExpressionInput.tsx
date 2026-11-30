@@ -174,7 +174,7 @@ export function ExpressionInput({ id, value, readOnly, autoFocusEnd, onChange, m
     <div className={`wf-expr${dropping ? " is-drop" : ""}`}>
       <div className="wf-expr-box">
       {/* Syntax colours (09 §6): a layer under a transparent textarea, which keeps native editing. */}
-      <div className="wf-input wf-mono wf-expression wf-expr-layer" aria-hidden="true">
+      <div className="wf-input wf-mono wf-expr-layer" aria-hidden="true">
         <span ref={layer}>
           {tokens.map((token, index) => (token.kind === "text" || token.kind === "plain" ? token.text : <span key={index} className={`wf-ex-${token.kind}`}>{token.text}</span>))}
           {"\n"}
