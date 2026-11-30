@@ -20,6 +20,10 @@ export interface Config {
   stateDir: string;
   /** Built SPA to serve; undefined serves a placeholder page. */
   webDir: string | undefined;
+  /** Idle time before a session's pi process stops; 0 keeps it running. */
+  idleTimeoutMs: number;
+  /** Most pi session processes at once. */
+  maxProcesses: number;
 }
 
 export const DEFAULT_PORT = 31415;
@@ -38,6 +42,8 @@ const EnvSchema = z.object({
   P2W_FRAME_ANCESTORS: z.string().optional(),
   P2W_STATE_DIR: z.string().optional(),
   P2W_WEB_DIR: z.string().optional(),
+  P2W_IDLE_TIMEOUT_MS: z.coerce.number().int().min(0).max(2_147_483_647).default(10 * 60_000),
+  P2W_MAX_PROCESSES: z.coerce.number().int().min(1).max(1_000).default(20),
 });
 
 export class ConfigError extends Error {
@@ -92,5 +98,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     frameAncestors,
     stateDir: e.P2W_STATE_DIR ?? join(env.HOME ?? homedir(), ".pi", "pi2web"),
     webDir: e.P2W_WEB_DIR,
+    idleTimeoutMs: e.P2W_IDLE_TIMEOUT_MS,
+    maxProcesses: e.P2W_MAX_PROCESSES,
   };
 }

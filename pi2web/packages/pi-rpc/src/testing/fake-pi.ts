@@ -29,6 +29,15 @@ function handle(command: Record<string, unknown>): void {
       out({ type: "message_update", assistantMessageEvent: { type: "text_delta", delta: "a b" } });
       out({ type: "agent_settled", aborted: false });
       return;
+    case "hold":
+      // A run that keeps going until "release".
+      respond(id, "hold", { disposition: "started" });
+      out({ type: "agent_start" });
+      return;
+    case "release":
+      respond(id, "release");
+      out({ type: "agent_settled", aborted: false });
+      return;
     case "fail":
       out({ type: "response", id, command: "fail", success: false, error: "nope" });
       return;
@@ -71,3 +80,9 @@ process.stdin.on("end", () => {
 if (process.argv.includes("--ignore-sigterm")) process.on("SIGTERM", () => {});
 // Stay alive after stdin closes, like a pi that is still finishing work.
 if (process.argv.includes("--ignore-eof")) setInterval(() => {}, 60_000);
+// `spawn-child` leaves a grandchild running, like a tool's background command.
+if (process.argv.includes("--spawn-child")) {
+  const { spawn } = await import("node:child_process");
+  const child = spawn("sleep", ["30"], { stdio: "ignore" });
+  process.stderr.write(`child:${child.pid}\n`);
+}

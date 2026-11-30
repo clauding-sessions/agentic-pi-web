@@ -10,6 +10,9 @@ test("defaults: loopback, token auth, state under ~/.pi/pi2web", () => {
   assert.equal(config.port, 31415);
   assert.equal(config.auth, "token");
   assert.equal(config.stateDir, "/home/u/.pi/pi2web");
+  assert.equal(config.idleTimeoutMs, 600_000);
+  assert.equal(config.maxProcesses, 20);
+  assert.equal(loadConfig({ ...base, P2W_IDLE_TIMEOUT_MS: "0" }).idleTimeoutMs, 0);
 });
 
 test("a password switches to password auth", () => {

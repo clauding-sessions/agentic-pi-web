@@ -9,6 +9,7 @@ import { AuthThrottle, Authenticator } from "./auth.ts";
 import { ConfigError, isLoopbackHost, loadConfig, type Config } from "./config.ts";
 import { MODULES } from "./modules.ts";
 import { checkPi } from "./pi-binary.ts";
+import { ProcessManager, childEnv } from "./processes.ts";
 import { InsecureStateError, loadSecrets, rotateSecrets } from "./secrets.ts";
 
 const log: Logger = {
@@ -51,12 +52,20 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
       log.warn(`Listening on ${config.host}. Put a TLS reverse proxy in front; plain HTTP exposes the login on the network.`);
     }
 
+    const processes = new ProcessManager({
+      piPath: pi.ok ? pi.path : undefined,
+      env: childEnv(env),
+      idleTimeoutMs: config.idleTimeoutMs,
+      maxProcesses: config.maxProcesses,
+      log,
+    });
     const ctx: ServerContext = {
       config,
       auth: new Authenticator(credential, secrets.serverKey),
       throttle: new AuthThrottle(),
       log,
       pi,
+      processes,
       version: version(),
     };
     const app = createApp(ctx, MODULES);
@@ -69,10 +78,12 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
     process.stdout.write(`Pi2Web ${ctx.version} is running.\nOpen: ${browserUrl(config, port, config.auth === "token" ? secrets.accessToken : undefined)}\n`);
 
     await new Promise<void>((resolve) => {
-      const stop = () => server.close(() => resolve());
-      process.once("SIGINT", stop);
-      process.once("SIGTERM", stop);
+      process.once("SIGINT", resolve);
+      process.once("SIGTERM", resolve);
     });
+    // pi sessions first: their runs end in order and write their session files.
+    await processes.closeAll();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
     return 0;
   } catch (error) {
     if (error instanceof ConfigError || error instanceof InsecureStateError) {

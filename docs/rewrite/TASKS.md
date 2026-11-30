@@ -99,7 +99,7 @@ Neue Session starten und schreiben:
     - Status-Endpunkt `/api/status` meldet den pi-Check (UI-Hinweis aus T1.2).
     - Live nachgestellt: falscher/doppelter/fehlender Host, absolute-form, `//api`, `..`/`%2e%2e`, `x-middleware-subrequest`, Cross-Site-Login: alle abgewiesen.
 
-- [ ] **T1.4 Session-Prozessverwaltung**
+- [x] **T1.4 Session-Prozessverwaltung**
   - **Schritte:**
     - Pro Session einen Prozess `pi --mode rpc --session <datei>` starten, wiederverwenden und beenden.
     - Idle-Timeout (`P2W_IDLE_TIMEOUT_MS`), Limit gleichzeitiger Prozesse, Lease.
@@ -107,6 +107,15 @@ Neue Session starten und schreiben:
     - Bereinigte Umgebung (ohne Server-Geheimnisse, S13).
     - Ein Kontrollprozess (`--no-session`) für globale Abfragen.
   - **Abnahme:** Integrationstest mit Fake-pi; Debug-Status listet die Prozesse.
+  - **Ergebnis:** `packages/server/src/processes.ts`.
+    - Neue Sessions starten mit `--session-id <uuid>`, so steht die ID sofort fest. Bestehende Sessions öffnen über `--session <datei>`.
+    - Prozessgruppe pro pi: Beim Beenden gehen auch die Befehle mit, die die Tools gestartet haben.
+    - Idle-Abschaltung (`P2W_IDLE_TIMEOUT_MS`, Standard 10 min), nicht bei laufendem Run, laufender Kompaktierung oder offenem Dialog; vorher fragt sie pi per `get_state`. Lease verlängert.
+    - Limit (`P2W_MAX_PROCESSES`, Standard 20): Am Limit macht die am längsten ungenutzte Leerlauf-Session Platz; sind alle beschäftigt, gibt es eine klare 503.
+    - Absturz: wird gemeldet, Neustart bei der nächsten Nutzung, ab 3 Abstürzen pro Minute gesperrt. Ein fehlgeschlagener Start zählt nicht als Absturz und gibt keine stderr-Details an den Client.
+    - Umgebung ohne `P2W_*`/`PI_WEB_*`; Kontrollprozess `--no-session` außerhalb des Limits.
+    - Herunterfahren: erst pi-Prozesse geordnet, dann der HTTP-Server.
+    - Getestet mit Fake-pi (11 Tests) und echtem pi (neue Session gespeichert, wieder geöffnet).
 
 - [ ] **T1.5 Minimaler Chat-Durchstich (Wegwerf-Seite)**
   - **Ziel:** eine einfache HTML-Seite im Server, nicht die echte UI.

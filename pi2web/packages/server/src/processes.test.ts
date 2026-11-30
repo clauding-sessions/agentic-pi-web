@@ -1,0 +1,147 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
+import { FAKE_PI } from "@pi2web/pi-rpc/testing";
+import { ProcessError, ProcessManager, childEnv, type ProcessManagerOptions } from "./processes.ts";
+
+const fakeClient = (o: RpcClientOptions) => new RpcClient({ ...o, command: process.execPath, args: [FAKE_PI, ...o.args] });
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function manager(overrides: Partial<ProcessManagerOptions> = {}) {
+  const warnings: string[] = [];
+  const m = new ProcessManager({
+    piPath: "/usr/bin/pi",
+    env: { PATH: process.env.PATH },
+    idleTimeoutMs: 0,
+    maxProcesses: 5,
+    log: { warn: (w) => warnings.push(w) },
+    shutdownGraceMs: 500,
+    createClient: fakeClient,
+    ...overrides,
+  });
+  return { m, warnings };
+}
+
+test("starts pi with --session-id for a new session and reuses the process", async (t) => {
+  const seen: string[][] = [];
+  const { m } = manager({ createClient: (o) => (seen.push([...o.args]), fakeClient(o)) });
+  t.after(() => m.closeAll());
+  const [a, b] = await Promise.all([m.open({ cwd: "/tmp", sessionId: "s1" }), m.open({ cwd: "/tmp", sessionId: "s1" })]);
+  assert.equal(a, b);
+  assert.equal(seen.length, 1);
+  assert.deepEqual(seen[0], ["--mode", "rpc", "--session-id", "s1"]);
+  await m.open({ cwd: "/tmp", sessionId: "s2", sessionFile: "/x/s2.jsonl" });
+  assert.deepEqual(seen[1], ["--mode", "rpc", "--session", "/x/s2.jsonl"]);
+  assert.deepEqual(m.status().map((s) => s.sessionId).sort(), ["s1", "s2"]);
+});
+
+test("a new session without an id gets a fresh UUID", async (t) => {
+  const { m } = manager();
+  t.after(() => m.closeAll());
+  const proc = await m.open({ cwd: "/tmp" });
+  assert.match(proc.sessionId, /^[0-9a-f-]{36}$/);
+});
+
+test("stops idle processes, but not busy ones, and lease postpones the stop", async (t) => {
+  const { m } = manager({ idleTimeoutMs: 300 });
+  t.after(() => m.closeAll());
+  const exits: [string, boolean][] = [];
+  m.onExit((id, crashed) => exits.push([id, crashed]));
+  const idle = await m.open({ cwd: "/tmp", sessionId: "idle" });
+  const busy = await m.open({ cwd: "/tmp", sessionId: "busy" });
+  await busy.client.request({ type: "hold" });
+  assert.ok(m.lease("idle"));
+  await sleep(200);
+  assert.ok(m.lease("idle"));
+  await sleep(200);
+  assert.ok(m.get("idle"), "the lease kept it");
+  await sleep(400);
+  assert.equal(m.get("idle"), undefined);
+  assert.ok(m.get("busy"));
+  assert.deepEqual(exits, [["idle", false]]);
+  assert.equal(idle.client.running, false);
+  assert.equal(m.lease("idle"), false);
+});
+
+test("at the limit the least recently used idle session makes room; busy ones never do", async (t) => {
+  const { m } = manager({ maxProcesses: 2 });
+  t.after(() => m.closeAll());
+  const a = await m.open({ cwd: "/tmp", sessionId: "a" });
+  await sleep(5);
+  await m.open({ cwd: "/tmp", sessionId: "b" });
+  await m.open({ cwd: "/tmp", sessionId: "c" });
+  assert.equal(a.client.running, false);
+  assert.deepEqual(m.status().map((s) => s.sessionId).sort(), ["b", "c"]);
+  await m.get("b")?.client.request({ type: "hold" });
+  await m.get("c")?.client.request({ type: "hold" });
+  await assert.rejects(m.open({ cwd: "/tmp", sessionId: "d" }), ProcessError);
+});
+
+test("an open dialog counts as busy until answered", async (t) => {
+  const { m } = manager();
+  t.after(() => m.closeAll());
+  const proc = await m.open({ cwd: "/tmp", sessionId: "d" });
+  const asked = new Promise<string>((resolve) => proc.client.onUiRequest((r) => resolve(r.id)));
+  const answer = proc.client.request({ type: "ask" });
+  const id = await asked;
+  assert.ok(proc.busy);
+  await m.respondUi(proc, id, { value: "A" });
+  await answer;
+  assert.equal(proc.busy, false);
+});
+
+test("a crash is reported, restarts on next use, and a crash loop is refused", async (t) => {
+  const { m, warnings } = manager();
+  t.after(() => m.closeAll());
+  const crashes: string[] = [];
+  m.onExit((id, crashed) => crashed && crashes.push(id));
+  for (let i = 0; i < 3; i++) {
+    const proc = await m.open({ cwd: "/tmp", sessionId: "c" });
+    await proc.client.request({ type: "crash" }).catch(() => {});
+    await proc.client.exited;
+    await sleep(10);
+  }
+  assert.deepEqual(crashes, ["c", "c", "c"]);
+  assert.match(warnings[0] ?? "", /exited unexpectedly/);
+  await assert.rejects(m.open({ cwd: "/tmp", sessionId: "c" }), /keeps crashing/);
+});
+
+test("a pi that cannot start is reported without its output", async () => {
+  const { m, warnings } = manager({ createClient: (o) => new RpcClient({ ...o, command: "/bin/sh", args: ["-c", "echo secret-detail >&2; exit 1"] }) });
+  await assert.rejects(m.open({ cwd: "/tmp", sessionId: "x" }), (e: unknown) => {
+    assert.ok(e instanceof ProcessError);
+    assert.equal(e.message, "pi could not start this session.");
+    return true;
+  });
+  assert.match(warnings[0] ?? "", /secret-detail/);
+  assert.equal(m.status().length, 0);
+});
+
+test("without pi, opening fails with a clear error", async () => {
+  const { m } = manager({ piPath: undefined });
+  await assert.rejects(m.open({ cwd: "/tmp" }), /pi is not available/);
+});
+
+test("the control process runs without a session and stays out of the limit", async (t) => {
+  const seen: string[][] = [];
+  const { m } = manager({ maxProcesses: 1, createClient: (o) => (seen.push([...o.args]), fakeClient(o)) });
+  t.after(() => m.closeAll());
+  const control = await m.control();
+  assert.equal(await m.control(), control);
+  assert.deepEqual(seen[0], ["--mode", "rpc", "--no-session"]);
+  await m.open({ cwd: "/tmp", sessionId: "only" });
+  assert.ok(control.client.running);
+});
+
+test("closeAll stops everything and refuses new processes", async () => {
+  const { m } = manager();
+  const a = await m.open({ cwd: "/tmp", sessionId: "a" });
+  await m.closeAll();
+  assert.equal(a.client.running, false);
+  await assert.rejects(m.open({ cwd: "/tmp", sessionId: "b" }), /shutting down/);
+});
+
+test("pi's environment never contains Pi2Web settings or secrets", () => {
+  const env = childEnv({ PATH: "/bin", P2W_PASSWORD: "x", P2W_PORT: "1", PI_WEB_PASSWORD: "y", ANTHROPIC_API_KEY: "k" });
+  assert.deepEqual(env, { PATH: "/bin", ANTHROPIC_API_KEY: "k" });
+});

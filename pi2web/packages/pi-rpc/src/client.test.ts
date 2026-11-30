@@ -127,3 +127,20 @@ test("close escalates to SIGTERM and SIGKILL", async () => {
   const exit = await stubborn.close(100);
   assert.equal(exit.signal, "SIGKILL");
 });
+
+test("a process group takes the commands pi started down with it", async () => {
+  const client = new RpcClient({
+    command: process.execPath,
+    args: [FAKE_PI, "--spawn-child", "--ignore-eof", "--ignore-sigterm"],
+    env: { PATH: process.env.PATH },
+    processGroup: true,
+  });
+  await getState(client);
+  for (let i = 0; i < 100 && !/child:\d+/.test(client.stderr); i++) await new Promise((r) => setTimeout(r, 10));
+  const childPid = Number(/child:(\d+)/.exec(client.stderr)?.[1]);
+  assert.ok(childPid > 0);
+  const exit = await client.close(100);
+  assert.equal(exit.signal, "SIGKILL");
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.throws(() => process.kill(childPid, 0), /ESRCH/);
+});

@@ -12,6 +12,7 @@ import type { Config } from "./config.ts";
 import { apiHeaders, pageHeaders } from "./headers.ts";
 import { jsonError, readJson } from "./http.ts";
 import type { PiCheck } from "./pi-binary.ts";
+import { ProcessError, type ProcessManager } from "./processes.ts";
 import { guard } from "./request-guard.ts";
 import { PLACEHOLDER_HTML, indexFile, readStatic } from "./static.ts";
 
@@ -28,6 +29,7 @@ export interface ServerContext {
   log: Logger;
   /** Result of the startup check; the UI shows its message when pi is unusable. */
   pi: PiCheck;
+  processes: ProcessManager;
   version: string;
 }
 
@@ -122,6 +124,8 @@ export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): Ap
       pi: ctx.pi.ok ? { ok: true, version: ctx.pi.version } : { ok: false, message: ctx.pi.message },
     }),
   );
+  // Read-only snapshot for the Debug panel; T10.1 extends it.
+  app.get("/api/agent/debug", (c) => c.json({ processes: ctx.processes.status() }));
   for (const module of modules) module.routes(app, ctx);
 
   app.all("/api/*", (c) => jsonError(c, 404, "Not found"));
@@ -129,6 +133,7 @@ export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): Ap
 
   app.onError((error, c) => {
     if (error instanceof HTTPException) return jsonError(c, error.status, error.message || "Request failed");
+    if (error instanceof ProcessError) return jsonError(c, error.status, error.message);
     ctx.log.error(`${c.req.method} ${c.req.path} failed`, error);
     return jsonError(c, 500, "Internal error");
   });

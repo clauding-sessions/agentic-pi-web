@@ -17,6 +17,12 @@ export interface RpcClientOptions {
   requestTimeoutMs?: number;
   /** Largest stdout record kept; larger ones are dropped and reported. */
   maxLineBytes?: number;
+  /**
+   * Starts pi as the leader of its own process group, so signals reach the
+   * commands its tools started too. The group also stays out of the server's
+   * terminal: Ctrl+C stops the server, which then shuts pi down in order.
+   */
+  processGroup?: boolean;
 }
 
 export interface RequestOptions {
@@ -41,6 +47,7 @@ export class RpcClient {
   readonly exited: Promise<ExitInfo>;
 
   private readonly child: ChildProcessWithoutNullStreams;
+  private readonly processGroup: boolean;
   private readonly requestTimeoutMs: number;
   private readonly pending = new Map<string, Pending>();
   private readonly eventListeners = new Set<Listener<RpcEvent>>();
@@ -53,10 +60,12 @@ export class RpcClient {
 
   constructor(options: RpcClientOptions) {
     this.requestTimeoutMs = options.requestTimeoutMs ?? 30_000;
+    this.processGroup = options.processGroup ?? false;
     this.child = spawn(options.command, options.args, {
       cwd: options.cwd,
       env: options.env,
       stdio: ["pipe", "pipe", "pipe"],
+      detached: this.processGroup,
     });
     this.pid = this.child.pid;
 
@@ -153,9 +162,24 @@ export class RpcClient {
     for (const signal of ["SIGTERM", "SIGKILL"] as const) {
       const exit = await withTimeout(this.exited, graceMs);
       if (exit) return exit;
-      this.child.kill(signal);
+      this.kill(signal);
     }
     return this.exited;
+  }
+
+  /**
+   * Signals pi, or its whole process group. Also valid after pi exited: a
+   * group can outlive its leader when a tool left a command running.
+   */
+  kill(signal: NodeJS.Signals = "SIGTERM"): void {
+    const pid = this.child.pid;
+    if (pid === undefined) return;
+    try {
+      if (this.processGroup) process.kill(-pid, signal);
+      else if (this.running) this.child.kill(signal);
+    } catch {
+      // ESRCH: nothing left to signal.
+    }
   }
 
   private write(record: Record<string, unknown>): Promise<void> {

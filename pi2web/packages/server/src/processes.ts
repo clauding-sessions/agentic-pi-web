@@ -1,0 +1,303 @@
+// One `pi --mode rpc` process per open session, plus one control process
+// (`--no-session`) for global queries. Processes start on demand, are shared
+// by every browser tab, stop after an idle period, and never outnumber the
+// configured limit. A crashed process is restarted on the next use, unless it
+// keeps crashing.
+import { randomUUID } from "node:crypto";
+import { homedir } from "node:os";
+import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions, type UiRequest } from "@pi2web/pi-rpc";
+
+export interface ProcessLogger {
+  warn(message: string): void;
+}
+
+export interface ProcessManagerOptions {
+  /** Absolute path of the system pi; undefined when the startup check failed. */
+  piPath: string | undefined;
+  /** Arguments for every pi process, before the session arguments (e.g. `--extension`). */
+  baseArgs?: readonly string[];
+  /** Environment for pi, already cleaned (see childEnv). */
+  env: NodeJS.ProcessEnv;
+  /** Idle time before a session process stops; 0 keeps it running. */
+  idleTimeoutMs: number;
+  maxProcesses: number;
+  log: ProcessLogger;
+  shutdownGraceMs?: number;
+  startTimeoutMs?: number;
+  /** Tests replace how pi is started. */
+  createClient?: (options: RpcClientOptions) => RpcClient;
+}
+
+export type OpenTarget =
+  | { sessionFile: string; cwd: string; sessionId: string }
+  | { cwd: string; sessionId?: string };
+
+export class SessionProcess {
+  readonly sessionId: string;
+  readonly cwd: string;
+  readonly client: RpcClient;
+  readonly startedAt = Date.now();
+  sessionFile: string | undefined;
+  lastActivityAt = Date.now();
+  running = false;
+  compacting = false;
+  /** Open extension dialogs by request id: the session waits for the user. */
+  readonly dialogs = new Map<string, UiRequest>();
+  idleTimer: NodeJS.Timeout | undefined;
+  closing = false;
+  /** Set once pi answered its first command; a failed start is not a crash. */
+  ready = false;
+
+  constructor(sessionId: string, cwd: string, client: RpcClient) {
+    this.sessionId = sessionId;
+    this.cwd = cwd;
+    this.client = client;
+  }
+
+  get busy(): boolean {
+    return this.running || this.compacting || this.dialogs.size > 0;
+  }
+}
+
+export class ProcessError extends Error {
+  override name = "ProcessError";
+  readonly status: 503 | 500;
+  constructor(message: string, status: 503 | 500 = 503) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const CONTROL_ID = "control";
+const CRASH_WINDOW_MS = 60_000;
+const MAX_CRASHES = 3;
+
+export class ProcessManager {
+  private readonly options: ProcessManagerOptions;
+  private readonly procs = new Map<string, SessionProcess>();
+  private readonly starting = new Map<string, Promise<SessionProcess>>();
+  private readonly crashes = new Map<string, number[]>();
+  private readonly exitListeners = new Set<(sessionId: string, crashed: boolean) => void>();
+  private stopped = false;
+
+  constructor(options: ProcessManagerOptions) {
+    this.options = options;
+  }
+
+  /** Returns the session's process, starting pi if needed. */
+  open(target: OpenTarget): Promise<SessionProcess> {
+    const sessionId = target.sessionId ?? randomUUID();
+    const existing = this.procs.get(sessionId);
+    if (existing && existing.client.running && !existing.closing) {
+      this.touch(existing);
+      return Promise.resolve(existing);
+    }
+    const pending = this.starting.get(sessionId);
+    if (pending) return pending;
+    const args = "sessionFile" in target ? ["--session", target.sessionFile] : ["--session-id", sessionId];
+    const start = this.start(sessionId, target.cwd, args).finally(() => this.starting.delete(sessionId));
+    this.starting.set(sessionId, start);
+    return start;
+  }
+
+  /** The control process for questions that need no session (models, commands). */
+  control(): Promise<SessionProcess> {
+    const existing = this.procs.get(CONTROL_ID);
+    if (existing?.client.running && !existing.closing) {
+      this.touch(existing);
+      return Promise.resolve(existing);
+    }
+    const pending = this.starting.get(CONTROL_ID);
+    if (pending) return pending;
+    const start = this.start(CONTROL_ID, this.options.env.HOME ?? homedir(), ["--no-session"]).finally(() =>
+      this.starting.delete(CONTROL_ID),
+    );
+    this.starting.set(CONTROL_ID, start);
+    return start;
+  }
+
+  get(sessionId: string): SessionProcess | undefined {
+    const proc = this.procs.get(sessionId);
+    return proc?.client.running && !proc.closing ? proc : undefined;
+  }
+
+  /** A page that shows the session renews it; false when no process runs. */
+  lease(sessionId: string): boolean {
+    const proc = this.get(sessionId);
+    if (proc) this.touch(proc);
+    return proc !== undefined;
+  }
+
+  onExit(listener: (sessionId: string, crashed: boolean) => void): () => void {
+    this.exitListeners.add(listener);
+    return () => this.exitListeners.delete(listener);
+  }
+
+  async close(sessionId: string): Promise<void> {
+    const proc = this.procs.get(sessionId);
+    if (!proc) return;
+    proc.closing = true;
+    clearTimeout(proc.idleTimer);
+    await proc.client.close(this.options.shutdownGraceMs ?? 5_000);
+  }
+
+  /** Stops every process; called once when the server shuts down. */
+  async closeAll(): Promise<void> {
+    this.stopped = true;
+    await Promise.allSettled([...this.starting.values()]);
+    await Promise.all([...this.procs.keys()].map((id) => this.close(id)));
+  }
+
+  status(): {
+    sessionId: string;
+    pid: number | undefined;
+    cwd: string;
+    busy: boolean;
+    dialogs: number;
+    startedAt: number;
+    lastActivityAt: number;
+  }[] {
+    return [...this.procs.values()].map((p) => ({
+      sessionId: p.sessionId,
+      pid: p.client.pid,
+      cwd: p.cwd,
+      busy: p.busy,
+      dialogs: p.dialogs.size,
+      startedAt: p.startedAt,
+      lastActivityAt: p.lastActivityAt,
+    }));
+  }
+
+  /** Answers a dialog and forgets it, so idle shutdown can proceed. */
+  async respondUi(proc: SessionProcess, id: string, response: Parameters<RpcClient["respondUi"]>[1]): Promise<void> {
+    proc.dialogs.delete(id);
+    this.touch(proc);
+    await proc.client.respondUi(id, response);
+  }
+
+  private async start(sessionId: string, cwd: string, sessionArgs: string[]): Promise<SessionProcess> {
+    const { piPath } = this.options;
+    if (this.stopped) throw new ProcessError("The server is shutting down.");
+    if (!piPath) throw new ProcessError("pi is not available. See the status message for how to install it.");
+    if (this.isCrashLooping(sessionId)) throw new ProcessError("pi keeps crashing for this session; try again in a minute.");
+    if (sessionId !== CONTROL_ID) await this.makeRoom();
+
+    const create = this.options.createClient ?? ((o: RpcClientOptions) => new RpcClient(o));
+    const client = create({
+      command: piPath,
+      args: ["--mode", "rpc", ...(this.options.baseArgs ?? []), ...sessionArgs],
+      cwd,
+      env: this.options.env,
+      processGroup: true,
+    });
+    const proc = new SessionProcess(sessionId, cwd, client);
+    this.track(proc);
+    try {
+      const state = await getState(client, { timeoutMs: this.options.startTimeoutMs ?? 30_000 });
+      proc.sessionFile = state.sessionFile;
+      proc.running = state.isStreaming;
+      proc.compacting = state.isCompacting;
+    } catch {
+      proc.closing = true;
+      await client.close(1_000);
+      this.options.log.warn(`pi failed to start in ${cwd}: ${client.stderr.trim().split("\n").pop() || "no output"}`);
+      throw new ProcessError("pi could not start this session.", 500);
+    }
+    proc.ready = true;
+    this.touch(proc);
+    return proc;
+  }
+
+  private track(proc: SessionProcess): void {
+    const { client } = proc;
+    this.procs.set(proc.sessionId, proc);
+    client.onEvent((event) => {
+      if (event.type === "agent_start") proc.running = true;
+      else if (event.type === "agent_settled") proc.running = false;
+      else if (event.type === "compaction_start") proc.compacting = true;
+      else if (event.type === "compaction_end") proc.compacting = false;
+      else return;
+      this.touch(proc);
+    });
+    client.onUiRequest((request) => {
+      if (!DIALOG_METHODS.has(request.method)) return;
+      proc.dialogs.set(request.id, request);
+      // pi resolves a dialog with a timeout by itself and tells us nothing.
+      const timeout = typeof request.timeout === "number" ? request.timeout : undefined;
+      if (timeout) setTimeout(() => proc.dialogs.delete(request.id), timeout).unref();
+    });
+    void client.exited.then(() => {
+      clearTimeout(proc.idleTimer);
+      // The group may outlive pi when a tool left a command behind.
+      client.kill("SIGKILL");
+      if (this.procs.get(proc.sessionId) === proc) this.procs.delete(proc.sessionId);
+      const crashed = proc.ready && !proc.closing;
+      if (crashed) {
+        this.recordCrash(proc.sessionId);
+        this.options.log.warn(`pi for session ${proc.sessionId} exited unexpectedly`);
+      }
+      for (const listener of this.exitListeners) {
+        try {
+          listener(proc.sessionId, crashed);
+        } catch {
+          this.options.log.warn("an exit listener failed");
+        }
+      }
+    });
+  }
+
+  private touch(proc: SessionProcess): void {
+    proc.lastActivityAt = Date.now();
+    clearTimeout(proc.idleTimer);
+    const { idleTimeoutMs } = this.options;
+    if (idleTimeoutMs <= 0 || proc.closing) return;
+    proc.idleTimer = setTimeout(() => void this.reapIfIdle(proc), idleTimeoutMs);
+    proc.idleTimer.unref();
+  }
+
+  private async reapIfIdle(proc: SessionProcess): Promise<void> {
+    if (proc.closing || !proc.client.running) return;
+    // Our flags come from events; ask pi too, in case an extension command is working.
+    const state = await getState(proc.client, { timeoutMs: 5_000 }).catch(() => undefined);
+    if (proc.busy || state?.isStreaming || state?.isCompacting) {
+      this.touch(proc);
+      return;
+    }
+    await this.close(proc.sessionId);
+  }
+
+  /** At the limit, stops the least recently used idle session; refuses when all are busy. */
+  private async makeRoom(): Promise<void> {
+    const sessions = [...this.procs.values()].filter((p) => p.sessionId !== CONTROL_ID && !p.closing);
+    const startingSessions = [...this.starting.keys()].filter((id) => id !== CONTROL_ID).length;
+    if (sessions.length + startingSessions < this.options.maxProcesses) return;
+    const idle = sessions.filter((p) => !p.busy).sort((a, b) => a.lastActivityAt - b.lastActivityAt)[0];
+    if (!idle) throw new ProcessError("Too many sessions are busy. Stop one or wait until one finishes.");
+    await this.close(idle.sessionId);
+  }
+
+  private recordCrash(sessionId: string): void {
+    const now = Date.now();
+    const recent = (this.crashes.get(sessionId) ?? []).filter((t) => now - t < CRASH_WINDOW_MS);
+    recent.push(now);
+    this.crashes.set(sessionId, recent);
+  }
+
+  private isCrashLooping(sessionId: string): boolean {
+    const now = Date.now();
+    return (this.crashes.get(sessionId) ?? []).filter((t) => now - t < CRASH_WINDOW_MS).length >= MAX_CRASHES;
+  }
+}
+
+/**
+ * The environment pi runs with: the server's, minus Pi2Web's own settings and
+ * secrets (S6, S13). Provider keys in the environment stay, pi needs them.
+ */
+export function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (key.startsWith("P2W_") || key.startsWith("PI_WEB_")) continue;
+    out[key] = value;
+  }
+  return out;
+}

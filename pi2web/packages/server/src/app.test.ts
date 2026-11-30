@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { createApp, type Logger, type P2wModule, type ServerContext } from "./app.ts";
 import { AuthThrottle, Authenticator } from "./auth.ts";
 import { loadConfig } from "./config.ts";
+import { ProcessManager } from "./processes.ts";
 
 const TOKEN = "t".repeat(43);
 const ORIGIN = "http://127.0.0.1:31415";
@@ -22,6 +23,7 @@ function setup(options: { env?: Record<string, string>; modules?: P2wModule[]; c
     throttle: new AuthThrottle(),
     log,
     pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" },
+    processes: new ProcessManager({ piPath: undefined, env: {}, idleTimeoutMs: 0, maxProcesses: 1, log }),
     version: "0.0.0-test",
   };
   const app = createApp(ctx, options.modules ?? []);
@@ -162,6 +164,24 @@ test("module routes are registered with one line and sit behind auth", async () 
   assert.equal((await request("/api/demo")).status, 401);
   const cookie = await login(request);
   assert.deepEqual(await (await request("/api/demo", { headers: { cookie } })).json(), { demo: true });
+});
+
+test("the debug snapshot lists processes, behind auth", async () => {
+  const { request } = setup();
+  assert.equal((await request("/api/agent/debug")).status, 401);
+  const cookie = await login(request);
+  assert.deepEqual(await (await request("/api/agent/debug", { headers: { cookie } })).json(), { processes: [] });
+});
+
+test("process errors carry their own short message and status", async () => {
+  const module: P2wModule = {
+    name: "open",
+    routes: (app, ctx) => app.post("/api/open", async (c) => c.json(await ctx.processes.open({ cwd: "/tmp" }))),
+  };
+  const { request } = setup({ modules: [module], credential: null, env: { P2W_AUTH: "none" } });
+  const res = await request("/api/open", { method: "POST" });
+  assert.equal(res.status, 503);
+  assert.match(((await res.json()) as { error: string }).error, /pi is not available/);
 });
 
 test("internal errors are logged, never sent", async () => {
