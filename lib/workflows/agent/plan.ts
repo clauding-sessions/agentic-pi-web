@@ -58,6 +58,8 @@ export interface PlanSources {
   /** The Execute Workflow Trigger's input schema of a target workflow. */
   workflowInputSchema?(workflowId: string): Record<string, unknown> | undefined;
   subagentsEnabled(): boolean;
+  /** Whether a new chat session in the plan's folder starts with Code mode (a profile's `inherit`). */
+  codemodeDefault?(): boolean;
 }
 
 /** Sub-node parameters, read through their handles (expressions see the current item). */
@@ -259,6 +261,8 @@ export function resolveAgentPlan(input: PlanInput, sources: PlanSources): AgentP
       if (exposure === "direct" || exposure === "toolSearch" || exposure === "codemode") mcpExposure = exposure;
       if (exposure === "codemode") codemode = true;
     }
+    // `inherit` follows what a new chat in the folder starts with; a chat-only agent stays one.
+    if (base.codemode === "inherit" && !codemode && sources.codemodeDefault?.() === true && (tools.length || loadSkills || loadExtensions || mcp)) codemode = true;
     const chatOnly = tools.length === 0 && !loadSkills && !loadExtensions && !mcp && !codemode;
     if (chatOnly && mcpNode) invalid("A chat-only agent cannot connect MCP servers");
     // System prompt: the profile's, then the node's append or replace (06 §4).

@@ -15,6 +15,8 @@ const SETTLE_STABLE_MS = 500;
 const POLL_MS = 50;
 const ABORT_WAIT_MS = 10_000;
 const MAX_PROMPT_IMAGES = 8;
+/** How often a node with a budget reads the usage of its running subagents (06 §5.2). */
+const SUBAGENT_USAGE_POLL_MS = 2000;
 
 export interface PiAgentOutput {
   text: string;
@@ -49,6 +51,8 @@ export interface AgentRunOptions {
   prompt: string;
   images: { type: "image"; data: string; mimeType: string }[];
   limits: { maxTurns: number; timeoutMs: number; maxCostUsd?: number; maxTokens?: number };
+  /** How long the session stays open after the run (06 §3); undefined: Pi Web's idle timeout. */
+  keepSessionAliveMs?: number;
   dialogPolicy: "cancel" | "fail";
   waitForSubagents: boolean;
   includeWrittenFiles: boolean;
@@ -207,6 +211,7 @@ export async function runAgent(options: AgentRunOptions): Promise<Item> {
     return await driveSession({ options, driver, session, startedAt, hints, worktree, reused });
   } finally {
     releaseLock?.();
+    if (options.keepSessionAliveMs !== undefined) void driver.releaseAfter?.(session.sessionId, options.keepSessionAliveMs).catch(() => undefined);
   }
 }
 
@@ -260,6 +265,13 @@ async function driveSession(input: DriveInput): Promise<Item> {
     stopError = error;
     abortedAt = Date.now();
     void session.send({ type: "abort" }).catch(() => undefined);
+    // A background subagent does not follow the parent's abort: stop the ones this run started.
+    for (const childId of collected.subagentSessions.keys()) void driver.abortSession?.(childId).catch(() => undefined);
+  };
+  const noteSubagent = (details: { kind?: string; sessionId?: string; profile?: string; status?: string } | undefined) => {
+    if (details?.kind === "pi-web-subagent" && typeof details.sessionId === "string") {
+      collected.subagentSessions.set(details.sessionId, { profile: details.profile ?? "", status: details.status ?? "" });
+    }
   };
 
   const onEvent = (event: AgentEventLike) => {
@@ -274,10 +286,7 @@ async function driveSession(input: DriveInput): Promise<Item> {
         const message = event.message as { role?: string; content?: unknown; usage?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; cost?: { total?: number } }; stopReason?: string; errorMessage?: string; toolCallId?: string; toolName?: string; details?: unknown } | undefined;
         if (message?.role === "toolResult" && typeof message.toolCallId === "string") {
           collected.toolResults.set(message.toolCallId, message);
-          const details = message.details as { kind?: string; sessionId?: string; profile?: string; status?: string } | undefined;
-          if (details?.kind === "pi-web-subagent" && typeof details.sessionId === "string") {
-            collected.subagentSessions.set(details.sessionId, { profile: details.profile ?? "", status: details.status ?? "" });
-          }
+          noteSubagent(message.details as Parameters<typeof noteSubagent>[0]);
           return;
         }
         if (message?.role !== "assistant") return;
@@ -307,6 +316,10 @@ async function driveSession(input: DriveInput): Promise<Item> {
         if (collected.turns >= options.limits.maxTurns) {
           requestAbort(new WorkflowError("max_turns_reached", `The agent reached its limit of ${options.limits.maxTurns} turns`));
         }
+        return;
+      case "tool_execution_update":
+        // A subagent tool reports its child's session id while the child runs.
+        noteSubagent((event.partialResult as { details?: Parameters<typeof noteSubagent>[0] } | undefined)?.details);
         return;
       case "tool_execution_start":
         collected.toolCalls += 1;
@@ -389,6 +402,31 @@ async function driveSession(input: DriveInput): Promise<Item> {
   };
 
   const unsubscribe = session.onEvent(onEvent);
+  // With a budget, the running subagents' usage counts while they run, not only at the end.
+  let polling = false;
+  const usagePoll = (options.limits.maxCostUsd !== undefined || options.limits.maxTokens !== undefined) && driver.sessionUsage
+    ? setInterval(() => {
+      if (polling || stopError || collected.subagentSessions.size === 0) return;
+      polling = true;
+      void Promise.all([...collected.subagentSessions.keys()].map((childId) => driver.sessionUsage!(childId).catch(() => null)))
+        .then((usages) => {
+          let cost = 0;
+          let tokens = 0;
+          for (const usage of usages) {
+            if (!usage) continue;
+            cost += usage.costUsd;
+            tokens += usage.tokens.input + usage.tokens.output + usage.tokens.cacheRead + usage.tokens.cacheWrite;
+          }
+          subagentCost = cost;
+          subagentTokens = tokens;
+          checkBudget();
+        })
+        .finally(() => {
+          polling = false;
+        });
+    }, SUBAGENT_USAGE_POLL_MS)
+    : undefined;
+  usagePoll?.unref?.();
   function onAbort(): void {
     const reason: unknown = ctx.signal.reason;
     requestAbort(reason instanceof WorkflowError ? reason : new WorkflowError("canceled", "The execution was canceled"));
@@ -445,11 +483,14 @@ async function driveSession(input: DriveInput): Promise<Item> {
     }
   } finally {
     clearTimeout(timeout);
+    if (usagePoll) clearInterval(usagePoll);
     ctx.signal.removeEventListener("abort", onAbort);
     unsubscribe();
   }
 
-  // ---- subagent usage (06 §5.2)
+  // ---- subagent usage (06 §5.2): the final numbers, added to the execution's cost once
+  subagentCost = 0;
+  subagentTokens = 0;
   const subagents: NonNullable<PiAgentOutput["subagents"]> = [];
   for (const [sessionId, info] of collected.subagentSessions) {
     const usage = await driver.sessionUsage?.(sessionId).catch(() => null);

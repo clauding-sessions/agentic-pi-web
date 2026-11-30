@@ -63,6 +63,13 @@ export interface AgentSessionDriver {
   };
   /** Usage of a session file (a subagent child's, collected for the node's cost). */
   sessionUsage?(sessionId: string): Promise<SessionUsage | null>;
+  /** Stops a running session's turn (a subagent child when the node's budget is exceeded). */
+  abortSession?(sessionId: string): Promise<void>;
+  /**
+   * Closes the session's wrapper `ms` after the run (keepSessionAliveMs), unless it runs again,
+   * a page streams it or a subagent of it is unsettled; the file stays.
+   */
+  releaseAfter?(sessionId: string, ms: number): Promise<void>;
   /** The messages of a session (output.includeTranscript). */
   sessionMessages?(sessionId: string): Promise<unknown[]>;
   createWorktree?(cwd: string, branch: string): Promise<{ path: string; branch: string }>;
@@ -71,6 +78,8 @@ export interface AgentSessionDriver {
   /** Answers (`text`) of earlier successful runs of this node with this memory key, newest last. */
   recentOutputs?(workflowId: string, nodeName: string, memoryKey: string, limit: number): Promise<string[]>;
 }
+
+const releaseDeadlines = new Map<string, number>();
 
 /** Writes header and entries the way subagent children are persisted (lib/subagent-runtime.ts). */
 export function persistNewSession(sessionManager: {
@@ -170,6 +179,20 @@ export const defaultAgentSessionDriver: AgentSessionDriver = {
     ]);
     const profiles = listSubagentProfiles(cwd).filter((profile) => profile.enabled);
     const runtime = await getModelRuntimeWithExtensions();
+    // Code mode `inherit`: what a new chat session in this folder starts with (the project's
+    // settings decide in a trusted project, otherwise the global choice).
+    const [{ readCodemodePreference, readProjectCodemodeOverride }, { getProjectTrustStatus }, { getAgentDir }] = await Promise.all([
+      import("../../codemode-settings"),
+      import("../../project-trust"),
+      import("@earendil-works/pi-coding-agent"),
+    ]);
+    let codemodeDefault = false;
+    try {
+      const project = getProjectTrustStatus(cwd, getAgentDir()).trusted ? readProjectCodemodeOverride(cwd)?.preference : undefined;
+      codemodeDefault = (project ?? (await readCodemodePreference())) === "always";
+    } catch {
+      codemodeDefault = false;
+    }
     // The service that runs the node; a plan never starts one of its own.
     const service = agentPersistence();
     return {
@@ -203,6 +226,7 @@ export const defaultAgentSessionDriver: AgentSessionDriver = {
         };
       },
       subagentsEnabled: () => isBuiltInSubagentsEnabled(),
+      codemodeDefault: () => codemodeDefault,
     };
   },
   async openSession(sessionId, sessionFile) {
@@ -249,6 +273,37 @@ export const defaultAgentSessionDriver: AgentSessionDriver = {
         session_path = excluded.session_path, updated_at = excluded.updated_at, profile_hash = excluded.profile_hash`)
         .run(workflowId, nodeId, memoryKey, record.sessionId, record.sessionPath, new Date().toISOString(), record.profileHash ?? null);
     },
+  },
+  async releaseAfter(sessionId, ms) {
+    const [rpc, { hasUnsettledSubagentRun }] = await Promise.all([import("../../rpc-manager"), import("../../subagent-runtime")]);
+    const deadline = Date.now() + ms;
+    // A later run of the same session (persistent mode) sets a later deadline: the older timer ends.
+    releaseDeadlines.set(sessionId, deadline);
+    const tick = () => {
+      if (releaseDeadlines.get(sessionId) !== deadline) return;
+      const live = rpc.getRpcSession(sessionId);
+      if (!live?.isAlive()) {
+        releaseDeadlines.delete(sessionId);
+        return;
+      }
+      const remaining = deadline - Date.now();
+      if (remaining > 0) {
+        // Longer than Pi Web's idle timeout: keep the wrapper until the deadline.
+        live.renewIdleTimer();
+        setTimeout(tick, Math.min(remaining, 60_000)).unref?.();
+        return;
+      }
+      // Someone uses it now: Pi Web's own idle timeout takes over.
+      releaseDeadlines.delete(sessionId);
+      if (live.isRunning() || live.getDebugSnapshot().eventListeners > 0 || hasUnsettledSubagentRun(sessionId)) return;
+      void live.shutdown().catch(() => undefined);
+    };
+    tick();
+  },
+  async abortSession(sessionId) {
+    const rpc = await import("../../rpc-manager");
+    const live = rpc.getRpcSession(sessionId);
+    if (live?.isAlive()) await live.send({ type: "abort" });
   },
   async sessionUsage(sessionId) {
     const [rpc, reader, { computeSessionStats }] = await Promise.all([import("../../rpc-manager"), import("../../session-reader"), import("../../session-stats")]);
