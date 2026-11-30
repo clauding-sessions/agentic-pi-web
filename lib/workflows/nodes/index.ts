@@ -4,6 +4,8 @@
 import type { NodeType } from "../node-types";
 import { NodeTypeRegistry } from "../registry";
 import { ifNode, manualTrigger, noOp } from "./basic";
+import { ACTION_NODES, PI_ACTION_NODES } from "./actions";
+import { codeNode } from "./code";
 import { DATA_NODES } from "./data";
 import { FILE_CONVERSION_NODES } from "./files";
 import { FLOW_NODES } from "./flow";
@@ -19,7 +21,7 @@ import { stickyNote } from "./sticky-note";
 import { respondToWebhook, webhookTrigger } from "./webhook";
 import { errorTrigger, executeWorkflow, executeWorkflowTrigger, stopAndError } from "./workflow-calls";
 
-export const CORE_NODES: readonly NodeType[] = [noOp, ifNode, mergeNode, setNode, stickyNote, executeWorkflow, stopAndError, respondToWebhook, ...FLOW_NODES, ...DATA_NODES, ...TRANSFORM_NODES, ...FILE_CONVERSION_NODES];
+export const CORE_NODES: readonly NodeType[] = [noOp, ifNode, mergeNode, setNode, stickyNote, executeWorkflow, stopAndError, respondToWebhook, ...FLOW_NODES, ...DATA_NODES, ...TRANSFORM_NODES, ...FILE_CONVERSION_NODES, codeNode, ...ACTION_NODES];
 export const PI_NODES: readonly NodeType[] = [
   manualTrigger,
   scheduleTrigger,
@@ -32,6 +34,7 @@ export const PI_NODES: readonly NodeType[] = [
   piAgent,
   ...AGENT_SUBNODES,
   piNotify,
+  ...PI_ACTION_NODES,
 ];
 
 export function registerBuiltinNodes(registry: NodeTypeRegistry, extra: { pi?: readonly NodeType[] } = {}): NodeTypeRegistry {

@@ -669,3 +669,37 @@ textarea.wf-input { resize: vertical; line-height: var(--lh-snug, 1.35); padding
   .wf-hide-narrow { display: none; }
   .wf-proposal { max-height: 70%; }
 }
+
+/* ---- P4 code editor (components/workflows/parameters/CodeEditor.tsx) ------------------------- */
+.wf-code-editor {
+  --wf-code-line: 19px;
+  position: relative; display: flex; overflow: hidden; border: var(--border-w, 1px) solid var(--border); border-radius: var(--radius-row, 6px);
+  background: var(--bg); font-family: var(--font-mono); font-size: 12.5px; line-height: var(--wf-code-line);
+  height: calc(var(--wf-code-rows, 12) * var(--wf-code-line) + 16px); min-height: 96px; resize: vertical;
+}
+.wf-code-editor:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.wf-code-gutter { flex: 0 0 auto; display: flex; flex-direction: column; padding: 8px 8px 8px 10px; color: var(--text-dim); text-align: right; user-select: none; border-right: var(--border-w, 1px) solid var(--border); background: var(--bg-panel); min-width: 36px; will-change: transform; }
+.wf-code-body { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.wf-code-layer { position: absolute; top: 0; left: 0; padding: 8px 10px; pointer-events: none; white-space: pre; will-change: transform; color: var(--text); }
+.wf-code-layer pre, .wf-code-layer code, .wf-code-layer div { font: inherit !important; line-height: inherit !important; }
+.wf-code-plain { white-space: pre; }
+.wf-code-input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 8px 10px; border: 0; outline: 0; resize: none;
+  background: transparent; color: transparent; caret-color: var(--text); font: inherit; line-height: inherit; white-space: pre; overflow: auto; tab-size: 2;
+}
+.wf-code-input::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); color: transparent; }
+.wf-code-input[readonly] { cursor: default; }
+.wf-binaries, .wf-console { margin-top: var(--space-3, 12px); }
+.wf-binaries h4, .wf-console h4 { margin: 0 0 var(--space-1, 4px); font-size: var(--fs-small, 12px); color: var(--text-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.wf-binaries ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.wf-binaries li { display: flex; align-items: center; gap: var(--space-2, 8px); padding: 4px 8px; border: var(--border-w, 1px) solid var(--border); border-radius: var(--radius-row, 6px); flex-wrap: wrap; }
+.wf-binary-name { font-weight: 600; font-size: var(--fs-control, 13px); overflow-wrap: anywhere; }
+.wf-console pre { margin: 0; max-height: 240px; overflow: auto; padding: var(--space-2, 8px); background: var(--bg-panel); border: var(--border-w, 1px) solid var(--border); border-radius: var(--radius-row, 6px); font-family: var(--font-mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Syntax colours from the theme's own tokens, so every theme (and high contrast) stays legible. */
+.wf-code-layer .token.comment, .wf-code-layer .token.prolog, .wf-code-layer .token.doctype { color: var(--text-dim); font-style: italic; }
+.wf-code-layer .token.keyword, .wf-code-layer .token.boolean, .wf-code-layer .token.important, .wf-code-layer .token.atrule { color: var(--accent); }
+.wf-code-layer .token.string, .wf-code-layer .token.char, .wf-code-layer .token.template-string, .wf-code-layer .token.attr-value { color: var(--success); }
+.wf-code-layer .token.number, .wf-code-layer .token.constant, .wf-code-layer .token.regex { color: var(--warning); }
+.wf-code-layer .token.function, .wf-code-layer .token.class-name, .wf-code-layer .token.property, .wf-code-layer .token.property-access { color: color-mix(in srgb, var(--accent) 60%, var(--text)); }
+.wf-code-layer .token.operator, .wf-code-layer .token.punctuation { color: var(--text-muted); }
+.wf-code-layer .token.builtin, .wf-code-layer .token.tag, .wf-code-layer .token.selector { color: color-mix(in srgb, var(--danger) 70%, var(--text)); }

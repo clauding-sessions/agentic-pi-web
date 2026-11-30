@@ -1,6 +1,6 @@
 # Agentic Workflows: Stand der Umsetzung
 
-Stand: 2026-11-29 · Branch `ccr-6321e6b7-99niwv` (setzt auf P1 aus `ccr-7e6f3020-nz81wl` auf) · P2, P3a und P3b umgesetzt (MVP-Umfang)
+Stand: 2026-11-29 · Branch `ccr-6321e6b7-99niwv` (setzt auf P1 aus `ccr-7e6f3020-nz81wl` auf) · MVP (P0–P3b) und P4 umgesetzt
 
 Bezug: [Plan](agentic-workflows.md) · [Spezifikation](../specs/workflows/README.md) · [Topic-Note mit Fallstricken](../agents/workflows.md) · [ADR 0008](../adr/0008-agentic-workflows.md)
 
@@ -13,8 +13,9 @@ Bezug: [Plan](agentic-workflows.md) · [Spezifikation](../specs/workflows/README
 | **P2 Trigger & Betrieb** | Trigger-Manager, Schedule, Webhook, Credentials, Aktivierung, Workflow-Settings, Expression-Autocomplete, Drag-Mapping, … | **fertig** |
 | **P3a Agent-Vollausbau** | Agent-Profile, Sub-Nodes, Session-Modi, Worktree | **fertig** |
 | **P3b Build with pi** | Builder-Session, Vorschau-Diff | **fertig** |
-| P4 Flow & Daten | Flow-/Daten-Nodes, Code, Pin Data, Retry | **nächste Phase** |
-| P5–P7 | Härtung, Extras, Plugins | offen |
+| **P4 Flow & Daten** | Flow-/Daten-Nodes, Code, Wait, Retry, Debug in editor | **fertig** |
+| P5 Härtung | Resilienz, Pruning, Versionen, Import/Export, Audit, Backups, Deutsch, Plugin-API | **nächste Phase** |
+| P6–P7 | Extras, Plugins | offen |
 
 ## 2. Ergebnisse P0 (Kurzfassung)
 
@@ -160,7 +161,25 @@ Tests: 5 Unit-Tests (`lib/workflows/builder/builder.test.mjs`: JSON-Patch inkl. 
 ### Eingriffe in Upstream-Dateien in P3b (mit `[agentic-fork]` markiert)
 `lib/rpc-manager.ts` (Builder-Extension und Tool-Namen), `lib/session-list-scanner.ts` (Builder-Sessions, Index-Version 3), `lib/types.ts` (`builder?` an der Relation), `lib/session-tree.ts`, `components/SessionTree.tsx`, `components/SessionSidebar.tsx` (Gruppe „Workflow-Läufe“), `components/ChatWindow.tsx` (Kopfzeile, feste Builder-Tools), `app/globals.css`, `components/SessionTree.test.mjs` (Zeilenhöhen-Vertrag), `AGENTS.md`.
 
-## 7. Abweichungen von der Spezifikation und offene Punkte
+## 7. Ergebnisse P4 (Flow & Daten)
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| A4.1 Alle Nodes aus 05 (P4) mit Tests; Code-Node in JS und Python | erfüllt bis auf XLSX/ODS (siehe Abweichungen) | `lib/workflows/engine/flow.test.mjs` (Switch, Filter, Loop Over Items, Wait), `lib/workflows/nodes/data.test.mjs` (Sort, Limit, Aggregate, Split Out, Remove Duplicates, Summarize, Rename Keys, Date & Time, Crypto, Compare Datasets, HTML, Markdown, XML, Convert to File, Extract from File, Compression), `lib/workflows/nodes/code-actions.test.mjs` (Code in beiden Sprachen und Modi, Rückgabeformate, Konsole, Syntax- und Laufzeitfehler, Timeout, Speicherlimit mit neuem Worker, `python_unavailable`; Execute Command, Read/Write Files mit Allow-List und Symlink-Schutz, Git, Pi Session) |
+| A4.2 Pin-Data, Execute step, Debug in editor, Retry von Executions | erfüllt | Engine-Tests (Retry ab dem fehlgeschlagenen Node mit früheren Run-Daten, `retrySuccessId`; partielle Ausführung: saubere Vorfahren bleiben, geänderte laufen) und `node e2e/workflows/flow-data.mjs`: Retry mit aktuellem Workflow, Debug in editor pinnt die Ausgaben, Wait per Resume aus der Executions-Ansicht, Code-Editor und Konsole, Datei-Download, 13 Themes × Desktop und Telefon |
+
+Wait und Resume: Wartezeiten unter 65 s im Prozess; längere parken die Execution (`waiting`, Slot frei, Zustand in der DB) und laufen per Zeit (Sweeper, auch nach einem Neustart) oder über die einmalige Resume-URL weiter; Stop bricht eine wartende Execution ab. Getestet mit Neustart des Service auf denselben Dateien und dem öffentlichen Resume-Handler (falsches Token, falsche Methode, Einmaligkeit).
+
+Tests: 21 neue Unit-/Integrationstests (Workflow-Tests gesamt 139). E2E: `flow-data.mjs` (neu) sowie `editor.mjs`, `triggers.mjs`, `agents.mjs`, `builder.mjs` grün.
+
+### Funktionsumfang
+- **Engine**: `ctx.putExecutionToWait()` / `getResumeData()` / `getNodeContext()` / `getNodeOutputs()` / `addConsoleOutput()`; Run-Ergebnis `waiting`; Resume über dieselbe Execution-ID; Retry und partielle Ausführung starten aus einem Zustand (`engine/continue.ts`); Binärdaten unter `workflow-data/` mit Download-Route und 100-MB-Grenze je Execution.
+- **Nodes** (05 P4): Switch (Regeln mit Fallback oder Expression), Filter (optional Ausgang für Verworfenes), Loop Over Items, Wait (Zeit, Zeitpunkt, Webhook mit Zeitlimit), Sort, Limit, Aggregate, Split Out, Remove Duplicates (auch über Executions hinweg), Summarize, Rename Keys, Date & Time, Crypto, Compare Datasets, HTML (CSS-Selektoren, Vorlage, Tabelle), Markdown, XML, Convert to File / Extract from File (CSV, TSV, JSON, Text, HTML, ICS), Compression (zip, gzip), Code (JavaScript im Worker-Pool, Python als Subprozess), Execute Command, Read/Write Files, Git, Pi Session.
+- **API**: `POST …/executions/[id]/retry`, `POST …/executions/[id]/resume`, `GET …/executions/[id]/binary/[binaryId]`, `ALL /webhook-waiting/[executionId]/[token]`, `POST …/run` mit `previousExecutionId`.
+- **UI**: Code-Editor mit Syntaxfarben, Zeilennummern und Tab-Einrückung für `code`/`json`; NDV mit Konsole, Dateien (Ansehen/Herunterladen) und Warte-Status; Executions mit *Retry* (aktueller oder damaliger Workflow), *Debug in editor*, *Resume now*, Stop für wartende Läufe; Execute step nutzt die letzte Execution; ein Tippen öffnet Nodes auf schreibgeschützten Canvas-Ansichten (Telefon, Executions).
+- **Abhängigkeiten** (MIT, nur serverseitig): `fflate`, `fast-xml-parser`, `node-html-parser`, `marked`, `turndown`.
+
+## 8. Abweichungen von der Spezifikation und offene Punkte
 
 | Stelle | Abweichung | Wann klären |
 |---|---|---|
@@ -169,7 +188,7 @@ Tests: 5 Unit-Tests (`lib/workflows/builder/builder.test.mjs`: JSON-Patch inkl. 
 | `NodeProgressEvent` | neue Art `agent_run`, über die der Service `execution_agent_runs` schreibt | Spezifikation 02 §13 nachziehen |
 | Projekt-Workflows | nur Scope `global` | P5 |
 | Pi-Session-Trigger | nur Sessions, die in Pi Web laufen (Hook in `lib/rpc-manager.ts`); Sessions der pi CLI über den Session-Listen-Scanner fehlen | P5 |
-| Binärdaten | Webhook-Uploads und Raw Body stehen inline (Base64) im Item, noch nicht unter `workflow-data/`; Respond to Webhook *Binär* liest diese Inline-Daten | P4 (Binärspeicher) |
+| Binärdaten | Webhook-Uploads und Raw Body bleiben inline (Base64) im Item: beim Lesen der Anfrage gibt es noch keine Execution; Binärdaten sind nicht pinbar (wie spezifiziert) | bleibt |
 | Settings › Workflows | keine Seite in Pi Webs Einstellungen (globale Settings inkl. `publicUrl` nur per API); Audit-Ansicht fehlt; `allowUnprotectedActivation` ist die Umgebungsvariable `PI_WEB_ALLOW_UNPROTECTED_ACTIVATION=1` | P5 |
 | CLI | `pi-web workflows rotate-key` und `backup` fehlen (`CredentialRepository.rotate()` existiert) | P5 |
 | Webhook-IP | Route-Handler sehen keine Socket-Adresse; die IP-Liste nutzt den rechten Eintrag von `X-Forwarded-For` und braucht einen Reverse Proxy (dokumentiert) | bleibt |
@@ -180,37 +199,37 @@ Tests: 5 Unit-Tests (`lib/workflows/builder/builder.test.mjs`: JSON-Patch inkl. 
 | Builder-Ressourcen | lädt Extensions (sonst fehlen Modelle, die eine Extension bereitstellt); die Allowlist hält ihre Tools heraus | bleibt (dokumentiert) |
 | Builder-Vorschau | Parameter vorher/nachher in *Einzeln prüfen* statt im NDV; Doppelklick auf Nodes in der Vorschau öffnet nichts; entfernte Kanten werden nicht gezeichnet | bei Bedarf |
 | Builder-Qualität | monatlicher Lauf der Golden-Prompts gegen echte Modelle nicht eingerichtet; Builder-Kosten in den Insights fehlen (Insights sind P6) | P5/P6 |
-| Expression-Editor (09 §6) | Textfeld mit eigenem Autocomplete-Popup und Vorschau statt CodeMirror; kein großer Expression-Editor (⤢), keine Syntaxfarben; in Edit-Fields-Werten und Bedingungen nur Drag-and-Drop, kein Autocomplete | P4 (mit CodeMirror für den Code-Node) |
-| CodeMirror 6 | nicht aufgenommen; `json`/`code` sind Textareas mit Monospace und JSON-Prüfung | P4 (Code-Node) |
+| Expression-Editor (09 §6) | Textfeld mit eigenem Autocomplete-Popup und Vorschau statt CodeMirror; kein großer Expression-Editor (⤢), keine Syntaxfarben; in Edit-Fields-Werten und Bedingungen nur Drag-and-Drop, kein Autocomplete | bei Bedarf |
+| Code-Editor (04 §1) | statt CodeMirror ein Textfeld über Pi Webs Prism (Syntaxfarben, Zeilennummern, Tab); kein Autocomplete für `$input`/`_input`, keine Fehlermarkierung in der Zeile (die Zeile steht in der Fehlermeldung) | bei Bedarf |
+| Daten-Nodes | XLSX/ODS fehlen in Convert to/Extract from File (05: nur mit einem lookbehind-freien MIT-Parser); Sort ohne Modus *Code*; Pi Session ohne *Export HTML*; Git ohne Token-Credential (nutzt die Git-Anmeldung der Umgebung); `$('Loop Over Items').context` gibt es in Expressions nicht | P6 / bei Bedarf |
+| Approval / Human in the loop | nicht gebaut (Plan P4 nennt es, 05 und D4 legen es nach das MVP); Wait mit Webhook und *Resume now* decken das Warten auf eine Antwort ab | P6 |
+| Sub-Workflow mit Wait | eine wartende `integrated`-Execution meldet dem Aufrufer `waiting` ohne Items; der Aufrufer wartet nicht auf ihr Ende | bei Bedarf |
 | Pi-Picker für Modell und Projektordner | weiterhin Vorschlagslisten (datalist) aus `GET /api/models` bzw. `node-options`, nicht `ModelSelector`/`DirectoryPicker`; Profile, Skills, MCP-Server und Sessions ebenso | P5 |
 | Overrides im NDV (06 §13) | kein Punkt-Marker und kein „Auf Profil zurücksetzen“ an Feldern, die vom Profil abweichen | P5 |
 | Agent-Karte | 400 px statt 240 px breit, Port-Beschriftungen kurz und versetzt (acht Ports passen sonst nicht) | bleibt |
 | Agent-Parameter | `keepSessionAliveMs` fehlt (der Wrapper nutzt Pi Webs Idle-Zeit); Anhänge nur als Bilder (andere Dateien nicht ins `cwd` geschrieben, Hinweis am Lauf); Profile mit `codemode: inherit` laufen ohne Code mode | P4/P5 |
 | Subagent-Kosten | werden nach dem Lauf aus den Session-Dateien gelesen; ein Budget greift für Subagents daher erst am Ende des Laufs, nicht mitten im Subagent | P5 |
 | Profile ohne Extensions | laden auch keinen Provider, den eine Extension registriert (wie Subagents); das Profil muss die Extension nennen (`extensions: <name>`) | bleibt (dokumentiert) |
-| Executions-Aktionen | *Retry* und *Debug in editor* fehlen (keine Retry-Route) | P4 (A4.2) |
-| NDV | Spalten nicht verstellbar; keine Item-Verknüpfung beim Hover; Binary-Ansicht fehlt (noch keine Binärdaten); JSON ohne Syntaxfarben; Tabelle blättert in 200er-Schritten statt zu virtualisieren | P4 |
+| NDV | Spalten nicht verstellbar; keine Item-Verknüpfung beim Hover; Dateien als Liste (Ansehen/Herunterladen) statt eigener Binary-Ansicht; JSON-Ausgabe ohne Syntaxfarben; Tabelle blättert in 200er-Schritten statt zu virtualisieren | bei Bedarf |
 | Versionen-Panel (09 §9) | nicht gebaut (API vorhanden) | P5 |
 | Verlassen mit ungespeicherten Änderungen | Ja/Nein-Abfrage (`confirm`) statt *Speichern / Verwerfen / Abbrechen* | bei Bedarf |
 | Undo nach Umbenennen | der Name kehrt zurück, die Lauf-Anzeige des Editors behält den neuen Namen bis zum nächsten Lauf | klein, bei Bedarf |
 | Deutsch (`de`) | noch keine deutsche Sprache; die Workflow-Texte sind vorbereitet für weitere Sprachdateien | P5 |
 | WebKit-Smoke-Test | nicht gelaufen (in der Umgebung nur Chromium); statische Prüfung der Abhängigkeiten statt dessen | vor dem Release |
 
-## 8. Bekannte Lücken und Risiken
+## 9. Bekannte Lücken und Risiken
 
 - **Graceful Shutdown** (`lib/workflows/lifecycle.ts`): Ob Next.js den Prozess die 30 s Gnadenfrist leben lässt, ist ungetestet. Abgestürzte Läufe werden beim nächsten Start korrekt `crashed`. → P5.
 - **Produktionsbuild ungeprüft:** `next build` (Webpack) mit `node:sqlite`, der zur Laufzeit gelesenen Luxon-Datei, dem `/workflows`-Chunk und jetzt `croner`/`proper-lockfile` in den Webhook-Routen wurde nicht gebaut (laut `AGENTS.md` während der Entwicklung verboten). Im Turbopack-Dev-Server funktioniert alles. → vor dem ersten Docker-Release prüfen, dabei auch das Image selbst (Healthcheck, `WITH_PYTHON`, `stop_grace_period`) und A2.1/A2.2 im Container mit Reverse Proxy wiederholen.
 - **Docker und Reverse Proxy nicht ausprobiert:** in dieser Umgebung gibt es kein Docker; A2.1 und A2.2 wurden am echten Server-Prozess geprüft (siehe §4).
-- Noch nicht vorhanden: `$jmespath`, Pruning, `versionsMaxPerWorkflow`, Wait/Resume (`/webhook-waiting`), Retry von Executions.
-- Die Gesamtsuite zeigt weiterhin die vier umgebungsbedingten Fehlschläge, die schon vor P0 bestanden (siehe §10).
+- Noch nicht vorhanden: `$jmespath`, Pruning (auch der Binärordner), `versionsMaxPerWorkflow`. Wartende (`new`) Executions in der Queue gehen bei einem Neustart nicht verloren, werden aber auch nicht wieder aufgenommen (P5).
+- Die Gesamtsuite zeigt weiterhin die vier umgebungsbedingten Fehlschläge, die schon vor P0 bestanden (siehe §11).
 
-## 9. Übergabe an P4 (Flow & Daten)
+## 10. Übergabe an P5 (Härtung)
 
-Umfang laut Plan §11: Switch, Loop Over Items, Wait, Filter, Sort, Limit, Aggregate, Split Out, Remove Duplicates, Date & Time, Code-Node (JavaScript im Worker, Python als Subprozess), Execute Command, Files, Git, Approval/HITL, Pin Data, Execute Step / partielle Ausführung, Retry on fail, Error-Output, Retry von Executions, Debug in editor. Abnahme A4.1/A4.2. Spezifikationen 04 (Code), 05 (Kern-Nodes), 02 §11–§12 (Wait, partielle Ausführung).
+Umfang laut Plan §11: Crash-Recovery (inkl. `autoResumeCrashed`), Graceful Shutdown, Concurrency und Queue (persistente Queue über Neustarts), Provider-Rate-Limits, Pruning (Executions, Binärordner, optional Sessions), Versionen und Diff (Panel), n8n-Import/Export, Audit-Log-Ansicht, Debug-Panel, Soak- und Chaos-Tests (13 §3), Security-Review, Docker/Reverse-Proxy-Doku, Backups (`pi-web workflows backup`, `rotate-key`), deutsche Übersetzung, Settings › Workflows, Einfrieren der Plugin-API (`apiVersion 1`, `workflow-sdk`-Typen, Beispiel-Plugin). Abnahme A5.1–A5.3.
 
-Was P4 vorfindet: Nodes mit Nebenwirkungen setzen `sideEffects: true` (oder `dryRun()`), damit Builder-Testläufe sie simulieren; `Respond to Webhook` und `Stop and Error` gibt es seit P2; Pin-Data, Execute step und `onError`/Retry sind in der Engine (P0/P1) vorhanden, es fehlen die Retry-Route und *Debug in editor*.
-
-## 10. Arbeitsweise und Prüfbefehle
+## 11. Arbeitsweise und Prüfbefehle
 
 ```bash
 npm ci                                   # node_modules fehlen in einer frischen Session
@@ -223,6 +242,7 @@ node e2e/workflows/triggers.mjs          # P2-Abnahme (Credentials, Webhook, Akt
 PI_CODING_AGENT_DIR=$(node e2e/workflows/agents-setup.mjs) npm run dev   # Dev-Server mit Faux-Modellen und Profilen
 node e2e/workflows/agents.mjs            # P3a-Abnahme gegen diesen Server
 node e2e/workflows/builder.mjs           # P3b-Abnahme gegen denselben Server
+node e2e/workflows/flow-data.mjs         # P4-Abnahme (beliebiger Dev-Server)
 ```
 
 `next dev` kann `AGENTS.md` verändern (generierter Block) — vor dem Commit `git status` prüfen.

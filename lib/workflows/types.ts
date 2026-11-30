@@ -210,6 +210,8 @@ export interface NodeRun {
     tries?: number;
     pinned?: boolean;
     disabled?: boolean;
+    /** Code: console.log / print lines (≤ 200, each ≤ 2 KB). */
+    console?: string[];
   };
 }
 

@@ -181,6 +181,7 @@ export class WorkflowRunner {
   private stack: StackEntry[] = [];
   private waiting: WaitingEntry[] = [];
   private nodeContexts: Record<string, Record<string, unknown>> = {};
+  private consoleLines: string[] = [];
   private nodeExecutionCount = 0;
   private costUsd = 0;
   private tokens: Usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
@@ -446,6 +447,8 @@ export class WorkflowRunner {
     if (result.pinned) metadata.pinned = true;
     if (result.disabled) metadata.disabled = true;
     if (result.agentRuns?.length) metadata.agentRuns = result.agentRuns;
+    if (this.consoleLines.length) metadata.console = this.consoleLines;
+    this.consoleLines = [];
     if (Object.keys(metadata).length) run.metadata = metadata;
     (this.runData[node.name] ??= []).push(run);
     this.emit({
@@ -556,6 +559,7 @@ export class WorkflowRunner {
       tries += 1;
       const itemErrors: { itemIndex: number; error: NodeError }[] = [];
       const agentRuns: { itemIndex: number; sessionId: string }[] = [];
+      this.consoleLines = [];
       const ctx = this.createContext(node, registered, inputs, entry, runIndex, hints, itemErrors, agentRuns);
       try {
         const simulate = this.options.dryRun && (definition.sideEffects || definition.dryRun);
@@ -832,6 +836,20 @@ export class WorkflowRunner {
       },
       getResumeData: () => entry.resumeData,
       getNodeContext: () => (this.nodeContexts[node.name] ??= {}),
+      getNodeOutputs: () => {
+        const outputs: Record<string, Item[]> = {};
+        for (const [name, runs] of Object.entries(this.runData)) {
+          const items = runs[runs.length - 1]?.data?.main?.[0];
+          if (items) outputs[name] = items;
+        }
+        return outputs;
+      },
+      addConsoleOutput: (lines) => {
+        for (const line of lines) {
+          if (this.consoleLines.length >= 200) break;
+          this.consoleLines.push(line.length > 2048 ? `${line.slice(0, 2048)}…` : line);
+        }
+      },
       executeWorkflow: async (request) => {
         if (!this.options.hooks?.executeWorkflow) throw new WorkflowError("invalid_parameter", "Sub-workflows cannot run here");
         return this.options.hooks.executeWorkflow(request, { node, signal: this.signal });

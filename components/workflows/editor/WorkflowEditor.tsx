@@ -13,6 +13,7 @@ import type { NodeTypeDescription } from "@/lib/workflows/node-types";
 import { subscribeExecutions, workflowApi, WorkflowApiError, type ActivationState, type AgentCatalogEntry, type BuilderProposal, type CredentialListItem, type ExecutionDetail as Detail, type WorkflowResponse } from "@/lib/workflows/client/api";
 import { copyFragment, parseFragment, pasteFragment, type WorkflowFragment } from "@/lib/workflows/client/clipboard";
 import * as ops from "@/lib/workflows/client/editor-ops";
+import { takeDebugRequest } from "@/lib/workflows/client/debug-handoff";
 import { EditorStore } from "@/lib/workflows/client/editor-store";
 import { tidyUp } from "@/lib/workflows/client/layout";
 import { defaultNodeName } from "@/lib/workflows/client/node-search";
@@ -239,6 +240,24 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
 
   const running = Boolean(run.executionId) && !isFinished(run.view.status);
 
+  // "Debug in editor" (A4.2): the execution's outputs become pin data, one undo step.
+  useEffect(() => {
+    const executionId = takeDebugRequest(workflow.id);
+    if (!executionId) return;
+    void workflowApi.execution(executionId).then((detail) => {
+      const pins: Record<string, Item[]> = {};
+      for (const [name, runs] of Object.entries(detail.runData ?? {})) {
+        const last = runs[runs.length - 1];
+        const items = last?.executionStatus === "success" ? last.data?.main?.[0] : undefined;
+        if (items?.length && store.getSnapshot().workflow.nodes.some((node) => node.name === name)) pins[name] = items.map((item) => ({ json: item.json }));
+      }
+      if (!Object.keys(pins).length) return;
+      store.apply("pin", (draft) => ({ ...draft, pinData: { ...(draft.pinData ?? {}), ...pins } }));
+      setRun({ executionId, view: runViewFromRunData(detail.runData, detail.execution.status, executionId), detail });
+      setBanner({ kind: "info", text: t("workflows.exec.debugLoaded", { count: Object.keys(pins).length }) });
+    }).catch((reason: unknown) => setBanner({ kind: "error", text: reason instanceof Error ? reason.message : String(reason) }));
+  }, [workflow.id, store, t]);
+
   // ---- Build with pi ---------------------------------------------------------------------
   const loadProposal = useCallback(async () => {
     try {
@@ -341,7 +360,9 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
     setBanner(null);
     try {
       const triggerNode = triggers.length > 1 ? (trigger || triggers[0].name) : undefined;
-      const { executionId: started } = await workflowApi.run(workflow.id, { workflow: store.getSnapshot().workflow, ...(triggerNode ? { triggerNode } : {}), ...(destinationNode ? { destinationNode } : {}) });
+      // Execute step reuses the last run's data for clean ancestors (02 §12).
+      const previous = destinationNode && run.executionId && isFinished(run.view.status) ? run.executionId : undefined;
+      const { executionId: started } = await workflowApi.run(workflow.id, { workflow: store.getSnapshot().workflow, ...(triggerNode ? { triggerNode } : {}), ...(destinationNode ? { destinationNode } : {}), ...(previous ? { previousExecutionId: previous } : {}) });
       currentExecution.current = started;
       setRun({ executionId: started, view: { executionId: started, status: "running", nodes: {} } });
       for (const event of buffered.current.get(started) ?? []) applyEvent(event);
@@ -349,7 +370,7 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
     } catch (reason) {
       setBanner({ kind: "error", text: reason instanceof Error ? reason.message : String(reason) });
     }
-  }, [workflow.id, store, triggers, trigger, applyEvent]);
+  }, [workflow.id, store, triggers, trigger, applyEvent, run.executionId, run.view.status]);
 
   const stopRun = useCallback(async () => {
     if (!run.executionId) return;

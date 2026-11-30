@@ -13,7 +13,7 @@ import type { NodeTypeDescription } from "@/lib/workflows/node-types";
 import { withDefaults } from "@/lib/workflows/parameters";
 import { mainOutputs, outputLabel, resolveNodePorts, type ServerPorts } from "@/lib/workflows/client/ports";
 import type { NodePatch } from "@/lib/workflows/client/editor-ops";
-import type { AgentRunRecord, Issue, Item, NodeRun, ParameterValue, RunData, WorkflowFile, WorkflowNode } from "@/lib/workflows/types";
+import type { AgentRunRecord, BinaryRef, Issue, Item, NodeRun, ParameterValue, RunData, WorkflowFile, WorkflowNode } from "@/lib/workflows/types";
 import { NodeTypeIcon, Spinner, WfIcon } from "../icons";
 import { ParameterForm } from "../parameters/ParameterForm";
 import { ExpressionEnvironmentContext, type ExpressionEnvironment } from "../parameters/ExpressionInput";
@@ -338,6 +338,41 @@ function InputColumn({ node, workflow, runData, serverPorts, onRunPrevious }: { 
   );
 }
 
+/** An item's files (01 §3): name, type, size, view or download. */
+function BinaryList({ items }: { items: readonly Item[] }) {
+  const { t } = useI18n();
+  const href = (ref: BinaryRef, download: boolean) => {
+    if (ref.data !== undefined && !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(ref.id)) return `data:${ref.mimeType};base64,${ref.data}`;
+    const execution = ref.id.split(".")[0];
+    return `/api/workflows/executions/${encodeURIComponent(execution)}/binary/${encodeURIComponent(ref.id)}${download ? "?download=1" : ""}`;
+  };
+  return (
+    <div className="wf-binaries">
+      <h4>{t("workflows.ndv.files")}</h4>
+      <ul>
+        {items.flatMap((item, index) => Object.entries(item.binary ?? {}).map(([property, ref]) => (
+          <li key={`${index}:${property}`}>
+            <WfIcon name="file" size={14} />
+            <span className="wf-binary-name">{ref.fileName ?? property}</span>
+            <span className="wf-data-meta">{[items.length > 1 ? t("workflows.ndv.itemN", { n: index + 1 }) : "", property, ref.mimeType, formatBytes(ref.fileSize)].filter(Boolean).join(" · ")}</span>
+            <span className="wf-spacer" />
+            {/^(image\/(png|jpeg|gif|webp)|application\/pdf|text\/plain|application\/json)$/.test(ref.mimeType) && (
+              <a className="wf-link" href={href(ref, false)} target="_blank" rel="noreferrer">{t("workflows.ndv.view")}</a>
+            )}
+            <a className="wf-link" href={href(ref, true)} download={ref.fileName ?? property}>{t("workflows.ndv.download")}</a>
+          </li>
+        )))}
+      </ul>
+    </div>
+  );
+}
+
+function formatBytes(size: number): string {
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+
 function OutputColumn({ node, description, runData, agentRuns, serverPorts, readOnly, workflow, onPin, liveSessions, running }: NodeDetailsViewProps) {
   const { t } = useI18n();
   const [mode, setMode] = useState<DataMode>("table");
@@ -429,9 +464,18 @@ function OutputColumn({ node, description, runData, agentRuns, serverPorts, read
           <ItemsView items={items} mode={mode} />
         ) : run?.executionStatus === "running" ? (
           <p className="wf-muted wf-data-empty"><Spinner size={14} /> {t("workflows.status.running")}</p>
+        ) : run?.executionStatus === "waiting" ? (
+          <p className="wf-muted wf-data-empty"><WfIcon name="clock" size={14} /> {t("workflows.ndv.waiting")}</p>
         ) : (
           <p className="wf-muted wf-data-empty">{t("workflows.ndv.noOutput")}</p>
         )}
+        {editing === null && items?.some((item) => item.binary && Object.keys(item.binary).length) && <BinaryList items={items} />}
+        {run?.metadata?.console?.length ? (
+          <div className="wf-console">
+            <h4>{t("workflows.ndv.console")}</h4>
+            <pre>{run.metadata.console.join("\n")}</pre>
+          </div>
+        ) : null}
         {sessionIds.length > 0 && (
           <div className="wf-sessions">
             <h4>{t("workflows.ndv.agentSessions")}</h4>

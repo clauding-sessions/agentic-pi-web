@@ -132,6 +132,10 @@ export interface ExecuteContext {
   getResumeData(): ResumeData | undefined;
   /** State the node keeps for the whole execution (Loop Over Items), saved across waits. */
   getNodeContext(): Record<string, unknown>;
+  /** Output (first main output of the latest run) of every node that ran so far: Code's `$('Node')`. */
+  getNodeOutputs(): Record<string, Item[]>;
+  /** Lines for the NDV's console (Code: console.log / print), kept with the run. */
+  addConsoleOutput(lines: string[]): void;
   /** Execute Workflow: runs another workflow in mode `integrated` (05, Execute Workflow). */
   executeWorkflow(input: SubWorkflowRequest): Promise<SubWorkflowResult>;
   helpers: {

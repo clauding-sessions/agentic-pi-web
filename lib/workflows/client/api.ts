@@ -129,7 +129,7 @@ export const workflowApi = {
   save: (workflow: WorkflowFile, versionId: string) => request<WorkflowResponse>(`/api/workflows/${encodeURIComponent(workflow.id)}`, { method: "PUT", json: { workflow, versionId, source: "editor" } }),
   remove: (id: string) => request<void>(`/api/workflows/${encodeURIComponent(id)}`, { method: "DELETE" }),
   duplicate: (id: string) => request<WorkflowFile>(`/api/workflows/${encodeURIComponent(id)}/duplicate`, { method: "POST", json: {} }),
-  run: (id: string, body: { workflow?: WorkflowFile; triggerNode?: string; destinationNode?: string }) =>
+  run: (id: string, body: { workflow?: WorkflowFile; triggerNode?: string; destinationNode?: string; previousExecutionId?: string }) =>
     request<{ executionId: string }>(`/api/workflows/${encodeURIComponent(id)}/run`, { method: "POST", json: body }),
   validate: (workflow: WorkflowFile) => request<{ issues: Issue[]; ports?: ServerPorts }>("/api/workflows/validate", { method: "POST", json: { workflow } }),
   nodeTypes: () => request<{ nodeTypes: NodeTypeDescription[]; registryErrors: { source: string; message: string }[] }>("/api/workflows/node-types"),
@@ -144,6 +144,8 @@ export const workflowApi = {
     return request<ExecutionPage>(`/api/workflows/executions${search.size ? `?${search}` : ""}`);
   },
   execution: (id: string) => request<ExecutionDetail>(`/api/workflows/executions/${encodeURIComponent(id)}?includeData=1`),
+  retryExecution: (id: string, useCurrentWorkflow: boolean) => request<{ executionId: string }>(`/api/workflows/executions/${encodeURIComponent(id)}/retry`, { method: "POST", json: { useCurrentWorkflow } }),
+  resumeExecution: (id: string, data?: Record<string, unknown>) => request<{ status: string }>(`/api/workflows/executions/${encodeURIComponent(id)}/resume`, { method: "POST", json: data ? { data } : {} }),
   stopExecution: (id: string) => request<{ status: ExecutionStatus }>(`/api/workflows/executions/${encodeURIComponent(id)}/stop`, { method: "POST", json: {} }),
   deleteExecutions: (ids: string[]) => request<{ deleted: number }>("/api/workflows/executions", { method: "DELETE", json: { ids } }),
   activate: (id: string, active: boolean) => request<{ activation: ActivationState }>(`/api/workflows/${encodeURIComponent(id)}/activate`, { method: "POST", json: { active } }),

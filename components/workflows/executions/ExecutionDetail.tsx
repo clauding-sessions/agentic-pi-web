@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { subscribeExecutions, workflowApi, type ExecutionDetail as Detail } from "@/lib/workflows/client/api";
+import { requestDebugInEditor } from "@/lib/workflows/client/debug-handoff";
 import { isFinished, reduceRunEvent, runViewFromRunData, type RunView } from "@/lib/workflows/client/run-state";
 import { WorkflowCanvas } from "../canvas/WorkflowCanvas";
 import type { CanvasNodeActions } from "../canvas/CanvasNode";
@@ -24,7 +25,9 @@ const NOOP = () => {};
 export function ExecutionDetail({ executionId, onDeleted }: { executionId: string; onDeleted: () => void }) {
   const { t, locale } = useI18n();
   const mobile = useIsMobile();
-  const { typesByName } = useWorkflows();
+  const { typesByName, navigate } = useWorkflows();
+  const [busy, setBusy] = useState(false);
+  const [retryMenu, setRetryMenu] = useState(false);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [live, setLive] = useState<RunView | null>(null);
@@ -77,6 +80,38 @@ export function ExecutionDetail({ executionId, onDeleted }: { executionId: strin
     }
   };
 
+  const retry = async (useCurrentWorkflow: boolean) => {
+    if (!detail) return;
+    setRetryMenu(false);
+    setBusy(true);
+    try {
+      const { executionId: next } = await workflowApi.retryExecution(executionId, useCurrentWorkflow);
+      navigate(`/workflows/${encodeURIComponent(detail.execution.workflowId)}/executions/${encodeURIComponent(next)}`, { withinEditor: true });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resume = async () => {
+    setBusy(true);
+    try {
+      await workflowApi.resumeExecution(executionId);
+      void load();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const debugInEditor = () => {
+    if (!detail) return;
+    requestDebugInEditor(detail.execution.workflowId, executionId);
+    navigate(`/workflows/${encodeURIComponent(detail.execution.workflowId)}`, { withinEditor: true });
+  };
+
   const remove = async () => {
     if (!window.confirm(t("workflows.exec.confirmDelete", { count: 1 }))) return;
     try {
@@ -102,7 +137,27 @@ export function ExecutionDetail({ executionId, onDeleted }: { executionId: strin
         {execution.costUsd > 0 && <span className="wf-muted">{formatCost(execution.costUsd)}</span>}
         <span className="wf-mono wf-muted">#{execution.id.slice(0, 8)}</span>
         <span className="wf-spacer" />
+        {execution.status === "waiting" && (
+          <>
+            <span className="wf-muted">{execution.waitTill ? t("workflows.exec.waitingUntil", { time: formatTime(execution.waitTill, locale) }) : t("workflows.exec.waitingForCall")}</span>
+            <button type="button" className="wf-btn wf-btn-sm" disabled={busy} onClick={() => void resume()}><WfIcon name="play" size={14} /> {t("workflows.exec.resume")}</button>
+          </>
+        )}
         {running && <button type="button" className="wf-btn wf-btn-sm" onClick={() => void stop()}><WfIcon name="stop" size={14} /> {t("workflows.exec.stop")}</button>}
+        {!running && workflow && <button type="button" className="wf-btn wf-btn-ghost wf-btn-sm" onClick={debugInEditor}><WfIcon name="pin" size={14} /> {t("workflows.exec.debug")}</button>}
+        {(execution.status === "error" || execution.status === "crashed" || execution.status === "canceled") && (
+          <span className="wf-menu-anchor">
+            <button type="button" className="wf-btn wf-btn-sm" aria-haspopup="menu" aria-expanded={retryMenu} disabled={busy} onClick={() => setRetryMenu((value) => !value)}>
+              <WfIcon name="redo" size={14} /> {t("workflows.exec.retry")}
+            </button>
+            {retryMenu && (
+              <span className="wf-menu wf-menu-right" role="menu" onKeyDown={(event) => event.key === "Escape" && setRetryMenu(false)}>
+                <button type="button" role="menuitem" autoFocus onClick={() => void retry(true)}>{t("workflows.exec.retryCurrent")}</button>
+                <button type="button" role="menuitem" onClick={() => void retry(false)}>{t("workflows.exec.retryOriginal")}</button>
+              </span>
+            )}
+          </span>
+        )}
         {!running && <button type="button" className="wf-btn wf-btn-ghost wf-btn-sm" onClick={() => void remove()}><WfIcon name="trash" size={14} /> {t("workflows.exec.delete")}</button>}
       </header>
       {execution.errorMessage && (

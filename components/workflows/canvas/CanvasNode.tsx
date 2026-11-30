@@ -219,7 +219,8 @@ function CanvasNodeView({ data, selected }: NodeProps<WfFlowNode>) {
     data.preview ? `is-preview-${data.preview}` : "",
   ].filter(Boolean).join(" ");
   return (
-    <div className="wf-node-wrap" onDoubleClick={() => data.actions.open(node.name)} onContextMenu={(event) => {
+    // Read-only canvases (phone, executions, a builder preview) open a node with one tap (09 §10).
+    <div className="wf-node-wrap" onClick={() => data.readOnly && data.actions.open(node.name)} onDoubleClick={() => data.actions.open(node.name)} onContextMenu={(event) => {
       event.preventDefault();
       data.actions.menu(node.name, { x: event.clientX, y: event.clientY });
     }}>

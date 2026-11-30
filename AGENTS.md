@@ -115,12 +115,12 @@ app/api/
   workflows/[id]/duplicate/route.ts POST { name? } inactive copy
   workflows/[id]/activate/route.ts POST { active, cancelRunning? } → { activation } (422 activation_failed with details.issues, 409 manager_passive)
   workflows/[id]/test-webhook/route.ts POST { nodeName, workflow? } listen 120 s → { testUrl, expiresAt } | GET | DELETE
-  workflows/[id]/run/route.ts      POST { workflow?, triggerNode?, destinationNode?, pinData?, startItems? } manual run → 202 { executionId }
+  workflows/[id]/run/route.ts      POST { workflow?, triggerNode?, destinationNode?, previousExecutionId?, pinData?, startItems? } manual run → 202 { executionId }
   workflows/[id]/versions/route.ts GET versions · versions/[versionId]/route.ts GET one
   workflows/[id]/builder/route.ts  [agentic-fork] GET { sessionId? } | POST { message, provider?, modelId?, thinkingLevel? } open or create the builder session, send
   workflows/[id]/builder/proposal/route.ts GET { proposal? } · proposal/[proposalId] POST { action: accept|reject, versionId, nodeNames? } (409 version_conflict) · builder/draft PUT { workflow } the editor's unsaved state
   workflows/executions/route.ts    GET ?workflowId=&status=&mode=&from=&to=&cursor=&limit= | DELETE { ids }
-  workflows/executions/[id]/route.ts GET ?includeData=1 with run data and agent runs | DELETE · [id]/stop POST
+  workflows/executions/[id]/route.ts GET ?includeData=1 with run data and agent runs | DELETE · [id]/stop POST (also cancels a wait) · [id]/retry POST { useCurrentWorkflow? } · [id]/resume POST { data? } · [id]/binary/[binaryId] GET ?download=1
   workflows/executions/events/route.ts GET SSE ?executionId= | ?workflowId= execution events
   workflows/node-types/route.ts    GET node catalog with parameter schemas
   workflows/node-options/route.ts  POST { method: "projects"|"workflows"|"agentProfiles"|"skills"|"mcpServers"|"sessions", nodeType, parameters, cwd? } dynamic parameter options (models come from GET /api/models)
@@ -133,6 +133,7 @@ app/api/
   workflows/health/route.ts        GET status ready|passive|starting|migration_failed|error (no login: only { status }, see proxy.ts)
 app/webhook/[...path]/route.ts     [agentic-fork] ALL public production webhooks (outside the proxy matcher; the node's own auth)
 app/webhook-test/[...path]/route.ts ALL public test webhooks while the editor listens
+app/webhook-waiting/[executionId]/[token]/route.ts ALL public resume of a Wait node (one-time token)
 ```
 
 ---

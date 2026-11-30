@@ -5,6 +5,7 @@
 // n8n-style with a leading "=".
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { CodeEditor } from "./CodeEditor";
 import { useI18n } from "@/hooks/useI18n";
 import type { NodeProperty, OptionValue } from "@/lib/workflows/node-types";
 import { isEmptyParameter, isExpressionValue, matchesDisplayOptions } from "@/lib/workflows/parameters";
@@ -235,10 +236,13 @@ function FixedControl({ id, property, value, siblings, nodeType, readOnly, path,
       );
     }
     case "json":
-    case "code":
+    case "code": {
+      const editor = property.typeOptions?.editor;
+      const language = editor === "javaScript" ? "javascript" : editor === "python" ? "python" : editor === "markdown" ? "markdown" : property.type === "json" || editor === "json" ? "json" : "text";
       return (
-        <textarea id={id} className="wf-input wf-mono" rows={property.typeOptions?.rows ?? 8} spellCheck={false} value={typeof value === "string" ? value : JSON.stringify(value ?? null, null, 2)} readOnly={readOnly} onChange={(event) => onChange(event.target.value)} />
+        <CodeEditor id={id} label={property.displayName} language={language} rows={property.typeOptions?.rows ?? 8} value={typeof value === "string" ? value : JSON.stringify(value ?? null, null, 2)} readOnly={readOnly} onChange={onChange} />
       );
+    }
     case "dateTime":
       return <input id={id} className="wf-input" type="datetime-local" value={typeof value === "string" ? value.slice(0, 16) : ""} readOnly={readOnly} onChange={(event) => onChange(event.target.value)} />;
     case "color":
