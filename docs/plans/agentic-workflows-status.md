@@ -274,11 +274,52 @@ Tests: 9 neue Unit-/Integrationstests (Workflow-Tests gesamt 168), Migration 5 m
 - Noch nicht vorhanden: `$jmespath` (03): braucht die Abhängigkeit `jmespath` (MIT); ihre Installation war in dieser Sitzung nicht freigegeben. Der 24-Stunden-Soak (`SOAK_MS=86400000`) ist nicht gelaufen, nur drei Minuten.
 - Die Gesamtsuite zeigt weiterhin die vier umgebungsbedingten Fehlschläge, die schon vor P0 bestanden (siehe §11).
 
-## 12. Übergabe an P7 (Plugins)
+## 12. Gesamtcheck P0–P6 (2026-11-30)
+
+### 12.1 Gegen die Spezifikation
+
+Vorgehen: maschinelle Abgleiche (Node-Katalog 05 gegen die Registry, API-Liste 08 gegen `app/api`, Expression-Globals 03 gegen die Sandbox, Agent-Parameter 06 gegen `pi.agent`, alle MUSS-Aussagen), Security-Review gegen 12, UI-Spezifikation 09 Punkt für Punkt, dazu alle Unit-/Integrationstests (Workflow-Suite 170 grün) und alle Workflow-E2E-Läufe gegen den Dev-Server (editor, triggers, agents, builder, flow-data, extras; jeweils 13 Themes × Desktop und Telefon).
+
+Gefunden und im Check behoben:
+
+| Stelle | Befund | Behoben durch |
+|---|---|---|
+| 08 §2 | `GET /api/workflows/[id]/export` und `POST …/versions/[versionId]/restore` fehlten | Export als n8n-JSON (Typen, Sub-Node-Ports und abweichende Parameter zurückgemappt, Credentials nur `{ id, name }`, Rundreise getestet) oder Pi-Web-JSON; Restore als Route mit Versionssperre; Menüeintrag „Für n8n herunterladen“ |
+| 05 | `core.approval` (Send and Wait for Approval) fehlte | gebaut, mit Test; Vorlage „Freigabe, bevor ein Agent handelt“ nutzt ihn |
+| 09 §2.1 | Aktiv-Filter, Sortierung nach letztem Lauf, „Mit pi bauen“ beim Anlegen und im leeren Zustand fehlten | gebaut; zusätzlich „Aus Vorlage“ |
+| 09 §2.2 | Filter nach Workflow, Modus, Zeitraum und Custom Data fehlten | gebaut |
+| 09 §4 | Kategorie *Human in the loop* im Node Creator fehlte | Node-Gruppe `human` (additiv in `apiVersion 1`) für Form und Approval |
+| 12 §2, §7 | Banner ohne Passwort fehlte; Audit ohne Speichern, Settings, Variablen, Builder-Übernahmen; Backup-Ziel über Link | in P5 behoben (siehe §8) |
+| 12 §6 (neu in P6) | GET der Formular- und Chat-Seiten war nicht rate-limitiert, Basic Auth ließ sich darüber ungebremst raten | jede Methode zählt (GET mit doppeltem Kontingent) |
+| Approval | ohne öffentliche URL zeigt der Push-Link auf 127.0.0.1 | Hinweis am Node mit Verweis auf Workflows › Einstellungen |
+
+Offen gegenüber der Spezifikation (bewusst, mit Begründung in §10): `$jmespath` (Abhängigkeit `jmespath` nicht freigegeben), XLSX/ODS, `keepSessionAliveMs`, Projekt-Workflows (nur global), Pi-Session-Trigger für CLI-Sessions, NDV-Feinheiten (verstellbare Spalten, Item-Verknüpfung beim Hover, JSON mit Syntaxfarben, Virtualisierung, Doku-Link), Expression- und Code-Editor ohne CodeMirror, Verlassen-Dialog mit drei Optionen, echte Pi-Picker für Modell und Ordner, Override-Marker im NDV, Subagent-Budget mitten im Lauf, Versionsvergleich zwischen zwei beliebigen Versionen.
+
+### 12.2 Gegen das, was man von einer Workflow-Plattform erwartet (n8n als Maßstab)
+
+| Erwartung | Stand |
+|---|---|
+| Visueller Editor, Undo, Copy/Paste, Shortcuts, Pin Data, Execute step, Debug in editor, Retry | vorhanden |
+| Trigger: manuell, Zeitplan, Webhook, Formular, Chat, Fehler, Sub-Workflow, Datei, Git, Pi-Session | vorhanden |
+| Ablauf und Daten: If, Switch, Merge, Loop, Wait, Filter, Sort, Aggregate, Code (JS/Python), Dateien, XML/HTML/Markdown, Krypto, Datum | vorhanden (ohne XLSX) |
+| Mensch im Ablauf: Formularseiten, Freigabe mit Push | vorhanden |
+| KI: Agent mit Modellen, Tools, MCP, Skills, Subagents, Memory, strukturierter Ausgabe, Budgets, Worktree; Bauen per Chat; Evaluations | vorhanden, über n8n hinaus (Pi-Sessions als Agent) |
+| Betrieb: Credentials verschlüsselt, Variablen, Versionen, Import/Export (n8n), Vorlagen, Insights, Audit, Backups, Pruning, Crash-Recovery, Health, Push bei Fehlern, Deutsch | vorhanden |
+| **HTTP Request** und Konnektoren (E-Mail, GitHub, Slack …), generisches OAuth2 | **fehlt** – laut Plan P7 (separat zu beauftragen). Das ist die größte Lücke gegenüber n8n: heute gehen HTTP-Aufrufe nur über den Code-Node (`fetch`) oder Execute Command |
+| Mehrere Benutzer, Rollen, Teilen, Projekte/Ordner | nicht vorgesehen (D2: Single-User); Workflows nur global |
+| Skalierung (Queue-Modus, Worker), Prometheus-Metriken, Log-Streaming | nicht vorgesehen; ein Prozess mit Sperre und Passivmodus, `/api/workflows/health` |
+| Versionsverwaltung in Git | Workflows sind JSON-Dateien unter `~/.pi/agent/workflows/` und lassen sich von Hand mit Git versionieren; keine eingebaute Anbindung |
+| Datentabellen | fehlen (Variablen und `staticData` decken einfache Fälle) |
+
+### 12.3 Nicht prüfbar in dieser Umgebung
+
+Produktionsbuild (`next build`, verboten während der Entwicklung), Docker-Image und Reverse Proxy (kein Docker), WebKit/Safari (nur Chromium), 24-Stunden-Soak (nur 3 Minuten), echte Modelle beim Builder (nur Faux-Provider).
+
+## 13. Übergabe an P7 (Plugins)
 
 P7 wird separat beauftragt (Plan §11): Laden fremder Workflow-Plugins mit UI in Settings › Plugins und Hot-Reload auf Basis des eingefrorenen `apiVersion 1` (Loader, `reloadPlugins()`, SDK und Beispiel-Plugin stehen), danach Konnektoren in der Reihenfolge HTTP Request, E-Mail (SMTP/IMAP), GitHub, Chat-Dienst. Offen ist die Wahl des Chat-Dienstes (D11).
 
-## 13. Arbeitsweise und Prüfbefehle
+## 14. Arbeitsweise und Prüfbefehle
 
 ```bash
 npm ci                                   # node_modules fehlen in einer frischen Session

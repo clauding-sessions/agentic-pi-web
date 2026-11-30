@@ -83,6 +83,8 @@ export interface ListExecutionsQuery {
   mode?: ExecutionMode[];
   from?: string;
   to?: string;
+  /** Custom data (`$execution.customData`): an exact value of one key (P6, 09 §2.2). */
+  customData?: { key: string; value: string };
   limit?: number;
   cursor?: string;
 }
@@ -291,6 +293,11 @@ export class ExecutionRepository {
     if (query.to) {
       where.push("created_at <= ?");
       params.push(query.to);
+    }
+    if (query.customData) {
+      // The key is a JSON path segment: quoted, so dots or quotes in it cannot reach other fields.
+      where.push("json_extract(custom_data, ?) = ?");
+      params.push(`$."${query.customData.key.replace(/["\\]/g, "")}"`, query.customData.value);
     }
     const cursor = decodeCursor(query.cursor);
     if (cursor) {

@@ -376,6 +376,7 @@ export const approvalNode: NodeType = {
       const { notifyWorkflow } = await import("../../web-push");
       const delivered = await notifyWorkflow({ title, body: message.slice(0, 300) || ctx.workflow.name, url: ctx.execution.resumeFormUrl, tag: `pi-approval:${ctx.execution.id}:${ctx.node.name}` });
       if (delivered === 0) ctx.addHint("No device receives push notifications yet; send $execution.resumeFormUrl another way", "warning");
+      if (/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(ctx.execution.resumeFormUrl)) ctx.addHint("The link points to this computer only: set the public URL in Workflows › Settings (or PI_WEB_PUBLIC_URL) so it opens on other devices", "warning");
     }
     const limit = ctx.getNodeParameter<boolean>("limitWaitTime", 0, false);
     const amount = Math.max(0, Number(ctx.getNodeParameter<number>("resumeAmount", 0, 1)));

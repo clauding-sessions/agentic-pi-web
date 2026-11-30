@@ -551,4 +551,8 @@ export const workflowMessagesZhTW: Record<string, string> = {
   "workflows.exec.anyTime": "任何時間",
   "workflows.category.human": "人工介入",
   "workflows.category.human.desc": "等待人工處理的表單與審核",
+  "workflows.exec.customData": "自訂資料",
+  "workflows.exec.customPlaceholder": "鍵=值",
+  "workflows.insights.showAll": "顯示全部 {count} 個",
+  "workflows.insights.showTop": "只顯示前 10 個",
 };

@@ -140,7 +140,10 @@ try {
   await page.locator(".wf-insight-tile").first().waitFor();
   await page.getByRole("radio", { name: "30 days" }).click();
   await page.locator(".wf-insight-chart svg").waitFor();
-  await page.locator(".wf-card").filter({ hasText: "By workflow" }).getByText(`P6 form ${suffix}`).waitFor();
+  const byWorkflow = page.locator(".wf-card").filter({ hasText: "By workflow" });
+  const showAll = byWorkflow.getByRole("button", { name: /^Show all/ });
+  if (await showAll.count()) await showAll.click();
+  await byWorkflow.getByText(`P6 form ${suffix}`).waitFor();
   await page.screenshot({ path: `${artifacts}/a6-insights.png` });
 
   // ---- German, every theme, desktop and phone ------------------------------------------------------

@@ -38,6 +38,7 @@ export function ExecutionsList({ workflowId, compact = false, selectedId, onOpen
   const [mode, setMode] = useState<string>("");
   const [range, setRange] = useState<string>("");
   const [workflowFilter, setWorkflowFilter] = useState<string>("");
+  const [custom, setCustom] = useState<string>("");
   const [workflowOptions, setWorkflowOptions] = useState<{ id: string; name: string }[]>([]);
   useEffect(() => {
     if (workflowId || compact) return;
@@ -50,14 +51,17 @@ export function ExecutionsList({ workflowId, compact = false, selectedId, onOpen
   const load = useCallback(async (cursor?: string) => {
     try {
       const scope = workflowId ?? workflowFilter;
+      // "key=value" filters on custom data.
+      const separator = custom.indexOf("=");
+      const customFilter = separator > 0 ? { customKey: custom.slice(0, separator).trim(), customValue: custom.slice(separator + 1).trim() } : undefined;
       const from = range ? new Date(Date.now() - Number(range) * 3_600_000).toISOString() : "";
-      const next = await workflowApi.executions({ ...(scope ? { workflowId: scope } : {}), ...(status ? { status } : {}), ...(mode ? { mode } : {}), ...(from ? { from } : {}), ...(cursor ? { cursor } : {}), limit: 50 });
+      const next = await workflowApi.executions({ ...(scope ? { workflowId: scope } : {}), ...(status ? { status } : {}), ...(mode ? { mode } : {}), ...(from ? { from } : {}), ...(customFilter ? customFilter : {}), ...(cursor ? { cursor } : {}), limit: 50 });
       setPage((current) => (cursor && current ? { ...next, items: [...current.items, ...next.items] } : next));
       setError(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
-  }, [workflowId, status, mode, range, workflowFilter]);
+  }, [workflowId, status, mode, range, workflowFilter, custom]);
 
   useEffect(() => {
     void load();
@@ -121,6 +125,9 @@ export function ExecutionsList({ workflowId, compact = false, selectedId, onOpen
               <option value="168">{t("workflows.insights.range7d")}</option>
               <option value="720">{t("workflows.insights.range30d")}</option>
             </select>
+            <input className="wf-input wf-input-narrow" placeholder={t("workflows.exec.customPlaceholder")} aria-label={t("workflows.exec.customData")} defaultValue={custom} onKeyDown={(event) => {
+              if (event.key === "Enter") setCustom(event.currentTarget.value.trim());
+            }} onBlur={(event) => setCustom(event.currentTarget.value.trim())} />
           </>
         )}
         {page && !compact && (page.running > 0 || page.queued > 0) && (

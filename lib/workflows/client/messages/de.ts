@@ -550,4 +550,8 @@ export const workflowMessagesDe: Record<string, string> = {
   "workflows.exec.anyTime": "Beliebige Zeit",
   "workflows.category.human": "Mensch im Ablauf",
   "workflows.category.human.desc": "Formulare und Freigaben, die auf einen Menschen warten",
+  "workflows.exec.customData": "Eigene Daten",
+  "workflows.exec.customPlaceholder": "schlüssel=wert",
+  "workflows.insights.showAll": "Alle {count} anzeigen",
+  "workflows.insights.showTop": "Nur die ersten 10 anzeigen",
 };

@@ -163,7 +163,7 @@ export const workflowApi = {
   agents: (cwd?: string) => request<{ profiles: AgentCatalogEntry[] }>(`/api/workflows/agents${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ""}`),
   saveAgentProfile: (body: { scope: "global" | "project"; cwd?: string; profile: Record<string, unknown> }) =>
     request<{ profile: { name: string; scope: string } }>("/api/workflows/agents", { method: "POST", json: body }),
-  executions: (params: { workflowId?: string; status?: string; mode?: string; from?: string; cursor?: string; limit?: number } = {}) => {
+  executions: (params: { workflowId?: string; status?: string; mode?: string; from?: string; customKey?: string; customValue?: string; cursor?: string; limit?: number } = {}) => {
     const search = new URLSearchParams();
     for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== "") search.set(key, String(value));
     return request<ExecutionPage>(`/api/workflows/executions${search.size ? `?${search}` : ""}`);

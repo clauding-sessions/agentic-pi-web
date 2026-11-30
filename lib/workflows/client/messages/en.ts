@@ -551,4 +551,8 @@ export const workflowMessagesEn: Record<string, string> = {
   "workflows.exec.anyTime": "Any time",
   "workflows.category.human": "Human in the loop",
   "workflows.category.human.desc": "Forms and approvals that wait for a person",
+  "workflows.exec.customData": "Custom data",
+  "workflows.exec.customPlaceholder": "key=value",
+  "workflows.insights.showAll": "Show all {count}",
+  "workflows.insights.showTop": "Show the top 10",
 };

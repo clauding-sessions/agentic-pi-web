@@ -75,6 +75,7 @@ export function InsightsPage() {
   const { t, locale } = useI18n();
   const { navigate } = useWorkflows();
   const [days, setDays] = useState<number>(7);
+  const [allWorkflows, setAllWorkflows] = useState(false);
   const [report, setReport] = useState<InsightsReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const range = useMemo(() => {
@@ -125,7 +126,7 @@ export function InsightsPage() {
                     <table className="wf-table">
                       <thead><tr><th>{t("workflows.exec.workflow")}</th><th>{t("workflows.insights.runs")}</th><th>{t("workflows.insights.failed")}</th><th>{t("workflows.insights.avgRuntime")}</th><th>{t("workflows.insights.cost")}</th></tr></thead>
                       <tbody>
-                        {report.workflows.slice(0, 20).map((entry) => (
+                        {(allWorkflows ? report.workflows : report.workflows.slice(0, 10)).map((entry) => (
                           <tr key={entry.workflowId}>
                             <td><a href={`/workflows/${encodeURIComponent(entry.workflowId)}/executions`} onClick={(event) => { event.preventDefault(); navigate(`/workflows/${encodeURIComponent(entry.workflowId)}/executions`); }}>{entry.name}</a></td>
                             <td>{entry.runs}</td><td>{entry.failed}</td><td>{formatDuration(entry.avgRuntimeMs)}</td><td>{formatCost(entry.costUsd)}</td>
@@ -134,6 +135,11 @@ export function InsightsPage() {
                       </tbody>
                     </table>
                   </div>
+                  {report.workflows.length > 10 && (
+                    <button type="button" className="wf-link-btn" onClick={() => setAllWorkflows((value) => !value)}>
+                      {allWorkflows ? t("workflows.insights.showTop") : t("workflows.insights.showAll", { count: report.workflows.length })}
+                    </button>
+                  )}
                 </section>
                 <section className="wf-card" aria-labelledby="wf-ins-model">
                   <h2 id="wf-ins-model">{t("workflows.insights.byModel")}</h2>

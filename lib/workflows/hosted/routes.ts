@@ -112,7 +112,8 @@ export async function handleHostedForm(service: WorkflowService, request: Reques
   const webhook = registered?.definition.webhook;
   if (!registered || !webhook) return notice(500, "Form not available", "The form node type is missing.");
   const params = withDefaults(registered.definition.properties, route.node.parameters);
-  const limited = method === "POST" ? rateLimited(service, `${route.workflow.id}:${route.node.id}:${kind}`, FORM_RATE_PER_MINUTE) : undefined;
+  // Every method counts: a GET checks Basic Auth too, so it must not allow guessing at full speed.
+  const limited = rateLimited(service, `${route.workflow.id}:${route.node.id}:${kind}:${method === "POST" ? "post" : "get"}`, method === "POST" ? FORM_RATE_PER_MINUTE : FORM_RATE_PER_MINUTE * 2);
   if (limited) return limited;
   if (Number(request.headers.get("content-length") ?? "0") > MAX_FORM_BYTES) return notice(413, "Too large", "The submission is larger than 16 MB.");
   const rawBody = method === "POST" ? await readBody(request, MAX_FORM_BYTES) : Buffer.alloc(0);
@@ -256,6 +257,8 @@ export async function handleHostedChat(service: WorkflowService, request: Reques
   const ctx = webhookContext(service, route, params, secrets);
   if (lookup === "GET") {
     if (params.mode === "embedded") return jsonError(404, "chat_not_found", "This chat has no page; POST messages to this address");
+    const pageLimited = rateLimited(service, `${route.workflow.id}:${route.node.id}:${kind}:get`, FORM_RATE_PER_MINUTE * 2);
+    if (pageLimited) return pageLimited;
     const denied = await checkHostedAuth(ctx, { headers }, "Chat");
     if (denied) return respond(denied);
     service.triggers.touchTest(route);

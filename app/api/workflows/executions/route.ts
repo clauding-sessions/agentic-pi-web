@@ -1,4 +1,4 @@
-// [agentic-fork] GET ?workflowId=&status=&mode=&from=&to=&cursor=&limit= | DELETE { ids } (08-api.md §3).
+// [agentic-fork] GET ?workflowId=&status=&mode=&from=&to=&customKey=&customValue=&cursor=&limit= | DELETE { ids } (08-api.md §3).
 import { NextResponse } from "next/server";
 import { errorResponse, NO_STORE, parseList, readJsonBody } from "@/lib/workflows/api";
 import { getWorkflowService } from "@/lib/workflows/service";
@@ -20,6 +20,7 @@ export async function GET(request: Request) {
       ...(parseList(url.searchParams.get("mode"), MODES) ? { mode: parseList(url.searchParams.get("mode"), MODES)! } : {}),
       ...(url.searchParams.get("from") ? { from: url.searchParams.get("from")! } : {}),
       ...(url.searchParams.get("to") ? { to: url.searchParams.get("to")! } : {}),
+      ...(url.searchParams.get("customKey") ? { customData: { key: url.searchParams.get("customKey")!, value: url.searchParams.get("customValue") ?? "" } } : {}),
       ...(url.searchParams.get("cursor") ? { cursor: url.searchParams.get("cursor")! } : {}),
       limit: Number.isFinite(limit) ? limit : 50,
     });

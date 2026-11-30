@@ -116,10 +116,11 @@ app/api/
   workflows/[id]/activate/route.ts POST { active, cancelRunning? } → { activation } (422 activation_failed with details.issues, 409 manager_passive)
   workflows/[id]/test-webhook/route.ts POST { nodeName, workflow? } listen 120 s → { testUrl, expiresAt } | GET | DELETE
   workflows/[id]/run/route.ts      POST { workflow?, triggerNode?, destinationNode?, previousExecutionId?, pinData?, startItems? } manual run → 202 { executionId }
-  workflows/[id]/versions/route.ts GET versions · versions/[versionId]/route.ts GET one
+  workflows/[id]/versions/route.ts GET versions · versions/[versionId]/route.ts GET one · versions/[versionId]/restore POST { versionId } (the current one)
+  workflows/[id]/export/route.ts   GET ?format=n8n|pi the workflow as a JSON file (credentials as { id, name })
   workflows/[id]/builder/route.ts  [agentic-fork] GET { sessionId? } | POST { message, provider?, modelId?, thinkingLevel? } open or create the builder session, send
   workflows/[id]/builder/proposal/route.ts GET { proposal? } · proposal/[proposalId] POST { action: accept|reject, versionId, nodeNames? } (409 version_conflict) · builder/draft PUT { workflow } the editor's unsaved state
-  workflows/executions/route.ts    GET ?workflowId=&status=&mode=&from=&to=&cursor=&limit= | DELETE { ids }
+  workflows/executions/route.ts    GET ?workflowId=&status=&mode=&from=&to=&customKey=&customValue=&cursor=&limit= | DELETE { ids }
   workflows/executions/[id]/route.ts GET ?includeData=1 with run data and agent runs | DELETE · [id]/stop POST (also cancels a wait) · [id]/retry POST { useCurrentWorkflow? } · [id]/resume POST { data? } · [id]/binary/[binaryId] GET ?download=1
   workflows/executions/events/route.ts GET SSE ?executionId= | ?workflowId= execution events
   workflows/node-types/route.ts    GET node catalog with parameter schemas
