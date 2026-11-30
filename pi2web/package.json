@@ -1,0 +1,33 @@
+{
+  "name": "pi2web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Secure, auditable web UI for the pi coding agent installed on your system",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "os": [
+    "linux",
+    "darwin"
+  ],
+  "workspaces": [
+    "packages/*",
+    "modules/*"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "node --test \"packages/*/src/**/*.test.ts\" \"modules/*/src/**/*.test.ts\" \"tools/**/*.test.ts\"",
+    "loc": "node tools/loc-budget.ts",
+    "check": "npm run typecheck && npm run lint && npm run loc && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "22.20.6",
+    "eslint": "10.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2"
+  }
+}

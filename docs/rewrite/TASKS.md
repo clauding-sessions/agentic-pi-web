@@ -10,13 +10,13 @@ Neue Session starten und schreiben:
 
 **Begriffe:**
 - **Quelle:** der bestehende Code im Wurzelverzeichnis dieses Repos (`app/`, `components/`, `hooks/`, `lib/`, …) auf dem Stand des Workflow-Branches `ccr-bc3c3c42-ecjjxh` plus Commit `d7ed4dc` (wird in T0.1 auf `main` zusammengeführt).
-- **Ziel:** der Unterordner **`v2/`** in diesem Repo. Der Name ist ein Arbeitsname; umbenennen geht jederzeit mit `git mv` und dem Ersetzen von `v2/` in diesen Dateien.
-- Alt und neu liegen nebeneinander, bis T11.4 umstellt. Die Quelle wird bis dahin nicht verändert, nur gelesen und nach `v2/` kopiert.
+- **Ziel:** der Unterordner **`pi2web/`** in diesem Repo, das neue Projekt **Pi2Web (P2W)**.
+- Alt und neu liegen nebeneinander, bis T11.4 umstellt. Die Quelle wird bis dahin nicht verändert, nur gelesen und nach `pi2web/` kopiert.
 
-**Branches:** Jede Session arbeitet auf ihrem eigenen Branch und **startet vom aktuellen `main`**. Am Ende einer Task kommt ein Pull Request nach `main`. Der Nutzer merged ihn, erst dann beginnt die nächste Task.
+**Branches:** Jede Session arbeitet auf ihrem eigenen Branch und **startet vom aktuellen `main`**. Am Ende einer Task kommt ein Pull Request nach `main`. Der Nutzer merged ihn, erst dann beginnt die nächste Task. Arbeitet eine Session mehrere Tasks am Stück ab, gibt es einen Commit pro Task auf ihrem Branch und einen gemeinsamen Pull Request.
 
 **Für jede Task gilt (Definition of Done):**
-1. In `v2/` sind Tests, Typecheck (`tsc --noEmit`) und Lint grün. Neue Logik hat Tests; übernommene Tests laufen mit. Die Checks der Wurzel bleiben ebenfalls grün.
+1. In `pi2web/` sind Tests, Typecheck (`tsc --noEmit`) und Lint grün. Neue Logik hat Tests; übernommene Tests laufen mit. Die Checks der Wurzel bleiben ebenfalls grün.
 2. Jede neue Route hat ein Zod-Schema, kurze Fehlertexte und kein `String(error)`.
 3. Sicherheits-Checkliste der Task abgehakt (falls vorhanden).
 4. Ein Commit pro Task, Nachricht `T<x.y>: …`, gepusht, Pull Request nach `main`.
@@ -29,31 +29,33 @@ Neue Session starten und schreiben:
 
 ## Phase 0: Vorbereitung
 
-- [ ] **T0.1 ⛳ Quellstand auf `main` zusammenführen**
+- [x] **T0.1 ⛳ Quellstand auf `main` zusammenführen**
   - **Ziel:** `main` enthält den vollständigen Stand, der übernommen wird.
   - **Schritte:**
     - Ein Pull Request führt `ccr-bc3c3c42-ecjjxh` (Workflows, Design) und Commit `d7ed4dc` (Design-Fix) nach `main`. Konflikte auflösen, die Checks der Wurzel laufen lassen.
     - Dokumentations-Branches (Screenshots, `ccr-c0092c00-tk27m9`) nur übernehmen, wenn der Nutzer das will.
   - ⛳ Der Nutzer prüft und merged den PR.
   - **Abnahme:** `main` enthält `lib/workflows/`, und die Checks der Wurzel sind wie vorher (bis auf die 4 bekannten umgebungsbedingten Testfehler).
+  - **Ergebnis:** Auf dem Arbeitsbranch `ccr-8ccb2133-fywrdc` zusammengeführt (Merge von `ccr-bc3c3c42-ecjjxh`, Cherry-Pick von `d7ed4dc` ohne die Screenshots). Kommt mit dem PR dieses Branches nach `main`. Typecheck und Lint grün; Tests 3857/3864 grün, 4 Fehler wie bekannt umgebungsbedingt (root, Worktree-Test, Modell-Scope durch Umgebungs-Credentials, Chat-only-Integration).
 
-- [ ] **T0.2 Unterordner `v2/` anlegen**
-  - **Ziel:** ein eigenständiges Projekt in `v2/`, das die Wurzel nicht stört.
-  - **Schritte in `v2/`:**
+- [x] **T0.2 Unterordner `pi2web/` anlegen**
+  - **Ziel:** ein eigenständiges Projekt in `pi2web/`, das die Wurzel nicht stört.
+  - **Schritte in `pi2web/`:**
     - Eigene `package.json` mit npm-Workspaces (`packages/*`, `modules/*`) und eigenem Lockfile, Node 22.19+, TypeScript strict, ESLint, `node:test`.
     - `.editorconfig`, `.gitignore`.
     - `README.md`, `SECURITY.md`, `CONTRIBUTING.md`, alles englisch.
     - `LICENSE` als Verweis auf die Wurzel-Lizenz; dort die Zeile „Copyright (c) 2026 agegr“ behalten und eine eigene ergänzen.
   - **Schritte in der Wurzel:**
-    - `v2/` von den Wurzel-Werkzeugen ausnehmen: `tsconfig.json` (`exclude`), `eslint.config.mjs` (`ignores`), `.dockerignore`.
-    - Das npm-Paket der Wurzel (`files`) enthält `v2/` nicht.
-  - **CI:** ein eigener Workflow `v2.yml` mit `working-directory: v2`, per SHA gepinnten Actions und Dependabot für `v2/`.
-  - **Abnahme:** Die CI für `v2/` läuft grün auf dem leeren Gerüst; die Wurzel-Checks sind unverändert grün.
+    - `pi2web/` von den Wurzel-Werkzeugen ausnehmen: `tsconfig.json` (`exclude`), `eslint.config.mjs` (`ignores`), `.dockerignore`.
+    - Das npm-Paket der Wurzel (`files`) enthält `pi2web/` nicht.
+  - **CI:** ein eigener Workflow `pi2web.yml` mit `working-directory: pi2web`, per SHA gepinnten Actions und Dependabot für `pi2web/`.
+  - **Abnahme:** Die CI für `pi2web/` läuft grün auf dem leeren Gerüst; die Wurzel-Checks sind unverändert grün.
+  - **Ergebnis:** `npm run check` (Typecheck, Lint, Zeilenbudget `tools/loc-budget.ts`, Tests) grün. CI `.github/workflows/pi2web.yml` auf Linux und macOS, Actions per SHA. Dependabot für `pi2web/` und Actions. Die Zeilenbudget-Prüfung aus T11.3 ist damit schon da.
 
 - [ ] **T0.3 Quellstand festhalten und API-Vertrag inventarisieren**
   - **Schritte:**
-    - `v2/docs/PROVENANCE.md` anlegen: Commit-SHA von `main` nach T0.1, Lizenzhinweis zum Original (agegr/pi-web, MIT).
-    - `v2/docs/api-contract.md` anlegen: alle `/api/*`-Aufrufe der UI (aus `components/`, `hooks/`, `lib/workflows/client/`), je mit Methode, Parametern, Antwortform, zuständigem Modul und künftigem Backend (RPC, CLI, Datei).
+    - `pi2web/docs/PROVENANCE.md` anlegen: Commit-SHA von `main` nach T0.1, Lizenzhinweis zum Original (agegr/pi-web, MIT).
+    - `pi2web/docs/api-contract.md` anlegen: alle `/api/*`-Aufrufe der UI (aus `components/`, `hooks/`, `lib/workflows/client/`), je mit Methode, Parametern, Antwortform, zuständigem Modul und künftigem Backend (RPC, CLI, Datei).
   - **Abnahme:** Jede Route aus `app/api/**` der Quelle steht in der Tabelle, auch ungenutzte (diese markiert).
 
 ## Phase 1: Fundament
@@ -89,7 +91,7 @@ Neue Session starten und schreiben:
 - [ ] **T1.4 Session-Prozessverwaltung**
   - **Schritte:**
     - Pro Session einen Prozess `pi --mode rpc --session <datei>` starten, wiederverwenden und beenden.
-    - Idle-Timeout (`PI_WEB_IDLE_TIMEOUT_MS`), Limit gleichzeitiger Prozesse, Lease.
+    - Idle-Timeout (`P2W_IDLE_TIMEOUT_MS`), Limit gleichzeitiger Prozesse, Lease.
     - Absturz und Neustart, sauberes Herunterfahren mit dem Server.
     - Bereinigte Umgebung (ohne Server-Geheimnisse, S13).
     - Ein Kontrollprozess (`--no-session`) für globale Abfragen.
@@ -109,7 +111,7 @@ Neue Session starten und schreiben:
 ## Phase 2: UI übernehmen
 
 - [ ] **T2.1 `packages/web`: Vite-Gerüst und Übernahme**
-  - **Kopieren** (aus der Wurzel nach `v2/packages/web/`, die Originale bleiben unverändert): `components/`, `hooks/`, die Client-Teile von `lib/` (Markdown, i18n, Typen, Helfer), `app/*.css`, `app/design/`, `components/workflows/`, `lib/workflows/client/`, `public/`.
+  - **Kopieren** (aus der Wurzel nach `pi2web/packages/web/`, die Originale bleiben unverändert): `components/`, `hooks/`, die Client-Teile von `lib/` (Markdown, i18n, Typen, Helfer), `app/*.css`, `app/design/`, `components/workflows/`, `lib/workflows/client/`, `public/`.
   - **Ersetzen:**
     - `next/link`, `next/navigation`, `next/dynamic`, `next/image`, `next/font` (9 Dateien) durch Router, `React.lazy`, `<img>` und lokale Schriften.
     - pi-Typimporte durch lokale Typen; `parseStreamingJson` als kleine eigene Funktion.
@@ -125,7 +127,7 @@ Neue Session starten und schreiben:
   - **Abnahme:** Login funktioniert, die Seite lädt unter der CSP ohne Konsolenfehler.
 
 - [ ] **T2.3 Client-Tests übernehmen**
-  - **Umfang:** Die `*.test.mjs` aus `components/`, `hooks/`, `lib/` (Client-Teil) und `lib/workflows/client/` laufen in `v2/`.
+  - **Umfang:** Die `*.test.mjs` aus `components/`, `hooks/`, `lib/` (Client-Teil) und `lib/workflows/client/` laufen in `pi2web/`.
   - **Abnahme:** Alle laufen. Tests, die nur Next betreffen, sind gelöscht und mit Begründung notiert.
 
 ## Phase 3: Chat über RPC
@@ -309,14 +311,14 @@ Neue Session starten und schreiben:
 
 ## Phase 11: Release
 
-- [ ] **T11.1 ⛳ Sicherheits-Review von `v2/`**
+- [ ] **T11.1 ⛳ Sicherheits-Review von `pi2web/`**
   - **Umfang:** alle Punkte S1–S13 und W1–W4 aus REVIEW.md abhaken, Umgehungsversuche live wiederholen, `npm audit`.
-  - **Ergebnis:** `v2/docs/threat-model.md`.
+  - **Ergebnis:** `pi2web/docs/threat-model.md`.
   - ⛳ Dem Nutzer berichten.
 
 - [ ] **T11.2 Doku und Paketierung**
   - **Doku:** README mit Positionierung und Vergleich, Installation, Konfiguration, Docker (fail closed), Bedrohungsmodell.
-  - **Paket:** Name festlegen, npm-Paket, Docker-Image, `CHANGELOG.md`.
+  - **Paket:** npm-Paket `pi2web`, Docker-Image, `CHANGELOG.md`.
   - **Abnahme:** `npx <paket>` startet auf einer frischen Maschine mit System-pi.
 
 - [ ] **T11.3 CI und Qualität**
@@ -324,10 +326,10 @@ Neue Session starten und schreiben:
   - **Abnahme:** Ein Test-Release in die CI läuft durch.
 
 - [ ] **T11.4 ⛳ Umstellung**
-  - **Ziel:** `v2/` wird das Projekt.
+  - **Ziel:** `pi2web/` wird das Projekt.
   - **Schritte:**
     - Den alten Code der Wurzel entfernen (`app/`, `components/`, `hooks/`, `lib/`, `bin/`, `demo/`, `e2e/`, Next-Konfiguration, alte Workflows).
-    - Den Inhalt von `v2/` per `git mv` in die Wurzel verschieben, damit die Historie erhalten bleibt.
+    - Den Inhalt von `pi2web/` per `git mv` in die Wurzel verschieben, damit die Historie erhalten bleibt.
     - CI, README, LICENSE und `docs/rewrite/` anpassen; das letzte Release des alten Stands taggen.
   - ⛳ Erst nach Freigabe durch den Nutzer.
   - **Abnahme:** Die Wurzel enthält nur noch das neue Projekt, und alle Checks sind grün.

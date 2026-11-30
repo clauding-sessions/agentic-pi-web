@@ -8,7 +8,9 @@ Zugehörige Dokumente:
 
 ## 1. Ziel
 
-**Ort:** Das neue Projekt entsteht in diesem Repo im Unterordner **`v2/`** (Arbeitsname). Der alte Code in der Wurzel bleibt bis zur Umstellung (T11.4) unverändert daneben und dient als Quelle zum Kopieren und als Referenz. `v2/` hat eigene `package.json`, eigenes Lockfile, eigene Checks und einen eigenen CI-Workflow. Die Wurzel-Werkzeuge ignorieren `v2/`.
+**Name:** **Pi2Web (P2W)**. npm-Paket und Befehl `pi2web`, Umgebungsvariablen mit Präfix `P2W_`.
+
+**Ort:** Das neue Projekt entsteht in diesem Repo im Unterordner **`pi2web/`**. Der alte Code in der Wurzel bleibt bis zur Umstellung (T11.4) unverändert daneben und dient als Quelle zum Kopieren und als Referenz. `pi2web/` hat eigene `package.json`, eigenes Lockfile, eigene Checks und einen eigenen CI-Workflow. Die Wurzel-Werkzeuge ignorieren `pi2web/`.
 
 **Übernehmen:**
 - Die fertige UI aus diesem Repo: Pi-Web-Oberfläche, Design-Layer und Workflow-Editor.
@@ -40,7 +42,7 @@ Die UI ruft heute etwa 116 `/api/*`-Routen auf, davon 46 für Workflows. Pfade u
 
 - Sie wird in Hono nachgebaut, mit einem Zod-Schema für Eingabe und Antwort.
 - Dahinter steht statt des In-Prozess-SDK der RPC-Client, die pi-CLI oder ein Dateizugriff.
-- Was sich ändern muss (z. B. Sicherheitsfixes), wird in `v2/docs/api-contract.md` notiert.
+- Was sich ändern muss (z. B. Sicherheitsfixes), wird in `pi2web/docs/api-contract.md` notiert.
 
 Auch das Event-Format bleibt: Das SSE-Stream-Format (`/api/agent/[id]/events`) sind pi's Session-Events, und `pi --mode rpc` liefert dieselben Events (`docs/json.md` im pi-Paket). `hooks/useAgentSession.ts` sollte daher weitgehend unverändert laufen. Das prüft Task T3.1 als Erstes.
 
@@ -51,7 +53,7 @@ Gering ist der Anpassungsbedarf in der UI:
 ## 3. Architektur
 
 ```
-v2/
+pi2web/
   packages/
     pi-rpc/       JSONL-Client für `pi --mode rpc` (keine Abhängigkeiten außer zod)
     server/       Hono-App: Auth, Sicherheit, SSE, Prozessverwaltung, Modul-Registry
@@ -71,6 +73,11 @@ Browser ──HTTPS/HTTP──> Hono (127.0.0.1:30141, Token/Passwort)
                           └─ node-pty Terminals
 Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit Webhook/Form/Chat aktiv)
 ```
+
+**Technische Festlegungen (T0.2):**
+- Node führt die TypeScript-Quellen direkt aus (Type Stripping, Node ≥ 22.19). Deshalb nur „erasable“ Syntax (`erasableSyntaxOnly`), relative Importe mit `.ts`-Endung, kein Build-Schritt in der Entwicklung. Für das npm-Paket baut T11.2 nach `dist/` (Node strippt keine Typen in `node_modules`).
+- Tests: `node:test`, als `*.test.ts` neben dem Code.
+- Werkzeuge: TypeScript 6.0 (typescript-eslint unterstützt 7.x noch nicht), ESLint 10 mit typescript-eslint `strict`.
 
 **Regeln für jeden Code:**
 - Dateien höchstens ~400 Zeilen.
