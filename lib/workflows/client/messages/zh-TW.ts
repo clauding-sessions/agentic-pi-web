@@ -589,4 +589,7 @@ export const workflowMessagesZhTW: Record<string, string> = {
   "workflows.versions.compareWith": "比較對象",
   "workflows.versions.currentState": "目前狀態",
   "workflows.sidebar.allInExecutions": "執行紀錄中還有 {count} 個",
+  "workflows.data.resizeColumn": "調整欄 {column} 的寬度",
+  "workflows.expr.openLarge": "在大型編輯器中開啟",
+  "workflows.expr.editor": "運算式",
 };

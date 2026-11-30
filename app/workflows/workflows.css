@@ -572,6 +572,20 @@ textarea.wf-input { resize: vertical; line-height: var(--lh-snug, 1.35); padding
   border-radius: var(--radius-card, 12px); box-shadow: var(--shadow-pop); font-size: var(--fs-small, 12px);
 }
 .wf-credential-dialog, .wf-settings-dialog { width: min(520px, calc(100vw - 32px)); }
+/* NDV data: JSON colours, virtual table, resizable columns, linked items, file previews */
+.wf-json-key { color: var(--accent); }
+.wf-json-string { color: var(--success); }
+.wf-json-number { color: var(--warning); }
+.wf-json-boolean, .wf-json-null { color: var(--danger); }
+.wf-table.is-sized { table-layout: fixed; }
+.wf-table th { position: relative; }
+.wf-table tr { height: 29px; }
+.wf-table-spacer td { padding: 0; border: 0; }
+.wf-col-resize { position: absolute; top: 0; right: -3px; width: 7px; height: 100%; cursor: col-resize; z-index: 1; touch-action: none; }
+.wf-col-resize:hover { background: color-mix(in srgb, var(--accent) 40%, transparent); }
+.wf-table tr.is-linked td { background: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+.wf-binary-preview { flex: 1 0 100%; max-height: 180px; max-width: 100%; margin: var(--space-1, 4px) 0 0; object-fit: contain; object-position: left; border-radius: var(--wf-radius); border: var(--border-w, 1px) solid var(--border); }
+.wf-binary-text { overflow: auto; padding: var(--space-2, 8px); font: var(--fs-small, 12px)/1.4 var(--font-mono); white-space: pre-wrap; }
 .wf-versions-base { padding: 0 var(--space-3, 12px) var(--space-2, 8px); }
 .wf-override-dot { display: inline-block; width: 7px; height: 7px; margin-left: var(--space-1, 4px); border-radius: 50%; background: var(--accent); vertical-align: middle; }
 .wf-reset-profile { font-size: var(--fs-small, 12px); margin-left: auto; }
@@ -603,6 +617,24 @@ textarea.wf-input { resize: vertical; line-height: var(--lh-snug, 1.35); padding
 .wf-webhook-url code { overflow-wrap: anywhere; font-size: var(--fs-small, 12px); padding: var(--space-1, 4px) var(--space-2, 8px); border-radius: var(--radius-row, 6px); background: var(--bg); border: var(--border-w, 1px) solid var(--border); }
 .wf-webhook-listen { display: flex; align-items: center; gap: var(--space-2, 8px); font-size: var(--fs-small, 12px); color: var(--accent); }
 .wf-expr { position: relative; display: grid; gap: var(--space-1, 4px); }
+/* Expression colours (09 §6): the layer has the textarea's box; the textarea's own text is invisible. */
+.wf-expr-box { position: relative; min-width: 0; }
+.wf-expr-layer { position: absolute; inset: 0; overflow: hidden; border-color: transparent; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; }
+.wf-expr-layer > span { display: block; }
+.wf-expr-input { position: relative; display: block; background: transparent; color: transparent; caret-color: var(--text); resize: vertical; }
+.wf-expr-input::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); color: transparent; }
+.wf-expr-input::placeholder { color: var(--text-dim); }
+.wf-ex-brace { color: var(--accent); font-weight: 600; }
+.wf-ex-variable { color: var(--accent); }
+.wf-ex-property { color: var(--text); }
+.wf-ex-string { color: var(--success); }
+.wf-ex-number, .wf-ex-keyword { color: var(--warning); }
+.wf-ex-punct { color: var(--text-muted); }
+.wf-expr-expand { position: absolute; top: 4px; right: 4px; display: inline-flex; padding: 2px; border: 0; border-radius: 4px; background: transparent; color: var(--text-dim); cursor: pointer; opacity: 0; }
+.wf-expr-box:hover .wf-expr-expand, .wf-expr-expand:focus-visible { opacity: 1; }
+@media (pointer: coarse) { .wf-expr-expand { opacity: 1; } }
+.wf-condition-expr, .wf-assignment-expr { flex: 1 1 160px; min-width: 0; }
+.wf-expr-dialog { width: min(820px, calc(100vw - 32px)); }
 .wf-complete {
   position: absolute; left: 0; right: 0; top: calc(100% - 2px); z-index: 60; max-height: 240px; overflow: auto; margin: 0; padding: var(--space-1, 4px); list-style: none;
   background: var(--bg-card, var(--bg)); border: var(--border-w, 1px) solid var(--border); border-radius: var(--radius-card, 12px); box-shadow: var(--shadow-pop);
@@ -702,6 +734,10 @@ textarea.wf-input { resize: vertical; line-height: var(--lh-snug, 1.35); padding
 .wf-code-layer { position: absolute; top: 0; left: 0; padding: 8px 10px; pointer-events: none; white-space: pre; will-change: transform; color: var(--text); }
 .wf-code-layer pre, .wf-code-layer code, .wf-code-layer div { font: inherit !important; line-height: inherit !important; }
 .wf-code-plain { white-space: pre; }
+.wf-code-gutter span.is-error { color: var(--danger); font-weight: 700; }
+.wf-code-error-line { position: absolute; left: 0; right: 0; height: var(--wf-code-line); background: color-mix(in srgb, var(--danger) 14%, transparent); pointer-events: none; }
+.wf-code-wrap { position: relative; min-width: 0; }
+.wf-code-complete { right: auto; z-index: 60; min-width: 220px; max-width: 360px; }
 .wf-code-input {
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 8px 10px; border: 0; outline: 0; resize: none;
   background: transparent; color: transparent; caret-color: var(--text); font: inherit; line-height: inherit; white-space: pre; overflow: auto; tab-size: 2;

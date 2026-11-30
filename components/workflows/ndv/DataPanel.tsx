@@ -1,17 +1,25 @@
 "use client";
 
 // [agentic-fork] Items of a node run as Schema, Table or JSON (09-ui.md §5), used for the NDV's
-// INPUT and OUTPUT columns. Tables render 200 rows at a time.
+// INPUT and OUTPUT columns. The table renders only the rows in view (virtual scrolling), its columns
+// can be resized, and hovering a row marks the linked items on the other side (pairedItem); JSON
+// has syntax colours.
 
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { cellText, childPath, kindOf, schemaOf, tableColumns, type SchemaField } from "@/lib/workflows/client/data-view";
+import { cellText, childPath, isLinkedRow, jsonTokens, kindOf, pairedIndexes, schemaOf, tableColumns, visibleRange, type HoveredItem, type SchemaField } from "@/lib/workflows/client/data-view";
 import { DRAG_MIME, mappingExpression, type DraggedField } from "@/lib/workflows/client/expression-complete";
 import type { Item } from "@/lib/workflows/types";
 
 export type DataMode = "schema" | "table" | "json";
 
-const PAGE = 200;
+const ROW_HEIGHT = 29;
+/** Larger JSON is shown without colours (tokenizing it would stall the page). */
+const MAX_COLOURED_JSON = 300_000;
+const MIN_COLUMN_WIDTH = 60;
+
+/** The item under the pointer in either column (NDV), for marking the linked ones. */
+export const ItemHoverContext = createContext<{ hovered: HoveredItem | null; setHovered: (next: HoveredItem | null) => void } | null>(null);
 
 /** Where dragged fields come from (INPUT only): the node and whether it is the direct parent. */
 const DragSourceContext = createContext<{ node?: string; direct: boolean } | null>(null);
@@ -42,55 +50,111 @@ export function DataModeSwitch({ mode, onMode, label }: { mode: DataMode; onMode
   );
 }
 
-export function ItemsView({ items, mode, dragSource }: { items: readonly Item[]; mode: DataMode; dragSource?: { node?: string; direct: boolean } }) {
+export function ItemsView({ items, mode, dragSource, side }: { items: readonly Item[]; mode: DataMode; dragSource?: { node?: string; direct: boolean }; side?: "input" | "output" }) {
   const { t } = useI18n();
   if (!items.length) return <p className="wf-muted wf-data-empty">{t("workflows.data.noItems")}</p>;
-  const view = mode === "json" ? <JsonView items={items} /> : mode === "table" ? <TableView items={items} /> : <SchemaView items={items} />;
+  const view = mode === "json" ? <JsonView items={items} /> : mode === "table" ? <TableView items={items} {...(side ? { side } : {})} /> : <SchemaView items={items} />;
   return <DragSourceContext.Provider value={dragSource ?? null}>{view}</DragSourceContext.Provider>;
 }
 
 function JsonView({ items }: { items: readonly Item[] }) {
   const text = useMemo(() => JSON.stringify(items.map((item) => item.json), null, 2), [items]);
-  return <pre className="wf-json" tabIndex={0}>{text}</pre>;
+  const tokens = useMemo(() => (text.length <= MAX_COLOURED_JSON ? jsonTokens(text) : null), [text]);
+  return (
+    <pre className="wf-json" tabIndex={0}>
+      {tokens ? tokens.map((token, index) => (token.kind === "punct" ? token.text : <span key={index} className={`wf-json-${token.kind}`}>{token.text}</span>)) : text}
+    </pre>
+  );
 }
 
-function TableView({ items }: { items: readonly Item[] }) {
+function TableView({ items, side }: { items: readonly Item[]; side?: "input" | "output" }) {
   const { t } = useI18n();
   const drag = useContext(DragSourceContext);
-  const [shown, setShown] = useState(PAGE);
+  const hover = useContext(ItemHoverContext);
   const columns = useMemo(() => tableColumns(items), [items]);
+  const wrap = useRef<HTMLDivElement>(null);
+  const [range, setRange] = useState<[number, number]>(() => [0, Math.min(items.length, 60)]);
+  const [widths, setWidths] = useState<Record<string, number>>({});
+
+  // Virtual rows: the NDV column scrolls; only the rows in view (plus a margin) render.
+  useEffect(() => {
+    const table = wrap.current;
+    const scroller = table?.closest(".wf-ndv-scroll") as HTMLElement | null;
+    const update = () => {
+      if (!table) return;
+      const top = scroller ? scroller.scrollTop - (table.offsetTop - scroller.offsetTop) - ROW_HEIGHT : 0;
+      const viewport = scroller?.clientHeight ?? window.innerHeight;
+      const next = visibleRange(Math.max(0, top), viewport, ROW_HEIGHT, items.length);
+      setRange((current) => (current[0] === next[0] && current[1] === next[1] ? current : next));
+    };
+    update();
+    scroller?.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      scroller?.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [items.length]);
+
+  const startResize = (column: string, event: React.PointerEvent<HTMLSpanElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const header = event.currentTarget.parentElement;
+    const startX = event.clientX;
+    const startWidth = header?.getBoundingClientRect().width ?? 120;
+    const move = (moved: PointerEvent) => setWidths((current) => ({ ...current, [column]: Math.max(MIN_COLUMN_WIDTH, Math.round(startWidth + moved.clientX - startX)) }));
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+
   if (!columns.length) return <p className="wf-muted wf-data-empty">{t("workflows.data.emptyItems", { count: items.length })}</p>;
+  const [first, last] = range;
   return (
-    <div className="wf-table-wrap" tabIndex={0}>
-      <table className="wf-table">
+    <div className="wf-table-wrap" tabIndex={0} ref={wrap} onMouseLeave={() => hover?.setHovered(null)}>
+      <table className={`wf-table${Object.keys(widths).length ? " is-sized" : ""}`}>
+        <colgroup>
+          <col className="wf-table-index" />
+          {columns.map((column) => <col key={column} style={widths[column] ? { width: widths[column] } : undefined} />)}
+        </colgroup>
         <thead>
           <tr>
             <th scope="col" className="wf-table-index">#</th>
-            {columns.map((column) => <th key={column} scope="col" className={drag ? "wf-draggable" : undefined} {...dragProps(drag, childPath("", column))}>{column}</th>)}
+            {columns.map((column) => (
+              <th key={column} scope="col" className={drag ? "wf-draggable" : undefined} {...dragProps(drag, childPath("", column))}>
+                {column}
+                <span className="wf-col-resize" role="separator" aria-orientation="vertical" aria-label={t("workflows.data.resizeColumn", { column })} onPointerDown={(event) => startResize(column, event)} />
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
-          {items.slice(0, shown).map((item, index) => (
-            <tr key={index}>
-              <td className="wf-table-index">{index + 1}</td>
-              {columns.map((column) => {
-                const value = item.json?.[column];
-                const kind = kindOf(value);
-                return (
-                  <td key={column} className={kind === "object" || kind === "array" ? "wf-cell-json" : kind === "undefined" ? "wf-cell-missing" : ""} title={cellText(value)}>
-                    {cellText(value)}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+          {first > 0 && <tr className="wf-table-spacer" style={{ height: first * ROW_HEIGHT }} aria-hidden="true"><td colSpan={columns.length + 1} /></tr>}
+          {items.slice(first, last).map((item, offset) => {
+            const index = first + offset;
+            const linked = side && hover ? isLinkedRow(side, index, item, hover.hovered) : false;
+            return (
+              <tr key={index} className={linked ? "is-linked" : undefined}
+                onMouseEnter={side && hover ? () => hover.setHovered({ side, index, paired: side === "output" ? pairedIndexes(item) : [] }) : undefined}>
+                <td className="wf-table-index">{index + 1}</td>
+                {columns.map((column) => {
+                  const value = item.json?.[column];
+                  const kind = kindOf(value);
+                  return (
+                    <td key={column} className={kind === "object" || kind === "array" ? "wf-cell-json" : kind === "undefined" ? "wf-cell-missing" : ""} title={cellText(value)}>
+                      {cellText(value)}
+                    </td>
+                  );
+                })}
+              </tr>
+            );
+          })}
+          {last < items.length && <tr className="wf-table-spacer" style={{ height: (items.length - last) * ROW_HEIGHT }} aria-hidden="true"><td colSpan={columns.length + 1} /></tr>}
         </tbody>
       </table>
-      {items.length > shown && (
-        <button type="button" className="wf-btn wf-btn-ghost wf-btn-sm" onClick={() => setShown((count) => count + PAGE)}>
-          {t("workflows.data.showMore", { count: items.length - shown })}
-        </button>
-      )}
     </div>
   );
 }

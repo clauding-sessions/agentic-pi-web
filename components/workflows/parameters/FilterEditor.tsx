@@ -3,11 +3,12 @@
 // [agentic-fork] Condition editor of the `filter` parameter type (If, later Filter and Switch). The
 // value keeps n8n's filter shape, so conditions copy between n8n and Pi Web.
 
+import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { newId } from "@/lib/workflows/ids";
 import type { ParameterValue } from "@/lib/workflows/types";
 import { WfIcon } from "../icons";
-import { fieldDropProps } from "./ExpressionInput";
+import { ExpressionInput, fieldDropProps } from "./ExpressionInput";
 
 type ConditionType = "string" | "number" | "boolean" | "dateTime" | "array" | "object";
 
@@ -63,6 +64,8 @@ export function isExpressionText(value: unknown): boolean {
 export function FilterEditor({ value, readOnly, onChange }: { value: ParameterValue | undefined; readOnly?: boolean; onChange: (value: ParameterValue, key?: string) => void }) {
   const { t } = useI18n();
   const group = asGroup(value);
+  // The value that just became an expression keeps the caret (its field switches).
+  const [converted, setConverted] = useState<string | null>(null);
   const write = (next: Group, key?: string) => onChange(next as unknown as ParameterValue, key);
   const update = (index: number, patch: Partial<Condition>, key?: string) =>
     write({ ...group, conditions: group.conditions.map((condition, at) => (at === index ? { ...condition, ...patch } : condition)) }, key);
@@ -74,9 +77,20 @@ export function FilterEditor({ value, readOnly, onChange }: { value: ParameterVa
           <div key={condition.id ?? index} className="wf-condition">
             {index > 0 && <span className="wf-combinator-label">{t(`workflows.filter.${group.combinator}`)}</span>}
             <div className="wf-condition-row">
-              <input className={`wf-input wf-mono${isExpressionText(condition.leftValue) ? " wf-expression" : ""}`} value={text(condition.leftValue)} placeholder={t("workflows.filter.value1")} aria-label={t("workflows.filter.value1")} readOnly={readOnly}
-                onChange={(event) => update(index, { leftValue: storedValue(event.target.value) }, `cond.${index}.left`)}
-                {...fieldDropProps(condition.leftValue, readOnly, (next) => update(index, { leftValue: next }))} />
+              {isExpressionText(condition.leftValue) ? (
+                <div className="wf-condition-expr">
+                  <ExpressionInput id={`cond-${condition.id ?? index}-left`} label={t("workflows.filter.value1")} value={String(condition.leftValue).slice(1)} {...(readOnly ? { readOnly } : {})}
+                    autoFocusEnd={converted === `${index}.left`} onChange={(next) => update(index, { leftValue: `=${next}` }, `cond.${index}.left`)} />
+                </div>
+              ) : (
+                <input className="wf-input wf-mono" value={text(condition.leftValue)} placeholder={t("workflows.filter.value1")} aria-label={t("workflows.filter.value1")} readOnly={readOnly}
+                  onChange={(event) => {
+                    const next = storedValue(event.target.value);
+                    if (isExpressionText(next)) setConverted(`${index}.left`);
+                    update(index, { leftValue: next }, `cond.${index}.left`);
+                  }}
+                  {...fieldDropProps(condition.leftValue, readOnly, (next) => update(index, { leftValue: next }))} />
+              )}
               <select className="wf-input wf-input-narrow" aria-label={t("workflows.filter.operator")} disabled={readOnly}
                 value={`${condition.operator.type}:${condition.operator.operation}`}
                 onChange={(event) => {
@@ -89,11 +103,20 @@ export function FilterEditor({ value, readOnly, onChange }: { value: ParameterVa
                   </optgroup>
                 ))}
               </select>
-              {!single && (
-                <input className={`wf-input wf-mono${isExpressionText(condition.rightValue) ? " wf-expression" : ""}`} value={text(condition.rightValue)} placeholder={t("workflows.filter.value2")} aria-label={t("workflows.filter.value2")} readOnly={readOnly}
-                  onChange={(event) => update(index, { rightValue: storedValue(event.target.value) }, `cond.${index}.right`)}
+              {!single && (isExpressionText(condition.rightValue) ? (
+                <div className="wf-condition-expr">
+                  <ExpressionInput id={`cond-${condition.id ?? index}-right`} label={t("workflows.filter.value2")} value={String(condition.rightValue).slice(1)} {...(readOnly ? { readOnly } : {})}
+                    autoFocusEnd={converted === `${index}.right`} onChange={(next) => update(index, { rightValue: `=${next}` }, `cond.${index}.right`)} />
+                </div>
+              ) : (
+                <input className="wf-input wf-mono" value={text(condition.rightValue)} placeholder={t("workflows.filter.value2")} aria-label={t("workflows.filter.value2")} readOnly={readOnly}
+                  onChange={(event) => {
+                    const next = storedValue(event.target.value);
+                    if (isExpressionText(next)) setConverted(`${index}.right`);
+                    update(index, { rightValue: next }, `cond.${index}.right`);
+                  }}
                   {...fieldDropProps(condition.rightValue, readOnly, (next) => update(index, { rightValue: next }))} />
-              )}
+              ))}
               {!readOnly && (
                 <button type="button" className="wf-icon-btn" aria-label={t("workflows.filter.remove")} onClick={() => write({ ...group, conditions: group.conditions.filter((_, at) => at !== index) })}>
                   <WfIcon name="trash" size={14} />

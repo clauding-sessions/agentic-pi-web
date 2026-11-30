@@ -94,3 +94,61 @@ export function cellText(value: unknown): string {
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   return JSON.stringify(value);
 }
+
+// ---- NDV data view helpers (P7 round: JSON colours, virtual table, linked items) ------------
+
+export type JsonTokenKind = "key" | "string" | "number" | "boolean" | "null" | "punct";
+
+/** Tokens of pretty-printed JSON for syntax colours; no lookbehind (Safari 16.2). */
+export function jsonTokens(text: string): { text: string; kind: JsonTokenKind }[] {
+  const tokens: { text: string; kind: JsonTokenKind }[] = [];
+  const pattern = /("(?:\\u[0-9a-fA-F]{4}|\\[^u]|[^\\"])*")(\s*:)?|\b(true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
+  let last = 0;
+  for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
+    if (match.index > last) tokens.push({ text: text.slice(last, match.index), kind: "punct" });
+    if (match[1] !== undefined) {
+      tokens.push({ text: match[1], kind: match[2] ? "key" : "string" });
+      if (match[2]) tokens.push({ text: match[2], kind: "punct" });
+    } else if (match[3] !== undefined) {
+      tokens.push({ text: match[0], kind: "boolean" });
+    } else if (match[0] === "null") {
+      tokens.push({ text: match[0], kind: "null" });
+    } else {
+      tokens.push({ text: match[0], kind: "number" });
+    }
+    last = pattern.lastIndex;
+  }
+  if (last < text.length) tokens.push({ text: text.slice(last), kind: "punct" });
+  return tokens;
+}
+
+/** Rows of a virtual list to render for a scroll position: [start, end), with overscan. */
+export function visibleRange(scrollTop: number, viewport: number, rowHeight: number, total: number, overscan = 10): [number, number] {
+  const first = Math.max(0, Math.floor(scrollTop / rowHeight) - overscan);
+  const last = Math.min(total, Math.ceil((scrollTop + Math.max(viewport, rowHeight)) / rowHeight) + overscan);
+  return [first, Math.max(first, last)];
+}
+
+/** The input items an output item came from (its pairedItem, input 0). */
+export function pairedIndexes(item: { pairedItem?: unknown }): number[] {
+  const list = Array.isArray(item.pairedItem) ? item.pairedItem : item.pairedItem === undefined ? [] : [item.pairedItem];
+  return list
+    .map((entry) => (typeof entry === "number" ? { item: entry } : entry as { item?: unknown; input?: unknown }))
+    .filter((entry) => typeof entry?.item === "number" && (entry.input === undefined || entry.input === 0))
+    .map((entry) => entry.item as number);
+}
+
+export interface HoveredItem {
+  side: "input" | "output";
+  index: number;
+  /** For an output item: the input items it came from. */
+  paired: number[];
+}
+
+/** Whether a row of `side` is linked to the hovered item on the other side (or is it). */
+export function isLinkedRow(side: "input" | "output", index: number, item: { pairedItem?: unknown }, hovered: HoveredItem | null): boolean {
+  if (!hovered) return false;
+  if (hovered.side === side) return hovered.index === index;
+  if (side === "input") return hovered.paired.includes(index);
+  return pairedIndexes(item).includes(hovered.index);
+}

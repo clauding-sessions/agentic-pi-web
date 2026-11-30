@@ -16,10 +16,13 @@ import type { NodePatch } from "@/lib/workflows/client/editor-ops";
 import type { AgentRunRecord, BinaryRef, Issue, Item, NodeRun, ParameterValue, Params, RunData, WorkflowFile, WorkflowNode } from "@/lib/workflows/types";
 import { NodeTypeIcon, Spinner, WfIcon } from "../icons";
 import { ParameterForm } from "../parameters/ParameterForm";
+import { CodeEditorContext } from "../parameters/CodeEditor";
+import { codeErrorLine } from "@/lib/workflows/client/expression-highlight";
 import { ExpressionEnvironmentContext, type ExpressionEnvironment } from "../parameters/ExpressionInput";
 import { workflowApi, type AgentCatalogEntry, type CredentialListItem } from "@/lib/workflows/client/api";
 import { schemaOf } from "@/lib/workflows/client/data-view";
-import { DataModeSwitch, ItemsView, type DataMode } from "./DataPanel";
+import { DataModeSwitch, ItemHoverContext, ItemsView, type DataMode } from "./DataPanel";
+import type { HoveredItem } from "@/lib/workflows/client/data-view";
 import { CredentialsBlock, WebhookBlock, type WebhookInfo } from "./NodeExtras";
 import { AgentTranscript, agentCostLine, SaveProfileDialog } from "./AgentExtras";
 import { OptionsCwdContext } from "../parameters/dynamic-options";
@@ -94,6 +97,13 @@ export function NodeDetailsView(props: NodeDetailsViewProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<"parameters" | "settings">("parameters");
   const [column, setColumn] = useState<Column>("parameters");
+  const [hoveredItem, setHoveredItem] = useState<HoveredItem | null>(null);
+  // The code editor's suggestions name the other nodes; a failed run marks its line (04 §1).
+  const codeContext = useMemo(() => {
+    const error = lastRun(runData, node.name)?.error;
+    const errorLine = node.type === "core.code" ? codeErrorLine(error) : undefined;
+    return { nodeNames: workflow.nodes.filter((entry) => entry.name !== node.name).map((entry) => entry.name), ...(errorLine !== undefined ? { errorLine } : {}) };
+  }, [workflow.nodes, node.name, node.type, runData]);
   const [name, setName] = useState(node.name);
   useEffect(() => setName(node.name), [node.name]);
 
@@ -201,9 +211,11 @@ export function NodeDetailsView(props: NodeDetailsViewProps) {
             {props.credentials && props.onCredential && (
               <CredentialsBlock node={node} description={description} credentials={props.credentials} readOnly={readOnly} onChange={props.onCredential} onCreated={() => props.onCredentialsChanged?.()} />
             )}
+            <CodeEditorContext.Provider value={codeContext}>
             <ParameterForm properties={description?.properties ?? []} values={values} nodeType={node.type} readOnly={readOnly}
               overrides={profileOverrides(node, values, props.agentCatalog)}
               onChange={(param, value, key) => props.onParameter?.(param, value, `${node.id}:${key}`)} />
+            </CodeEditorContext.Provider>
           </ExpressionEnvironmentContext.Provider>
           </OptionsCwdContext.Provider>
         ) : (
@@ -213,6 +225,7 @@ export function NodeDetailsView(props: NodeDetailsViewProps) {
     </section>
   );
 
+  const hoverValue = useMemo(() => ({ hovered: hoveredItem, setHovered: setHoveredItem }), [hoveredItem]);
   const input = isTrigger || isSticky || isSub ? null : <InputColumn node={node} workflow={workflow} runData={runData} serverPorts={props.serverPorts} onRunPrevious={readOnly ? undefined : props.onExecuteStep} />;
   const output = isSticky || isSub ? null : <OutputColumn {...props} />;
 
@@ -267,11 +280,13 @@ export function NodeDetailsView(props: NodeDetailsViewProps) {
             <div className="wf-ndv-body is-mobile">{column === "input" ? input : column === "output" ? output : parameters}</div>
           </>
         ) : (
-          <div className={`wf-ndv-body${input ? "" : " no-input"}${output ? "" : " no-output"}`}>
-            {input}
-            {parameters}
-            {output}
-          </div>
+          <ItemHoverContext.Provider value={hoverValue}>
+            <div className={`wf-ndv-body${input ? "" : " no-input"}${output ? "" : " no-output"}`}>
+              {input}
+              {parameters}
+              {output}
+            </div>
+          </ItemHoverContext.Provider>
         )}
       </div>
     </div>
@@ -352,7 +367,7 @@ function InputColumn({ node, workflow, runData, serverPorts, onRunPrevious }: { 
         ) : items ? (
           <>
             <p className="wf-data-meta">{itemsLabel(t, items.length)}</p>
-            <ItemsView items={items} mode={mode} dragSource={{ node: edge.node, direct: parents.length === 1 || edge.inputIndex === 0 }} />
+            <ItemsView items={items} mode={mode} side="input" dragSource={{ node: edge.node, direct: parents.length === 1 || edge.inputIndex === 0 }} />
           </>
         ) : (
           <div className="wf-data-empty">
@@ -387,11 +402,47 @@ function BinaryList({ items }: { items: readonly Item[] }) {
               <a className="wf-link" href={href(ref, false)} target="_blank" rel="noreferrer">{t("workflows.ndv.view")}</a>
             )}
             <a className="wf-link" href={href(ref, true)} download={ref.fileName ?? property}>{t("workflows.ndv.download")}</a>
+            <BinaryPreview ref_={ref} url={href(ref, false)} />
           </li>
         )))}
       </ul>
     </div>
   );
+}
+
+const IMAGE_PREVIEW = /^image\/(png|jpeg|gif|webp)$/;
+const TEXT_PREVIEW = /^(text\/|application\/(json|xml|x-ndjson|csv))/;
+const TEXT_PREVIEW_CHARS = 2000;
+
+/** A look at the file in place: images as a thumbnail, text as its beginning. */
+function BinaryPreview({ ref_: ref, url }: { ref_: BinaryRef; url: string }) {
+  const [text, setText] = useState<string | null>(null);
+  const isText = TEXT_PREVIEW.test(ref.mimeType);
+  useEffect(() => {
+    if (!isText) return;
+    let live = true;
+    if (ref.data !== undefined) {
+      try {
+        setText(new TextDecoder().decode(Uint8Array.from(atob(ref.data), (char) => char.charCodeAt(0))).slice(0, TEXT_PREVIEW_CHARS));
+      } catch {
+        setText(null);
+      }
+      return;
+    }
+    void fetch(url, { headers: { Range: `bytes=0-${TEXT_PREVIEW_CHARS * 4}` } })
+      .then((response) => (response.ok ? response.text() : ""))
+      .then((body) => live && setText(body.slice(0, TEXT_PREVIEW_CHARS)))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [isText, ref.data, url]);
+  if (IMAGE_PREVIEW.test(ref.mimeType)) {
+    // eslint-disable-next-line @next/next/no-img-element -- run data, not a static asset
+    return <img className="wf-binary-preview" src={url} alt={ref.fileName ?? ""} loading="lazy" />;
+  }
+  if (isText && text) return <pre className="wf-binary-preview wf-binary-text">{text}{ref.fileSize > TEXT_PREVIEW_CHARS ? "\n…" : ""}</pre>;
+  return null;
 }
 
 function formatBytes(size: number): string {
@@ -488,7 +539,7 @@ function OutputColumn({ node, description, runData, agentRuns, serverPorts, read
             <p className="wf-muted wf-mono">{[run.error.code, run.error.itemIndex !== undefined ? t("workflows.ndv.errorItem", { index: run.error.itemIndex + 1 }) : ""].filter(Boolean).join(" · ")}</p>
           </div>
         ) : items ? (
-          <ItemsView items={items} mode={mode} />
+          <ItemsView items={items} mode={mode} side="output" />
         ) : run?.executionStatus === "running" ? (
           <p className="wf-muted wf-data-empty"><Spinner size={14} /> {t("workflows.status.running")}</p>
         ) : run?.executionStatus === "waiting" ? (

@@ -588,4 +588,7 @@ export const workflowMessagesDe: Record<string, string> = {
   "workflows.versions.compareWith": "Vergleichen mit",
   "workflows.versions.currentState": "Aktueller Stand",
   "workflows.sidebar.allInExecutions": "{count} weitere in Executions",
+  "workflows.data.resizeColumn": "Spalte {column} verbreitern oder verschmälern",
+  "workflows.expr.openLarge": "Im großen Editor öffnen",
+  "workflows.expr.editor": "Expression",
 };

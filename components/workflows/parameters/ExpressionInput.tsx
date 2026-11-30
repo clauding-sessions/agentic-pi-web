@@ -7,6 +7,8 @@
 
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { WfIcon } from "../icons";
+import { expressionTokens } from "@/lib/workflows/client/expression-highlight";
 import { completeExpression, DRAG_MIME, insertIntoValue, mappingExpression, type CompletionResult, type DraggedField } from "@/lib/workflows/client/expression-complete";
 import type { SchemaField } from "@/lib/workflows/client/data-view";
 
@@ -59,7 +61,7 @@ interface Props {
   onChange: (text: string) => void;
 }
 
-export function ExpressionInput({ id, value, readOnly, autoFocusEnd, onChange }: Props) {
+export function ExpressionInput({ id, value, readOnly, autoFocusEnd, onChange, minRows = 1, maxRows = 6, label }: Props & { minRows?: number; maxRows?: number; label?: string }) {
   const { t } = useI18n();
   const env = useExpressionEnvironment();
   const listId = useId();
@@ -69,6 +71,9 @@ export function ExpressionInput({ id, value, readOnly, autoFocusEnd, onChange }:
   const [dropping, setDropping] = useState(false);
   const [preview, setPreview] = useState<{ ok: true; value: unknown; type: string } | { ok: false; error: string } | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [large, setLarge] = useState(false);
+  const layer = useRef<HTMLSpanElement>(null);
+  const tokens = useMemo(() => expressionTokens(value), [value]);
   const pendingCaret = useRef<number | null>(null);
 
   useEffect(() => {
@@ -167,11 +172,23 @@ export function ExpressionInput({ id, value, readOnly, autoFocusEnd, onChange }:
 
   return (
     <div className={`wf-expr${dropping ? " is-drop" : ""}`}>
+      <div className="wf-expr-box">
+      {/* Syntax colours (09 §6): a layer under a transparent textarea, which keeps native editing. */}
+      <div className="wf-input wf-mono wf-expression wf-expr-layer" aria-hidden="true">
+        <span ref={layer}>
+          {tokens.map((token, index) => (token.kind === "text" || token.kind === "plain" ? token.text : <span key={index} className={`wf-ex-${token.kind}`}>{token.text}</span>))}
+          {"\n"}
+        </span>
+      </div>
       <textarea
         ref={ref}
         id={id}
-        className="wf-input wf-mono wf-expression"
-        rows={Math.min(6, Math.max(1, value.split("\n").length))}
+        className="wf-input wf-mono wf-expression wf-expr-input"
+        rows={Math.min(maxRows, Math.max(minRows, value.split("\n").length))}
+        aria-label={label}
+        onScroll={(event) => {
+          if (layer.current) layer.current.style.transform = `translate(${-event.currentTarget.scrollLeft}px, ${-event.currentTarget.scrollTop}px)`;
+        }}
         value={value}
         readOnly={readOnly}
         spellCheck={false}
@@ -204,6 +221,12 @@ export function ExpressionInput({ id, value, readOnly, autoFocusEnd, onChange }:
           insertAtCaret(snippet);
         }}
       />
+      {!readOnly && maxRows <= 6 && (
+        <button type="button" className="wf-expr-expand" aria-label={t("workflows.expr.openLarge")} title={t("workflows.expr.openLarge")} onClick={() => setLarge(true)}>
+          <WfIcon name="fit" size={12} />
+        </button>
+      )}
+      </div>
       {completion && (
         <ul id={listId} className="wf-complete" role="listbox" aria-label={t("workflows.expr.suggestions")}>
           {completion.options.map((option, index) => (
@@ -225,6 +248,23 @@ export function ExpressionInput({ id, value, readOnly, autoFocusEnd, onChange }:
         </ul>
       )}
       {shownPreview}
+      {large && (
+        <div className="wf-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && setLarge(false)}>
+          <div className="wf-dialog wf-expr-dialog" role="dialog" aria-modal="true" aria-label={t("workflows.expr.editor")} onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.stopPropagation();
+              setLarge(false);
+            }
+          }}>
+            <h2>{t("workflows.expr.editor")}</h2>
+            <ExpressionInput id={`${id}-large`} value={value} onChange={onChange} minRows={12} maxRows={24} autoFocusEnd label={t("workflows.expr.editor")} />
+            <div className="wf-row wf-dialog-actions">
+              <span className="wf-spacer" />
+              <button type="button" className="wf-btn wf-btn-primary" onClick={() => setLarge(false)}>{t("workflows.close")}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

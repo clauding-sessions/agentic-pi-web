@@ -3,12 +3,13 @@
 // [agentic-fork] Field assignments of Edit Fields (`assignmentCollection`): name, type, value; the
 // value may be an expression ("=…").
 
+import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { newId } from "@/lib/workflows/ids";
 import type { ParameterValue } from "@/lib/workflows/types";
 import { WfIcon } from "../icons";
 import { isExpressionText, storedValue } from "./FilterEditor";
-import { fieldDropProps } from "./ExpressionInput";
+import { ExpressionInput, fieldDropProps } from "./ExpressionInput";
 
 const TYPES = ["string", "number", "boolean", "array", "object"] as const;
 
@@ -27,6 +28,8 @@ function asAssignments(value: ParameterValue | undefined): Assignment[] {
 export function AssignmentEditor({ value, readOnly, onChange }: { value: ParameterValue | undefined; readOnly?: boolean; onChange: (value: ParameterValue, key?: string) => void }) {
   const { t } = useI18n();
   const assignments = asAssignments(value);
+  // The value that just became an expression keeps the caret (its field switches).
+  const [converted, setConverted] = useState<number | null>(null);
   const write = (next: Assignment[], key?: string) => onChange({ assignments: next } as unknown as ParameterValue, key);
   const update = (index: number, patch: Partial<Assignment>, key?: string) => write(assignments.map((entry, at) => (at === index ? { ...entry, ...patch } : entry)), key);
   return (
@@ -49,9 +52,18 @@ export function AssignmentEditor({ value, readOnly, onChange }: { value: Paramet
                 <option value="true">true</option>
                 <option value="false">false</option>
               </select>
+            ) : expression ? (
+              <div className="wf-assignment-expr">
+                <ExpressionInput id={`assign-${assignment.id ?? index}`} label={t("workflows.assign.value")} value={raw.slice(1)} {...(readOnly ? { readOnly } : {})}
+                  autoFocusEnd={converted === index} onChange={(next) => update(index, { value: `=${next}` }, `assign.${index}.value`)} />
+              </div>
             ) : (
-              <input className={`wf-input wf-mono${expression ? " wf-expression" : ""}`} value={expression ? raw.slice(1) : raw} placeholder={t("workflows.assign.valuePlaceholder")} aria-label={t("workflows.assign.value")} readOnly={readOnly}
-                onChange={(event) => update(index, { value: storedValue(event.target.value) }, `assign.${index}.value`)}
+              <input className="wf-input wf-mono" value={raw} placeholder={t("workflows.assign.valuePlaceholder")} aria-label={t("workflows.assign.value")} readOnly={readOnly}
+                onChange={(event) => {
+                  const next = storedValue(event.target.value);
+                  if (isExpressionText(next)) setConverted(index);
+                  update(index, { value: next }, `assign.${index}.value`);
+                }}
                 {...fieldDropProps(assignment.value, readOnly, (next) => update(index, { value: next }))} />
             )}
             {!readOnly && (
