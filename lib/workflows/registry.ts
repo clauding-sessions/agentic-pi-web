@@ -125,6 +125,11 @@ export class NodeTypeRegistry {
     }
   }
 
+  /** Who registered a namespace (a plugin's package name, or "builtin"). */
+  namespaceOwner(namespace: string): string | undefined {
+    return this.namespaces.get(namespace);
+  }
+
   get(type: string): RegisteredNodeType | undefined {
     return this.types.get(type);
   }

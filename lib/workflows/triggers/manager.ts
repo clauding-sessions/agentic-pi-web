@@ -60,6 +60,8 @@ export interface TriggerManagerDependencies {
   timezone: () => string;
   /** Whether an agent node may write or run commands (profile, sub-nodes); default: its tool preset. */
   agentMayWrite?: (workflow: WorkflowFile, node: WorkflowNode) => boolean;
+  /** Called once this process holds the lock (at start or after a takeover): recovery, pruning. */
+  onReady?: () => void;
   /** Fire-and-forget hooks for the UI (activation changed). */
   onActivationChanged?: (workflowId: string) => void;
   now?: () => number;
@@ -87,6 +89,15 @@ function logger(prefix: string): NodeLogger {
     warn: (message) => console.warn(`[pi-web:workflow] ${prefix} ${message}`),
     error: (message) => console.error(`[pi-web:workflow] ${prefix} ${message}`),
   };
+}
+
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
 }
 
 function lockOwner(lockPath: string): number | undefined {
@@ -126,6 +137,7 @@ export function unsafeExposureIssues(workflow: WorkflowFile, environment: NodeJS
 
 export class TriggerManager {
   status: TriggerManagerStatus = "starting";
+  private brokeDeadLock = false;
   lockOwnerPid: number | undefined;
   private release: (() => Promise<void>) | undefined;
   private lockRetry: ReturnType<typeof setInterval> | undefined;
@@ -182,6 +194,19 @@ export class TriggerManager {
         console.error("[pi-web:workflow] could not take the workflow lock:", error instanceof Error ? error.message : error);
       }
       this.lockOwnerPid = lockOwner(this.deps.lockPath);
+      // The owner was killed (kill -9, a crash): its lock is not stale yet, but nobody holds it.
+      // Same host only, which the agent dir is (one container, one machine).
+      if (this.lockOwnerPid !== undefined && this.lockOwnerPid !== process.pid && !processAlive(this.lockOwnerPid) && !this.brokeDeadLock) {
+        console.warn(`[pi-web:workflow] the trigger lock of process ${this.lockOwnerPid} is left over: taking it`);
+        this.brokeDeadLock = true;
+        rmSync(this.deps.lockPath, { recursive: true, force: true });
+        rmSync(`${this.deps.lockPath}.owner`, { force: true });
+        try {
+          return await this.tryLock();
+        } finally {
+          this.brokeDeadLock = false;
+        }
+      }
       return false;
     }
   }
@@ -213,6 +238,11 @@ export class TriggerManager {
     this.status = "ready";
     await this.activateAll();
     this.watchFiles();
+    try {
+      this.deps.onReady?.();
+    } catch (error) {
+      console.error("[pi-web:workflow] the ready hook failed:", error instanceof Error ? error.message : error);
+    }
   }
 
   private async becomePassive(): Promise<void> {

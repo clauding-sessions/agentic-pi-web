@@ -26,6 +26,7 @@ import { matchesDisplayOptions, withDefaults } from "./parameters";
 import { workflowDataDir, workflowsDbPath, workflowsDir, workflowsLockPath, workflowsTrashDir } from "./paths";
 import { BinaryStore } from "./engine/binary";
 import type { NodeTypeRegistry } from "./registry";
+import { loadWorkflowPlugin, type LoadedPlugin } from "./plugins/loader";
 import { WorkflowStore } from "./store";
 import { TriggerManager } from "./triggers/manager";
 import { configuredBaseUrl } from "./triggers/urls";
@@ -51,6 +52,9 @@ export interface WorkflowService {
   run(input: StartExecutionInput): ReturnType<ExecutionManager["start"]>;
   /** Boot recovery (02 §8): queued executions start again, crashed ones resume where allowed. */
   recover(crashedIds?: readonly string[]): { requeued: number; resumed: number };
+  /** Rebuilds the registry from the built-ins and these plugin packages (11 §4); active workflows that use plugin types are activated again with the new modules. */
+  reloadPlugins(dirs: readonly string[]): Promise<LoadedPlugin[]>;
+  readonly plugins: readonly LoadedPlugin[];
   /** Pruning (01 §5): executions, their files, versions, audit; returns what went. */
   prune(now?: number): Promise<{ executions: number; versions: number; audit: number; sessions: number }>;
   close(): Promise<void>;
@@ -164,7 +168,8 @@ function untrustedInputIssues(workflow: WorkflowFile): Issue[] {
 export function createWorkflowService(options: { agentDir?: string; dbPath?: string; registry?: NodeTypeRegistry; assertCwdAllowed?: (cwd: string) => Promise<void>; startTriggers?: boolean } = {}): WorkflowService {
   const agentDir = options.agentDir ?? getAgentDir();
   const db = openWorkflowDb(options.dbPath ?? workflowsDbPath(agentDir));
-  const registry = options.registry ?? createBuiltinRegistry();
+  let registry = options.registry ?? createBuiltinRegistry();
+  let plugins: LoadedPlugin[] = [];
   const executions = new ExecutionRepository(db);
   const settings = new SettingsRepository(db);
   const credentials = new CredentialRepository(db, { agentDir });
@@ -266,6 +271,8 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     audit: (action, details) => executions.audit(action, details),
     timezone: () => settings.get().timezone,
     agentMayWrite: (workflow, node) => agentMayWrite(workflow, node, privilegeProfile),
+    // The lock's holder recovers queued and crashed runs and prunes (at start or after a takeover).
+    onReady: () => onTriggersReady(),
   });
 
   /** Error workflow (02 §7) and push notifications (01 §2.2 `notify`). */
@@ -411,12 +418,31 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
   }
 
   let maintenanceTimer: ReturnType<typeof setInterval> | undefined;
+  let crashedAtBoot: string[] = [];
+  function onTriggersReady(): void {
+    // Runs that crashed while another process held the lock are marked now.
+    const crashed = [...crashedAtBoot, ...executions.markCrashed().map((summary) => summary.id)];
+    crashedAtBoot = [];
+    recover(crashed);
+    void prune().catch((error: unknown) => console.error("[pi-web:workflow] pruning failed:", error instanceof Error ? error.message : error));
+    if (maintenanceTimer) return;
+    maintenanceTimer = setInterval(() => {
+      if (triggers.status !== "ready") return;
+      void prune().catch((error: unknown) => console.error("[pi-web:workflow] pruning failed:", error instanceof Error ? error.message : error));
+    }, 60 * 60_000);
+    maintenanceTimer.unref?.();
+  }
 
   let started: Promise<void> = Promise.resolve();
   const service: WorkflowService = {
     agentDir,
     db,
-    registry,
+    get registry() {
+      return registry;
+    },
+    get plugins() {
+      return plugins;
+    },
     store,
     executions,
     settings,
@@ -431,6 +457,29 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     run: (input) => manager.start(input),
     recover,
     prune,
+    reloadPlugins: async (dirs) => {
+      const next = createBuiltinRegistry();
+      const loaded: LoadedPlugin[] = [];
+      for (const dir of dirs) loaded.push(await loadWorkflowPlugin(dir, next));
+      const before = new Set(registry.list().filter((entry) => entry.source === "plugin").map((entry) => entry.type));
+      const after = new Set(next.list().filter((entry) => entry.source === "plugin").map((entry) => entry.type));
+      // Running executions keep the registry they started with (the runner holds it).
+      registry = next;
+      plugins = loaded;
+      for (const failed of loaded.filter((plugin) => plugin.errors.length)) {
+        console.error(`[pi-web:workflow] plugin ${failed.name} not loaded: ${failed.errors.join("; ")}`);
+      }
+      // Workflows whose plugin types came, went or changed are activated again (or fail with placeholders).
+      for (const row of store.list({ active: true })) {
+        const workflow = store.get(row.id);
+        if (!workflow?.nodes.some((node) => before.has(node.type) || after.has(node.type) || !next.has(node.type))) continue;
+        await triggers.onSaved(workflow).catch((error: unknown) => {
+          console.error(`[pi-web:workflow] wf=${row.id} could not be activated after the plugin reload:`, error instanceof Error ? error.message : error);
+        });
+      }
+      executions.audit("plugins_reloaded", { data: loaded.map((plugin) => ({ name: plugin.name, types: plugin.nodeTypes.length, errors: plugin.errors.length })) });
+      return loaded;
+    },
     close: async () => {
       if (maintenanceTimer) clearInterval(maintenanceTimer);
       manager.close();
@@ -454,17 +503,9 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     service.status = "ready";
     // Lock, then activate the active workflows (07 §1.1); routes answer meanwhile. The owner of the
     // lock recovers queued and crashed runs and prunes; a passive process leaves them alone.
+    crashedAtBoot = crashed.map((summary) => summary.id);
     if (options.startTriggers !== false) {
-      started = triggers.start().then(() => {
-        if (triggers.status === "passive") return;
-        recover(crashed.map((summary) => summary.id));
-        void prune().catch((error: unknown) => console.error("[pi-web:workflow] pruning failed:", error instanceof Error ? error.message : error));
-        maintenanceTimer = setInterval(() => {
-          if (triggers.status === "passive") return;
-          void prune().catch((error: unknown) => console.error("[pi-web:workflow] pruning failed:", error instanceof Error ? error.message : error));
-        }, 60 * 60_000);
-        maintenanceTimer.unref?.();
-      }).catch((error: unknown) => {
+      started = triggers.start().catch((error: unknown) => {
         console.error("[pi-web:workflow] the trigger manager could not start:", error instanceof Error ? error.message : error);
       });
     }

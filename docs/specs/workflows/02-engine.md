@@ -93,6 +93,8 @@ executeNode(entry):
 
 ## 5. Node-Kontext (`ExecuteContext`)
 
+> Verbindlicher Stand seit P5: `packages/workflow-sdk/src/types.ts` (siehe 11 §9). Die Fassung unten ist der ursprüngliche Entwurf.
+
 Die einzige Schnittstelle zwischen Engine und Node (eingebaut wie Plugin, siehe 11):
 
 ```ts

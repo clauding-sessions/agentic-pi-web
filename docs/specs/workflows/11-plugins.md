@@ -143,3 +143,15 @@ Paket `@agentic-pi-web/workflow-sdk` (im Repo unter `packages/workflow-sdk/`, nu
 ## 8. Abgrenzung
 - Die Workflow-Plugin-API ist Pi-Web-spezifisch (Fork-Entscheidung, Plan §0.1). Die Extension-API von Pi bleibt unverändert, und Extensions verhalten sich in Workflow-Sessions wie im CLI.
 - Ein Konnektor, den Agents nutzen sollen, wird weiterhin besser als **MCP-Server** oder Pi-Extension gebaut; Workflow-Plugins sind für deterministische Schritte und Trigger außerhalb des Agenten.
+
+## 9. Eingefroren: `apiVersion 1` (Stand P5)
+
+Verbindlich ist ab P5 der Vertrag in `packages/workflow-sdk/src/types.ts` (aus `lib/workflows/node-types.ts` erzeugt; `packages/workflow-sdk/test/compat.ts` lässt den Typecheck scheitern, wenn beide auseinanderlaufen). Gegenüber §2 und 02 §5 gilt:
+
+- **`ExecuteContext`** hat zusätzlich `getInputCount()`, `evaluateExpression(expr, itemIndex)`, `assertCwdAllowed(cwd)`, `addHint(message, type?)`, `sendWebhookResponse(response)`, `executeWorkflow(request)`, `putExecutionToWait(request)`, `getResumeData()`, `getNodeContext()`, `getNodeOutputs()`, `addConsoleOutput(lines)` und `helpers.prepareBinaryData()` / `helpers.getBinaryDataBuffer()`. `helpers.httpRequest` kommt mit dem HTTP-Request-Plugin (P7) als additive Erweiterung.
+- **`NodeType`** hat zusätzlich `outputNames`, `sideEffects` und `dryRun(ctx)` (Builder-Testläufe, 10 §2). `loadOptions` und `poll` sind in v1 nicht enthalten: dynamische Optionen liefert Pi Web über `loadOptionsMethod` (eingebaute Methoden), Polling-Trigger nutzen `trigger.activate()` mit `ctx.schedule()`.
+- **`TriggerContext`** hat zusätzlich `settings`, `isWorkflowRunning()`, `assertPathAllowed()`; `emit()` ist asynchron und liefert die Execution-ID (oder `undefined` bei Deduplizierung). `TriggerImplementation` kennt `manualOnly` und `invokedOnly` für eingebaute Trigger.
+- **Webhooks**: `NodeType.webhook` mit `methods`, `path`, `responseMode(params)` und `handle(ctx, request)`; `register`/`unregister` beim Fremddienst folgen mit P7 (additiv).
+- **`CredentialType`**: `apiVersion`, `name`, `displayName`, `properties`, `icon?`, `documentationUrl?`, `extends?`, `test?`. `authenticate` und `oauth2` folgen mit P7 (additiv).
+- **Loader** (`lib/workflows/plugins/loader.ts`): prüft Manifest, `apiVersion` (unterstützt: 1), Namespace (Muster, reserviert, Kollision), Modulpfade (innerhalb des Pakets), Default-Exporte; ein fehlerhaftes Modul deaktiviert das ganze Plugin. `service.reloadPlugins(dirs)` baut die Registry neu auf und aktiviert betroffene Workflows erneut; laufende Executions behalten ihre Registry. `GET /api/workflows/plugins` zeigt Plugins und Fehler. Das Finden der Pakete (Settings › Plugins, Projekt-Trust), Icons und die UI folgen mit P7.
+- **SDK**: `defineNode`, `defineCredential`, `runNode`, `runTrigger`; Beispiel-Plugin unter `packages/workflow-sdk/examples/hello-plugin` (mit Tests) statt eines `create-pi-workflow-plugin`-Generators.

@@ -97,6 +97,16 @@ function decodeCursor(cursor: string | undefined): [string, string] | undefined 
   return Array.isArray(value) && value.length === 2 && value.every((part) => typeof part === "string") ? value as [string, string] : undefined;
 }
 
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: it exists, but belongs to someone else.
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
 export class ExecutionRepository {
   constructor(private readonly db: DatabaseSync) {}
 
@@ -406,11 +416,13 @@ export class ExecutionRepository {
   }
 
   /** Recovery at boot (02 §8): running rows of a dead owner become crashed. */
-  markCrashed(options: { pid?: number; staleMs?: number; now?: number } = {}): ExecutionSummary[] {
+  markCrashed(options: { pid?: number; staleMs?: number; now?: number; isAlive?: (pid: number) => boolean } = {}): ExecutionSummary[] {
     const pid = options.pid ?? process.pid;
     const threshold = new Date((options.now ?? Date.now()) - (options.staleMs ?? 60_000)).toISOString();
-    const rows = this.db.prepare(`SELECT * FROM executions WHERE status = 'running' AND (owner_pid IS NULL OR owner_pid != ?)
-      AND (heartbeat_at IS NULL OR heartbeat_at < ?)`).all(pid, threshold) as unknown as ExecutionRow[];
+    const isAlive = options.isAlive ?? processAlive;
+    // A foreign owner that no longer exists crashed now; a live one only when its heartbeat stopped.
+    const rows = (this.db.prepare(`SELECT * FROM executions WHERE status = 'running' AND (owner_pid IS NULL OR owner_pid != ?)`).all(pid) as unknown as ExecutionRow[])
+      .filter((row) => row.owner_pid === null || !isAlive(row.owner_pid) || row.heartbeat_at === null || row.heartbeat_at < threshold);
     const update = this.db.prepare(`UPDATE executions SET status = 'crashed', stopped_at = ?, error_message = ? WHERE id = ?`);
     const now = new Date().toISOString();
     for (const row of rows) update.run(now, "Pi Web stopped while the execution was running", row.id);
