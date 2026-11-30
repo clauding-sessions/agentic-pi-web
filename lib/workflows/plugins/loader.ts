@@ -19,6 +19,9 @@ export interface LoadedPlugin {
   nodeTypes: string[];
   credentialTypes: string[];
   errors: string[];
+  /** Set by service.syncPlugins(): shipped with Pi Web, or a package of Settings › Plugins. */
+  origin?: "bundled" | "package";
+  source?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

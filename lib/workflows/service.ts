@@ -64,6 +64,8 @@ export interface WorkflowService {
   recover(crashedIds?: readonly string[]): { requeued: number; resumed: number };
   /** Rebuilds the registry from the built-ins and these plugin packages (11 §4); active workflows that use plugin types are activated again with the new modules. */
   reloadPlugins(dirs: readonly string[]): Promise<LoadedPlugin[]>;
+  /** Finds the plugin packages (bundled, Settings › Plugins; plugins/discover.ts) and reloads them (P7). */
+  syncPlugins(): Promise<LoadedPlugin[]>;
   readonly plugins: readonly LoadedPlugin[];
   /** Pruning (01 §5): executions, their files, versions, audit; returns what went. */
   prune(now?: number): Promise<{ executions: number; versions: number; audit: number; sessions: number }>;
@@ -175,7 +177,7 @@ function untrustedInputIssues(workflow: WorkflowFile): Issue[] {
     }));
 }
 
-export function createWorkflowService(options: { agentDir?: string; dbPath?: string; registry?: NodeTypeRegistry; assertCwdAllowed?: (cwd: string) => Promise<void>; startTriggers?: boolean; isProjectTrusted?: (cwd: string) => boolean } = {}): WorkflowService {
+export function createWorkflowService(options: { agentDir?: string; dbPath?: string; registry?: NodeTypeRegistry; assertCwdAllowed?: (cwd: string) => Promise<void>; startTriggers?: boolean; isProjectTrusted?: (cwd: string) => boolean; loadPlugins?: boolean } = {}): WorkflowService {
   const agentDir = options.agentDir ?? getAgentDir();
   const db = openWorkflowDb(options.dbPath ?? workflowsDbPath(agentDir));
   let registry = options.registry ?? createBuiltinRegistry();
@@ -534,6 +536,16 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
       executions.audit("plugins_reloaded", { data: loaded.map((plugin) => ({ name: plugin.name, types: plugin.nodeTypes.length, errors: plugin.errors.length })) });
       return loaded;
     },
+    syncPlugins: async () => {
+      const { discoverWorkflowPlugins } = await import("./plugins/discover");
+      const found = await discoverWorkflowPlugins(agentDir);
+      const loaded = await service.reloadPlugins(found.map((entry) => entry.dir));
+      for (const plugin of loaded) {
+        const origin = found.find((entry) => entry.dir === plugin.dir);
+        if (origin) Object.assign(plugin, { origin: origin.origin, ...(origin.source ? { source: origin.source } : {}) });
+      }
+      return loaded;
+    },
     close: async () => {
       if (maintenanceTimer) clearInterval(maintenanceTimer);
       manager.close();
@@ -559,10 +571,18 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     // Lock, then activate the active workflows (07 §1.1); routes answer meanwhile. The owner of the
     // lock recovers queued and crashed runs and prunes; a passive process leaves them alone.
     crashedAtBoot = crashed.map((summary) => summary.id);
+    // Plugins load before the triggers start, so active workflows with plugin nodes activate at once.
+    const plugins = options.loadPlugins
+      ? service.syncPlugins().then(() => undefined, (error: unknown) => {
+        console.error("[pi-web:workflow] the workflow plugins could not load:", error instanceof Error ? error.message : error);
+      })
+      : Promise.resolve();
     if (options.startTriggers !== false) {
-      started = triggers.start().catch((error: unknown) => {
+      started = plugins.then(() => triggers.start()).catch((error: unknown) => {
         console.error("[pi-web:workflow] the trigger manager could not start:", error instanceof Error ? error.message : error);
       });
+    } else {
+      started = plugins;
     }
   } catch (error) {
     service.status = error instanceof MigrationError ? "migration_failed" : "error";
@@ -586,7 +606,7 @@ export function getWorkflowService(): WorkflowService {
   const existing = scope[SERVICE_KEY];
   if (existing && existing.agentDir === agentDir) return existing.service;
   if (existing) void existing.service.close();
-  const service = createWorkflowService({ agentDir });
+  const service = createWorkflowService({ agentDir, loadPlugins: true });
   scope[SERVICE_KEY] = { agentDir, service };
   return service;
 }

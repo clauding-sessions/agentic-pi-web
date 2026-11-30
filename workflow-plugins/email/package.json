@@ -1,0 +1,16 @@
+{
+  "name": "pi-workflow-email",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pi Web workflow plugin: send e-mail over SMTP, start workflows from new IMAP mail",
+  "license": "MIT",
+  "type": "module",
+  "pi": {
+    "workflow": {
+      "apiVersion": 1,
+      "namespace": "email",
+      "nodes": ["./nodes/send.node.js", "./nodes/imap-trigger.node.js"],
+      "credentials": ["./credentials/smtp.credential.js", "./credentials/imap.credential.js"]
+    }
+  }
+}
