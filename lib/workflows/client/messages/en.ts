@@ -588,4 +588,5 @@ export const workflowMessagesEn: Record<string, string> = {
   "workflows.editor.discard": "Discard",
   "workflows.versions.compareWith": "Compare with",
   "workflows.versions.currentState": "Current state",
+  "workflows.sidebar.allInExecutions": "{count} more in Executions",
 };

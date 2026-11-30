@@ -35,7 +35,7 @@ export const RECENT_SECTIONS: readonly RecentSection[] = ["today", "yesterday", 
 export type SidebarRowKind =
   | "pinned-header" | "session" | "pinned-more" | "group" | "group-more" | "group-empty"
   | "recent-header" | "spacer" | "footer-open" | "footer-archived" | "archive-group"
-  | "workflow-runs"; // [agentic-fork]
+  | "workflow-runs" | "workflow-runs-all"; // [agentic-fork]
 
 /**
  * The sidebar's two row sizes, app/globals.css's --row-height and
@@ -48,7 +48,7 @@ export const ROW_SIZES: Record<SidebarLayout, { regular: number; compact: number
 };
 
 function rowHeightsFor({ regular, compact }: { regular: number; compact: number }): Record<SidebarRowKind, number> {
-  return { "pinned-header": regular, session: regular, "pinned-more": compact, group: regular, "group-more": compact, "group-empty": regular, "recent-header": regular, spacer: 8, "footer-open": regular, "footer-archived": regular, "archive-group": regular, "workflow-runs": regular };
+  return { "pinned-header": regular, session: regular, "pinned-more": compact, group: regular, "group-more": compact, "group-empty": regular, "recent-header": regular, spacer: 8, "footer-open": regular, "footer-archived": regular, "archive-group": regular, "workflow-runs": regular, "workflow-runs-all": compact };
 }
 
 /**
@@ -93,7 +93,9 @@ export type SidebarRow =
   | { kind: "footer-archived"; key: "footer-archived"; count: number }
   | { kind: "archive-group"; key: string; project: SidebarProject; count: number; expanded: boolean }
   // [agentic-fork] A project's workflow sessions (agent runs, builder), folded into one header.
-  | { kind: "workflow-runs"; key: `workflow-runs:${string}`; projectKey: string; count: number; expanded: boolean; running: number; awaiting: number; unread: number };
+  | { kind: "workflow-runs"; key: `workflow-runs:${string}`; projectKey: string; count: number; expanded: boolean; running: number; awaiting: number; unread: number }
+  // [agentic-fork] More workflow sessions than the header shows: a link to Workflows › Executions.
+  | { kind: "workflow-runs-all"; key: `workflow-runs-all:${string}`; projectKey: string; hidden: number };
 
 export interface SessionTreeInput {
   /** The full catalog (allSessions), subagents included. */
@@ -638,6 +640,9 @@ export function buildSessionTree(input: SessionTreeInput): SessionTreeModel {
         || (input.selectedSessionId !== null && workflowFamilies.some((family) => familyIds(family).includes(input.selectedSessionId!)));
       rows.push({ kind: "workflow-runs", key: `workflow-runs:${project.key}`, projectKey: project.key, count: workflowFamilies.length, expanded: open, ...activityCounts(workflowFamilies, input) });
       if (open) for (const family of workflowFamilies.slice(0, WORKFLOW_RUNS_VISIBLE_LIMIT)) rows.push(sessionRow(family, "group", project, input));
+      if (open && workflowFamilies.length > WORKFLOW_RUNS_VISIBLE_LIMIT) {
+        rows.push({ kind: "workflow-runs-all", key: `workflow-runs-all:${project.key}`, projectKey: project.key, hidden: workflowFamilies.length - WORKFLOW_RUNS_VISIBLE_LIMIT });
+      }
     } else if (expanded) {
       if (groupFamilies.length === 0) {
         rows.push({ kind: "group-empty", key: `empty:${project.key}`, project });

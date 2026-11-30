@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link"; // [agentic-fork]
 import {
   memo,
   useCallback,
@@ -1138,6 +1139,13 @@ const PlainRowView = memo(function PlainRowView({
               <span className="session-tree-pinned-dot is-awaiting" role="img" title={t("sidebar.agentAwaitingInput")} aria-label={`${t("sidebar.agentAwaitingInput")} (${row.awaiting})`} />
             )}
           </button>
+        </div>
+      );
+    // [agentic-fork] The rest of a project's workflow sessions live in Workflows › Executions.
+    case "workflow-runs-all":
+      return (
+        <div className="session-tree-row session-tree-group-more" style={style} data-row-key={row.key}>
+          <Link className="session-tree-more-toggle" href="/workflows/executions">{t("workflows.sidebar.allInExecutions", { count: row.hidden })}</Link>
         </div>
       );
     case "group-empty":

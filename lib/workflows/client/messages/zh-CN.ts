@@ -588,4 +588,5 @@ export const workflowMessagesZhCN: Record<string, string> = {
   "workflows.editor.discard": "放弃",
   "workflows.versions.compareWith": "比较对象",
   "workflows.versions.currentState": "当前状态",
+  "workflows.sidebar.allInExecutions": "执行记录中还有 {count} 个",
 };

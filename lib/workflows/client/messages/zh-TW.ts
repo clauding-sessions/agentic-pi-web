@@ -588,4 +588,5 @@ export const workflowMessagesZhTW: Record<string, string> = {
   "workflows.editor.discard": "捨棄",
   "workflows.versions.compareWith": "比較對象",
   "workflows.versions.currentState": "目前狀態",
+  "workflows.sidebar.allInExecutions": "執行紀錄中還有 {count} 個",
 };

@@ -113,6 +113,7 @@ import { FileExplorer, type FileExplorerHandle, type FileExplorerToast } from ".
 import { PiWebTitle } from "./PiWebTitle";
 import { WfIcon } from "./workflows/icons"; // [agentic-fork]
 import Link from "next/link"; // [agentic-fork]
+const WORKFLOW_RUNS_KEY = "pi-web:workflow-runs-expanded"; // [agentic-fork]
 import { ProjectWorktreePicker, type ProjectWorktreePickerHandle, type WorktreeRemoval } from "./ProjectWorktreePicker";
 import { SessionSearch } from "./SessionSearch";
 import { SessionTree, sessionRowTitle, type SessionTreeReveal } from "./SessionTree";
@@ -1721,13 +1722,26 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     () => ({ today, collapsed: new Set(recentCollapsed) }),
     [today, recentCollapsed],
   );
-  // [agentic-fork] Projects whose "Workflow runs" are unfolded in this page (folded by default).
+  // [agentic-fork] Projects whose "Workflow runs" are unfolded (folded by default); remembered in this browser.
   const [workflowRunsExpanded, setWorkflowRunsExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(WORKFLOW_RUNS_KEY) ?? "[]") as unknown;
+      if (Array.isArray(saved)) setWorkflowRunsExpanded(new Set(saved.filter((key): key is string => typeof key === "string")));
+    } catch {
+      // no storage: folded
+    }
+  }, []);
   const handleToggleWorkflowRuns = useCallback((projectKey: string) => {
     setWorkflowRunsExpanded((previous) => {
       const next = new Set(previous);
       if (next.has(projectKey)) next.delete(projectKey);
       else next.add(projectKey);
+      try {
+        window.localStorage.setItem(WORKFLOW_RUNS_KEY, JSON.stringify([...next]));
+      } catch {
+        // kept for this page only
+      }
       return next;
     });
   }, []);

@@ -587,4 +587,5 @@ export const workflowMessagesDe: Record<string, string> = {
   "workflows.editor.discard": "Verwerfen",
   "workflows.versions.compareWith": "Vergleichen mit",
   "workflows.versions.currentState": "Aktueller Stand",
+  "workflows.sidebar.allInExecutions": "{count} weitere in Executions",
 };
