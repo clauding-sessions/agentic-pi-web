@@ -30,6 +30,7 @@ export const piNotify: NodeType = {
       ],
     },
   ],
+  sideEffects: true,
   async execute(ctx) {
     const items = ctx.getInputData();
     const title = String(ctx.getNodeParameter("title", 0, "") || ctx.workflow.name);

@@ -73,7 +73,7 @@ export interface AgentSessionDriver {
 }
 
 /** Writes header and entries the way subagent children are persisted (lib/subagent-runtime.ts). */
-function persistNewSession(sessionManager: {
+export function persistNewSession(sessionManager: {
   getSessionFile(): string | undefined;
   getHeader(): unknown;
   getEntries(): unknown[];

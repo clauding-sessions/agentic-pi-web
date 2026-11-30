@@ -29,6 +29,8 @@ export interface CanvasNodeData extends Record<string, unknown> {
   fullSubPorts?: Set<string>;
   /** An agent node's profile, its colour and the model it runs (06 §13). */
   agent?: { profile?: string; color?: string; model?: string };
+  /** The node's part in the builder's proposal (10 §4). */
+  preview?: "added" | "changed" | "removed";
   actions: CanvasNodeActions;
 }
 
@@ -214,6 +216,7 @@ function CanvasNodeView({ data, selected }: NodeProps<WfFlowNode>) {
     node.disabled ? "is-disabled" : "",
     run ? `run-${run.status}` : "",
     !description ? "is-unknown" : "",
+    data.preview ? `is-preview-${data.preview}` : "",
   ].filter(Boolean).join(" ");
   return (
     <div className="wf-node-wrap" onDoubleClick={() => data.actions.open(node.name)} onContextMenu={(event) => {
@@ -236,6 +239,7 @@ function CanvasNodeView({ data, selected }: NodeProps<WfFlowNode>) {
           </span>
         )}
         {isTrigger && <span className="wf-trigger-mark" aria-hidden="true"><WfIcon name="bolt" size={12} /></span>}
+        {data.preview && <span className={`wf-preview-badge is-${data.preview}`}>{t(`workflows.builder.badge.${data.preview}`)}</span>}
         <StatusBadge run={run} issues={issues} pinned={data.pinned} />
         {data.pinned && run?.status === "success" && <span className="wf-node-pin" aria-hidden="true"><WfIcon name="pin" size={12} /></span>}
         {node.notes && !node.notesInFlow && <span className="wf-node-note" title={node.notes}><WfIcon name="note" size={12} label={t("workflows.settings.notes")} /></span>}

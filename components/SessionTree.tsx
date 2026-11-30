@@ -123,6 +123,8 @@ export interface SessionTreeProps {
   onTogglePinned(): void;
   /** A recent list's date section header. */
   onToggleRecentSection?(section: RecentSection): void;
+  /** [agentic-fork] A project's "Workflow runs" header. */
+  onToggleWorkflowRuns?(projectKey: string): void;
   onArchiveFamily(family: SessionFamily): void;
   onRestoreFamily(family: SessionFamily): void;
   onOpenRowMenu(row: SessionRow, anchor: SidebarMenuAnchor, opener: HTMLElement | null): void;
@@ -1116,6 +1118,28 @@ const PlainRowView = memo(function PlainRowView({
         </div>
       );
     }
+    // [agentic-fork] A project's workflow sessions, folded: a section header like the pinned one.
+    case "workflow-runs":
+      return (
+        <div className="session-tree-row session-tree-pinned-header session-tree-workflow-runs" style={style} data-row-key={row.key}>
+          <button
+            type="button"
+            className="session-tree-pinned-toggle"
+            aria-expanded={row.expanded}
+            onClick={() => handlers.current.onToggleWorkflowRuns?.(row.projectKey)}
+          >
+            <ChevronIcon size={12} strokeWidth={3} className={`session-tree-chevron${row.expanded ? " is-open" : ""}`} />
+            <span className="session-tree-pinned-label">{t("workflows.sidebar.runs")}</span>
+            <span className="session-tree-pinned-count">· {row.count}</span>
+            {!row.expanded && row.running > 0 && (
+              <span className="session-tree-pinned-dot is-running" role="img" title={t("sidebar.agentRunning")} aria-label={`${t("sidebar.agentRunning")} (${row.running})`} />
+            )}
+            {!row.expanded && row.awaiting > 0 && (
+              <span className="session-tree-pinned-dot is-awaiting" role="img" title={t("sidebar.agentAwaitingInput")} aria-label={`${t("sidebar.agentAwaitingInput")} (${row.awaiting})`} />
+            )}
+          </button>
+        </div>
+      );
     case "group-empty":
       return (
         <div className="session-tree-row session-tree-group-empty" style={style} data-row-key={row.key}>

@@ -44,7 +44,7 @@ export function runViewFromRunData(runData: RunData | undefined, status?: Execut
 
 /** Folds one live event into the view (events of other executions are ignored). */
 export function reduceRunEvent(view: RunView, event: ExecutionEvent): RunView {
-  if (event.type === "queue_changed") return view;
+  if (event.type === "queue_changed" || event.type === "builder_proposal") return view;
   if (view.executionId && event.executionId !== view.executionId) return view;
   switch (event.type) {
     case "execution_started":

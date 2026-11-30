@@ -59,10 +59,12 @@ export interface WorkflowCanvasProps {
   onInit?: (instance: ReactFlowInstance<WfFlowNode, WfFlowEdge>) => void;
   /** Agent profiles by name: colour and model on the agent card. */
   agentCatalog?: Map<string, { displayName: string; color?: string; model?: string }>;
+  /** The builder's proposal (10 §4): each node's part by name, and the new edges (`source>target`). */
+  preview?: { nodes: Map<string, "added" | "changed" | "removed">; edges: Set<string> };
 }
 
 export function WorkflowCanvas(props: WorkflowCanvasProps) {
-  const { workflow, types, run, issues, serverPorts, selection, readOnly = false, actions, agentCatalog } = props;
+  const { workflow, types, run, issues, serverPorts, selection, readOnly = false, actions, agentCatalog, preview } = props;
   const mobile = useIsMobile();
   const editable = !readOnly && !mobile;
 
@@ -123,6 +125,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
           ports,
           ...(fullSubPorts.size ? { fullSubPorts } : {}),
           ...(agent ? { agent } : {}),
+          ...(preview?.nodes.get(node.name) ? { preview: preview.nodes.get(node.name) } : {}),
           ...(run.nodes[node.name] ? { run: run.nodes[node.name] } : {}),
           issues: issues.filter((issue) => issue.nodeName === node.name),
           pinned: Boolean(workflow.pinData?.[node.name]),
@@ -132,7 +135,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
         },
       };
     });
-  }, [workflow, types, run, issues, serverPorts, selection, editable, actions, agentCatalog]);
+  }, [workflow, types, run, issues, serverPorts, selection, editable, actions, agentCatalog, preview]);
 
   const [nodes, setNodes] = useState<WfFlowNode[]>(derivedNodes);
   useEffect(() => setNodes(derivedNodes), [derivedNodes]);
@@ -165,6 +168,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
                 ...(count !== undefined ? { itemCount: count } : {}),
                 success: count !== undefined && run.nodes[target.node]?.status !== "error",
                 sub: type !== "main",
+                ...(preview?.edges.has(`${source}>${target.node}`) ? { proposed: true } : {}),
                 readOnly: !editable,
                 onInsert: (edge) => onInsertOnEdge?.(parseEdgeId(edge)),
                 onDelete: (edge) => onDisconnect?.(parseEdgeId(edge)),
@@ -175,7 +179,7 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
       }
     }
     return result;
-  }, [workflow.connections, nameToId, run, editable, onDisconnect, onInsertOnEdge]);
+  }, [workflow.connections, nameToId, run, editable, onDisconnect, onInsertOnEdge, preview]);
 
   const { onMove, onSelect, onConnect } = props;
   const onNodesChange = useCallback((changes: NodeChange<WfFlowNode>[]) => {

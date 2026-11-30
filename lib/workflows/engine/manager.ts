@@ -36,6 +36,8 @@ export interface StartExecutionInput {
   depth?: number;
   /** Values masked before anything of this execution is persisted (e.g. the webhook's credential). */
   secrets?: string[];
+  /** Builder test run: agents and nodes with side effects only simulate (10 §2); inherited by sub-workflows. */
+  dryRun?: boolean;
 }
 
 export interface ResolvedCredential {
@@ -239,6 +241,7 @@ export class ExecutionManager {
       triggerItems: items,
       parentExecutionId: parent.executionId,
       depth,
+      ...(parent.input.dryRun ? { dryRun: true } : {}),
     });
     if (!request.waitForCompletion) return { executionId: child.executionId };
     const onAbort = () => this.stop(child.executionId);
@@ -295,7 +298,8 @@ export class ExecutionManager {
       registry: this.deps.registry(),
       ...(input.triggerNode ? { startNode: input.triggerNode } : {}),
       ...(input.triggerItems ? { triggerItems: input.triggerItems } : {}),
-      ...(input.pinData && input.mode === "manual" ? { pinData: input.pinData } : {}),
+      ...(input.pinData && (input.mode === "manual" || input.mode === "builder_test") ? { pinData: input.pinData } : {}),
+      ...(input.dryRun ? { dryRun: true } : {}),
       ...(input.destinationNode ? { destinationNode: input.destinationNode } : {}),
       ...(input.customData ? { customData: input.customData } : {}),
       statics: {

@@ -98,7 +98,8 @@ export interface NodeLogger {
 export interface ExecuteContext {
   readonly node: Readonly<WorkflowNode>;
   readonly workflow: { id: string; name: string; active: boolean; timezone: string };
-  readonly execution: { id: string; mode: ExecutionMode; resumeUrl?: string; customData: CustomData };
+  /** `dryRun`: a builder test run (10 §2); nodes with side effects only simulate their work. */
+  readonly execution: { id: string; mode: ExecutionMode; resumeUrl?: string; customData: CustomData; dryRun?: true };
   readonly runIndex: number;
   readonly signal: AbortSignal;
   getInputData(inputIndex?: number): Item[];
@@ -259,6 +260,13 @@ export interface NodeType {
   properties: NodeProperty[];
   credentials?: { name: string; required: boolean; displayOptions?: DisplayOptions }[];
   execute?(ctx: ExecuteContext): Promise<Item[][]>;
+  /**
+   * The node changes something outside the workflow (commands, files, git, notifications). In a
+   * builder dry run (10 §2) it does not run: `dryRun()` simulates it, or its input passes through
+   * marked `dryRun: true`.
+   */
+  sideEffects?: boolean;
+  dryRun?(ctx: ExecuteContext): Promise<Item[][]>;
   trigger?: TriggerImplementation;
   webhook?: WebhookImplementation;
   migrate?(params: Params, fromVersion: number): Params;
@@ -285,4 +293,6 @@ export interface NodeTypeDescription {
   credentials: { name: string; required: boolean; displayOptions?: DisplayOptions }[];
   isTrigger: boolean;
   isWebhook: boolean;
+  /** Simulated in a builder dry run (10 §2). */
+  sideEffects: boolean;
 }

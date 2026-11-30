@@ -42,15 +42,24 @@ export interface ScannedWorkflowRun {
 	workflowName: string;
 	executionId: string;
 	nodeName: string;
+	/** The workflow's builder session (10-builder.md §1), not an agent run. */
+	builder?: true;
 }
 
 const WORKFLOW_RUN_META_TYPE = "pi-web:workflow-run";
+const WORKFLOW_BUILDER_META_TYPE = "pi-web:workflow-builder";
 
 function readWorkflowRun(value: unknown): ScannedWorkflowRun | undefined {
 	if (!isRecord(value)) return undefined;
 	const { workflowId, workflowName, executionId, nodeName } = value;
 	if (typeof workflowId !== "string" || typeof executionId !== "string" || typeof nodeName !== "string") return undefined;
+	if (value.builder === true) return { workflowId, workflowName: typeof workflowName === "string" ? workflowName : "Workflow", executionId, nodeName, builder: true };
 	return { workflowId, workflowName: typeof workflowName === "string" ? workflowName : "Workflow", executionId, nodeName };
+}
+
+function readWorkflowBuilder(value: unknown): ScannedWorkflowRun | undefined {
+	if (!isRecord(value) || typeof value.workflowId !== "string") return undefined;
+	return { workflowId: value.workflowId, workflowName: "Workflow", executionId: "", nodeName: "Builder", builder: true };
 }
 
 interface Fingerprint {
@@ -91,8 +100,8 @@ type RawEntry = Record<string, unknown>;
 
 // Bump on any change to what foldEntry() counts: a resumed scan adds to totals
 // counted under the rules its prefix was scanned with.
-// [agentic-fork] 2: rows carry workflowRun.
-const INDEX_FORMAT_VERSION = 2;
+// [agentic-fork] 2: rows carry workflowRun; 3: builder sessions too.
+const INDEX_FORMAT_VERSION = 3;
 /** A trailing throttle: a run's rescans rewrite the index once per window. */
 const INDEX_PERSIST_DELAY_MS = 5_000;
 const RESUME_SAMPLE_BYTES = 512;
@@ -282,6 +291,9 @@ function foldEntry(totals: ScanTotals, entry: RawEntry): void {
 	// [agentic-fork] The first workflow-run entry names the run (written before any message).
 	if (entry.type === "custom" && entry.customType === WORKFLOW_RUN_META_TYPE && !totals.workflowRun) {
 		totals.workflowRun = readWorkflowRun(entry.data);
+	}
+	if (entry.type === "custom" && entry.customType === WORKFLOW_BUILDER_META_TYPE && !totals.workflowRun) {
+		totals.workflowRun = readWorkflowBuilder(entry.data);
 	}
 	if (entry.type === "session_info") {
 		totals.name =

@@ -7,6 +7,7 @@ import { dirname } from "path";
 import * as m001 from "./migrations/001-initial";
 import * as m002 from "./migrations/002-triggers";
 import * as m003 from "./migrations/003-agent-sessions";
+import * as m004 from "./migrations/004-builder";
 
 export interface Migration {
   version: number;
@@ -14,7 +15,7 @@ export interface Migration {
   up(db: DatabaseSync): void;
 }
 
-export const MIGRATIONS: readonly Migration[] = [m001, m002, m003];
+export const MIGRATIONS: readonly Migration[] = [m001, m002, m003, m004];
 
 export class MigrationError extends Error {
   constructor(readonly version: number, cause: unknown) {

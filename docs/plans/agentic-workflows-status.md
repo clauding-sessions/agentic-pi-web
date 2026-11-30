@@ -1,6 +1,6 @@
 # Agentic Workflows: Stand der Umsetzung
 
-Stand: 2026-11-29 · Branch `ccr-6321e6b7-99niwv` (setzt auf P1 aus `ccr-7e6f3020-nz81wl` auf) · P2 und P3a umgesetzt
+Stand: 2026-11-29 · Branch `ccr-6321e6b7-99niwv` (setzt auf P1 aus `ccr-7e6f3020-nz81wl` auf) · P2, P3a und P3b umgesetzt (MVP-Umfang)
 
 Bezug: [Plan](agentic-workflows.md) · [Spezifikation](../specs/workflows/README.md) · [Topic-Note mit Fallstricken](../agents/workflows.md) · [ADR 0008](../adr/0008-agentic-workflows.md)
 
@@ -12,8 +12,9 @@ Bezug: [Plan](agentic-workflows.md) · [Spezifikation](../specs/workflows/README
 | **P1 Editor** | `/workflows`, Liste, Canvas, Node Creator, NDV, Executions-Ansicht | **fertig** |
 | **P2 Trigger & Betrieb** | Trigger-Manager, Schedule, Webhook, Credentials, Aktivierung, Workflow-Settings, Expression-Autocomplete, Drag-Mapping, … | **fertig** |
 | **P3a Agent-Vollausbau** | Agent-Profile, Sub-Nodes, Session-Modi, Worktree | **fertig** |
-| P3b Build with pi | Builder-Session, Vorschau-Diff | **nächste Phase** |
-| P4–P7 | Flow-/Daten-Nodes, Härtung, Extras, Plugins | offen |
+| **P3b Build with pi** | Builder-Session, Vorschau-Diff | **fertig** |
+| P4 Flow & Daten | Flow-/Daten-Nodes, Code, Pin Data, Retry | **nächste Phase** |
+| P5–P7 | Härtung, Extras, Plugins | offen |
 
 ## 2. Ergebnisse P0 (Kurzfassung)
 
@@ -138,7 +139,28 @@ Tests: 15 neue Unit- und Integrationstests (Workflow-Tests gesamt 107, alle grü
 
 `lib/rpc-manager.ts` (Ressourcen aus dem Workflow-Eintrag, Subagent- und Workflow-Tools, feste Tool-Auswahl), `lib/subagent-runtime.ts` (Policy beim Start), `lib/subagents.ts` (`parseSubagentResourceSnapshot()` herausgelöst), `lib/builtin-extensions.ts` (`selectMcpServers()`, Optionen `servers`/`exposure`), `AGENTS.md`.
 
-## 6. Abweichungen von der Spezifikation und offene Punkte
+## 6. Ergebnisse P3b (Build with pi)
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| A3b.1 Golden-Prompts 1–3 erzeugen gültige Vorschläge mit den erwarteten Nodes | erfüllt | `lib/workflows/builder.integration.test.mjs`: echte Builder-Session über `startRpcSession()`, aufgezeichnete Modellantworten aus `lib/workflows/builder/__fixtures__/golden/*.json` (Wochen-Review mit Profil und Push; Bug-Webhook mit Header-Auth, Output-Parser, If, Worktree-Agent, Respond to Webhook; Fehlerzweig als JSON-Patch an einem bestehenden Workflow). Geprüft: Node-Typen, Kanten, Parameter, keine Fehler-Issues, Diff (IDs bleiben), Credential-Werte erreichen das Modell nie |
+| A3b.2 Vorschau mit Übernehmen / Verwerfen / Einzeln prüfen; Übernahme ist ein Undo-Schritt; Konflikt bei geänderter Version | erfüllt | Integrationstest (Speichern mit Quelle `builder`, `version_conflict`, `lastProposal` an den Agenten) und `node e2e/workflows/builder.mjs`: Prompt-Feld im leeren Workflow, Panel mit Chat, Badges *neu/geändert/entfernt*, zwei von drei Nodes einzeln übernommen, Strg+Z nimmt die Übernahme als Ganzes zurück, Verwerfen, Konflikt nach Speichern an anderer Stelle mit automatischer Nachricht an den Builder, 13 Themes × Desktop und Telefon |
+| A3b.3 Dry-Run kostet nichts; echter Lauf nur nach Bestätigung | erfüllt | Testlauf im Modus `builder_test` startet keine Agent-Session (Treiber zählt), Kosten 0; `realAgents: true` fragt über `ctx.ui.confirm` (pi-Dialog im Chat), abgelehnt → nichts läuft; E2E prüft die `builder_test`-Execution |
+
+Tests: 5 Unit-Tests (`lib/workflows/builder/builder.test.mjs`: JSON-Patch inkl. Prototype-Schutz, Normalisierung, Diff, Teilübernahme, Dry-Run in der Engine), 5 Integrationstests, 1 Sidebar-Test; Workflow-Tests gesamt 117. E2E: `builder.mjs` (neu), `editor.mjs`, `triggers.mjs`, `agents.mjs` grün.
+
+### Funktionsumfang
+- **Builder-Session** je Workflow (Meta-Eintrag `pi-web:workflow-builder`, Tabelle `builder_sessions`, Migration 004) im Projektordner bzw. `~/pi-cwd`; nur `read` und die 13 Builder-Tools (10 §2), keine Skills, kein MCP, keine Subagents; Skill als Systemprompt-Anhang, bei jedem Start aktuell.
+- **Vorschläge** als ganzer Workflow oder JSON-Patch (RFC 6902) gegen den Editor-Stand; Normalisierung (IDs über ID oder Namen erhalten, eindeutige Namen, Typversion, Positionen neuer Nodes aus dem Tidy-up relativ zum Nachbarn, max. 200 Nodes), Validierung, Diff nach Node-ID, ein offener Vorschlag je Workflow, Ereignis über den Execution-Stream.
+- **Testläufe** (`workflow_test_run`): Trigger simuliert (Start-Items oder Beispiel je Trigger-Typ), Pin-Data gilt, Agent-Nodes und Nodes mit Nebenwirkungen simulieren (`NodeType.dryRun` / `sideEffects`), Ergebnis kompakt je Node.
+- **Editor**: Knopf *Build with pi* (Strg+I), Panel 360–480 px verstellbar (Telefon: Vollbild) mit eingebettetem Chat, Prompt-Feld mit Beispielen im leeren Workflow, Vorschauleiste mit Zusammenfassung, Issues, *Einzeln prüfen* (Häkchen je Node, Parameter vorher/nachher), Canvas während der Vorschau schreibgeschützt, Entwurf 1 s entprellt an den Server.
+- **Chat**: Gruppe „Workflow-Läufe“ je Projekt in der Sidebar (eingeklappt, öffnet sich für die gewählte Session, Lauf-Indikator), Kopfzeile „Gestartet von Workflow … · Execution · Node“ bzw. Builder-Hinweis mit Links.
+- **API**: `GET/POST /api/workflows/[id]/builder`, `GET …/builder/proposal`, `POST …/builder/proposal/[proposalId]`, `PUT …/builder/draft`.
+
+### Eingriffe in Upstream-Dateien in P3b (mit `[agentic-fork]` markiert)
+`lib/rpc-manager.ts` (Builder-Extension und Tool-Namen), `lib/session-list-scanner.ts` (Builder-Sessions, Index-Version 3), `lib/types.ts` (`builder?` an der Relation), `lib/session-tree.ts`, `components/SessionTree.tsx`, `components/SessionSidebar.tsx` (Gruppe „Workflow-Läufe“), `components/ChatWindow.tsx` (Kopfzeile, feste Builder-Tools), `app/globals.css`, `components/SessionTree.test.mjs` (Zeilenhöhen-Vertrag), `AGENTS.md`.
+
+## 7. Abweichungen von der Spezifikation und offene Punkte
 
 | Stelle | Abweichung | Wann klären |
 |---|---|---|
@@ -153,7 +175,11 @@ Tests: 15 neue Unit- und Integrationstests (Workflow-Tests gesamt 107, alle grü
 | Webhook-IP | Route-Handler sehen keine Socket-Adresse; die IP-Liste nutzt den rechten Eintrag von `X-Forwarded-For` und braucht einen Reverse Proxy (dokumentiert) | bleibt |
 | Rate-Limit | zählt jeden Aufruf einer Route, auch abgelehnte (Reihenfolge laut Spezifikation vor der Authentifizierung) | bleibt |
 | Error-Workflow | nicht für Sub-Workflow-Executions (`integrated`); der Fehler landet im Aufrufer | bleibt (wie n8n) |
-| Sidebar (Chat) | Workflow-Sessions erscheinen als normale Zeilen, nicht in der Gruppe „Workflow-Läufe“; keine Kopfzeile „Gestartet von Workflow X“ im Chat. Beides greift tief in den Upstream-Sidebar-Baum (`lib/session-tree.ts`, `SessionTree.tsx`) und kommt mit P3b (Builder-Sessions brauchen dieselbe Gruppe) | P3b |
+| Sidebar (Chat) | Gruppe „Workflow-Läufe“ zeigt bis zu 20 Sessions ohne Link „Alle in Executions“; der Aufklapp-Zustand gilt nur für die Seite (nicht gespeichert); in der Liste *Zuletzt* stehen Workflow-Sessions normal | bei Bedarf |
+| Builder-Skill | `lib/workflows/builder/skill.ts` (versionierte Konstante) statt `SKILL.md`: der Server-Bundle liest keine Markdown-Datei zur Laufzeit zuverlässig | bleibt |
+| Builder-Ressourcen | lädt Extensions (sonst fehlen Modelle, die eine Extension bereitstellt); die Allowlist hält ihre Tools heraus | bleibt (dokumentiert) |
+| Builder-Vorschau | Parameter vorher/nachher in *Einzeln prüfen* statt im NDV; Doppelklick auf Nodes in der Vorschau öffnet nichts; entfernte Kanten werden nicht gezeichnet | bei Bedarf |
+| Builder-Qualität | monatlicher Lauf der Golden-Prompts gegen echte Modelle nicht eingerichtet; Builder-Kosten in den Insights fehlen (Insights sind P6) | P5/P6 |
 | Expression-Editor (09 §6) | Textfeld mit eigenem Autocomplete-Popup und Vorschau statt CodeMirror; kein großer Expression-Editor (⤢), keine Syntaxfarben; in Edit-Fields-Werten und Bedingungen nur Drag-and-Drop, kein Autocomplete | P4 (mit CodeMirror für den Code-Node) |
 | CodeMirror 6 | nicht aufgenommen; `json`/`code` sind Textareas mit Monospace und JSON-Prüfung | P4 (Code-Node) |
 | Pi-Picker für Modell und Projektordner | weiterhin Vorschlagslisten (datalist) aus `GET /api/models` bzw. `node-options`, nicht `ModelSelector`/`DirectoryPicker`; Profile, Skills, MCP-Server und Sessions ebenso | P5 |
@@ -170,27 +196,21 @@ Tests: 15 neue Unit- und Integrationstests (Workflow-Tests gesamt 107, alle grü
 | Deutsch (`de`) | noch keine deutsche Sprache; die Workflow-Texte sind vorbereitet für weitere Sprachdateien | P5 |
 | WebKit-Smoke-Test | nicht gelaufen (in der Umgebung nur Chromium); statische Prüfung der Abhängigkeiten statt dessen | vor dem Release |
 
-## 7. Bekannte Lücken und Risiken
+## 8. Bekannte Lücken und Risiken
 
 - **Graceful Shutdown** (`lib/workflows/lifecycle.ts`): Ob Next.js den Prozess die 30 s Gnadenfrist leben lässt, ist ungetestet. Abgestürzte Läufe werden beim nächsten Start korrekt `crashed`. → P5.
 - **Produktionsbuild ungeprüft:** `next build` (Webpack) mit `node:sqlite`, der zur Laufzeit gelesenen Luxon-Datei, dem `/workflows`-Chunk und jetzt `croner`/`proper-lockfile` in den Webhook-Routen wurde nicht gebaut (laut `AGENTS.md` während der Entwicklung verboten). Im Turbopack-Dev-Server funktioniert alles. → vor dem ersten Docker-Release prüfen, dabei auch das Image selbst (Healthcheck, `WITH_PYTHON`, `stop_grace_period`) und A2.1/A2.2 im Container mit Reverse Proxy wiederholen.
 - **Docker und Reverse Proxy nicht ausprobiert:** in dieser Umgebung gibt es kein Docker; A2.1 und A2.2 wurden am echten Server-Prozess geprüft (siehe §4).
 - Noch nicht vorhanden: `$jmespath`, Pruning, `versionsMaxPerWorkflow`, Wait/Resume (`/webhook-waiting`), Retry von Executions.
-- Die Gesamtsuite zeigt weiterhin die vier umgebungsbedingten Fehlschläge, die schon vor P0 bestanden (siehe §9).
+- Die Gesamtsuite zeigt weiterhin die vier umgebungsbedingten Fehlschläge, die schon vor P0 bestanden (siehe §10).
 
-## 8. Übergabe an P3b (Build with pi)
+## 9. Übergabe an P4 (Flow & Daten)
 
-Umfang laut Plan §11 und Spezifikation [10-builder.md](../specs/workflows/10-builder.md): Builder-Session je Workflow (`pi-web:workflow-builder`), eingebaute Extension `builtin:workflow-builder` mit den Tools (`workflow_get`, `node_types_list`, `node_type_get`, `agent_profiles_list`, `models_list`, `skills_list`, `mcp_servers_list`, `projects_list`, Vorschlag und Validierung), Vorschau-Diff auf dem Canvas mit *Übernehmen / Verwerfen* (auch je Node), Chat-Panel im Editor (Ctrl+I, Prompt-Feld im leeren Workflow), Dry-Run-Testläufe, Builder-Skill, Golden-Prompt-Tests, `/api/workflows/[id]/builder*`. Dazu die zurückgestellte Sidebar-Gruppe „Workflow-Läufe“ samt Builder-Sessions. Abnahme: A3b.*.
+Umfang laut Plan §11: Switch, Loop Over Items, Wait, Filter, Sort, Limit, Aggregate, Split Out, Remove Duplicates, Date & Time, Code-Node (JavaScript im Worker, Python als Subprozess), Execute Command, Files, Git, Approval/HITL, Pin Data, Execute Step / partielle Ausführung, Retry on fail, Error-Output, Retry von Executions, Debug in editor. Abnahme A4.1/A4.2. Spezifikationen 04 (Code), 05 (Kern-Nodes), 02 §11–§12 (Wait, partielle Ausführung).
 
-Was P3b vorfindet:
-- **Session mit festen Ressourcen**: Der Builder kann denselben Weg nehmen wie ein Agent-Node (06 §5.1): ein `resourceSnapshot` mit `tools: ["read", …builderTools]`, `loadExtensions: false`, `loadSkills: false` und dem Skill als `appendSystemPrompt`. `readWorkflowSessionResources()` liest bisher nur den `pi-web:workflow-run`-Eintrag; für `pi-web:workflow-builder` ist dort ein zweiter Typ nötig (oder ein gemeinsamer Leser), die Builder-Tools werden analog zu `createWorkflowToolsExtension()` eingehängt.
-- **Kataloge für die Tools**: `GET /api/workflows/node-types` (Beschreibungen), `GET /api/workflows/agents` (`AgentCatalogEntry`), `node-options` (`skills`, `mcpServers`, `projects`, `workflows`), `/api/models`; Validierung über `service.validate()` und `POST /api/workflows/validate`.
-- **Vorschläge im Editor**: Der Editor-Store wendet Änderungen als Undo-Schritte an (`EditorStore.apply()`); ein Vorschlag kann als ein Schritt `applyProposal` übernommen werden. Das Diff sollte Nodes über ihre stabile `id` vergleichen (Namen ändern sich bei Umbenennungen).
-- **Chat-Panel**: `SessionChatPanel` lässt sich im Workflow-Bereich einbetten (siehe Transkript-Tab, `components/workflows/ndv/AgentExtras.tsx`, lazy über `next/dynamic`).
+Was P4 vorfindet: Nodes mit Nebenwirkungen setzen `sideEffects: true` (oder `dryRun()`), damit Builder-Testläufe sie simulieren; `Respond to Webhook` und `Stop and Error` gibt es seit P2; Pin-Data, Execute step und `onError`/Retry sind in der Engine (P0/P1) vorhanden, es fehlen die Retry-Route und *Debug in editor*.
 
-Vor dem Start lesen: `docs/agents/workflows.md` (Traps, besonders Ressourcen im Workflow-Eintrag, Persistenz-Registrierung, Transkript), `docs/agents/sessions.md` (Sidebar-Baum für die Gruppe), `docs/agents/tools.md` (exakte Systemprompts, eingebaute Extensions).
-
-## 9. Arbeitsweise und Prüfbefehle
+## 10. Arbeitsweise und Prüfbefehle
 
 ```bash
 npm ci                                   # node_modules fehlen in einer frischen Session
@@ -202,6 +222,7 @@ node e2e/workflows/editor.mjs            # P1-Abnahme gegen den laufenden Dev-Se
 node e2e/workflows/triggers.mjs          # P2-Abnahme (Credentials, Webhook, Aktivierung, Expressions, Themes)
 PI_CODING_AGENT_DIR=$(node e2e/workflows/agents-setup.mjs) npm run dev   # Dev-Server mit Faux-Modellen und Profilen
 node e2e/workflows/agents.mjs            # P3a-Abnahme gegen diesen Server
+node e2e/workflows/builder.mjs           # P3b-Abnahme gegen denselben Server
 ```
 
 `next dev` kann `AGENTS.md` verändern (generierter Block) — vor dem Commit `git status` prüfen.

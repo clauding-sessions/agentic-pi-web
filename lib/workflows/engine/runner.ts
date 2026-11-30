@@ -81,7 +81,7 @@ export interface RunOptions {
   startNode?: string;
   /** Items the trigger emitted; default: its manualTrigger() (manual) or one empty item. */
   triggerItems?: Item[];
-  /** Pin data is honoured only in manual mode (02 §4). */
+  /** Pin data is honoured only in manual and builder test runs (02 §4). */
   pinData?: Record<string, Item[]>;
   statics?: Partial<Pick<ExpressionStatics, "vars" | "env" | "timezone">> & { resumeUrl?: string };
   customData?: CustomData;
@@ -92,6 +92,8 @@ export interface RunOptions {
   resume?: { runData: RunData; stack: StackEntry[]; waiting: WaitingEntry[] };
   /** Stop after this node ran (Execute step, 02 §12). */
   destinationNode?: string;
+  /** Builder test run: nodes with side effects are simulated (10 §2). */
+  dryRun?: boolean;
 }
 
 export interface RunResult {
@@ -478,7 +480,7 @@ export class WorkflowRunner {
     const definition = registered.definition;
     const isTrigger = isTriggerType(registered);
 
-    if (this.options.mode === "manual" && this.options.pinData?.[node.name]) {
+    if ((this.options.mode === "manual" || this.options.mode === "builder_test") && this.options.pinData?.[node.name]) {
       hints.push({ type: "info", message: "Output is pinned" });
       return { kind: "success", output: [structuredClone(this.options.pinData[node.name])], hints, tries: 1, pinned: true };
     }
@@ -520,7 +522,12 @@ export class WorkflowRunner {
       const agentRuns: { itemIndex: number; sessionId: string }[] = [];
       const ctx = this.createContext(node, registered, inputs, entry, runIndex, hints, itemErrors, agentRuns);
       try {
-        const raw = await this.withAbortGrace(definition.execute(ctx), node);
+        const simulate = this.options.dryRun && (definition.sideEffects || definition.dryRun);
+        const raw = simulate
+          ? definition.dryRun
+            ? await this.withAbortGrace(definition.dryRun(ctx), node)
+            : [(inputs[0] ?? []).map((item, index) => ({ json: { ...item.json, dryRun: true }, pairedItem: { item: index } }))]
+          : await this.withAbortGrace(definition.execute(ctx), node);
         let output = this.validateOutput(raw, node.name);
         output = this.assignPairedItems(output, inputs, hints);
         output = this.applyItemErrors(node, output, itemErrors, inputs);
@@ -712,6 +719,7 @@ export class WorkflowRunner {
         mode: this.options.mode,
         ...(this.options.statics?.resumeUrl ? { resumeUrl: this.options.statics.resumeUrl } : {}),
         customData: this.customData,
+        ...(this.options.dryRun ? { dryRun: true as const } : {}),
       },
       runIndex,
       signal: this.signal,

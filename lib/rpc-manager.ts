@@ -87,6 +87,8 @@ import { isThinkingLevel } from "./thinking-levels";
 import { publishSessionRunSettled, publishSessionStarted } from "./workflows/triggers/session-events"; // [agentic-fork]
 import { allowedSubagentProfiles, readWorkflowSessionResources, workflowToolOptions } from "./workflows/agent/resources"; // [agentic-fork]
 import { createWorkflowToolsExtension } from "./workflows/agent/workflow-tools-extension"; // [agentic-fork]
+import { createWorkflowBuilderExtension } from "./workflows/builder/extension"; // [agentic-fork]
+import { BUILDER_TOOL_NAMES } from "./workflows/builder/meta"; // [agentic-fork]
 
 // ============================================================================
 // Types
@@ -3817,6 +3819,8 @@ export async function startRpcSession(
           )]
         : []),
       ...(workflowSession?.workflowTools.length ? [createWorkflowToolsExtension(workflowSession.workflowTools)] : []),
+      // [agentic-fork] A workflow's builder session: its tools (10-builder.md §2).
+      ...(workflowSession?.builder ? [createWorkflowBuilderExtension(workflowSession.builder.workflowId)] : []),
     ];
     const services = await createAgentSessionServices({
       cwd: sessionCwd,
@@ -3881,6 +3885,7 @@ export async function startRpcSession(
       subagentResources.tools = [...new Set([
         ...subagentResources.tools,
         ...workflowResources.workflowTools.map((tool) => tool.name),
+        ...(workflowResources.builder ? BUILDER_TOOL_NAMES : []),
       ])];
     }
     const enabledModels = services.settingsManager.getEnabledModels();

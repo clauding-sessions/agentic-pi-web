@@ -24,6 +24,7 @@ export type EditorCommand =
   | "tidyUp"
   | "insertNode"
   | "workflowMeta"
+  | "builder"
   | "replace";
 
 export interface EditorState {

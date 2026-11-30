@@ -287,7 +287,9 @@ export type ExecutionEvent =
       costUsd: number;
       error?: NodeError;
     }
-  | { type: "queue_changed"; length: number };
+  | { type: "queue_changed"; length: number }
+  /** The builder proposed something for this workflow, or its proposal went (10 §4); proposalId null = none. */
+  | { type: "builder_proposal"; workflowId: string; proposalId: string | null };
 
 export type NodeProgressEvent =
   | { kind: "agent_session"; itemIndex: number; sessionId: string }

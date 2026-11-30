@@ -4,6 +4,7 @@ import type { CredentialTypeDescription } from "../credentials/types";
 import type { NodeTypeDescription } from "../node-types";
 import type { AgentRunRecord, ExecutionEvent, ExecutionStatus, ExecutionSummary, Issue, RunData, WorkflowFile, WorkflowSettings } from "../types";
 import type { ServerPorts } from "./ports";
+import type { WorkflowDiff } from "../builder/proposal";
 
 export class WorkflowApiError extends Error {
   constructor(message: string, readonly code: string, readonly status: number, readonly details?: unknown) {
@@ -23,6 +24,17 @@ async function request<T>(path: string, init: RequestInit & { json?: unknown } =
   const body = await response.json().catch(() => ({})) as { error?: string; code?: string; details?: unknown };
   if (!response.ok) throw new WorkflowApiError(body.error ?? response.statusText, body.code ?? "http_error", response.status, body.details);
   return body as T;
+}
+
+/** The builder's open proposal (08 §7). */
+export interface BuilderProposal {
+  id: string;
+  summary: string;
+  workflow: WorkflowFile;
+  diff: WorkflowDiff;
+  issues: Issue[];
+  baseVersionId: string;
+  createdAt: string;
 }
 
 export interface WorkflowListItem {
@@ -137,6 +149,15 @@ export const workflowApi = {
   activate: (id: string, active: boolean) => request<{ activation: ActivationState }>(`/api/workflows/${encodeURIComponent(id)}/activate`, { method: "POST", json: { active } }),
   listenTestWebhook: (id: string, nodeName: string, workflow: WorkflowFile) =>
     request<{ testUrl: string; expiresAt: string }>(`/api/workflows/${encodeURIComponent(id)}/test-webhook`, { method: "POST", json: { nodeName, workflow } }),
+  builderSession: (id: string) => request<{ sessionId?: string }>(`/api/workflows/${encodeURIComponent(id)}/builder`),
+  sendBuilder: (id: string, body: { message: string; provider?: string; modelId?: string }) =>
+    request<{ sessionId: string; created: boolean }>(`/api/workflows/${encodeURIComponent(id)}/builder`, { method: "POST", json: body }),
+  builderProposal: (id: string) => request<{ proposal?: BuilderProposal }>(`/api/workflows/${encodeURIComponent(id)}/builder/proposal`),
+  acceptProposal: (id: string, proposalId: string, versionId: string, nodeNames?: string[]) =>
+    request<WorkflowResponse>(`/api/workflows/${encodeURIComponent(id)}/builder/proposal/${encodeURIComponent(proposalId)}`, { method: "POST", json: { action: "accept", versionId, ...(nodeNames ? { nodeNames } : {}) } }),
+  rejectProposal: (id: string, proposalId: string) =>
+    request<void>(`/api/workflows/${encodeURIComponent(id)}/builder/proposal/${encodeURIComponent(proposalId)}`, { method: "POST", json: { action: "reject" } }),
+  putBuilderDraft: (workflow: WorkflowFile) => request<void>(`/api/workflows/${encodeURIComponent(workflow.id)}/builder/draft`, { method: "PUT", json: { workflow } }),
   stopTestWebhook: (id: string) => request<void>(`/api/workflows/${encodeURIComponent(id)}/test-webhook`, { method: "DELETE" }),
   credentials: (type?: string) => request<{ items: CredentialListItem[]; keyStatus: string }>(`/api/workflows/credentials${type ? `?type=${encodeURIComponent(type)}` : ""}`),
   credentialTypes: () => request<{ types: CredentialTypeDescription[] }>("/api/workflows/credential-types"),

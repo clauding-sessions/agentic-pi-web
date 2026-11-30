@@ -30,6 +30,7 @@ export type EditorAction =
   | "selectUp"
   | "selectDown"
   | "escape"
+  | "builder"
   | "help";
 
 export interface KeyLike {
@@ -56,6 +57,7 @@ export function editorActionFor(event: KeyLike, typing: boolean): EditorAction |
       case "d": return "duplicate";
       case "z": return event.shiftKey ? "redo" : "undo";
       case "y": return "redo";
+      case "i": return "builder";
       default: return null;
     }
   }
@@ -113,6 +115,7 @@ export const SHORTCUT_TABLE: readonly [string, string][] = [
   ["Shift+S", "workflows.shortcut.addSticky"],
   ["Ctrl+A / C / X / V / D", "workflows.shortcut.clipboard"],
   ["Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y", "workflows.shortcut.undoRedo"],
+  ["Ctrl+I", "workflows.shortcut.builder"],
   ["Del / Backspace", "workflows.shortcut.delete"],
   ["1 / 0 / + / -", "workflows.shortcut.zoom"],
   ["Shift+Alt+T", "workflows.shortcut.tidyUp"],

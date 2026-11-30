@@ -1721,6 +1721,16 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     () => ({ today, collapsed: new Set(recentCollapsed) }),
     [today, recentCollapsed],
   );
+  // [agentic-fork] Projects whose "Workflow runs" are unfolded in this page (folded by default).
+  const [workflowRunsExpanded, setWorkflowRunsExpanded] = useState<ReadonlySet<string>>(() => new Set());
+  const handleToggleWorkflowRuns = useCallback((projectKey: string) => {
+    setWorkflowRunsExpanded((previous) => {
+      const next = new Set(previous);
+      if (next.has(projectKey)) next.delete(projectKey);
+      else next.add(projectKey);
+      return next;
+    });
+  }, []);
   const model = useMemo(() => buildSessionTree({
     sessions: allSessions,
     uiState,
@@ -1734,7 +1744,8 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     pinnedCollapsed,
     listMode,
     recent: recentList,
-  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, unreadSessionIds, selectedSessionId, currentProject, shownGroupExpansion, moreShown, pinnedCollapsed, listMode, recentList]);
+    workflowRunsExpanded, // [agentic-fork]
+  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, unreadSessionIds, selectedSessionId, currentProject, shownGroupExpansion, moreShown, pinnedCollapsed, listMode, recentList, workflowRunsExpanded]);
   // Built while the archive view is rendered, its way out included: it
   // leaves as it was, not empty.
   const archiveMounted = archiveMotion.archiveMounted;
@@ -3056,6 +3067,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     onShowLess: handleShowLess,
     onTogglePinned: handleTogglePinned,
     onToggleRecentSection: handleToggleRecentSection,
+    onToggleWorkflowRuns: handleToggleWorkflowRuns, // [agentic-fork]
     onArchiveFamily: archiveFamily,
     onRestoreFamily: restoreFamily,
     onOpenRowMenu: openRowMenu,

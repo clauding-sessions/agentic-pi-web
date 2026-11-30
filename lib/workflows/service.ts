@@ -8,6 +8,7 @@ import { isBuiltInSubagentsEnabled } from "../subagent-settings";
 import { listSubagentProfiles } from "../subagents";
 import { agentMayWrite, type PrivilegeProfile } from "./agent/privileges";
 import { registerAgentPersistence } from "./agent/session";
+import { registerBuilderService } from "./builder/host";
 import { CredentialRepository } from "./credentials/store";
 import { publishExecutionEvent } from "./engine/events";
 import { ExecutionManager, type StartExecutionInput } from "./engine/manager";
@@ -334,6 +335,7 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     },
   };
 
+  registerBuilderService(service);
   try {
     store.syncIndex();
     const crashed = executions.markCrashed();

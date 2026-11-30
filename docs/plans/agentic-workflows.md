@@ -1,6 +1,6 @@
 # Agentic Workflows für Pi Web: Implementierungsplan
 
-Status: in Umsetzung · **P0 Fundament und P1 Editor umgesetzt** (2026-11-29) · Branch `ccr-7e6f3020-nz81wl` · Stand der Umsetzung: [`agentic-workflows-status.md`](agentic-workflows-status.md)
+Status: in Umsetzung · **MVP (P0–P3b) umgesetzt** (2026-11-30) · Branch `ccr-6321e6b7-99niwv` · Stand der Umsetzung: [`agentic-workflows-status.md`](agentic-workflows-status.md)
 
 ### Getroffene Entscheidungen
 | # | Frage | Entscheidung | Auswirkung im Plan |

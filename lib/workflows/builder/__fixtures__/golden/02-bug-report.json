@@ -1,0 +1,42 @@
+{
+  "prompt": "Wenn per Webhook ein Bug-Report kommt, soll ein Agent ihn in Projekt Y analysieren; ist er kritisch, starte einen zweiten Agenten mit Worktree, der einen Fix versucht.",
+  "steps": [
+    { "tool": "workflow_get", "args": {} },
+    { "tool": "agent_profiles_list", "args": {} },
+    { "tool": "credentials_list", "args": {} },
+    {
+      "tool": "workflow_propose",
+      "args": {
+        "summary": "A protected webhook receives bug reports; an agent rates them, and critical ones go to a second agent that tries a fix in its own worktree.",
+        "workflow": {
+          "name": "Bug triage",
+          "nodes": [
+            { "name": "Bug report", "type": "pi.webhook", "parameters": { "httpMethod": "POST", "path": "bug-report", "authentication": "headerAuth", "responseMode": "responseNode" }, "credentials": { "httpHeaderAuth": { "id": "{{CREDENTIAL}}", "name": "Bug report key" } } },
+            { "name": "Analyse", "type": "pi.agent", "parameters": { "agentProfile": "reviewer", "cwd": "{{PROJECT}}", "prompt": "=Analyse this bug report: {{ $json.body.text }}", "markExternalData": true, "tools": "read-only", "limits": { "maxTurns": 20 } } },
+            { "name": "Rating", "type": "pi.outputParser", "parameters": { "schemaType": "fromExample", "example": "{\"critical\": true, \"summary\": \"...\"}" } },
+            { "name": "Is it critical?", "type": "core.if", "parameters": { "conditions": { "combinator": "and", "conditions": [{ "leftValue": "={{ $json.structured.critical }}", "operator": { "type": "boolean", "operation": "true" } }] } } },
+            { "name": "Try a fix", "type": "pi.agent", "parameters": { "agentProfile": "fixer", "cwd": "{{PROJECT}}", "prompt": "=Fix this bug: {{ $json.structured.summary }}", "isolation": "worktree", "limits": { "maxTurns": 40, "maxCostUsd": 5 } } },
+            { "name": "Answer", "type": "core.respondToWebhook", "parameters": { "respondWith": "json", "responseBody": "={{ { received: true } }}" } }
+          ],
+          "connections": {
+            "Bug report": { "main": [[{ "node": "Analyse", "type": "main", "index": 0 }]] },
+            "Rating": { "ai_outputParser": [[{ "node": "Analyse", "type": "ai_outputParser", "index": 0 }]] },
+            "Analyse": { "main": [[{ "node": "Is it critical?", "type": "main", "index": 0 }]] },
+            "Is it critical?": { "main": [[{ "node": "Try a fix", "type": "main", "index": 0 }], [{ "node": "Answer", "type": "main", "index": 0 }]] },
+            "Try a fix": { "main": [[{ "node": "Answer", "type": "main", "index": 0 }]] }
+          }
+        }
+      }
+    },
+    { "tool": "workflow_test_run", "args": { "proposalId": "{{PROPOSAL}}", "startItems": [{ "body": { "text": "Login crashes" } }] } },
+    { "text": "Critical bug reports now get a fix attempt in a worktree." }
+  ],
+  "expect": {
+    "nodeTypes": ["pi.webhook", "pi.agent", "pi.outputParser", "core.if", "pi.agent", "core.respondToWebhook"],
+    "edges": [["pi.webhook", "pi.agent", "main"], ["pi.outputParser", "pi.agent", "ai_outputParser"], ["pi.agent", "core.if", "main"], ["core.if", "pi.agent", "main"], ["core.if", "core.respondToWebhook", "main"]],
+    "parameters": [["pi.webhook", "authentication", "headerAuth"]],
+    "anyParameters": [["pi.agent", "isolation", "worktree"]],
+    "forbidden": [],
+    "testRun": { "status": "success", "dryRun": true }
+  }
+}

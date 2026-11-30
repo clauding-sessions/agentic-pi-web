@@ -14,6 +14,7 @@ export async function GET(request: Request) {
   const workflowId = url.searchParams.get("workflowId");
   const matches = (event: ExecutionEvent) => {
     if (event.type === "queue_changed") return !executionId;
+    if (event.type === "builder_proposal") return !executionId && (!workflowId || event.workflowId === workflowId);
     if (executionId) return event.executionId === executionId;
     if (workflowId) return event.workflowId === workflowId;
     return true;

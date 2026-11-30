@@ -10,7 +10,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { buildGraph, compareByPosition } from "@/lib/workflows/graph";
 import type { NodeTypeDescription } from "@/lib/workflows/node-types";
-import { subscribeExecutions, workflowApi, WorkflowApiError, type ActivationState, type AgentCatalogEntry, type CredentialListItem, type ExecutionDetail as Detail, type WorkflowResponse } from "@/lib/workflows/client/api";
+import { subscribeExecutions, workflowApi, WorkflowApiError, type ActivationState, type AgentCatalogEntry, type BuilderProposal, type CredentialListItem, type ExecutionDetail as Detail, type WorkflowResponse } from "@/lib/workflows/client/api";
 import { copyFragment, parseFragment, pasteFragment, type WorkflowFragment } from "@/lib/workflows/client/clipboard";
 import * as ops from "@/lib/workflows/client/editor-ops";
 import { EditorStore } from "@/lib/workflows/client/editor-store";
@@ -32,6 +32,8 @@ import { NodeCreator, type CreatorPreset } from "./NodeCreator";
 import { WorkflowSettingsDialog } from "./WorkflowSettingsDialog";
 import { ActiveToggle } from "../ActiveToggle";
 import type { WebhookInfo } from "../ndv/NodeExtras";
+import { BuilderPanel, BuilderPrompt } from "../builder/BuilderPanel";
+import { previewWorkflow, ProposalBar } from "../builder/ProposalBar";
 
 type CreatorState =
   | { mode: "trigger" | "action" | "all"; from?: { node: string; output: number }; edge?: ops.ConnectInput; at?: [number, number]; subnode?: { agent: string; port: ConnectionType } }
@@ -118,6 +120,12 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   const [listening, setListening] = useState<{ node: string; url: string; expiresAt: string } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [headMenu, setHeadMenu] = useState(false);
+  // Build with pi (10-builder.md §4): the panel, the builder session and its open proposal.
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const [builderSession, setBuilderSession] = useState<string | null>(null);
+  const [builderBusy, setBuilderBusy] = useState(false);
+  const [proposal, setProposal] = useState<BuilderProposal | null>(null);
+  const [proposalBusy, setProposalBusy] = useState(false);
   const listeningRef = useRef<typeof listening>(null);
   listeningRef.current = listening;
   const flow = useRef<ReactFlowInstance<WfFlowNode, WfFlowEdge> | null>(null);
@@ -204,8 +212,13 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
     if (event.type === "execution_finished" && "executionId" in event) void finishRun(event.executionId);
   }, [finishRun]);
 
+  const builderEventRef = useRef<((proposalId: string | null) => void) | null>(null);
   useEffect(() => subscribeExecutions({ workflowId: workflow.id }, (event) => {
     if (event.type === "queue_changed") return;
+    if (event.type === "builder_proposal") {
+      builderEventRef.current?.(event.proposalId);
+      return;
+    }
     // A test webhook call while the editor listens: its manual run becomes the editor's run.
     if (event.type === "execution_started" && event.mode === "manual" && listeningRef.current && event.executionId !== currentExecution.current) {
       setListening(null);
@@ -225,6 +238,102 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   }), [workflow.id, applyEvent]);
 
   const running = Boolean(run.executionId) && !isFinished(run.view.status);
+
+  // ---- Build with pi ---------------------------------------------------------------------
+  const loadProposal = useCallback(async () => {
+    try {
+      const { proposal: open } = await workflowApi.builderProposal(workflow.id);
+      setProposal(open ?? null);
+      // A proposal comes with its conversation.
+      if (open && !mobile) setBuilderOpen(true);
+    } catch {
+      // the preview stays as it was
+    }
+  }, [workflow.id, mobile]);
+  useEffect(() => {
+    let live = true;
+    void workflowApi.builderSession(workflow.id).then(({ sessionId }) => {
+      if (live && sessionId) setBuilderSession(sessionId);
+    }).catch(() => undefined);
+    void loadProposal();
+    return () => {
+      live = false;
+    };
+  }, [workflow.id, loadProposal]);
+  useEffect(() => {
+    builderEventRef.current = (proposalId) => {
+      if (proposalId) void loadProposal();
+      else setProposal(null);
+    };
+    return () => {
+      builderEventRef.current = null;
+    };
+  }, [loadProposal, mobile]);
+  // The builder's workflow_get reads the editor's state: unsaved edits reach it 1 s after typing stops.
+  useEffect(() => {
+    if (!builderSession) return;
+    const timer = window.setTimeout(() => void workflowApi.putBuilderDraft(store.getSnapshot().workflow).catch(() => undefined), 1000);
+    return () => window.clearTimeout(timer);
+  }, [builderSession, workflow, store]);
+
+  const sendToBuilder = useCallback(async (message: string) => {
+    setBuilderOpen(true);
+    setBuilderBusy(true);
+    try {
+      await workflowApi.putBuilderDraft(store.getSnapshot().workflow).catch(() => undefined);
+      const { sessionId } = await workflowApi.sendBuilder(workflow.id, { message });
+      setBuilderSession(sessionId);
+    } catch (reason) {
+      setBanner({ kind: "error", text: reason instanceof Error ? reason.message : String(reason) });
+    } finally {
+      setBuilderBusy(false);
+    }
+  }, [store, workflow.id]);
+
+  /** Accept: the server saves with source "builder"; here it is one undo step (10 §4). */
+  const acceptProposal = useCallback(async (nodeNames?: string[]) => {
+    if (!proposal) return;
+    setProposalBusy(true);
+    try {
+      const current = store.getSnapshot().workflow;
+      await workflowApi.putBuilderDraft(current);
+      const response = await workflowApi.acceptProposal(workflow.id, proposal.id, current.versionId, nodeNames);
+      store.apply("builder", () => response.workflow);
+      store.markSaved(response.workflow);
+      setIssues(response.issues);
+      setActivation(response.activation);
+      setProposal(null);
+      setBanner(null);
+    } catch (reason) {
+      if (reason instanceof WorkflowApiError && reason.code === "version_conflict") {
+        // The workflow was saved elsewhere meanwhile: the builder proposes again against it.
+        setProposal(null);
+        setBanner({ kind: "info", text: t("workflows.builder.conflict") });
+        void sendToBuilder(t("workflows.builder.conflictMessage"));
+      } else {
+        setBanner({ kind: "error", text: reason instanceof Error ? reason.message : String(reason) });
+      }
+    } finally {
+      setProposalBusy(false);
+    }
+  }, [proposal, store, workflow.id, sendToBuilder, t]);
+
+  const rejectProposal = useCallback(async () => {
+    if (!proposal) return;
+    setProposalBusy(true);
+    try {
+      await workflowApi.rejectProposal(workflow.id, proposal.id);
+    } catch {
+      // already gone
+    } finally {
+      setProposal(null);
+      setProposalBusy(false);
+    }
+  }, [proposal, workflow.id]);
+
+  const preview = useMemo(() => (proposal ? previewWorkflow(proposal, workflow) : null), [proposal, workflow]);
+  const previewing = useRef(false);
+  previewing.current = Boolean(proposal);
 
   const triggers = useMemo(() => workflow.nodes.filter((node) => typesByName.get(node.type)?.isTrigger && !node.disabled).sort(compareByPosition), [workflow.nodes, typesByName]);
 
@@ -478,6 +587,8 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   const runAction = useCallback((action: EditorAction) => {
     const current = store.getSnapshot();
     const first = current.selection[0];
+    // The canvas is read-only while a proposal is shown (10 §4).
+    if (proposal && !["zoomFit", "zoomReset", "zoomIn", "zoomOut", "escape", "help", "builder", "save"].includes(action)) return;
     switch (action) {
       case "openCreator": if (!mobile) setCreator({ mode: current.workflow.nodes.some((node) => typesByName.get(node.type)?.isTrigger) ? "action" : "trigger" }); break;
       case "executeWorkflow": void startRun(); break;
@@ -509,9 +620,10 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
         else store.select([]);
         break;
       case "help": setHelp(true); break;
+      case "builder": setBuilderOpen((value) => !value); break;
       default: break;
     }
-  }, [store, mobile, typesByName, startRun, save, toggleDisabled, togglePin, addSticky, duplicate, removeNames, doTidyUp, moveSelection, menu, creator, help]);
+  }, [store, mobile, typesByName, startRun, save, toggleDisabled, togglePin, addSticky, duplicate, removeNames, doTidyUp, moveSelection, menu, creator, help, proposal]);
 
   // Keyboard: only on the Editor tab and while no modal of its own is open (the NDV handles Esc).
   useEffect(() => {
@@ -554,13 +666,16 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   }, [tab, ndv, rename, creator, runAction, store, removeNames, pasteText, mobile]);
 
   const actions = useMemo<CanvasNodeActions>(() => ({
-    open: (name) => setNdv(name),
+    open: (name) => {
+      if (!previewing.current) setNdv(name);
+    },
     addFromOutput: (name, output) => setCreator({ mode: "action", from: { node: name, output } }),
     addSubNode: (name, port) => setCreator({ mode: "action", subnode: { agent: name, port } }),
     executeStep: (name) => void startRun(name),
     toggleDisabled: (name) => toggleDisabled([name]),
     remove: (name) => removeNames([name]),
     menu: (name, at) => {
+      if (previewing.current) return;
       if (!store.getSnapshot().selection.includes(name)) store.select([name]);
       setMenu({ kind: "node", name, x: at.x, y: at.y });
     },
@@ -652,6 +767,9 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
         </div>
         <span className="wf-spacer" />
         {dirty && <span className="wf-dirty" role="status">{t("workflows.editor.unsaved")}</span>}
+        <button type="button" className={`wf-btn wf-btn-ghost wf-builder-toggle${builderOpen ? " is-on" : ""}`} aria-pressed={builderOpen} onClick={() => setBuilderOpen((value) => !value)} title="Ctrl+I">
+          <WfIcon name="sparkles" size={15} /> <span className="wf-hide-narrow">{t("workflows.builder.title")}</span>
+        </button>
         <ActiveToggle active={activation.active} disabled={manager?.status === "passive"} onToggle={toggleActive} />
         <button type="button" className="wf-btn wf-btn-primary" disabled={!dirty || saving} onClick={() => void save()} title="Ctrl+S">
           {saving ? <Spinner size={14} /> : null}
@@ -729,9 +847,11 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
               pointer.current = [point.x, point.y];
             }}
           >
+            {proposal && <ProposalBar key={proposal.id} proposal={proposal} current={workflow} busy={proposalBusy} onAccept={(names) => void acceptProposal(names)} onReject={() => void rejectProposal()} />}
             <WorkflowCanvas
               agentCatalog={agentCatalog}
-              workflow={workflow}
+              workflow={preview?.workflow ?? workflow}
+              {...(preview ? { preview: { nodes: preview.nodes, edges: preview.edges }, readOnly: true } : {})}
               types={typesByName}
               run={run.view}
               issues={issues}
@@ -747,16 +867,23 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
               onDisconnect={(input) => store.apply("disconnect", (draft) => ops.disconnect(draft, input))}
               onInsertOnEdge={(edge) => setCreator({ mode: "action", edge })}
               onPaneMenu={(at) => {
+                if (proposal) return;
                 const point = flow.current?.screenToFlowPosition(at) ?? { x: 0, y: 0 };
                 setMenu({ kind: "pane", x: at.x, y: at.y, flow: [point.x, point.y] });
               }}
             />
-            {empty && !mobile && (
+            {empty && !mobile && !proposal && (
               <div className="wf-empty-canvas">
                 <button type="button" className="wf-add-first" onClick={() => setCreator({ mode: "trigger" })}>
                   <WfIcon name="plus" size={28} />
                   <span>{t("workflows.editor.addFirst")}</span>
                 </button>
+                {!builderSession && (
+                  <div className="wf-empty-builder">
+                    <span className="wf-muted">{t("workflows.builder.orDescribe")}</span>
+                    <BuilderPrompt busy={builderBusy} onSend={(message) => void sendToBuilder(message)} examples />
+                  </div>
+                )}
               </div>
             )}
             {mobile && <p className="wf-mobile-hint">{t("workflows.editor.mobileHint")}</p>}
@@ -798,6 +925,9 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
               </div>
             </footer>
           </div>
+          {builderOpen && (
+            <BuilderPanel sessionId={builderSession} busy={builderBusy} empty={empty} onSend={(message) => void sendToBuilder(message)} onClose={() => setBuilderOpen(false)} />
+          )}
           {creator && (
             <NodeCreator types={types} mode={creator.mode} profiles={profiles} {...(creator.subnode ? { subnodePort: creator.subnode.port } : {})} onClose={() => setCreator(null)} onPick={(type, preset) => addNodeOfType(type, creator, preset)} />
           )}

@@ -338,6 +338,44 @@ export const piAgent: NodeType = {
       ],
     },
   ],
+  // A builder test run (10 §2) starts no session and costs nothing: the item says what would run,
+  // and an output parser's example stands in for the answer so later nodes can be tried.
+  async dryRun(ctx) {
+    const inputItems = ctx.getInputData();
+    const once = ctx.getNodeParameter<string>("executionMode", 0, "eachItem") === "once";
+    const indexes = once ? [0] : inputItems.map((_, index) => index);
+    const parser = ctx.getSubNodes("ai_outputParser")[0];
+    return [indexes.map((itemIndex) => {
+      const profile = String(ctx.getNodeParameter<string>("agentProfile", itemIndex, "") ?? "").trim();
+      let prompt = "";
+      try {
+        prompt = ctx.getNodeParameter<string>("promptSource", itemIndex, "define") === "fromInput"
+          ? String(inputItems[itemIndex]?.json.chatInput ?? inputItems[itemIndex]?.json.prompt ?? "")
+          : String(ctx.getNodeParameter<string>("prompt", itemIndex, "") ?? "");
+      } catch (error) {
+        prompt = `(prompt fails: ${error instanceof Error ? error.message : String(error)})`;
+      }
+      let structured: unknown;
+      if (parser && parser.getParameter<string>("schemaType", itemIndex, "fromExample") === "fromExample") {
+        try {
+          structured = JSON.parse(String(parser.getParameter<string>("example", itemIndex, "")));
+        } catch {
+          structured = undefined;
+        }
+      }
+      const who = profile ? `Agent '${profile}'` : `Agent "${ctx.node.name}"`;
+      return {
+        json: {
+          text: `<dry run: ${who} would run in ${String(ctx.getNodeParameter<string>("cwd", itemIndex, "") || "(no folder)")} with prompt: ${prompt.slice(0, 500)}>`,
+          dryRun: true,
+          ...(structured !== undefined ? { structured } : {}),
+          turns: 0,
+          costUsd: 0,
+        },
+        pairedItem: { item: itemIndex },
+      };
+    })];
+  },
   async execute(ctx) {
     const inputItems = ctx.getInputData();
     const once = ctx.getNodeParameter<string>("executionMode", 0, "eachItem") === "once";

@@ -4,9 +4,14 @@
 
 import { parseSubagentResourceSnapshot, type SubagentSessionResources } from "../../subagents";
 import { readWorkflowRunMetadata, type SubagentPolicy, type WorkflowRunMetadata, type WorkflowToolSpec } from "./meta";
+import { readWorkflowBuilderMetadata, type WorkflowBuilderMetadata } from "../builder/meta";
+import { BUILDER_SKILL } from "../builder/skill";
 
 export interface WorkflowSessionResources {
-  meta: WorkflowRunMetadata;
+  /** null for a builder session. */
+  meta: WorkflowRunMetadata | null;
+  /** A workflow's builder session (10-builder.md §1): `read` plus the builder tools, nothing else. */
+  builder?: WorkflowBuilderMetadata;
   /** null: the session runs with Pi Web's own resources. */
   resources: SubagentSessionResources | null;
   /** A snapshot was written but does not validate: the session must not open unrestricted. */
@@ -46,9 +51,28 @@ export function parseSubagentPolicy(value: unknown): SubagentPolicy {
   return { mode, allowed: names(record.allowed) ?? [], overrides };
 }
 
+/**
+ * The builder's resources are built when it starts, so a reopened session gets the current skill.
+ * Extensions load so a model an extension provides works as in the chat; the allowlist keeps
+ * their tools out (10 §1: `read` and the builder tools only, no skills, no MCP, no subagents).
+ */
+function builderResources(builder: WorkflowBuilderMetadata): WorkflowSessionResources {
+  return {
+    meta: null,
+    builder,
+    resources: parseSubagentResourceSnapshot({ version: 1, tools: ["read"], loadSkills: false, loadExtensions: true, appendSystemPrompt: [BUILDER_SKILL] }),
+    invalid: false,
+    policy: { mode: "none", allowed: [], overrides: {} },
+    workflowTools: [],
+  };
+}
+
 export function readWorkflowSessionResources(entries: readonly unknown[]): WorkflowSessionResources | null {
   const meta = readWorkflowRunMetadata(entries);
-  if (!meta) return null;
+  if (!meta) {
+    const builder = readWorkflowBuilderMetadata(entries);
+    return builder ? builderResources(builder) : null;
+  }
   const snapshot = meta.resourceSnapshot as unknown;
   const resources = snapshot === undefined ? null : parseSubagentResourceSnapshot(snapshot);
   const record = (snapshot && typeof snapshot === "object" ? snapshot : {}) as Record<string, unknown>;
