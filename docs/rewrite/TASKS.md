@@ -72,12 +72,13 @@ Neue Session starten und schreiben:
   - **Abnahme:** `prompt`, `abort`, `get_state`, `get_commands`, `compact` und ein Extension-Dialog funktionieren im Test.
   - **Ergebnis:** `RpcClient` (~230 Zeilen), JSONL-Decoder mit Größenlimit und Resync, typisierte Helfer für die benötigten Befehle. 22 Tests: Fake-pi für Fehlerfälle (Absturz, Timeout, kaputte Ausgabe, fehlendes Binary, SIGTERM/SIGKILL), dazu 4 Tests gegen das **echte pi 1.7.0 mit einem Mock-LLM** (`@pi2web/pi-rpc/testing`: OpenAI-kompatibler Server und `--agent-dir`). Damit laufen auch alle späteren E2E-Tests ohne API-Key. Die CI installiert pi 1.7.0.
 
-- [ ] **T1.2 pi finden und prüfen**
+- [x] **T1.2 pi finden und prüfen**
   - **Schritte:**
     - `PI_BIN` oder `pi` im `PATH` auflösen und `pi --version` lesen.
     - Mindestversion festlegen und prüfen.
     - Verständliche Fehlermeldung, wenn pi fehlt oder zu alt ist (Server-Log und UI-Hinweis).
   - **Abnahme:** Tests für gefunden, fehlt und zu alt.
+  - **Ergebnis:** `packages/server/src/pi-binary.ts`. `P2W_PI_BIN` (absoluter Pfad oder Befehlsname) oder `pi` im `PATH`; relative PATH-Einträge werden nie durchsucht. Mindestversion 1.7.0. Meldungen nennen Installationsweg bzw. `pi update`. Den UI-Hinweis liefert der Status-Endpunkt aus T1.3.
 
 - [ ] **T1.3 `packages/server`: Hono-Kern und Sicherheit**
   - **Quelle zum Portieren:** `lib/request-security.ts`, `lib/web-auth.ts`, `lib/auth-throttle.ts`, `lib/frame-ancestors.ts`, `proxy.ts` und ihre Tests.
