@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { CREDENTIAL_TYPES } from "@/lib/workflows/credentials/types";
+import { useCredentialTypes } from "../credentials/useCredentialTypes";
 import type { CredentialListItem } from "@/lib/workflows/client/api";
 import type { NodeTypeDescription } from "@/lib/workflows/node-types";
 import { matchesDisplayOptions, withDefaults } from "@/lib/workflows/parameters";
@@ -23,6 +23,7 @@ export function CredentialsBlock({ node, description, credentials, readOnly, onC
 }) {
   const { t } = useI18n();
   const [creating, setCreating] = useState<string | null>(null);
+  const credentialTypes = useCredentialTypes();
   const params = withDefaults(description?.properties ?? [], node.parameters);
   const visible = (description?.credentials ?? []).filter((credential) => matchesDisplayOptions(credential.displayOptions, params));
   if (!visible.length) return null;
@@ -32,7 +33,7 @@ export function CredentialsBlock({ node, description, credentials, readOnly, onC
         const options = credentials.filter((entry) => entry.type === credential.name);
         const current = node.credentials?.[credential.name];
         const missing = current && !options.some((entry) => entry.id === current.id);
-        const typeName = CREDENTIAL_TYPES.find((entry) => entry.name === credential.name)?.displayName ?? credential.name;
+        const typeName = credentialTypes.find((entry) => entry.name === credential.name)?.displayName ?? credential.name;
         return (
           <label key={credential.name} className="wf-field">
             <span className="wf-field-label">

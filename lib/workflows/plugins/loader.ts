@@ -1,13 +1,12 @@
 // [agentic-fork] Loading a workflow plugin package (11-plugins.md §1, §4): the `pi.workflow` manifest,
 // its node and credential modules, isolated failures. A plugin with any broken module registers
-// nothing (its errors are reported); the others load. Finding the packages (Settings › Plugins,
-// project trust) and the UI are P7; this is the loader they will call.
+// nothing (its errors are reported); the others load. plugins/discover.ts finds the packages.
 
 import { existsSync, readFileSync, statSync } from "fs";
 import { isAbsolute, join, relative, resolve } from "path";
 import { pathToFileURL } from "url";
-import { RESERVED_NAMESPACES, validateNodeTypeModule, type NodeTypeRegistry } from "../registry";
-import type { NodeType } from "../node-types";
+import { RESERVED_NAMESPACES, validateCredentialModule, validateNodeTypeModule, type NodeTypeRegistry } from "../registry";
+import type { CredentialTypeModule, NodeType } from "../node-types";
 
 export const SUPPORTED_PLUGIN_API_VERSIONS: readonly number[] = [1];
 const NAMESPACE_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
@@ -20,13 +19,6 @@ export interface LoadedPlugin {
   nodeTypes: string[];
   credentialTypes: string[];
   errors: string[];
-}
-
-interface CredentialModule {
-  apiVersion: number;
-  name: string;
-  displayName: string;
-  properties: unknown[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -97,24 +89,31 @@ export async function loadWorkflowPlugin(dir: string, registry: NodeTypeRegistry
       result.errors.push(`${String(entry)}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  const credentials: string[] = [];
+  const credentials: CredentialTypeModule[] = [];
   for (const entry of Array.isArray(manifest.credentials) ? manifest.credentials : []) {
     try {
-      const definition = await importDefault(modulePath(dir, entry)) as CredentialModule;
-      if (!isRecord(definition) || definition.apiVersion !== 1 || typeof definition.name !== "string" || typeof definition.displayName !== "string" || !Array.isArray(definition.properties)) {
-        throw new Error("not a credential type (apiVersion 1, name, displayName, properties)");
+      const definition = await importDefault(modulePath(dir, entry));
+      validateCredentialModule(definition);
+      if (credentials.some((known) => known.name === definition.name) || registry.credentialType(`${namespace}.${definition.name}`)) {
+        throw new Error(`credential type "${namespace}.${definition.name}" is defined twice`);
       }
-      credentials.push(`${namespace}.${definition.name}`);
+      credentials.push(definition);
     } catch (error) {
       result.errors.push(`${String(entry)}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
   // One broken module disables the whole plugin: its workflows show placeholders, nothing half-loads.
   if (result.errors.length) return result;
+  for (const definition of credentials) {
+    try {
+      result.credentialTypes.push(registry.registerCredentialType(definition, { namespace, owner: result.name }).name);
+    } catch (error) {
+      result.errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
   for (const definition of nodes) {
     const registered = registry.tryRegister(definition, { namespace, source: "plugin", owner: result.name });
     if (registered) result.nodeTypes.push(registered.type);
   }
-  result.credentialTypes = credentials;
   return result;
 }

@@ -3,6 +3,14 @@
 
 import type { NodeProperty } from "../node-types";
 
+export interface OAuth2Settings {
+  authUrl: string;
+  accessTokenUrl: string;
+  scope: string;
+  authQueryParameters?: string;
+  grantType: "authorizationCode" | "clientCredentials" | "pkce";
+}
+
 export interface CredentialTypeDescription {
   name: string;
   displayName: string;
@@ -10,6 +18,24 @@ export interface CredentialTypeDescription {
   properties: NodeProperty[];
   /** Fields that hold secrets: never returned by the API (`"__secret__"`), masked in run data. */
   secretFields: string[];
+  /** Fields Pi Web writes itself (OAuth2 tokens): kept, never shown in the form, always secret. */
+  internalFields?: string[];
+  documentationUrl?: string;
+  icon?: string;
+  /** Generic bases (11 §3): "oauth2" gets the Connect button and token refresh. */
+  extends?: ("oauth2" | "headerAuth" | "basicAuth")[];
+  /** Fixed OAuth2 endpoints of a plugin's type; the generic oAuth2Api reads them from its fields. */
+  oauth2?: OAuth2Settings;
+  /** Whether a test asks the remote end (a plugin's `test`) rather than only checking the fields. */
+  remoteTest?: boolean;
+  source?: "builtin" | "plugin";
+  /** The plugin package that registered it. */
+  owner?: string;
+}
+
+/** Whether the type authenticates through OAuth2 (the generic type or a plugin's). */
+export function isOAuth2Type(type: CredentialTypeDescription | undefined): boolean {
+  return Boolean(type && (type.name === "oAuth2Api" || type.oauth2 || type.extends?.includes("oauth2")));
 }
 
 export const SECRET_PLACEHOLDER = "__secret__";
@@ -94,6 +120,50 @@ export const CREDENTIAL_TYPES: readonly CredentialTypeDescription[] = [
     ],
   },
   {
+    name: "httpBearerAuth",
+    displayName: "Bearer Token",
+    description: "Sent as Authorization: Bearer <token>",
+    secretFields: ["token"],
+    properties: [
+      { name: "token", displayName: "Token", type: "string", default: "", required: true, typeOptions: { password: true } },
+    ],
+  },
+  {
+    name: "httpQueryAuth",
+    displayName: "Query Auth",
+    description: "A query parameter with a key, e.g. ?api_key=…",
+    secretFields: ["value"],
+    properties: [
+      { name: "name", displayName: "Parameter name", type: "string", default: "api_key", required: true },
+      { name: "value", displayName: "Value", type: "string", default: "", required: true, typeOptions: { password: true } },
+    ],
+  },
+  {
+    name: "oAuth2Api",
+    displayName: "OAuth2",
+    description: "Any OAuth2 service: authorization code (with PKCE) or client credentials",
+    secretFields: ["clientSecret"],
+    internalFields: ["oauthTokenData"],
+    extends: ["oauth2"],
+    properties: [
+      { name: "grantType", displayName: "Grant type", type: "options", default: "authorizationCode", options: [
+        { name: "Authorization code", value: "authorizationCode" },
+        { name: "Authorization code with PKCE", value: "pkce" },
+        { name: "Client credentials", value: "clientCredentials" },
+      ] },
+      { name: "authUrl", displayName: "Authorization URL", type: "string", default: "", displayOptions: { hide: { grantType: ["clientCredentials"] } } },
+      { name: "accessTokenUrl", displayName: "Access token URL", type: "string", default: "", required: true },
+      { name: "clientId", displayName: "Client ID", type: "string", default: "", required: true },
+      { name: "clientSecret", displayName: "Client secret", type: "string", default: "", typeOptions: { password: true } },
+      { name: "scope", displayName: "Scope", type: "string", default: "" },
+      { name: "authQueryParameters", displayName: "Extra authorization parameters", type: "string", default: "", placeholder: "access_type=offline&prompt=consent", displayOptions: { hide: { grantType: ["clientCredentials"] } } },
+      { name: "authentication", displayName: "Send client credentials", type: "options", default: "header", options: [
+        { name: "As Basic Auth header", value: "header" },
+        { name: "In the body", value: "body" },
+      ] },
+    ],
+  },
+  {
     name: "gitToken",
     displayName: "Git (HTTPS token)",
     description: "A user name and access token for pushing to and pulling from HTTPS remotes",
@@ -105,6 +175,7 @@ export const CREDENTIAL_TYPES: readonly CredentialTypeDescription[] = [
   },
 ];
 
+/** A built-in type; plugin types come from the service's registry (`registry.credentialType`). */
 export function credentialType(name: string): CredentialTypeDescription | undefined {
   return CREDENTIAL_TYPES.find((type) => type.name === name);
 }

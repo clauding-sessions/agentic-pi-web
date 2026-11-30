@@ -4,6 +4,8 @@
 import type { NodeProperty, NodeType, NodeTypeDescription, PortSpec } from "./node-types";
 import { NODE_API_VERSION } from "./node-types";
 import type { Params, WorkflowNode } from "./types";
+import { CREDENTIAL_TYPES, type CredentialTypeDescription, type OAuth2Settings } from "./credentials/types";
+import type { CredentialTypeModule } from "./node-types";
 import { CONNECTION_TYPES } from "./types";
 
 export const RESERVED_NAMESPACES = new Set(["core", "pi"]);
@@ -90,8 +92,71 @@ export function validateNodeTypeModule(definition: unknown): asserts definition 
   }
 }
 
+/** A plugin's credential module (11 §3) as a client-safe description; functions stay in `module`. */
+export function describeCredentialModule(module: CredentialTypeModule, name: string, owner?: string): CredentialTypeDescription {
+  const properties = module.properties;
+  checkProperties(properties, `credential ${name}`);
+  return {
+    name,
+    displayName: module.displayName,
+    description: module.description ?? "",
+    properties,
+    secretFields: properties.filter((property) => property.typeOptions?.password).map((property) => property.name),
+    ...(module.oauth2 || module.extends?.includes("oauth2") ? { internalFields: ["oauthTokenData"] } : {}),
+    ...(module.documentationUrl ? { documentationUrl: module.documentationUrl } : {}),
+    ...(module.icon ? { icon: module.icon } : {}),
+    ...(module.extends ? { extends: [...module.extends] } : {}),
+    ...(module.oauth2 ? { oauth2: { ...module.oauth2 } as OAuth2Settings } : {}),
+    ...(module.test ? { remoteTest: true } : {}),
+    source: "plugin",
+    ...(owner ? { owner } : {}),
+  };
+}
+
+export function validateCredentialModule(definition: unknown): asserts definition is CredentialTypeModule {
+  if (!isRecord(definition)) throw new NodeTypeRegistryError("credential module must export an object");
+  if (definition.apiVersion !== NODE_API_VERSION) throw new NodeTypeRegistryError(`credential apiVersion must be ${NODE_API_VERSION}`);
+  if (typeof definition.name !== "string" || !NAME_PATTERN.test(definition.name)) throw new NodeTypeRegistryError("credential name is invalid");
+  if (typeof definition.displayName !== "string" || !definition.displayName.trim()) throw new NodeTypeRegistryError("credential displayName is missing");
+  if (!Array.isArray(definition.properties)) throw new NodeTypeRegistryError("credential properties must be an array");
+  if (definition.authenticate !== undefined && typeof definition.authenticate !== "function") throw new NodeTypeRegistryError("credential authenticate must be a function");
+  if (definition.test !== undefined && typeof definition.test !== "function" && !isRecord(definition.test)) throw new NodeTypeRegistryError("credential test must be a function or { request }");
+  if (definition.oauth2 !== undefined) {
+    const oauth2 = definition.oauth2 as Record<string, unknown>;
+    if (!isRecord(oauth2) || typeof oauth2.accessTokenUrl !== "string" || !["authorizationCode", "clientCredentials", "pkce"].includes(String(oauth2.grantType))) {
+      throw new NodeTypeRegistryError("credential oauth2 needs accessTokenUrl and grantType");
+    }
+  }
+}
+
 export class NodeTypeRegistry {
   private readonly types = new Map<string, RegisteredNodeType>();
+  private readonly credentials = new Map<string, { description: CredentialTypeDescription; module?: CredentialTypeModule }>(
+    CREDENTIAL_TYPES.map((description) => [description.name, { description: { ...description, source: "builtin" } }]),
+  );
+
+  /** Registers a plugin's credential type as `<namespace>.<name>`. */
+  registerCredentialType(module: unknown, options: { namespace: string; owner?: string }): CredentialTypeDescription {
+    validateCredentialModule(module);
+    const name = `${options.namespace}.${module.name}`;
+    if (this.credentials.has(name)) throw new NodeTypeRegistryError(`credential type "${name}" is already registered`);
+    const description = describeCredentialModule(module, name, options.owner);
+    this.credentials.set(name, { description, module });
+    return description;
+  }
+
+  credentialType(name: string): CredentialTypeDescription | undefined {
+    return this.credentials.get(name)?.description;
+  }
+
+  /** The plugin's module (authenticate, test) of a credential type; undefined for built-ins. */
+  credentialModule(name: string): CredentialTypeModule | undefined {
+    return this.credentials.get(name)?.module;
+  }
+
+  credentialTypes(): CredentialTypeDescription[] {
+    return [...this.credentials.values()].map((entry) => entry.description);
+  }
   private readonly namespaces = new Map<string, string>();
   readonly errors: RegistryError[] = [];
 

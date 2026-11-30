@@ -567,4 +567,8 @@ export const workflowMessagesZhCN: Record<string, string> = {
   "workflows.projects.location": "位置",
   "workflows.projects.allLocations": "所有位置",
   "workflows.projects.global": "全局",
+  "workflows.credentials.redirectUrl": "重定向 URL",
+  "workflows.credentials.connected": "已连接",
+  "workflows.credentials.connect": "连接",
+  "workflows.credentials.reconnect": "重新连接",
 };

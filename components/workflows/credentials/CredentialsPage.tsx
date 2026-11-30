@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { formatRelativeTime } from "@/lib/i18n/format";
 import { workflowApi, WorkflowApiError, type CredentialListItem } from "@/lib/workflows/client/api";
-import { CREDENTIAL_TYPES } from "@/lib/workflows/credentials/types";
+import { useCredentialTypes } from "./useCredentialTypes";
 import { WfIcon } from "../icons";
 import { CredentialDialog } from "./CredentialDialog";
 
@@ -44,7 +44,8 @@ export function CredentialsPage() {
     load();
   };
 
-  const typeName = (type: string) => CREDENTIAL_TYPES.find((entry) => entry.name === type)?.displayName ?? type;
+  const credentialTypes = useCredentialTypes();
+  const typeName = (type: string) => credentialTypes.find((entry) => entry.name === type)?.displayName ?? type;
 
   return (
     <div className="wf-page">

@@ -76,6 +76,9 @@ function cleanData(type: CredentialTypeDescription, data: Record<string, unknown
       result[property.name] = property.default as string | number | boolean;
     }
   }
+  for (const field of type.internalFields ?? []) {
+    if (typeof data[field] === "string") result[field] = data[field] as string;
+  }
   return result;
 }
 
@@ -84,8 +87,17 @@ export class CredentialRepository {
 
   constructor(
     private readonly db: DatabaseSync,
-    private readonly options: { agentDir: string; environment?: NodeJS.ProcessEnv },
+    private readonly options: {
+      agentDir: string;
+      environment?: NodeJS.ProcessEnv;
+      /** Built-in and plugin types (the service's registry); default: the built-ins. */
+      resolveType?: (name: string) => CredentialTypeDescription | undefined;
+    },
   ) {}
+
+  private typeOf(name: string): CredentialTypeDescription | undefined {
+    return this.options.resolveType ? this.options.resolveType(name) : credentialType(name);
+  }
 
   private environment(): NodeJS.ProcessEnv {
     return this.options.environment ?? process.env;
@@ -146,7 +158,7 @@ export class CredentialRepository {
   }
 
   private requireType(name: string): CredentialTypeDescription {
-    const type = credentialType(name);
+    const type = this.typeOf(name);
     if (!type) throw new WorkflowError("invalid_request", `Unknown credential type "${name}"`);
     return type;
   }
@@ -193,9 +205,9 @@ export class CredentialRepository {
   /** The API view: secrets as "__secret__" (empty secrets stay empty). */
   masked(id: string): CredentialSummary & { data: Record<string, unknown> } {
     const { summary, data } = this.decrypt(id);
-    const type = credentialType(summary.type);
+    const type = this.typeOf(summary.type);
     const masked = { ...data };
-    for (const field of type?.secretFields ?? []) {
+    for (const field of [...(type?.secretFields ?? []), ...(type?.internalFields ?? [])]) {
       if (typeof masked[field] === "string" && masked[field]) masked[field] = SECRET_PLACEHOLDER;
     }
     return { ...summary, data: masked };
@@ -244,5 +256,18 @@ export class CredentialRepository {
 
 /** Strings worth masking: every credential value of at least 6 characters (12 §3). */
 export function secretStrings(data: Record<string, unknown>): string[] {
-  return Object.values(data).filter((value): value is string => typeof value === "string" && value.length >= 6);
+  const out: string[] = [];
+  for (const value of Object.values(data)) {
+    if (typeof value !== "string" || value.length < 6) continue;
+    out.push(value);
+    // A JSON value (an OAuth2 token record): its strings too.
+    if (value.startsWith("{")) {
+      try {
+        for (const inner of Object.values(JSON.parse(value) as Record<string, unknown>)) if (typeof inner === "string" && inner.length >= 6) out.push(inner);
+      } catch {
+        // not JSON
+      }
+    }
+  }
+  return out;
 }

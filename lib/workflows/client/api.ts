@@ -201,7 +201,7 @@ export const workflowApi = {
   putBuilderDraft: (workflow: WorkflowFile) => request<void>(`/api/workflows/${encodeURIComponent(workflow.id)}/builder/draft`, { method: "PUT", json: { workflow } }),
   stopTestWebhook: (id: string) => request<void>(`/api/workflows/${encodeURIComponent(id)}/test-webhook`, { method: "DELETE" }),
   credentials: (type?: string) => request<{ items: CredentialListItem[]; keyStatus: string }>(`/api/workflows/credentials${type ? `?type=${encodeURIComponent(type)}` : ""}`),
-  credentialTypes: () => request<{ types: CredentialTypeDescription[] }>("/api/workflows/credential-types"),
+  credentialTypes: () => request<{ types: CredentialTypeDescription[]; oauthRedirectUrl?: string }>("/api/workflows/credential-types"),
   credential: (id: string) => request<{ id: string; name: string; type: string; data: Record<string, unknown> }>(`/api/workflows/credentials/${encodeURIComponent(id)}`),
   createCredential: (body: { name: string; type: string; data: Record<string, unknown> }) => request<{ id: string; name: string; type: string }>("/api/workflows/credentials", { method: "POST", json: body }),
   updateCredential: (id: string, body: { name?: string; data?: Record<string, unknown> }) => request<{ id: string; name: string; type: string }>(`/api/workflows/credentials/${encodeURIComponent(id)}`, { method: "PUT", json: body }),

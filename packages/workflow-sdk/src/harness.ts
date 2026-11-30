@@ -2,7 +2,7 @@
 // ("={{ … }}") are evaluated with plain JavaScript and `$json`, `$itemIndex`, `$input`, `$vars`:
 // enough for a plugin's tests. Pi Web evaluates them in its sandbox (03), with every variable.
 
-import type { BinaryRef, ExecuteContext, Item, NodeProperty, NodeType, ParameterValue, Params, ResumeData, TriggerContext, WaitRequest, WorkflowNode } from "./types";
+import type { BinaryRef, HttpRequestOptions, ExecuteContext, Item, NodeProperty, NodeType, ParameterValue, Params, ResumeData, TriggerContext, WaitRequest, WorkflowNode } from "./types";
 
 export interface RunNodeOptions {
   parameters?: Params;
@@ -14,6 +14,38 @@ export interface RunNodeOptions {
   resumeData?: ResumeData;
   staticData?: Record<string, unknown>;
   signal?: AbortSignal;
+  /**
+   * Answers `ctx.helpers.httpRequest` (a fake service). Without it, requests without a credential
+   * go out with fetch; requests with one fail, since only Pi Web applies credentials.
+   */
+  httpRequest?: (options: HttpRequestOptions) => Promise<unknown>;
+}
+
+/** The harness's `helpers.httpRequest`: the given fake, or plain fetch for requests without a credential. */
+function harnessHttp(fake: RunNodeOptions["httpRequest"], declared: readonly string[], signal?: AbortSignal) {
+  return async (options: HttpRequestOptions): Promise<unknown> => {
+    if (options.credential && !declared.includes(options.credential)) throw new Error(`the node does not declare the ${options.credential} credential`);
+    if (fake) return fake(options);
+    if (options.credential) throw new Error("pass httpRequest to runNode()/runTrigger() to answer requests with a credential");
+    const url = new URL(options.url);
+    for (const [key, value] of Object.entries(options.qs ?? {})) for (const entry of Array.isArray(value) ? value : [value]) url.searchParams.append(key, String(entry));
+    const json = options.body !== undefined && typeof options.body === "object" && !Buffer.isBuffer(options.body);
+    const response = await fetch(url, {
+      method: options.method ?? "GET",
+      headers: { ...(json ? { "Content-Type": "application/json" } : {}), ...(options.headers ?? {}) },
+      ...(options.body !== undefined ? { body: json ? JSON.stringify(options.body) : (options.body as string) } : {}),
+      ...(signal ? { signal } : {}),
+    });
+    const text = await response.text();
+    let body: unknown = text;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      // text
+    }
+    if (response.status >= 400 && !options.ignoreHttpStatusErrors) throw new Error(`${response.status} ${response.statusText}`);
+    return options.returnFullResponse ? { statusCode: response.status, statusMessage: response.statusText, headers: Object.fromEntries(response.headers), body } : body;
+  };
 }
 
 export interface RunNodeResult {
@@ -138,6 +170,7 @@ export async function runNode(node: NodeType, options: RunNodeOptions = {}): Pro
       },
       returnJsonArray: (data) => data.map((value) => (value && typeof value === "object" && !Array.isArray(value) ? { json: value as Record<string, unknown> } : { json: { value } })),
       constructExecutionMetaData: (items, { itemData }) => items.map((item) => ({ ...item, pairedItem: itemData })),
+      httpRequest: harnessHttp(options.httpRequest, (node.credentials ?? []).map((credential) => credential.name), options.signal),
     },
     logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
   };
@@ -150,12 +183,14 @@ export async function runNode(node: NodeType, options: RunNodeOptions = {}): Pro
   }
 }
 
-export async function runTrigger(node: NodeType, options: { parameters?: Params } = {}): Promise<RunTriggerResult> {
+export async function runTrigger(node: NodeType, options: { parameters?: Params; credentials?: Record<string, Record<string, unknown>>; httpRequest?: RunNodeOptions["httpRequest"] } = {}): Promise<RunTriggerResult> {
   if (!node.trigger?.activate) throw new Error(`${node.name} has no trigger.activate()`);
   const parameters = { ...defaults(node.properties), ...(options.parameters ?? {}) };
   const emitted: RunTriggerResult["emitted"] = [];
   const scheduled: { at: Date; callback: () => void }[] = [];
   let state = {};
+  const controller = new AbortController();
+  const declared = (node.credentials ?? []).map((credential) => credential.name);
   const ctx: TriggerContext = {
     node: testNode(node, parameters),
     workflow: { id: "test-workflow", name: "Test", active: true, timezone: "UTC" },
@@ -173,12 +208,21 @@ export async function runTrigger(node: NodeType, options: { parameters?: Params 
     schedule: (at, callback) => scheduled.push({ at, callback }),
     isWorkflowRunning: () => false,
     assertPathAllowed: async () => {},
+    getCredentials: async <T>(name: string) => {
+      const data = options.credentials?.[name];
+      if (!data) throw new Error(`No ${name} credential given to runTrigger()`);
+      if (!declared.includes(name)) throw new Error(`${node.name} does not declare the ${name} credential`);
+      return data as T;
+    },
+    signal: controller.signal,
+    helpers: { httpRequest: harnessHttp(options.httpRequest, declared, controller.signal) },
     logger: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {} },
   };
   const handle = await node.trigger.activate(ctx);
   return {
     emitted,
     deactivate: async () => {
+      controller.abort();
       await handle.deactivate();
     },
     fireScheduled: () => {

@@ -145,6 +145,8 @@ export interface ExecuteContext {
     getBinaryDataBuffer(itemIndex: number, property: string, inputIndex?: number): Promise<Buffer>;
     returnJsonArray(data: unknown[]): Item[];
     constructExecutionMetaData(items: Item[], opts: { itemData: PairedItem | PairedItem[] }): Item[];
+    /** HTTP with Pi Web's credential handling (OAuth2 refresh included); P7, additive in apiVersion 1. */
+    httpRequest(options: HttpRequestOptions): Promise<unknown>;
   };
   logger: NodeLogger;
 }
@@ -245,6 +247,14 @@ export interface TriggerContext {
   isWorkflowRunning(): boolean;
   /** Pi Web's file allow-list for folders a trigger watches or polls. */
   assertPathAllowed(path: string): Promise<void>;
+  /** Values of a credential the node declared (P7, additive in apiVersion 1). */
+  getCredentials<T = Record<string, unknown>>(name: string): Promise<T>;
+  /** Aborted when the trigger is deactivated: for long polls (P7, additive). */
+  readonly signal: AbortSignal;
+  helpers: {
+    /** HTTP with the node's credentials applied (P7, additive). */
+    httpRequest(options: HttpRequestOptions): Promise<unknown>;
+  };
   logger: NodeLogger;
 }
 
@@ -355,4 +365,53 @@ export interface NodeTypeDescription {
   isWebhook: boolean;
   /** Simulated in a builder dry run (10 §2). */
   sideEffects: boolean;
+}
+
+/** A request through `ctx.helpers.httpRequest` (11 §3, P7; additive in apiVersion 1). */
+export interface HttpRequestOptions {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
+  url: string;
+  headers?: Record<string, string>;
+  qs?: Record<string, string | number | boolean | (string | number | boolean)[]>;
+  /** An object or array is sent as JSON; a string or Buffer as is. */
+  body?: unknown;
+  /** application/x-www-form-urlencoded */
+  form?: Record<string, string>;
+  /** multipart/form-data; files as { data, fileName?, mimeType? } */
+  formData?: Record<string, string | { data: Buffer; fileName?: string; mimeType?: string }>;
+  /** auto (default): JSON when the response says so, text for text types, else a Buffer. */
+  responseType?: "auto" | "json" | "text" | "buffer";
+  /** Resolve with { statusCode, statusMessage, headers, body } instead of the body. */
+  returnFullResponse?: boolean;
+  /** Resolve for 4xx/5xx too instead of failing with `http_error`. */
+  ignoreHttpStatusErrors?: boolean;
+  timeoutMs?: number;
+  followRedirects?: boolean;
+  /** A credential type the node declared: its values authenticate the request (never seen by the node). */
+  credential?: string;
+}
+
+export interface HttpResponse {
+  statusCode: number;
+  statusMessage: string;
+  headers: Record<string, string>;
+  body: unknown;
+}
+
+/** A credential type of a plugin (11 §3). Fields with `typeOptions.password` are secrets. */
+export interface CredentialTypeModule {
+  apiVersion: 1;
+  name: string;
+  displayName: string;
+  description?: string;
+  icon?: string;
+  documentationUrl?: string;
+  properties: NodeProperty[];
+  extends?: ("oauth2" | "headerAuth" | "basicAuth")[];
+  /** Fixed endpoints: the user only enters client id and secret, then connects. */
+  oauth2?: { authUrl: string; accessTokenUrl: string; scope: string; authQueryParameters?: string; grantType: "authorizationCode" | "clientCredentials" | "pkce" };
+  /** Adds the credential to a request (headers, query …). OAuth2 types get the bearer token without it. */
+  authenticate?(data: Record<string, unknown>, request: HttpRequestOptions): Promise<HttpRequestOptions> | HttpRequestOptions;
+  /** A request that must succeed, or a function that checks the credential against the service. */
+  test?: { request: HttpRequestOptions } | ((data: Record<string, unknown>, ctx: { httpRequest(options: HttpRequestOptions): Promise<unknown> }) => Promise<{ ok: boolean; message?: string }>);
 }

@@ -182,7 +182,7 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
   let plugins: LoadedPlugin[] = [];
   const executions = new ExecutionRepository(db);
   const settings = new SettingsRepository(db);
-  const credentials = new CredentialRepository(db, { agentDir });
+  const credentials = new CredentialRepository(db, { agentDir, resolveType: (name) => registry.credentialType(name) });
   const validate = (workflow: WorkflowFile, validateOptions: { forActivation?: boolean } = {}) => [
     ...validateWorkflow(workflow, registry, {
       ...validateOptions,
@@ -264,6 +264,13 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
       const { summary, data } = credentials.decrypt(id);
       return { id: summary.id, name: summary.name, type: summary.type, data };
     },
+    saveCredentialData: (id, data) => {
+      try {
+        credentials.update(id, { data });
+      } catch (error) {
+        console.error(`[workflow] could not save the refreshed credential ${id}:`, error instanceof Error ? error.message : error);
+      }
+    },
     loadWorkflow: (id) => {
       assertTrusted(id);
       return store.get(id);
@@ -287,6 +294,11 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     lockPath: workflowsLockPath(agentDir),
     workflowsDir: workflowsDir(agentDir),
     watchDirs: () => store.watchedDirs(),
+    resolveCredential: (id) => {
+      const { summary, data } = credentials.decrypt(id);
+      return { id: summary.id, name: summary.name, type: summary.type, data };
+    },
+    saveCredentialData: (id, data) => credentials.update(id, { data }),
     registry: () => registry,
     load: (id) => store.get(id),
     listActive: () => store.list({ active: true }).map((row) => row.id),

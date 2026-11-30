@@ -567,4 +567,8 @@ export const workflowMessagesEn: Record<string, string> = {
   "workflows.projects.location": "Location",
   "workflows.projects.allLocations": "All locations",
   "workflows.projects.global": "Global",
+  "workflows.credentials.redirectUrl": "Redirect URL",
+  "workflows.credentials.connected": "Connected",
+  "workflows.credentials.connect": "Connect",
+  "workflows.credentials.reconnect": "Connect again",
 };

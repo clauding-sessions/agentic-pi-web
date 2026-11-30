@@ -566,4 +566,8 @@ export const workflowMessagesDe: Record<string, string> = {
   "workflows.projects.location": "Ablage",
   "workflows.projects.allLocations": "Alle Ablagen",
   "workflows.projects.global": "Global",
+  "workflows.credentials.redirectUrl": "Weiterleitungs-URL",
+  "workflows.credentials.connected": "Verbunden",
+  "workflows.credentials.connect": "Verbinden",
+  "workflows.credentials.reconnect": "Neu verbinden",
 };

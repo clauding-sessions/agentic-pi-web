@@ -4,22 +4,13 @@
 export * from "./types";
 export { runNode, runTrigger, type RunNodeOptions, type RunNodeResult, type RunTriggerResult } from "./harness";
 
-import type { NodeProperty, NodeType } from "./types";
+import type { CredentialTypeModule, NodeType } from "./types";
 
 /** The current plugin interface version (11 §5). */
 export const API_VERSION = 1 as const;
 
-/** A credential type of a plugin (11 §3). Fields with `typeOptions.password` are secrets. */
-export interface CredentialType {
-  apiVersion: 1;
-  name: string;
-  displayName: string;
-  icon?: string;
-  documentationUrl?: string;
-  properties: NodeProperty[];
-  extends?: ("oauth2" | "headerAuth" | "basicAuth")[];
-  test?: (data: Record<string, unknown>) => Promise<{ ok: boolean; message?: string }>;
-}
+/** A credential type of a plugin (11 §3); `CredentialTypeModule` in the contract. */
+export type CredentialType = CredentialTypeModule;
 
 /** The `pi.workflow` part of a plugin's package.json (11 §1). */
 export interface WorkflowPluginManifest {

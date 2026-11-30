@@ -2,6 +2,7 @@
 // activation (all or nothing), reactivation on save, the trigger context, webhook routes and the
 // one scheduler timer. Executions it starts go through the ExecutionManager like manual ones.
 
+import { credentialAccess } from "../http/credential-access";
 import { existsSync, mkdirSync, readFileSync, rmSync, watch, writeFileSync, type FSWatcher } from "fs";
 import type { DatabaseSync } from "node:sqlite";
 import { dirname } from "path";
@@ -64,6 +65,9 @@ export interface TriggerManagerDependencies {
   agentMayWrite?: (workflow: WorkflowFile, node: WorkflowNode) => boolean;
   /** Called once this process holds the lock (at start or after a takeover): recovery, pruning. */
   onReady?: () => void;
+  /** Credentials for plugin triggers (`getCredentials`, `helpers.httpRequest`; P7). */
+  resolveCredential?: (id: string) => { id: string; name: string; type: string; data: Record<string, unknown> };
+  saveCredentialData?: (id: string, data: Record<string, unknown>) => void;
   /** Fire-and-forget hooks for the UI (activation changed). */
   onActivationChanged?: (workflowId: string) => void;
   now?: () => number;
@@ -163,6 +167,8 @@ export class TriggerManager {
   private readonly state: TriggerStateRepository;
   private chain: Promise<unknown> = Promise.resolve();
   private readonly watchers = new Map<string, FSWatcher>();
+  /** Aborted on deactivation: the `signal` of every trigger context of a workflow. */
+  private readonly aborts = new Map<string, AbortController[]>();
   private watchTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly now: () => number;
   readonly rateLimiter: RateLimiter;
@@ -518,6 +524,8 @@ export class TriggerManager {
   private async stopTriggers(id: string): Promise<void> {
     const entry = this.active.get(id);
     this.scheduler.removeOwner(id);
+    for (const controller of this.aborts.get(id) ?? []) controller.abort();
+    this.aborts.delete(id);
     if (!entry) return;
     this.active.delete(id);
     for (const trigger of entry.triggers) await this.safeDeactivate(id, trigger);
@@ -552,6 +560,19 @@ export class TriggerManager {
     const params = withDefaults(registered.definition.properties, node.parameters);
     const owner = `${workflow.id}:${node.id}`;
     const timezone = workflow.settings.timezone ?? this.deps.timezone();
+    const controller = new AbortController();
+    this.aborts.set(workflow.id, [...(this.aborts.get(workflow.id) ?? []), controller]);
+    const access = credentialAccess({
+      ...(this.deps.resolveCredential ? { resolveCredential: this.deps.resolveCredential } : {}),
+      registry: this.deps.registry,
+      save: (id, data) => this.deps.saveCredentialData?.(id, data),
+      used: (credential) => this.deps.audit("credential_used", { workflowId: workflow.id, data: { node: node.name, credentialId: credential.id } }),
+    });
+    const declared = (name: string) => {
+      if (!registered.definition.credentials?.some((credential) => credential.name === name)) {
+        throw new WorkflowError("invalid_parameter", `Node "${node.name}" did not declare credential "${name}"`);
+      }
+    };
     return {
       node,
       workflow: { id: workflow.id, name: workflow.name, active: true, timezone },
@@ -574,6 +595,17 @@ export class TriggerManager {
       schedule: (at, callback) => this.scheduler.add(owner, at, callback),
       isWorkflowRunning: () => this.deps.isWorkflowBusy(workflow.id),
       assertPathAllowed: (path) => this.deps.assertPathAllowed(path),
+      getCredentials: async <T>(name: string) => {
+        declared(name);
+        return access.data(node, name).data as T;
+      },
+      signal: controller.signal,
+      helpers: {
+        httpRequest: async (options) => {
+          if (options.credential) declared(options.credential);
+          return access.request(node, options, controller.signal, () => {});
+        },
+      },
       logger: logger(`wf=${workflow.id} node=${node.name}`),
     };
   }

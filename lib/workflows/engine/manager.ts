@@ -5,7 +5,7 @@ import { maskSecrets } from "../credentials/mask";
 import { secretStrings } from "../credentials/store";
 import { WorkflowError } from "../errors";
 import { createHash, randomBytes } from "crypto";
-import type { ResumeData, SubWorkflowRequest, SubWorkflowResult, WaitRequest, WebhookResponse } from "../node-types";
+import type { ResumeData, SubWorkflowRequest, SubWorkflowResult, WaitRequest, WebhookResponse, HttpRequestOptions } from "../node-types";
 import { configuredBaseUrl } from "../triggers/urls";
 import type { ExecutionRepository } from "../db/executions";
 import type { GlobalWorkflowSettings } from "../db/settings";
@@ -86,6 +86,8 @@ export interface ExecutionManagerDependencies {
   assertCwdAllowed?: (cwd: string) => Promise<void>;
   /** Decrypts a credential (`credential_decrypt_failed`, `missing_credential`). */
   resolveCredential?: (id: string) => ResolvedCredential;
+  /** Saves values Pi Web changed itself (a refreshed OAuth2 token). */
+  saveCredentialData?: (id: string, data: Record<string, unknown>) => void;
   /** A saved workflow for Execute Workflow. */
   loadWorkflow?: (id: string) => WorkflowFile | undefined;
   /** Maps the caller's items onto the target trigger's input schema (Execute Workflow Trigger). */
@@ -247,6 +249,26 @@ export class ExecutionManager {
     };
   }
 
+  /** `ctx.helpers.httpRequest` (P7): the credential is applied here, its values never reach the node. */
+  private httpHook(executionId: string, workflowId: string) {
+    return async (node: WorkflowNode, options: HttpRequestOptions, signal: AbortSignal): Promise<unknown> => {
+      const { credentialAccess } = await import("../http/credential-access");
+      const secrets = this.secretsOf(executionId);
+      const access = credentialAccess({
+        ...(this.deps.resolveCredential ? { resolveCredential: this.deps.resolveCredential } : {}),
+        registry: this.deps.registry,
+        save: (id, data) => this.deps.saveCredentialData?.(id, data),
+        used: (credential, usedBy) => {
+          for (const secret of secretStrings(credential.data)) secrets.add(secret);
+          this.deps.executions.audit("credential_used", { workflowId, executionId, credentialId: credential.id, data: { node: usedBy.name } });
+        },
+      });
+      return access.request(node, options, signal, (value) => {
+        if (value.length >= 6) secrets.add(value);
+      });
+    };
+  }
+
   /** Execute Workflow (05): an `integrated` child in the caller's slot, depth ≤ 10. */
   private async executeSubWorkflow(parent: { executionId: string; input: StartExecutionInput }, request: SubWorkflowRequest, signal: AbortSignal): Promise<SubWorkflowResult> {
     const depth = (parent.input.depth ?? 0) + 1;
@@ -354,6 +376,7 @@ export class ExecutionManager {
         onEvent: this.deps.publish,
         ...(this.deps.assertCwdAllowed ? { assertCwdAllowed: this.deps.assertCwdAllowed } : {}),
         getCredentials: this.credentialsHook(executionId, input.workflow.id),
+        httpRequest: this.httpHook(executionId, input.workflow.id),
         ...(input.sendWebhookResponse ? { sendWebhookResponse: input.sendWebhookResponse } : {}),
         executeWorkflow: (request, caller) => this.executeSubWorkflow({ executionId, input }, request, caller.signal),
         ...(this.deps.binary ? { binary: { write: (data: Buffer, meta: { fileName?: string; mimeType?: string }) => this.deps.binary!.write(executionId, data, meta), read: (ref: import("../types").BinaryRef) => this.deps.binary!.read(executionId, ref) } } : {}),

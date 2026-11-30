@@ -5,7 +5,7 @@
 import { isRetryableError, toNodeError, WorkflowError } from "../errors";
 import { ExpressionSandbox, type ExpressionDataSource, type ExpressionStatics } from "../expressions/sandbox";
 import { buildGraph, compareByPosition, type WorkflowGraph } from "../graph";
-import type { ExecuteContext, NodeLogger, ResumeData, SubNodeHandle, SubWorkflowRequest, SubWorkflowResult, WaitRequest, WebhookResponse } from "../node-types";
+import type { ExecuteContext, NodeLogger, ResumeData, SubNodeHandle, SubWorkflowRequest, SubWorkflowResult, WaitRequest, WebhookResponse, HttpRequestOptions } from "../node-types";
 import { getByPath, isExpressionValue, withDefaults } from "../parameters";
 import { isSubnodeType, isTriggerType, nodePorts, type NodeTypeRegistry, type RegisteredNodeType } from "../registry";
 import type {
@@ -79,6 +79,8 @@ export interface RunnerHooks {
   /** After every node run (persistence of progress, 02 §11). */
   onNodeFinished?(snapshot: { runData: RunData; stack: StackEntry[]; waiting: WaitingEntry[]; node: string }): void;
   getCredentials?(node: WorkflowNode, name: string): Promise<Record<string, unknown>>;
+  /** `ctx.helpers.httpRequest` with the node's credential applied (P7); default: no credentials. */
+  httpRequest?(node: WorkflowNode, options: HttpRequestOptions, signal: AbortSignal): Promise<unknown>;
   /** Default: the folder must exist. The manager checks Pi Web's file allow-list. */
   assertCwdAllowed?(cwd: string): Promise<void>;
   /** Respond to Webhook (responseMode `responseNode`); false = nobody waits for it. */
@@ -876,6 +878,15 @@ export class WorkflowRunner {
         },
         returnJsonArray: (data) => data.map((value) => (isRecord(value) ? { json: value } : { json: { value } })),
         constructExecutionMetaData: (items, { itemData }) => items.map((item) => ({ ...item, pairedItem: itemData })),
+        httpRequest: async (options) => {
+          if (options.credential && !definition.credentials?.some((credential) => credential.name === options.credential)) {
+            throw new WorkflowError("invalid_parameter", `Node "${node.name}" did not declare credential "${options.credential}"`);
+          }
+          if (this.options.hooks?.httpRequest) return this.options.hooks.httpRequest(node, options, this.signal);
+          if (options.credential) throw new WorkflowError("missing_credential", "Credentials are not available here");
+          const { performHttpRequest } = await import("../http/request");
+          return performHttpRequest(options, this.signal);
+        },
       },
       logger: this.logger(),
     };
