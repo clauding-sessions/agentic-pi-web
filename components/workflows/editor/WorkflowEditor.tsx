@@ -522,7 +522,13 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
     }
     let added = "";
     store.apply(context.edge ? "insertNode" : "addNodes", (draft) => {
-      const result = ops.addNode(draft, { type: type.type, typeVersion: type.defaultVersion, name: preset?.name ?? defaultNodeName(type), position, webhook: type.isWebhook, ...(preset ? { parameters: preset.parameters } : {}) });
+      // A project workflow's folder fills the node's folder fields (agent cwd, repository, …).
+      const projectCwd = initial?.scope === "project" ? initial.projectCwd : undefined;
+      const folders = projectCwd
+        ? Object.fromEntries(type.properties.filter((property) => property.typeOptions?.loadOptionsMethod === "projects" && property.type === "string" && !property.default).map((property) => [property.name, projectCwd]))
+        : {};
+      const parameters = { ...folders, ...(preset?.parameters ?? {}) };
+      const result = ops.addNode(draft, { type: type.type, typeVersion: type.defaultVersion, name: preset?.name ?? defaultNodeName(type), position, webhook: type.isWebhook, ...(Object.keys(parameters).length ? { parameters } : {}) });
       added = result.node.name;
       let next = result.workflow;
       if (context.subnode) next = ops.connect(next, { source: added, sourceOutput: 0, target: context.subnode.agent, targetInput: 0, type: context.subnode.port });
@@ -540,7 +546,7 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
     store.select(added ? [added] : []);
     setCreator(null);
     if (added && type.type !== "core.stickyNote" && !(context.subnode && preset)) setNdv(added);
-  }, [store, viewportCenter, typesByName, serverPorts]);
+  }, [store, viewportCenter, typesByName, serverPorts, initial]);
 
   const writeClipboard = useCallback((fragment: WorkflowFragment) => {
     const text = JSON.stringify(fragment, null, 2);

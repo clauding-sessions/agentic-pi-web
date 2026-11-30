@@ -73,6 +73,15 @@ export interface WorkflowListItem {
   lastExecution?: { id: string; status: ExecutionStatus; startedAt: string };
   cost7dUsd: number;
   activationError?: string;
+  scope: "global" | "project";
+  projectCwd?: string;
+}
+
+export interface WorkflowProjectFolder {
+  cwd: string;
+  addedAt: string;
+  trusted: boolean;
+  workflows: number;
 }
 
 export interface ActivationState {
@@ -91,6 +100,8 @@ export interface ManagerState {
 export interface WorkflowResponse {
   workflow: WorkflowFile;
   issues: Issue[];
+  scope?: "global" | "project";
+  projectCwd?: string;
   activation: ActivationState;
   manager?: ManagerState;
   webhookBaseUrl?: string;
@@ -149,7 +160,10 @@ export const workflowApi = {
     const search = new URLSearchParams(Object.entries(params).filter(([, value]) => value) as [string, string][]);
     return request<{ items: WorkflowListItem[] }>(`/api/workflows${search.size ? `?${search}` : ""}`);
   },
-  create: (name?: string, workflow?: Partial<WorkflowFile>) => request<WorkflowResponse>("/api/workflows", { method: "POST", json: { ...(name ? { name } : {}), ...(workflow ? { workflow } : {}) } }),
+  create: (name?: string, workflow?: Partial<WorkflowFile>, projectCwd?: string) => request<WorkflowResponse>("/api/workflows", { method: "POST", json: { ...(name ? { name } : {}), ...(workflow ? { workflow } : {}), ...(projectCwd ? { scope: "project", projectCwd } : {}) } }),
+  projects: () => request<{ projects: WorkflowProjectFolder[] }>("/api/workflows/projects"),
+  addProject: (cwd: string, trust = false) => request<{ projects: WorkflowProjectFolder[] }>("/api/workflows/projects", { method: "POST", json: { cwd, ...(trust ? { trust: true } : {}) } }),
+  removeProject: (cwd: string) => request<{ projects: WorkflowProjectFolder[] }>("/api/workflows/projects", { method: "DELETE", json: { cwd } }),
   get: (id: string) => request<WorkflowResponse>(`/api/workflows/${encodeURIComponent(id)}`),
   save: (workflow: WorkflowFile, versionId: string, source: "editor" | "restore" = "editor") => request<WorkflowResponse>(`/api/workflows/${encodeURIComponent(workflow.id)}`, { method: "PUT", json: { workflow, versionId, source } }),
   remove: (id: string) => request<void>(`/api/workflows/${encodeURIComponent(id)}`, { method: "DELETE" }),

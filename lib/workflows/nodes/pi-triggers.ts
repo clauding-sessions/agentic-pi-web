@@ -59,7 +59,7 @@ export const sessionTrigger: NodeType = {
   apiVersion: 1,
   name: "sessionTrigger",
   displayName: "Pi Session Trigger",
-  description: "Runs when a Pi chat session finishes, fails, starts or gets expensive",
+  description: "Runs when a Pi session (in Pi Web or the pi CLI) finishes, fails, starts or gets expensive",
   icon: "builtin:chat",
   group: ["trigger"],
   aliases: ["session", "chat", "agent finished", "run finished"],
@@ -85,6 +85,7 @@ export const sessionTrigger: NodeType = {
     { name: "costThresholdUsd", displayName: "Cost threshold (USD)", type: "number", default: 1, typeOptions: { minValue: 0, numberPrecision: 2 }, displayOptions: { show: { events: ["costThreshold"] } } },
     { name: "includeWorkflowSessions", displayName: "Include workflow sessions", type: "boolean", default: false },
     { name: "includeSubagents", displayName: "Include subagents", type: "boolean", default: false },
+    { name: "includeCliSessions", displayName: "Include sessions of the pi CLI", type: "boolean", default: true },
   ],
   trigger: {
     async manualTrigger() {
@@ -111,7 +112,10 @@ export const sessionTrigger: NodeType = {
       const item = (event: SessionEvent, kind: string): Item => ({
         json: { ...event, event: kind } as unknown as Record<string, unknown>,
       });
+      const includeCli = ctx.getNodeParameter<boolean>("includeCliSessions", true) !== false;
+      const releaseCli = includeCli ? await cliWatcher() : undefined;
       const unsubscribe = subscribeSessionEvents((event) => {
+        if (event.source === "cli" && !includeCli) return;
         if (!accept(event)) return;
         if (events.has(event.event)) void ctx.emit([item(event, event.event)], { dedupeKey: `${event.event}:${event.sessionId}:${event.at}` });
         if (events.has("costThreshold") && event.event !== "sessionCreated" && event.costUsd >= threshold && !fired.has(event.sessionId)) {
@@ -120,10 +124,27 @@ export const sessionTrigger: NodeType = {
           void ctx.emit([item(event, "costThreshold")], { dedupeKey: `cost:${event.sessionId}` });
         }
       });
-      return { deactivate: unsubscribe };
+      return {
+        deactivate: () => {
+          unsubscribe();
+          releaseCli?.();
+        },
+      };
     },
   },
 };
+
+/** The shared watcher of session files the pi CLI writes (triggers/cli-sessions.ts). */
+async function cliWatcher(): Promise<() => void> {
+  const [{ acquireCliSessionWatcher }, { getAgentDir }] = await Promise.all([import("../triggers/cli-sessions"), import("@earendil-works/pi-coding-agent")]);
+  return acquireCliSessionWatcher({
+    sessionsDir: join(getAgentDir(), "sessions"),
+    isPiWebSession: (sessionId) => {
+      const registry = (globalThis as { __piSessions?: Map<string, { isAlive?: () => boolean }> }).__piSessions;
+      return registry instanceof Map && registry.get(sessionId)?.isAlive?.() === true;
+    },
+  });
+}
 
 // ------------------------------------------------------------------ File Trigger
 

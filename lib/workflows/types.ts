@@ -140,6 +140,7 @@ export type IssueSeverity = "error" | "warning";
 
 export type IssueCode =
   | "schema"
+  | "project_not_trusted"
   | "duplicate_node_name"
   | "unknown_node_type"
   | "dangling_connection"

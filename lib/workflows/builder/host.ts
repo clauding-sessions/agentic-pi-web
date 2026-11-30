@@ -404,8 +404,9 @@ function setBuilderSessionRecord(service: WorkflowService, workflowId: string, r
 }
 
 /** A global workflow's builder works in ~/pi-cwd (10 §1); a project workflow in its project. */
-function builderCwd(workflow: WorkflowFile): string {
-  const project = workflow.meta.projectCwd;
+function builderCwd(workflow: WorkflowFile, service?: WorkflowService): string {
+  const location = service?.store.scopeOf(workflow.id);
+  const project = location?.scope === "project" ? location.projectCwd : workflow.meta.projectCwd;
   if (project && existsSync(project)) return project;
   const folder = join(homedir(), "pi-cwd");
   mkdirSync(folder, { recursive: true });
@@ -442,7 +443,7 @@ export async function sendBuilderMessage(workflowId: string, input: BuilderMessa
       import("../../session-reader"),
       import("../agent/session"),
     ]);
-    const sessionManager = SessionManager.create(builderCwd(workflow), undefined);
+    const sessionManager = SessionManager.create(builderCwd(workflow, service), undefined);
     const meta: WorkflowBuilderMetadata = { version: 1, workflowId, createdAt: new Date().toISOString() };
     sessionManager.appendCustomEntry(WORKFLOW_BUILDER_META_TYPE, meta);
     sessionManager.appendSessionInfo(`Builder · ${workflow.name}`);

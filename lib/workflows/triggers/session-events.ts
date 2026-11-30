@@ -16,6 +16,8 @@ export interface SessionEvent {
   tokens: { input: number; output: number; cacheRead: number; cacheWrite: number };
   error?: string;
   at: string;
+  /** Who saw it: Pi Web's own wrapper (default) or the watcher of CLI session files. */
+  source?: "pi-web" | "cli";
 }
 
 type Listener = (event: SessionEvent) => void;

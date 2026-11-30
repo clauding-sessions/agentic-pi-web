@@ -110,7 +110,8 @@ app/api/
   push/config/route.ts             GET VAPID public key
   push/subscribe/route.ts          POST register a push subscription
   app-update/route.ts              GET current vs latest published pi-web version
-  workflows/route.ts               [agentic-fork] GET ?q=&tag=&active=&sort= list | POST { name?, workflow?, projectCwd? } create
+  workflows/route.ts               [agentic-fork] GET ?q=&tag=&active=&sort=&scope=&project= list | POST { name?, workflow?, scope?: global|project, projectCwd? } create (project: in <cwd>/.pi/workflows, trusted folders only)
+  workflows/projects/route.ts      GET project folders (trust, counts) | POST { cwd, trust? } add (trust: record the decision) | DELETE { cwd } forget (files stay)
   workflows/[id]/route.ts          GET | PUT { workflow, versionId, source? } (409 version_conflict) | PATCH { name?, tags?, settings?, versionId } | DELETE ?keepExecutions=1
   workflows/[id]/duplicate/route.ts POST { name? } inactive copy
   workflows/[id]/activate/route.ts POST { active, cancelRunning? } → { activation } (422 activation_failed with details.issues, 409 manager_passive)

@@ -29,6 +29,7 @@ import { workflowDataDir, workflowsDbPath, workflowsDir, workflowsLockPath, work
 import { BinaryStore } from "./engine/binary";
 import type { NodeTypeRegistry } from "./registry";
 import { loadWorkflowPlugin, type LoadedPlugin } from "./plugins/loader";
+import { getProjectTrustStatus } from "../project-trust";
 import { WorkflowStore } from "./store";
 import { TriggerManager } from "./triggers/manager";
 import { configuredBaseUrl } from "./triggers/urls";
@@ -56,6 +57,8 @@ export interface WorkflowService {
   /** Resolves once the trigger manager took the lock (or went passive). */
   readonly started: Promise<void>;
   validate(workflow: WorkflowFile, options?: { forActivation?: boolean }): Issue[];
+  /** Pi Web's file allow-list for a folder a workflow uses (agents, project workflows). */
+  assertCwdAllowed(cwd: string): Promise<void>;
   run(input: StartExecutionInput): ReturnType<ExecutionManager["start"]>;
   /** Boot recovery (02 §8): queued executions start again, crashed ones resume where allowed. */
   recover(crashedIds?: readonly string[]): { requeued: number; resumed: number };
@@ -172,7 +175,7 @@ function untrustedInputIssues(workflow: WorkflowFile): Issue[] {
     }));
 }
 
-export function createWorkflowService(options: { agentDir?: string; dbPath?: string; registry?: NodeTypeRegistry; assertCwdAllowed?: (cwd: string) => Promise<void>; startTriggers?: boolean } = {}): WorkflowService {
+export function createWorkflowService(options: { agentDir?: string; dbPath?: string; registry?: NodeTypeRegistry; assertCwdAllowed?: (cwd: string) => Promise<void>; startTriggers?: boolean; isProjectTrusted?: (cwd: string) => boolean } = {}): WorkflowService {
   const agentDir = options.agentDir ?? getAgentDir();
   const db = openWorkflowDb(options.dbPath ?? workflowsDbPath(agentDir));
   let registry = options.registry ?? createBuiltinRegistry();
@@ -195,8 +198,15 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     trashDir: workflowsTrashDir(agentDir),
     registry: () => registry,
     validate,
+    isProjectTrusted: options.isProjectTrusted ?? ((cwd) => getProjectTrustStatus(cwd, agentDir).decision === true),
   });
 
+
+  /** A project workflow runs only in a trusted project (12 §4), also when started by hand. */
+  const assertTrusted = (workflowId: string) => {
+    const issue = store.trustIssue(workflowId);
+    if (issue) throw new WorkflowError("project_not_trusted", issue.message);
+  };
 
   const publish = (event: ExecutionEvent) => {
     if (event.type === "node_progress" && event.progress.kind === "agent_run") {
@@ -254,7 +264,10 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
       const { summary, data } = credentials.decrypt(id);
       return { id: summary.id, name: summary.name, type: summary.type, data };
     },
-    loadWorkflow: (id) => store.get(id),
+    loadWorkflow: (id) => {
+      assertTrusted(id);
+      return store.get(id);
+    },
     subWorkflowInput: mapSubWorkflowInput,
     binary: new BinaryStore(workflowDataDir(agentDir)),
     onFinished: (summary, result, input) => onFinished(summary, result, input),
@@ -273,12 +286,16 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     db,
     lockPath: workflowsLockPath(agentDir),
     workflowsDir: workflowsDir(agentDir),
+    watchDirs: () => store.watchedDirs(),
     registry: () => registry,
     load: (id) => store.get(id),
     listActive: () => store.list({ active: true }).map((row) => row.id),
     setActive: (id, active) => store.setActive(id, active),
     syncIndex: () => store.syncIndex(),
-    validateForActivation: (workflow) => validate(workflow, { forActivation: true }),
+    validateForActivation: (workflow) => {
+      const trust = store.trustIssue(workflow.id);
+      return [...(trust ? [trust] : []), ...validate(workflow, { forActivation: true })];
+    },
     start: (input) => manager.start(input),
     isWorkflowBusy: (id) => manager.isWorkflowBusy(id),
     assertPathAllowed: options.assertCwdAllowed ?? assertCwdAllowed,
@@ -475,7 +492,11 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
       return started;
     },
     validate,
-    run: (input) => manager.start(input),
+    assertCwdAllowed: options.assertCwdAllowed ?? assertCwdAllowed,
+    run: (input) => {
+      assertTrusted(input.workflow.id);
+      return manager.start(input);
+    },
     recover,
     prune,
     reloadPlugins: async (dirs) => {

@@ -26,6 +26,7 @@ const STATUS_BY_CODE: Record<string, number> = {
   credential_decrypt_failed: 422,
   credential_key_invalid: 500,
   missing_credential: 404,
+  project_not_trusted: 403,
 };
 
 export function apiError(code: string, message: string, status = STATUS_BY_CODE[code] ?? 400, details?: unknown): NextResponse {
@@ -129,12 +130,16 @@ export function managerState(service: WorkflowService): { status: string; lockOw
 
 /** `{ workflow, issues, activation, manager }`; activation failures recorded by the trigger manager included. */
 export function workflowResponse(service: WorkflowService, workflow: WorkflowFile, init?: ResponseInit, request?: Request): NextResponse {
-  const issues = service.validate(workflow);
+  const trust = service.store.trustIssue(workflow.id);
+  const issues = [...(trust ? [trust] : []), ...service.validate(workflow)];
+  const location = service.store.scopeOf(workflow.id);
   const state = service.triggers.activation(workflow.id, webhookBase(service, request));
   const testWebhook = service.triggers.testWebhookOf(workflow.id);
   return NextResponse.json({
     workflow,
     issues,
+    scope: location?.scope ?? "global",
+    ...(location?.projectCwd ? { projectCwd: location.projectCwd } : {}),
     activation: { ...state, active: workflow.active },
     manager: managerState(service),
     webhookBaseUrl: webhookBase(service, request),
@@ -146,4 +151,15 @@ export function parseList<T extends string>(value: string | null, allowed: reado
   if (!value) return undefined;
   const items = value.split(",").map((item) => item.trim()).filter((item): item is T => (allowed as readonly string[]).includes(item));
   return items.length ? items : undefined;
+}
+
+/**
+ * A project folder a workflow may live in: inside Pi Web's allowed folders and trusted
+ * (12 §4). Returns the resolved path.
+ */
+export async function allowedProject(cwd: string, service: WorkflowService): Promise<string> {
+  const path = (await import("path")).resolve(cwd.trim());
+  await service.assertCwdAllowed(path);
+  if (!service.store.isTrusted(path)) throw new WorkflowError("project_not_trusted", `The project ${path} is not trusted; trust it first`);
+  return path;
 }

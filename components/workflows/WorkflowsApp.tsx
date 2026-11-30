@@ -72,8 +72,9 @@ function NewWorkflow() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    const builder = new URLSearchParams(window.location.search).get("builder") === "1";
-    workflowApi.create(t("workflows.list.untitled"))
+    const search = new URLSearchParams(window.location.search);
+    const builder = search.get("builder") === "1";
+    workflowApi.create(t("workflows.list.untitled"), undefined, search.get("project") ?? undefined)
       .then(({ workflow }) => navigate(`/workflows/${encodeURIComponent(workflow.id)}${builder ? "?builder=1" : ""}`, { replace: true }))
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
   }, [navigate, t]);

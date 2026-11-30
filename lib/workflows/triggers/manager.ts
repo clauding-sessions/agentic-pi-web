@@ -46,6 +46,8 @@ export interface TriggerManagerDependencies {
   db: DatabaseSync;
   lockPath: string;
   workflowsDir: string;
+  /** Every folder with workflow files (global and project folders); default: workflowsDir. */
+  watchDirs?: () => string[];
   registry: () => NodeTypeRegistry;
   load: (id: string) => WorkflowFile | undefined;
   listActive: () => string[];
@@ -160,7 +162,7 @@ export class TriggerManager {
   private readonly scheduler: Scheduler;
   private readonly state: TriggerStateRepository;
   private chain: Promise<unknown> = Promise.resolve();
-  private watcher: FSWatcher | undefined;
+  private readonly watchers = new Map<string, FSWatcher>();
   private watchTimer: ReturnType<typeof setTimeout> | undefined;
   private readonly now: () => number;
   readonly rateLimiter: RateLimiter;
@@ -279,20 +281,31 @@ export class TriggerManager {
     }
   }
 
-  private watchFiles(): void {
-    if (this.watcher || !existsSync(this.deps.workflowsDir)) return;
-    try {
-      this.watcher = watch(this.deps.workflowsDir, { persistent: false }, () => {
-        if (this.watchTimer) clearTimeout(this.watchTimer);
-        this.watchTimer = setTimeout(() => void this.onFilesChanged(), WATCH_DEBOUNCE_MS);
-        this.watchTimer.unref?.();
-      });
-      this.watcher.on("error", () => {
-        this.watcher?.close();
-        this.watcher = undefined;
-      });
-    } catch {
-      this.watcher = undefined;
+  /** Watches every workflow folder; call again when a project folder was added. */
+  watchFiles(): void {
+    if (this.status === "stopped") return;
+    const dirs = new Set(this.deps.watchDirs?.() ?? [this.deps.workflowsDir]);
+    for (const [dir, watcher] of this.watchers) {
+      if (dirs.has(dir)) continue;
+      watcher.close();
+      this.watchers.delete(dir);
+    }
+    for (const dir of dirs) {
+      if (this.watchers.has(dir) || !existsSync(dir)) continue;
+      try {
+        const watcher = watch(dir, { persistent: false }, () => {
+          if (this.watchTimer) clearTimeout(this.watchTimer);
+          this.watchTimer = setTimeout(() => void this.onFilesChanged(), WATCH_DEBOUNCE_MS);
+          this.watchTimer.unref?.();
+        });
+        watcher.on("error", () => {
+          watcher.close();
+          this.watchers.delete(dir);
+        });
+        this.watchers.set(dir, watcher);
+      } catch {
+        // A folder that cannot be watched is still read at every list request.
+      }
     }
   }
 
@@ -328,8 +341,8 @@ export class TriggerManager {
     this.status = "stopped";
     if (this.lockRetry) clearInterval(this.lockRetry);
     if (this.watchTimer) clearTimeout(this.watchTimer);
-    this.watcher?.close();
-    this.watcher = undefined;
+    for (const watcher of this.watchers.values()) watcher.close();
+    this.watchers.clear();
     for (const id of [...this.active.keys()]) await this.stopTriggers(id);
     this.scheduler.stop();
     this.tests.clear();

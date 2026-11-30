@@ -3,7 +3,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "fs";
 import type { DatabaseSync } from "node:sqlite";
-import { join } from "path";
+import { dirname, join, resolve } from "path";
 import { writePrivateFileAtomicSync } from "../atomic-file";
 import { parseJson, transaction } from "./db/index";
 import { isValidId, newId } from "./ids";
@@ -34,6 +34,13 @@ export interface IndexedWorkflow {
   issues: Issue[];
 }
 
+/** Where a project keeps its workflows (01 §1). */
+export function projectWorkflowsDir(cwd: string): string {
+  return join(cwd, ".pi", "workflows");
+}
+
+export const PROJECT_NOT_TRUSTED = "project_not_trusted" as const;
+
 const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const AUTOSAVE_VERSION_INTERVAL_MS = 5 * 60 * 1000;
 const MAX_FILE_BYTES = 16 * 1024 * 1024;
@@ -46,14 +53,65 @@ export class WorkflowStore {
       trashDir: string;
       registry: () => NodeTypeRegistry;
       validate: (workflow: WorkflowFile) => Issue[];
+      /**
+       * Whether a project's workflows may run (12 §4 Project Trust): an explicit trust decision,
+       * not merely a folder that needs none. Without it every project counts as trusted (tests).
+       */
+      isProjectTrusted?: (cwd: string) => boolean;
     },
   ) {
     mkdirSync(options.dir, { recursive: true });
   }
 
+  /** The file of an indexed workflow, or where a new global one goes. */
   private filePath(id: string): string {
     if (!isValidId(id)) throw new WorkflowStoreError("not_found", "Workflow not found", 404);
-    return join(this.options.dir, `${id}.json`);
+    const row = this.db.prepare(`SELECT file_path FROM workflow_index WHERE id = ?`).get(id) as { file_path: string } | undefined;
+    return row?.file_path ?? join(this.options.dir, `${id}.json`);
+  }
+
+  // ---- project folders (01 §1) -------------------------------------------------------------
+
+  projects(): { cwd: string; addedAt: string; trusted: boolean }[] {
+    return (this.db.prepare(`SELECT cwd, added_at FROM workflow_projects ORDER BY cwd`).all() as { cwd: string; added_at: string }[])
+      .map((row) => ({ cwd: row.cwd, addedAt: row.added_at, trusted: this.isTrusted(row.cwd) }));
+  }
+
+  addProject(cwd: string): string {
+    const path = resolve(cwd);
+    this.db.prepare(`INSERT INTO workflow_projects (cwd, added_at) VALUES (?, ?) ON CONFLICT (cwd) DO NOTHING`).run(path, new Date().toISOString());
+    return path;
+  }
+
+  /** Forgets the folder; its files stay. */
+  removeProject(cwd: string): void {
+    const path = resolve(cwd);
+    transaction(this.db, () => {
+      this.db.prepare(`DELETE FROM workflow_projects WHERE cwd = ?`).run(path);
+      this.db.prepare(`DELETE FROM workflow_index WHERE scope = 'project' AND project_cwd = ?`).run(path);
+    });
+  }
+
+  isTrusted(cwd: string): boolean {
+    try {
+      return this.options.isProjectTrusted ? this.options.isProjectTrusted(cwd) : true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Where the workflow lives; undefined when it is not indexed. */
+  scopeOf(id: string): { scope: "global" | "project"; projectCwd?: string } | undefined {
+    const row = this.db.prepare(`SELECT scope, project_cwd FROM workflow_index WHERE id = ?`).get(id) as { scope: "global" | "project"; project_cwd: string | null } | undefined;
+    if (!row) return undefined;
+    return row.scope === "project" && row.project_cwd ? { scope: "project", projectCwd: row.project_cwd } : { scope: "global" };
+  }
+
+  /** The issue a project workflow of an untrusted folder has: it never activates or runs. */
+  trustIssue(id: string): Issue | undefined {
+    const scope = this.scopeOf(id);
+    if (scope?.scope !== "project" || !scope.projectCwd || this.isTrusted(scope.projectCwd)) return undefined;
+    return { severity: "error", code: PROJECT_NOT_TRUSTED, message: `The project ${scope.projectCwd} is not trusted; trust it before its workflows run` };
   }
 
   private triggerTypes(workflow: WorkflowFile): string[] {
@@ -75,27 +133,38 @@ export class WorkflowStore {
     return { workflow: parsed as WorkflowFile, issues: [] };
   }
 
+  /** The project a file belongs to, from its location (undefined: global). */
+  private projectOfPath(path: string): string | undefined {
+    for (const { cwd } of this.db.prepare(`SELECT cwd FROM workflow_projects`).all() as { cwd: string }[]) {
+      if (dirname(resolve(path)) === resolve(projectWorkflowsDir(cwd))) return cwd;
+    }
+    return undefined;
+  }
+
   private writeIndex(workflow: WorkflowFile, path: string, issues: Issue[]): void {
     const stat = statSync(path);
+    const project = this.projectOfPath(path);
     this.db.prepare(`INSERT INTO workflow_index (id, name, active, tags, trigger_types, file_path, scope, project_cwd, version_id,
-        updated_at, file_mtime_ms, file_size, issues) VALUES (?, ?, ?, ?, ?, ?, 'global', ?, ?, ?, ?, ?, ?)
+        updated_at, file_mtime_ms, file_size, issues) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (id) DO UPDATE SET name = excluded.name, active = excluded.active, tags = excluded.tags,
-        trigger_types = excluded.trigger_types, file_path = excluded.file_path, project_cwd = excluded.project_cwd,
+        trigger_types = excluded.trigger_types, file_path = excluded.file_path, scope = excluded.scope, project_cwd = excluded.project_cwd,
         version_id = excluded.version_id, updated_at = excluded.updated_at, file_mtime_ms = excluded.file_mtime_ms,
         file_size = excluded.file_size, issues = excluded.issues`).run(
       workflow.id, workflow.name, workflow.active ? 1 : 0, JSON.stringify(workflow.tags), JSON.stringify(this.triggerTypes(workflow)),
-      path, workflow.meta.projectCwd ?? null, workflow.versionId, workflow.updatedAt, Math.floor(stat.mtimeMs), stat.size,
+      path, project ? "project" : "global", project ?? workflow.meta.projectCwd ?? null, workflow.versionId, workflow.updatedAt, Math.floor(stat.mtimeMs), stat.size,
       issues.length ? JSON.stringify(issues) : null,
     );
   }
 
   private writeBrokenIndex(id: string, path: string, issues: Issue[]): void {
     const stat = statSync(path);
-    this.db.prepare(`INSERT INTO workflow_index (id, name, active, tags, trigger_types, file_path, scope, version_id, updated_at,
-        file_mtime_ms, file_size, issues) VALUES (?, ?, 0, '[]', '[]', ?, 'global', '', ?, ?, ?, ?)
-      ON CONFLICT (id) DO UPDATE SET name = excluded.name, active = 0, file_path = excluded.file_path, version_id = '',
-        file_mtime_ms = excluded.file_mtime_ms, file_size = excluded.file_size, issues = excluded.issues`).run(
-      id, `${id}.json`, path, new Date(stat.mtimeMs).toISOString(), Math.floor(stat.mtimeMs), stat.size, JSON.stringify(issues),
+    const project = this.projectOfPath(path);
+    this.db.prepare(`INSERT INTO workflow_index (id, name, active, tags, trigger_types, file_path, scope, project_cwd, version_id, updated_at,
+        file_mtime_ms, file_size, issues) VALUES (?, ?, 0, '[]', '[]', ?, ?, ?, '', ?, ?, ?, ?)
+      ON CONFLICT (id) DO UPDATE SET name = excluded.name, active = 0, file_path = excluded.file_path, scope = excluded.scope,
+        project_cwd = excluded.project_cwd, version_id = '', file_mtime_ms = excluded.file_mtime_ms, file_size = excluded.file_size,
+        issues = excluded.issues`).run(
+      id, `${id}.json`, path, project ? "project" : "global", project ?? null, new Date(stat.mtimeMs).toISOString(), Math.floor(stat.mtimeMs), stat.size, JSON.stringify(issues),
     );
   }
 
@@ -114,35 +183,54 @@ export class WorkflowStore {
    * Returns the ids whose file changed outside Pi Web.
    */
   syncIndex(): { changed: string[]; removed: string[] } {
-    const indexed = new Map((this.db.prepare(`SELECT id, file_mtime_ms, file_size, version_id FROM workflow_index`).all() as
-      { id: string; file_mtime_ms: number; file_size: number; version_id: string }[]).map((row) => [row.id, row]));
+    const indexed = new Map((this.db.prepare(`SELECT id, file_path, file_mtime_ms, file_size, version_id FROM workflow_index`).all() as
+      { id: string; file_path: string; file_mtime_ms: number; file_size: number; version_id: string }[]).map((row) => [row.id, row]));
     const changed: string[] = [];
     const seen = new Set<string>();
-    for (const entry of readdirSync(this.options.dir, { withFileTypes: true })) {
-      if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
-      const id = entry.name.slice(0, -5);
-      if (!isValidId(id)) continue;
-      seen.add(id);
-      const path = join(this.options.dir, entry.name);
-      const stat = statSync(path);
-      const row = indexed.get(id);
-      if (row && row.file_mtime_ms === Math.floor(stat.mtimeMs) && row.file_size === stat.size) continue;
-      const { workflow, issues } = this.readFile(path);
-      if (!workflow || workflow.id !== id) {
-        this.writeBrokenIndex(id, path, workflow ? [{ severity: "error", code: "schema", message: "File name and workflow id differ" }] : issues);
-        continue;
+    // The global folder first: on an id that exists twice, the global file wins.
+    const dirs = [this.options.dir, ...(this.db.prepare(`SELECT cwd FROM workflow_projects ORDER BY cwd`).all() as { cwd: string }[]).map((row) => projectWorkflowsDir(row.cwd))];
+    for (const dir of dirs) {
+      let entries;
+      try {
+        entries = readdirSync(dir, { withFileTypes: true });
+      } catch {
+        continue; // a project folder that is gone or has no workflows yet
       }
-      const semantic = this.options.validate(workflow);
-      transaction(this.db, () => {
-        this.writeIndex(workflow, path, semantic);
-        if (row && row.version_id !== workflow.versionId) this.addVersion(workflow, "external");
-      });
-      if (row) changed.push(id);
+      for (const entry of entries) {
+        if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
+        const id = entry.name.slice(0, -5);
+        if (!isValidId(id)) continue;
+        if (seen.has(id)) {
+          console.warn(`[workflow] ${join(dir, entry.name)} has the id of another workflow and is skipped`);
+          continue;
+        }
+        seen.add(id);
+        const path = join(dir, entry.name);
+        const stat = statSync(path);
+        const row = indexed.get(id);
+        if (row && row.file_path === path && row.file_mtime_ms === Math.floor(stat.mtimeMs) && row.file_size === stat.size) continue;
+        const { workflow, issues } = this.readFile(path);
+        if (!workflow || workflow.id !== id) {
+          this.writeBrokenIndex(id, path, workflow ? [{ severity: "error", code: "schema", message: "File name and workflow id differ" }] : issues);
+          continue;
+        }
+        const semantic = this.options.validate(workflow);
+        transaction(this.db, () => {
+          this.writeIndex(workflow, path, semantic);
+          if (row && row.version_id !== workflow.versionId) this.addVersion(workflow, "external");
+        });
+        if (row) changed.push(id);
+      }
     }
     const removed = [...indexed.keys()].filter((id) => !seen.has(id));
     for (const id of removed) this.db.prepare(`DELETE FROM workflow_index WHERE id = ?`).run(id);
     this.purgeTrash();
     return { changed, removed };
+  }
+
+  /** The folders the trigger manager watches for external changes. */
+  watchedDirs(): string[] {
+    return [this.options.dir, ...this.projects().map((project) => projectWorkflowsDir(project.cwd))];
   }
 
   private purgeTrash(): void {
@@ -157,7 +245,7 @@ export class WorkflowStore {
     }
   }
 
-  list(query: { q?: string; tag?: string; active?: boolean } = {}): IndexedWorkflow[] {
+  list(query: { q?: string; tag?: string; active?: boolean; scope?: "global" | "project"; projectCwd?: string } = {}): IndexedWorkflow[] {
     const rows = this.db.prepare(`SELECT * FROM workflow_index ORDER BY updated_at DESC`).all() as Record<string, unknown>[];
     const q = query.q?.trim().toLowerCase();
     const tag = query.tag?.trim().toLowerCase();
@@ -173,11 +261,18 @@ export class WorkflowStore {
         ...(row.project_cwd ? { projectCwd: row.project_cwd as string } : {}),
         versionId: row.version_id as string,
         updatedAt: row.updated_at as string,
-        issues: parseJson<Issue[]>(row.issues, []),
+        issues: [
+          ...(row.scope === "project" && row.project_cwd && !this.isTrusted(row.project_cwd as string)
+            ? [{ severity: "error" as const, code: "project_not_trusted" as const, message: `The project ${row.project_cwd as string} is not trusted` }]
+            : []),
+          ...parseJson<Issue[]>(row.issues, []),
+        ],
       }))
       .filter((item) => (q ? item.name.toLowerCase().includes(q) || item.tags.some((value) => value.toLowerCase().includes(q)) : true))
       .filter((item) => (tag ? item.tags.some((value) => value.toLowerCase() === tag) : true))
-      .filter((item) => (query.active === undefined ? true : item.active === query.active));
+      .filter((item) => (query.active === undefined ? true : item.active === query.active))
+      .filter((item) => (query.scope ? item.scope === query.scope : true))
+      .filter((item) => (query.projectCwd ? item.scope === "project" && item.projectCwd === resolve(query.projectCwd) : true));
   }
 
   get(id: string): WorkflowFile | undefined {
@@ -202,11 +297,12 @@ export class WorkflowStore {
     }
   }
 
-  private write(workflow: WorkflowFile, source: VersionSource | null): WorkflowFile {
+  private write(workflow: WorkflowFile, source: VersionSource | null, target?: string): WorkflowFile {
     if (Array.isArray(workflow.nodes)) this.assignWebhookIds(workflow);
     const structural = checkWorkflowStructure(workflow);
     if (structural.length) throw new WorkflowStoreError("validation_failed", structural[0].message, 422, { issues: structural });
-    const path = this.filePath(workflow.id);
+    const path = target ?? this.filePath(workflow.id);
+    mkdirSync(join(path, ".."), { recursive: true });
     writePrivateFileAtomicSync(path, `${JSON.stringify(workflow, null, 2)}\n`);
     const issues = this.options.validate(workflow);
     transaction(this.db, () => {
@@ -216,10 +312,15 @@ export class WorkflowStore {
     return workflow;
   }
 
-  create(partial: Partial<WorkflowFile> & Record<string, unknown>, source: VersionSource = "editor"): WorkflowFile {
+  /**
+   * A new workflow, global or in a project's `.pi/workflows/` (`projectCwd`, which joins the
+   * project folders the index reads).
+   */
+  create(partial: Partial<WorkflowFile> & Record<string, unknown>, source: VersionSource = "editor", target: { projectCwd?: string } = {}): WorkflowFile {
     const workflow = buildWorkflowFile({ ...partial, id: undefined as never });
-    if (existsSync(this.filePath(workflow.id))) workflow.id = newId();
-    return this.write(workflow, source);
+    const dir = target.projectCwd ? projectWorkflowsDir(this.addProject(target.projectCwd)) : this.options.dir;
+    while (existsSync(join(dir, `${workflow.id}.json`)) || this.scopeOf(workflow.id)) workflow.id = newId();
+    return this.write(workflow, source, join(dir, `${workflow.id}.json`));
   }
 
   /** Saves a full workflow; `expectedVersionId` guards against lost updates (01 §2.4). */
