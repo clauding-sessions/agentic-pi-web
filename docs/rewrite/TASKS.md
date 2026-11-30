@@ -1,0 +1,319 @@
+# Aufgabenliste Neuaufbau
+
+Nacheinander abarbeiten, eine Task pro Arbeitsschritt bzw. Session. Grundlage: [PLAN.md](PLAN.md), Befunde: REVIEW.md (nicht im Repo, beim Nutzer).
+
+## So wird eine Task ausgeführt
+
+Neue Session starten und schreiben:
+
+> Führe Task **T<x.y>** aus `docs/rewrite/TASKS.md` aus. Lies vorher PLAN.md und die in der Task genannten Quellen.
+
+**Begriffe:**
+- **Quelle:** Branch `ccr-bc3c3c42-ecjjxh` in `clauding-sessions/agentic-pi-web` (UI, Workflows, Server-Logik zum Portieren), plus Commit `d7ed4dc`.
+- **Ziel:** das neue Repository (Name folgt, Arbeitsname `pi-cockpit`).
+
+**Für jede Task gilt (Definition of Done):**
+1. Tests, Typecheck (`tsc --noEmit`) und Lint sind grün. Neue Logik hat Tests; übernommene Tests laufen mit.
+2. Jede neue Route hat ein Zod-Schema, kurze Fehlertexte und kein `String(error)`.
+3. Sicherheits-Checkliste der Task abgehakt (falls vorhanden).
+4. Ein Commit pro Task, Nachricht `T<x.y>: …`, gepusht.
+5. In dieser Datei: Kästchen abhaken und eine Zeile „Ergebnis/Notizen“ ergänzen.
+6. Abweichungen vom Plan erst mit dem Nutzer klären, dann in PLAN.md eintragen.
+
+**Kontrollpunkte** (⛳) heißen: anhalten und dem Nutzer berichten, bevor es weitergeht.
+
+---
+
+## Phase 0: Vorbereitung
+
+- [ ] **T0.1 Repository anlegen**
+  - **Ziel:** ein neues privates Repo mit Grundgerüst.
+  - **Schritte:**
+    - Name beim Nutzer erfragen.
+    - npm-Workspaces (`packages/*`, `modules/*`), Node 22.19+, TypeScript strict, ESLint, `node:test`.
+    - `.editorconfig`, `.gitignore`.
+    - `LICENSE` (MIT, Zeile „Copyright (c) 2026 agegr“ behalten und eigene ergänzen).
+    - `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CONTRIBUTING.md`, README-Gerüst, alles englisch.
+    - CI-Workflow mit per SHA gepinnten Actions, Dependabot.
+    - `docs/rewrite/` aus diesem Repo übernehmen.
+  - **Abnahme:** Die CI läuft grün auf einem leeren Gerüst.
+
+- [ ] **T0.2 Quellstand festhalten und API-Vertrag inventarisieren**
+  - **Schritte:**
+    - `docs/PROVENANCE.md` anlegen: Quell-Branch und SHA, übernommener Design-Commit, Lizenzhinweis zum Original.
+    - `docs/api-contract.md` anlegen: alle `/api/*`-Aufrufe der UI (aus `components/`, `hooks/`, `lib/workflows/client/`), je mit Methode, Parametern, Antwortform, zuständigem Modul und künftigem Backend (RPC, CLI, Datei).
+  - **Abnahme:** Jede Route aus `app/api/**` der Quelle steht in der Tabelle, auch ungenutzte (diese markiert).
+
+## Phase 1: Fundament
+
+- [ ] **T1.1 `packages/pi-rpc`: RPC-Client**
+  - **Schritte:**
+    - pi starten, JSONL-Framing streng nach pi's `docs/rpc.md` (nur LF trennt Datensätze; kein `readline`).
+    - Antworten per `id` zuordnen, Events verteilen.
+    - Extension-UI-Requests und -Responses.
+    - Backpressure auf stdin/stdout, Timeouts, Prozessende und Absturz.
+    - Zod-Schemas für Responses und Events (unbekannte Felder durchlassen).
+  - **Tests:** gegen ein Fake-pi-Skript; ein Integrationstest gegen echtes `pi`, falls installiert (sonst übersprungen).
+  - **Abnahme:** `prompt`, `abort`, `get_state`, `get_commands`, `compact` und ein Extension-Dialog funktionieren im Test.
+
+- [ ] **T1.2 pi finden und prüfen**
+  - **Schritte:**
+    - `PI_BIN` oder `pi` im `PATH` auflösen und `pi --version` lesen.
+    - Mindestversion festlegen und prüfen.
+    - Verständliche Fehlermeldung, wenn pi fehlt oder zu alt ist (Server-Log und UI-Hinweis).
+  - **Abnahme:** Tests für gefunden, fehlt und zu alt.
+
+- [ ] **T1.3 `packages/server`: Hono-Kern und Sicherheit**
+  - **Quelle zum Portieren:** `lib/request-security.ts`, `lib/web-auth.ts`, `lib/auth-throttle.ts`, `lib/frame-ancestors.ts`, `proxy.ts` und ihre Tests.
+  - **Schritte:**
+    - Host-Allowlist, Origin- und Fetch-Metadata-Prüfung.
+    - Auth: Zufallstoken als Standard (Datei 0600 im Agent-Verzeichnis, Start-URL mit Token), Passwort optional, Basic-Auth für API-Clients.
+    - Server-Schlüssel getrennt vom Passwort, mit Rotation (S9).
+    - Fail closed bei Nicht-Loopback ohne Auth (S2).
+    - `secureHeaders` mit CSP für die SPA (S4), Body-Limits, Fehler-Handler ohne Interna (S11), SSE-Helfer, Auslieferung der SPA, Modul-Registry.
+  - **Sicherheits-Checkliste:** S1, S2, S4, S9, S11. Die Umgehungsversuche aus dem Review nachstellen (kodierte Pfade, Host-Header, Cross-Site-POST).
+  - **Abnahme:** Die Sicherheitstests sind grün, und ein Modul lässt sich mit einer Zeile registrieren.
+
+- [ ] **T1.4 Session-Prozessverwaltung**
+  - **Schritte:**
+    - Pro Session einen Prozess `pi --mode rpc --session <datei>` starten, wiederverwenden und beenden.
+    - Idle-Timeout (`PI_WEB_IDLE_TIMEOUT_MS`), Limit gleichzeitiger Prozesse, Lease.
+    - Absturz und Neustart, sauberes Herunterfahren mit dem Server.
+    - Bereinigte Umgebung (ohne Server-Geheimnisse, S13).
+    - Ein Kontrollprozess (`--no-session`) für globale Abfragen.
+  - **Abnahme:** Integrationstest mit Fake-pi; Debug-Status listet die Prozesse.
+
+- [ ] **T1.5 Minimaler Chat-Durchstich (Wegwerf-Seite)**
+  - **Ziel:** eine einfache HTML-Seite im Server, nicht die echte UI.
+  - **Umfang:** Session öffnen, Prompt senden, Streaming sehen, `/compact`, ein Extension-Dialog.
+  - **Abnahme:** Funktioniert gegen echtes System-pi.
+
+- [ ] **T1.6 ⛳ Messen und Go/No-Go**
+  - **Messen:** Speicher und Startzeit pro Session-Prozess (1, 5, 20 Sessions), Zeit bis zum ersten Token im Vergleich zu Pi Web.
+  - **Prüfen:** die Lücken aus PLAN.md §5 (`navigate_tree`, `custom()`).
+  - **Ergebnis:** `docs/measurements.md`.
+  - ⛳ **Nutzer entscheidet**, ob es mit dieser Architektur weitergeht.
+
+## Phase 2: UI übernehmen
+
+- [ ] **T2.1 `packages/web`: Vite-Gerüst und Übernahme**
+  - **Kopieren:** `components/`, `hooks/`, die Client-Teile von `lib/` (Markdown, i18n, Typen, Helfer), `app/*.css`, `app/design/`, `components/workflows/`, `lib/workflows/client/`, `public/`.
+  - **Ersetzen:**
+    - `next/link`, `next/navigation`, `next/dynamic`, `next/image`, `next/font` (9 Dateien) durch Router, `React.lazy`, `<img>` und lokale Schriften.
+    - pi-Typimporte durch lokale Typen; `parseStreamingJson` als kleine eigene Funktion.
+  - **Bauen:** Die Safari-16.2-Regeln aus AGENTS.md (keine Lookbehinds, `browserslist`) und der GFM-Loader (`lib/gfm-autolink-email-loader.cjs`) werden in Vite umgesetzt.
+  - **Abnahme:** `vite build` grün, die App lädt (API-Fehler sind hier noch erwartet).
+
+- [ ] **T2.2 Einstieg, Login, PWA**
+  - **Umfang:**
+    - `app/page.tsx`, `app/layout.tsx`, `app/login/page.tsx` und `app/workflows/` als SPA-Routen.
+    - Token- und Passwort-Login.
+    - Manifest (`PI_WEB_APP_NAME`) und Service Worker.
+    - Theme-Init-Skript per CSP-Hash.
+  - **Abnahme:** Login funktioniert, die Seite lädt unter der CSP ohne Konsolenfehler.
+
+- [ ] **T2.3 Client-Tests übernehmen**
+  - **Umfang:** Die `*.test.mjs` aus `components/`, `hooks/`, `lib/` (Client-Teil) und `lib/workflows/client/` laufen im neuen Repo.
+  - **Abnahme:** Alle laufen. Tests, die nur Next betreffen, sind gelöscht und mit Begründung notiert.
+
+## Phase 3: Chat über RPC
+
+- [ ] **T3.1 Agent-Routen auf RPC**
+  - **Routen:** `/api/agent/new`, `/api/agent/[id]` (GET/POST), `/api/agent/[id]/events`, `/api/agent/[id]/lease`, `/api/agent/running`, `/api/sessions/[id]/state`.
+  - **Zuerst:** prüfen, ob die RPC-Events 1:1 zu `hooks/useAgentSession.ts` passen; Abweichungen in einer Adapter-Datei auf dem Server ausgleichen, nicht in der UI.
+  - **Abnahme:** Mit der echten UI chatten, inkl. Streaming und Abbruch.
+
+- [ ] **T3.2 Slash-Befehle (behebt B9)**
+  - **Umfang:**
+    - Palette aus `get_commands` plus die eingebauten Befehle (`compact`, `auto-compact`, `reload`, `name`, `session`, `copy`, `clone`, `side`, `mcp`).
+    - **`/compact` immer sichtbar**; während eines Laufs wird es eingereiht.
+    - Argument-Vervollständigung für Extension-Befehle.
+  - **Abnahme:** E2E-Test „/ zeigt compact“, im Leerlauf und während eines Laufs.
+
+- [ ] **T3.3 Extension-UI**
+  - **Umfang:** Dialoge (select, confirm, input, editor), notify, Statuszeile, Widgets, `set_editor_text`.
+  - **Abnahme:** Test-Extension mit allen Dialogtypen.
+
+- [ ] **T3.4 Eingabe-Funktionen**
+  - **Umfang:** Steer und Follow-up, Queue-Modi, `!`-Bash, Bilder, `@`-Dateien, `#`-Session-Referenzen, Auto-Compaction- und Auto-Retry-Schalter, Abbruch.
+  - **Abnahme:** jede Funktion einmal in E2E.
+
+- [ ] **T3.5 Modelle, Reasoning, Statistik im Chat**
+  - **Umfang:** `get_available_models`, `set_model`, `set_thinking_level`, `get_session_stats`, Kontextanzeige.
+  - **Abnahme:** Modellwechsel und Kostenanzeige wie in Pi Web.
+
+## Phase 4: Sessions
+
+- [ ] **T4.1 Session-Dateien ohne SDK lesen**
+  - **Portieren:** `lib/session-reader.ts`, `lib/session-list-scanner.ts`, `lib/session-tree.ts` (ohne pi-Import), nach pi's `docs/session-format.md`.
+  - **Routen:** `/api/sessions` (Liste), `/api/sessions/[id]`, `/api/sessions/[id]/context`, `/api/sessions/search`.
+  - **Abnahme:** Tests mit echten pi-Session-Dateien (v3); die Liste ist so schnell wie in Pi Web.
+
+- [ ] **T4.2 Sidebar-Zustand und Verwaltung**
+  - **Routen:** `ui-state` (Pins, Archiv, Projektreihenfolge, Namen, Gelesen), Umbenennen, Löschen, `delete` (mehrere), `stats`, `auto-name`.
+  - **Abnahme:** Sidebar voll funktionsfähig.
+
+- [ ] **T4.3 Fork, Clone, Baum**
+  - **Umfang:** `/api/sessions/[id]/fork` (inkl. Side-Chat und `cwd`), RPC `fork`/`clone`/`get_tree`, Branch-Navigator.
+  - „Edit from here“ folgt erst mit T7.2; bis dahin ist der Button deaktiviert mit Hinweis.
+  - **Abnahme:** Fork und Clone wie in Pi Web.
+
+- [ ] **T4.4 Export (behebt S3)**
+  - **Umfang:** `pi --export` bzw. RPC `export_html`; Auslieferung immer mit `Content-Security-Policy: sandbox allow-scripts allow-popups; frame-ancestors 'none'`.
+  - **Abnahme:** Test prüft den Header; ein Skript im Export erreicht die API nicht.
+
+## Phase 5: Projekt und Dateien
+
+- [ ] **T5.1 Datei-API**
+  - **Portieren:** `app/api/files/[...path]`, `lib/file-*.ts`, Uploads, Vorschauen (DOCX, PDF, SVG mit CSP), Watch.
+  - **Entscheiden und dokumentieren:** Bedeutung der Freigabe-Liste (S7). Fehlertexte kurz (B8).
+  - **Abnahme:** übernommene Tests grün, Explorer voll nutzbar.
+
+- [ ] **T5.2 Git und Worktrees (behebt S5)**
+  - **Portieren:** `lib/git-*.ts`, `lib/worktree.ts`, `lib/file-tree-visibility.ts`; jeder git-Aufruf über eine gehärtete Funktion.
+  - **Abnahme:** Test mit präparierter `.git/config` (`core.fsmonitor`) beweist: Es wird nichts ausgeführt.
+
+- [ ] **T5.3 Terminal**
+  - **Umfang:** `lib/terminal-manager.ts`, Routen `/api/terminal*`, node-pty.
+  - **Abnahme:** Terminal im Browser; die bereinigte Umgebung enthält keine Server-Geheimnisse.
+
+- [ ] **T5.4 Projektwahl und Kleinteile**
+  - **Routen:** `cwd/validate`, `cwd/browse`, `default-cwd`, `home`, `open-in-explorer` (nur Loopback), `file-index`, `project-trust` (über pi's Trust-Mechanismus).
+  - **Abnahme:** neue Session in einem neuen Ordner anlegen.
+
+## Phase 6: Einstellungen
+
+- [ ] **T6.1 Modelle**
+  - **Routen:** `models`, `models/enabled`, `models/default`, `models/refresh`, `models-config` (+ catalog, discover, test).
+  - **Weg:** Dateien `models.json` und `settings.json`, Kontrollprozess für die Modell-Liste.
+  - **Abnahme:** Settings › Modelle wie in Pi Web.
+
+- [ ] **T6.2 Anmeldung bei Providern**
+  - **Zuerst:** Machbarkeit prüfen, OAuth- und Gerätecode-Login über `pi auth login --no-browser` zu streamen. ⛳ Bei Lücken dem Nutzer berichten.
+  - **Routen:** `auth/api-key`, `auth/login`, `auth/logout`, `auth/providers`, `provider-usage`.
+  - **Abnahme:** Login mit API-Key und einem OAuth-Provider.
+
+- [ ] **T6.3 Skills**
+  - **Routen:** `skills`, `skills/content`, `skills/install` (mit `skills@<feste Version>` und `--` vor der Eingabe, S8), `skills/search`, `skills/update`.
+  - **Abnahme:** Installieren und Deaktivieren.
+
+- [ ] **T6.4 Plugins**
+  - **Umfang:** `plugins`, `plugins/check` über `pi install`, `pi update`, `pi remove`.
+  - **Abnahme:** Paket installieren und entfernen.
+
+- [ ] **T6.5 MCP**
+  - **Routen:** `mcp`, `mcp/test`, `mcp/sign-in*`.
+  - **Portieren:** Import-Parser und Formulare unverändert.
+  - **Weg:** `mcp.json`-Schreiben, Test und Sign-in über `pi mcp …`; Lücken als Liste für pi-Feature-Requests.
+  - **Abnahme:** Server hinzufügen, testen, anmelden.
+
+- [ ] **T6.6 Allgemein**
+  - **Routen:** `http-proxy`, `queue-modes`, `notices`, `tools/settings`, `subagents/settings`, `web-auth`, `app-update` (eigenes Paket statt agegr, behebt B4).
+  - **Abnahme:** Settings › Allgemein komplett.
+
+## Phase 7: Bridge-Extension
+
+- [ ] **T7.1 Bridge-Gerüst und Kanal**
+  - **Umfang:**
+    - `packages/bridge` als pi-Extension, beim Start per `--extension` geladen.
+    - Kanal zum Server über Unix-Socket mit Geheimnis pro Prozess.
+    - Nur die öffentliche Extension-API.
+  - **Abnahme:** Roundtrip-Test Extension ↔ Server.
+
+- [ ] **T7.2 Tree-Navigation („Edit from here“)**
+  - **Umfang:** Bridge-Befehl für `navigate_tree`; UI-Knopf aus T4.3 freischalten.
+  - **Abnahme:** In-Session-Zweig wie in Pi Web.
+
+- [ ] **T7.3 Subagents und Side-Chats**
+  - **Portieren:** `lib/subagent*.ts` und `lib/side-session.ts` in die Bridge; Agents-Streifen und Subagent-Tab bekommen Events über den Kanal.
+  - **Abnahme:** übernommene Subagent-Tests grün.
+
+- [ ] **T7.4 Werkzeug-Freigabe (neu, Unterscheidungsmerkmal)**
+  - **Umfang:**
+    - Regeln pro Werkzeug und Befehlsmuster: erlauben, nachfragen, verbieten.
+    - Nachfragen als Dialog im Browser.
+    - Einstellungsseite.
+    - Presets (Read-only, Chat-only, MCP-Read-only) per Startoptionen bzw. Bridge.
+  - **Abnahme:** `rm -rf` wird je nach Regel abgefragt oder blockiert.
+
+## Phase 8: Sandbox (Unterscheidungsmerkmal)
+
+- [ ] **T8.1 Session-Sandbox**
+  - **Umfang:**
+    - Optional pro Projekt oder Session.
+    - Linux: bubblewrap. Projektordner schreibbar, Agent-Verzeichnis nach Bedarf, Rest nur lesbar oder unsichtbar, Netzwerk an/aus.
+    - macOS: ein `sandbox-exec`-Profil.
+    - UI-Schalter mit Status.
+  - **Abnahme:** In der Sandbox scheitert ein Lesezugriff auf `~/.ssh`; ohne Sandbox gelingt er.
+
+- [ ] **T8.2 ⛳ Zwischenstand**
+  - **Prüfen:** Funktionsvergleich mit Pi Web anhand der Tabelle in PLAN.md §6 und einem Durchlauf aller E2E-Tests.
+  - ⛳ Dem Nutzer berichten.
+
+## Phase 9: Workflows
+
+- [ ] **T9.1 Engine und reine Logik übernehmen**
+  - **Kopieren:** `lib/workflows/` (Engine, Expressions, Nodes, DB-Migrationen, Credentials, HTTP-Helfer) samt Tests.
+  - **Ersetzen:** pi-Abhängigkeiten (`agent/session.ts`, `service.ts`, `paths.ts`, `nodes/pi-triggers.ts`, `editor-helpers.ts`, `plugins/discover.ts`) durch Schnittstellen.
+  - **Abnahme:** Engine-Tests grün ohne pi.
+
+- [ ] **T9.2 Workflow-API auf Hono**
+  - **Umfang:** 46 Routen unter `/api/workflows`, je mit Zod-Schema; Health-Route ohne Login, nur mit Status.
+  - **Abnahme:** API-Tests aus der Quelle grün.
+
+- [ ] **T9.3 Agent-Node und „Build with pi“ über RPC**
+  - **Umfang:**
+    - Der `pi.agent`-Node startet einen RPC-Prozess (mit Bridge).
+    - Die Workflow-Tools-Extension (`agent/workflow-tools-extension.ts`) und die Builder-Extension (`builder/extension.ts`) wandern in die Bridge bzw. werden per `--extension` geladen und sprechen über den Kanal.
+  - **Abnahme:** Szenario A0.1 und die Builder-Tests.
+
+- [ ] **T9.4 Öffentlicher Listener (behebt W1, W2)**
+  - **Umfang:**
+    - `/webhook*`, `/form*`, `/chat*` und `*-waiting` auf eigenem Port, ohne Cookies der Admin-UI.
+    - Agent-Nodes hinter öffentlichen Triggern standardmäßig Read-only/Chat-only, mit Warnung beim Hochstufen.
+  - **Abnahme:** Test, dass die Admin-API über den öffentlichen Port nicht erreichbar ist.
+
+- [ ] **T9.5 Trigger, Plugins, OAuth2**
+  - **Umfang:**
+    - Schedule, Session-Trigger, Chat- und Form-Trigger.
+    - Plugin-Laden und Hot-Reload (W4: Plugins in eigenem Prozess oder ausdrücklich als vertrauenswürdig markiert).
+    - Routen `workflows/oauth2/*`.
+    - Konnektoren HTTP, E-Mail, GitHub, Telegram.
+  - **Abnahme:** Plugin-Tests aus der Quelle grün.
+
+- [ ] **T9.6 Workflow-UI anbinden und E2E**
+  - **Umfang:** Editor, Executions, Insights, Evaluations, Vorlagen; `e2e/workflows/*` aus der Quelle laufen lassen.
+  - **Abnahme:** Die E2E-Szenarien P1–P7 sind grün.
+
+## Phase 10: Benachrichtigungen und Rest
+
+- [ ] **T10.1 Push, PWA, Ton, Debug**
+  - **Umfang:** `push/*` (Endpunkte begrenzt, S12; VAPID-Subject eigen), Benachrichtigungston, Debug-Panel mit Prozess- und Stream-Status aus dem Server.
+  - **Abnahme:** Push-Benachrichtigung am Ende einer Session.
+
+- [ ] **T10.2 Sprachen**
+  - **Umfang:** en, de, zh-CN, zh-TW vollständig; fehlende Schlüssel per Test erkennen.
+  - **Abnahme:** Der Schlüssel-Test ist grün.
+
+## Phase 11: Release
+
+- [ ] **T11.1 ⛳ Sicherheits-Review des neuen Repos**
+  - **Umfang:** alle Punkte S1–S13 und W1–W4 aus REVIEW.md abhaken, Umgehungsversuche live wiederholen, `npm audit`.
+  - **Ergebnis:** `docs/threat-model.md`.
+  - ⛳ Dem Nutzer berichten.
+
+- [ ] **T11.2 Doku und Paketierung**
+  - **Doku:** README mit Positionierung und Vergleich, Installation, Konfiguration, Docker (fail closed), Bedrohungsmodell.
+  - **Paket:** Name festlegen, npm-Paket, Docker-Image, `CHANGELOG.md`.
+  - **Abnahme:** `npx <paket>` startet auf einer frischen Maschine mit System-pi.
+
+- [ ] **T11.3 CI und Qualität**
+  - **Umfang:** E2E in der CI, Zeilenbudget-Prüfung pro Modul, Release-Workflow (Tag → npm und GHCR), Issue- und PR-Templates.
+  - **Abnahme:** Ein Test-Release in die CI läuft durch.
+
+---
+
+## Offene Punkte aus dem alten Repo (nicht übernehmen, nur prüfen)
+
+- B1–B3 (nicht hermetische Tests): Beim Übernehmen der Tests in T2.3, T6.1 und T9.1 hermetisch machen (Umgebungsvariablen leeren, nicht als root voraussetzen).
+- B10 (Reload-Schleife im Next-Dev-Server): entfällt mit Vite.
