@@ -133,6 +133,11 @@ Neue Session starten und schreiben:
   - **Prüfen:** die Lücken aus PLAN.md §5 (`navigate_tree`, `custom()`).
   - **Ergebnis:** `docs/measurements.md`.
   - ⛳ **Nutzer entscheidet**, ob es mit dieser Architektur weitergeht.
+  - **Ergebnis (Messung erledigt, Entscheidung offen):** `pi2web/docs/measurements.md`, Messwerkzeug `pi2web/tools/measure.ts`.
+    - Pro offener Session etwa 100 MB RSS (20 Sessions: 2 GB; In-Prozess-SDK: etwa 160 MB insgesamt), Start 0,3 s, erstes Token 50 ms nach dem Prompt.
+    - `navigate_tree`: per Bridge-Befehl gelöst (Prototyp mit echtem pi).
+    - `ctx.ui.custom()`: **Lücke.** Pi Web zeigt TUI-Komponenten von Extensions als Text, im RPC-Modus gibt pi `undefined` zurück.
+    - Empfehlung: Architektur beibehalten, für `custom()` einen Vorschlag bei pi einreichen.
 
 ## Phase 2: UI übernehmen
 

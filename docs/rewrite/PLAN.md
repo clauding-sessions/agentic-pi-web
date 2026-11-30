@@ -106,8 +106,9 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 | Thema | Risiko | Weg |
 | --- | --- | --- |
 | Speicher pro Session-Prozess | Viele offene Sessions | Messen (T1.6), Idle-Abschaltung, Limit |
-| `navigate_tree` fehlt im RPC | „Edit from here“ | Bridge-Befehl (T7.2) |
-| `ctx.ui.custom()` in RPC nicht unterstützt | Seltene TUI-Widgets | Wie pi's RPC-Modus: nicht unterstützt, dokumentieren |
+| `navigate_tree` fehlt im RPC | „Edit from here“ | Bridge-Befehl über `ctx.navigateTree()`, per Prototyp bestätigt (T1.6) |
+| `ctx.ui.custom()` in RPC nicht unterstützt | Pi Web zeigt solche TUI-Komponenten heute als Text mit Tastatureingabe; mit RPC fehlen sie | Gemessen in T1.6: echte Lücke. Vorschlag an pi (RPC-Protokoll für `custom`), bis dahin dokumentieren |
+| Speicher pro Session | ~100 MB je offener Session (T1.6) | Idle-Abschaltung 10 min, Limit 20, LRU-Verdrängung |
 | OAuth-Login über `pi auth` | Gerätecode/URL aus der CLI lesen | Machbarkeit in T6.2 zuerst prüfen |
 | MCP-Sign-in, -Test, Code-Mode-Status | Heute über SDK-Interna | `pi mcp …`-Befehle; Lücken als Feature-Requests an pi |
 | Workflow-Agent und Builder nutzen In-Prozess-Extensions | Rückkanal zum Server | Bridge-Kanal (T7.1) |
