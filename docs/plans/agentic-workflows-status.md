@@ -269,7 +269,7 @@ Tests: 9 neue Unit-/Integrationstests (Workflow-Tests gesamt 168), Migration 5 m
 ## 11. Bekannte Lücken und Risiken
 
 - **Graceful Shutdown**: am Workflow-Service mit SIGTERM geprüft (Resilienz-Szenario 2); ob der Next.js-Produktionsserver die Gnadenfrist ebenso einhält, ist ungetestet. Abgestürzte Läufe werden beim nächsten Start `crashed` und je nach `autoResumeCrashed` fortgesetzt.
-- **Produktionsbuild ungeprüft:** `next build` (Webpack) mit `node:sqlite`, der zur Laufzeit gelesenen Luxon-Datei, dem `/workflows`-Chunk und jetzt `croner`/`proper-lockfile` in den Webhook-Routen wurde nicht gebaut (laut `AGENTS.md` während der Entwicklung verboten). Im Turbopack-Dev-Server funktioniert alles. → vor dem ersten Docker-Release prüfen, dabei auch das Image selbst (Healthcheck, `WITH_PYTHON`, `stop_grace_period`) und A2.1/A2.2 im Container mit Reverse Proxy wiederholen.
+- **Produktionsbuild:** am 2026-11-30 in einer separaten Kopie von HEAD gebaut (Turbopack, `next build`): erfolgreich. 19 Warnungen „Dynamic filesystem access causes tracing of the whole project“, davon fünf im Workflow-Code (Python-Aufruf, `.pi/mcp.json`-Lesen, Binärablage) und der Rest in Upstream-Dateien; sie betreffen nur die Größe eines Standalone-Outputs. Nicht geprüft: das Docker-Image selbst (Healthcheck, `WITH_PYTHON`, `stop_grace_period`) und A2.1/A2.2 im Container mit Reverse Proxy.
 - **Docker und Reverse Proxy nicht ausprobiert:** in dieser Umgebung gibt es kein Docker; A2.1 und A2.2 wurden am echten Server-Prozess geprüft (siehe §4).
 - Noch nicht vorhanden: `$jmespath` (03): braucht die Abhängigkeit `jmespath` (MIT); ihre Installation war in dieser Sitzung nicht freigegeben. Der 24-Stunden-Soak (`SOAK_MS=86400000`) ist nicht gelaufen, nur drei Minuten.
 - Die Gesamtsuite zeigt weiterhin die vier umgebungsbedingten Fehlschläge, die schon vor P0 bestanden (siehe §11).
@@ -313,7 +313,7 @@ Offen gegenüber der Spezifikation (bewusst, mit Begründung in §10): `$jmespat
 
 ### 12.3 Nicht prüfbar in dieser Umgebung
 
-Produktionsbuild (`next build`, verboten während der Entwicklung), Docker-Image und Reverse Proxy (kein Docker), WebKit/Safari (nur Chromium), 24-Stunden-Soak (nur 3 Minuten), echte Modelle beim Builder (nur Faux-Provider).
+Der Produktionsbuild lief in einer separaten Kopie (siehe §11) erfolgreich. Nicht prüfbar: Docker-Image und Reverse Proxy (kein Docker), WebKit/Safari (nur Chromium), 24-Stunden-Soak (nur 3 Minuten), echte Modelle beim Builder (nur Faux-Provider).
 
 ## 13. Übergabe an P7 (Plugins)
 
