@@ -125,6 +125,7 @@ export interface HealthState {
   running?: number;
   queued?: number;
   credentialKey?: string;
+  unprotectedHost?: string;
 }
 
 export type { WorkflowSettings };

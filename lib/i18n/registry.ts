@@ -1,17 +1,20 @@
 import { enLocale } from "./messages/en";
 import { zhCNLocale } from "./messages/zh-CN";
 import { zhTWLocale } from "./messages/zh-TW";
+import { deLocale } from "./messages/de"; // [agentic-fork]
 import type { Locale, LocalePlugin } from "./types";
 // [agentic-fork] The workflow area keeps its texts beside its code; they join each locale here.
 import { workflowMessagesEn } from "../workflows/client/messages/en";
 import { workflowMessagesZhCN } from "../workflows/client/messages/zh-CN";
 import { workflowMessagesZhTW } from "../workflows/client/messages/zh-TW";
+import { workflowMessagesDe } from "../workflows/client/messages/de";
 
 const withMessages = (plugin: LocalePlugin, extra: Record<string, string>): LocalePlugin => ({ ...plugin, messages: { ...plugin.messages, ...extra } }); // [agentic-fork]
 const localePlugins: LocalePlugin[] = [
   withMessages(enLocale, workflowMessagesEn),
   withMessages(zhCNLocale, workflowMessagesZhCN),
   withMessages(zhTWLocale, workflowMessagesZhTW),
+  withMessages(deLocale, workflowMessagesDe),
 ]; // [agentic-fork]
 
 /**
@@ -37,6 +40,7 @@ export function resolveBrowserLocale(languages: readonly string[]): Locale {
   for (const language of languages) {
     const normalized = language.toLowerCase();
     if (normalized === "en" || normalized.startsWith("en-")) return "en";
+    if (normalized === "de" || normalized.startsWith("de-")) return "de"; // [agentic-fork]
     if (normalized === "zh" || normalized === "zh-cn" || normalized.startsWith("zh-cn-")
       || normalized === "zh-sg" || normalized.startsWith("zh-sg-")
       || normalized === "zh-hans" || normalized.startsWith("zh-hans-")) return "zh-CN";

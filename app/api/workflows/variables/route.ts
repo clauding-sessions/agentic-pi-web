@@ -22,7 +22,10 @@ export async function PUT(request: Request) {
       value: String((item as { value?: unknown })?.value ?? ""),
     }));
     try {
-      return NextResponse.json({ items: getWorkflowService().settings.replaceVariables(items) }, { headers: NO_STORE });
+      const service = getWorkflowService();
+      const saved = service.settings.replaceVariables(items);
+      service.executions.audit("variables_changed", { data: { keys: saved.map((item) => item.key) } }); // 12 §7: keys, not values
+      return NextResponse.json({ items: saved }, { headers: NO_STORE });
     } catch (error) {
       return apiError("invalid_request", error instanceof Error ? error.message : String(error));
     }

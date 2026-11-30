@@ -109,13 +109,18 @@ function lockOwner(lockPath: string): number | undefined {
   }
 }
 
-/** Activating a workflow whose agents may write or run shell commands needs a password on an exposed host (12 §2.5). */
-export function unsafeExposureIssues(workflow: WorkflowFile, environment: NodeJS.ProcessEnv = process.env, mayWrite?: (workflow: WorkflowFile, node: WorkflowNode) => boolean): Issue[] {
-  if (environment.PI_WEB_PASSWORD?.trim()) return [];
-  if (environment.PI_WEB_ALLOW_UNPROTECTED_ACTIVATION === "1") return [];
+/** The non-loopback host Pi Web listens on without a web password (12 §2.5), else undefined. */
+export function unprotectedHost(environment: NodeJS.ProcessEnv = process.env): string | undefined {
+  if (environment.PI_WEB_PASSWORD?.trim()) return undefined;
   const host = (environment.PI_WEB_HOSTNAME ?? "").trim().toLowerCase();
   const loopback = !host || host === "localhost" || host === "127.0.0.1" || host === "::1" || host.endsWith(".localhost");
-  if (loopback) return [];
+  return loopback ? undefined : host;
+}
+
+/** Activating a workflow whose agents may write or run shell commands needs a password on an exposed host (12 §2.5). */
+export function unsafeExposureIssues(workflow: WorkflowFile, environment: NodeJS.ProcessEnv = process.env, mayWrite?: (workflow: WorkflowFile, node: WorkflowNode) => boolean): Issue[] {
+  const host = unprotectedHost(environment);
+  if (!host || environment.PI_WEB_ALLOW_UNPROTECTED_ACTIVATION === "1") return [];
   const writing = new Set(["bash", "edit", "write", "powershell"]);
   return workflow.nodes.filter((node) => {
     if (node.type !== "pi.agent" || node.disabled) return false;

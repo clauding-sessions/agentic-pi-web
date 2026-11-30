@@ -279,6 +279,7 @@ export const workflowMessagesEn: Record<string, string> = {
   "workflows.active.openEditor": "Open in editor",
   "workflows.active.reactivateFailed": "The saved version could not be activated, the previous one keeps running: {message}",
   "workflows.manager.passive": "Triggers run in process {pid}; this one only edits and runs manually.",
+  "workflows.manager.unprotected": "Pi Web runs on {host} without a web password: anyone who reaches it controls your workflows. Set PI_WEB_PASSWORD; until then, agents that write or run commands cannot be activated.",
   "workflows.editor.more": "More",
   "workflows.credentials.create": "Create credential",
   "workflows.credentials.edit": "Edit credential",

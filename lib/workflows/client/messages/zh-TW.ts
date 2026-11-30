@@ -279,6 +279,7 @@ export const workflowMessagesZhTW: Record<string, string> = {
   "workflows.active.openEditor": "在編輯器中打開",
   "workflows.active.reactivateFailed": "已保存的版本無法激活，之前的版本繼續執行：{message}",
   "workflows.manager.passive": "觸發器由程序 {pid} 執行；此程序僅用於編輯和手動執行。",
+  "workflows.manager.unprotected": "Pi Web 在 {host} 上執行且未設定網頁密碼：任何能存取它的人都能控制你的工作流程。請設定 PI_WEB_PASSWORD；在此之前，會寫入檔案或執行命令的代理無法啟用。",
   "workflows.editor.more": "更多",
   "workflows.credentials.create": "創建憑據",
   "workflows.credentials.edit": "編輯憑據",

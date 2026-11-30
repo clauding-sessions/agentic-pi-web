@@ -83,7 +83,7 @@ export function WorkflowsApp() {
   const [types, setTypes] = useState<NodeTypeDescription[]>([]);
   const [typesError, setTypesError] = useState<string | null>(null);
   const guard = useRef<(() => boolean) | null>(null);
-  const [health, setHealth] = useState<{ status: string; lockOwnerPid?: number } | null>(null);
+  const [health, setHealth] = useState<{ status: string; lockOwnerPid?: number; unprotectedHost?: string } | null>(null);
 
   // 07 §1.1: another Pi Web process on this agent directory runs the triggers.
   useEffect(() => {
@@ -175,6 +175,7 @@ export function WorkflowsApp() {
         </nav>
         <main className="wf-main">
           {typesError && <p className="wf-banner wf-banner-error">{t("workflows.typesFailed", { message: typesError })}</p>}
+          {health?.unprotectedHost && <p className="wf-banner wf-banner-error" role="alert">{t("workflows.manager.unprotected", { host: health.unprotectedHost })}</p>}
           {health?.status === "passive" && !inEditor && <p className="wf-banner wf-banner-warning" role="status">{t("workflows.manager.passive", { pid: health.lockOwnerPid ?? "?" })}</p>}
           {view.kind === "list" && <WorkflowList />}
           {view.kind === "executions" && <ExecutionsPage />}

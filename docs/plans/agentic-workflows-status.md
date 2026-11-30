@@ -1,6 +1,6 @@
 # Agentic Workflows: Stand der Umsetzung
 
-Stand: 2026-11-29 · Branch `ccr-6321e6b7-99niwv` (setzt auf P1 aus `ccr-7e6f3020-nz81wl` auf) · MVP (P0–P3b) und P4 umgesetzt
+Stand: 2026-11-30 · Branch `ccr-6321e6b7-99niwv` (setzt auf P1 aus `ccr-7e6f3020-nz81wl` auf) · MVP (P0–P3b), P4 und P5 umgesetzt
 
 Bezug: [Plan](agentic-workflows.md) · [Spezifikation](../specs/workflows/README.md) · [Topic-Note mit Fallstricken](../agents/workflows.md) · [ADR 0008](../adr/0008-agentic-workflows.md)
 
@@ -14,7 +14,7 @@ Bezug: [Plan](agentic-workflows.md) · [Spezifikation](../specs/workflows/README
 | **P3a Agent-Vollausbau** | Agent-Profile, Sub-Nodes, Session-Modi, Worktree | **fertig** |
 | **P3b Build with pi** | Builder-Session, Vorschau-Diff | **fertig** |
 | **P4 Flow & Daten** | Flow-/Daten-Nodes, Code, Wait, Retry, Debug in editor | **fertig** |
-| P5 Härtung | Resilienz, Pruning, Versionen, Import/Export, Audit, Backups, Deutsch, Plugin-API | **nächste Phase** |
+| **P5 Härtung** | Resilienz, Pruning, Versionen, Import/Export, Audit, Backups, Deutsch, Plugin-API | **fertig** |
 | P6–P7 | Extras, Plugins | offen |
 
 ## 2. Ergebnisse P0 (Kurzfassung)
@@ -179,18 +179,37 @@ Tests: 21 neue Unit-/Integrationstests (Workflow-Tests gesamt 139). E2E: `flow-d
 - **UI**: Code-Editor mit Syntaxfarben, Zeilennummern und Tab-Einrückung für `code`/`json`; NDV mit Konsole, Dateien (Ansehen/Herunterladen) und Warte-Status; Executions mit *Retry* (aktueller oder damaliger Workflow), *Debug in editor*, *Resume now*, Stop für wartende Läufe; Execute step nutzt die letzte Execution; ein Tippen öffnet Nodes auf schreibgeschützten Canvas-Ansichten (Telefon, Executions).
 - **Abhängigkeiten** (MIT, nur serverseitig): `fflate`, `fast-xml-parser`, `node-html-parser`, `marked`, `turndown`.
 
-## 8. Abweichungen von der Spezifikation und offene Punkte
+## 8. Ergebnisse P5 (Härtung)
+
+| Kriterium | Ergebnis | Nachweis |
+|---|---|---|
+| A5.1 Resilienz- und Soak-Tests grün | erfüllt für alle sieben Szenarien aus 13 §3 und einen Soak-Lauf über 3 Minuten; der 24-Stunden-Lauf ist vorbereitet, aber nicht gelaufen | `node e2e/workflows/resilience/run.mjs` (kill -9 mitten im Agent-Lauf, SIGTERM mit Gnadenfrist, Neustart während eines Waits, zwei Stunden verpasste Cron-Läufe, zwei Prozesse auf einem Agent-Ordner, Webhook-Burst, Pruning von 10 000 Executions), `node e2e/workflows/resilience/soak.mjs` (20 aktive Workflows; RSS, FDs und Timer stabil) |
+| A5.2 Versionen mit Diff, Audit-Log, Backup und Wiederherstellung, Deutsch vollständig | erfüllt | `lib/workflows/backup.test.mjs` (Backup, Wiederherstellung in einen leeren Agent-Ordner, Schlüsselrotation), Versionen-Panel im Editor (Vergleich mit dem aktuellen Stand, Wiederherstellen als neue Version), Audit-Ansicht in Workflows › Einstellungen; `lib/i18n/registry.test.mjs` prüft, dass `de` jeden englischen Schlüssel mit denselben Platzhaltern hat (App und Workflow-Bereich, rund 2300 Texte) |
+| A5.3 Plugin-API `apiVersion 1` eingefroren, Beispiel-Plugin und SDK-Harness grün | erfüllt | `packages/workflow-sdk` (Typen aus dem App-Vertrag mit Compile-Zeit-Prüfung, `defineNode`/`defineCredential`, `runNode`/`runTrigger`), `lib/workflows/plugins/loader.test.mjs`, Tests des Beispiel-Plugins |
+
+Die Resilienz-Szenarien fanden zwei Fehler, beide behoben: Nach `kill -9` blieb der neue Prozess bis zum Ablauf der Sperre passiv, und Läufe eines toten Inhabers wurden erst nach 60 s `crashed`. Jetzt wird die Sperre eines toten Inhabers sofort übernommen und seine Läufe sofort als abgestürzt markiert; Wiederherstellung und Pruning laufen, sobald dieser Prozess die Sperre hält.
+
+### Funktionsumfang
+- **Laufzeit**: Wiederaufnahme beim Start (Executions aus der Queue laufen unter ihrer ID weiter, abgestürzte werden nach `autoResumeCrashed` als Retry fortgesetzt, eine Push-Meldung für unterbrochene Läufe), Provider-Rate-Limits je Agent-Durchgang, Pruning von Executions samt Dateien (optional ihrer Agent-Sessions), überzähliger Versionen und alter Audit-Einträge (stündlich und auf Abruf), WAL-Checkpoint beim Schließen, Workflow-Zeile im Debug-Panel.
+- **Betrieb**: Workflows › Einstellungen (globale Settings, Aufbewahrung, Rate-Limits, Schlüsselstatus, Backup, Audit-Log), Versionen-Panel, JSON-Export, Import von Pi-Web- und n8n-Workflows mit Zuordnungstabelle und Hinweisen, `pi-web workflows backup <ordner>` und `pi-web workflows rotate-key`, Routen `backup`, `prune`, `audit`, `import`, `plugins`.
+- **Plugins**: Loader mit Prüfung von Manifest, API-Version, Namespace und Modulpfaden; ein fehlerhaftes Plugin wird als Ganzes deaktiviert; fehlende Typen werden Platzhalter; `reloadPlugins()` aktiviert betroffene Workflows neu.
+- **Deutsch**: Sprache `de` für die ganze App und den Workflow-Bereich, Browser-Erkennung (`de`, `de-*`), kompakte Zeitangaben in der Seitenleiste.
+- **Security-Review (12)**: neu sind ein Banner bei Betrieb ohne Passwort auf einer Nicht-Loopback-Adresse (`unprotectedHost` in der angemeldeten Health-Antwort), Audit-Einträge auch für Speichern (Versions-ID, ohne Autosave), Settings- und Variablen-Änderungen (nur Schlüsselnamen) und Builder-Übernahmen, und ein bestehendes Backup-Ziel wird selbst gegen die Allow-List geprüft (ein leerer Ordner oder Link außerhalb wird abgelehnt). Geprüft und unverändert: Login-Matcher für `/workflows`, Origin- und Host-Prüfung aller `/api`-Routen in `proxy.ts`, öffentliche Routen nur mit eigener Authentifizierung, Maskierung von Credential-Werten und Headern, `untrusted_input_to_privileged_agent`, Ressourcengrenzen aus 12 §6.
+
+Tests: Workflow-Tests gesamt 153 (P5: Härtung, Backup, n8n-Import, Plugins, ungeschützte Instanz), dazu die Resilienz-Szenarien als echte Prozesse.
+
+## 9. Abweichungen von der Spezifikation und offene Punkte
 
 | Stelle | Abweichung | Wann klären |
 |---|---|---|
-| `ExecuteContext` (02 §5) | zusätzlich `evaluateExpression()`, `assertCwdAllowed()`, `getInputCount()`, `addHint()`, `sendWebhookResponse()`, `executeWorkflow()` | Spezifikation 02/11 nachziehen (P5, Einfrieren der Plugin-API) |
-| `NodeType` / `TriggerContext` (07 §1.3, 11) | `NodeType.webhook` (`methods`, `path`, `responseMode`, `handle`) statt eines eigenen Webhook-Kontexts; `TriggerImplementation.manualOnly`/`invokedOnly`; `TriggerContext` zusätzlich `settings`, `isWorkflowRunning()`, `assertPathAllowed()`; `emit` ist asynchron und liefert die Execution-ID | Spezifikation 07/11 nachziehen (P5) |
-| `NodeProgressEvent` | neue Art `agent_run`, über die der Service `execution_agent_runs` schreibt | Spezifikation 02 §13 nachziehen |
-| Projekt-Workflows | nur Scope `global` | P5 |
-| Pi-Session-Trigger | nur Sessions, die in Pi Web laufen (Hook in `lib/rpc-manager.ts`); Sessions der pi CLI über den Session-Listen-Scanner fehlen | P5 |
+| `ExecuteContext` (02 §5) | zusätzlich `evaluateExpression()`, `assertCwdAllowed()`, `getInputCount()`, `addHint()`, `sendWebhookResponse()`, `executeWorkflow()` | in P5 in 02 §5 und 11 §9 nachgetragen (Teil von `apiVersion 1`) |
+| `NodeType` / `TriggerContext` (07 §1.3, 11) | `NodeType.webhook` (`methods`, `path`, `responseMode`, `handle`) statt eines eigenen Webhook-Kontexts; `TriggerImplementation.manualOnly`/`invokedOnly`; `TriggerContext` zusätzlich `settings`, `isWorkflowRunning()`, `assertPathAllowed()`; `emit` ist asynchron und liefert die Execution-ID | in P5 in 11 §9 nachgetragen |
+| `NodeProgressEvent` | neue Art `agent_run`, über die der Service `execution_agent_runs` schreibt | bleibt (intern, nicht Teil der Plugin-API) |
+| Projekt-Workflows | nur Scope `global` | offen (in P5 nicht umgesetzt) |
+| Pi-Session-Trigger | nur Sessions, die in Pi Web laufen (Hook in `lib/rpc-manager.ts`); Sessions der pi CLI über den Session-Listen-Scanner fehlen | offen (in P5 nicht umgesetzt) |
 | Binärdaten | Webhook-Uploads und Raw Body bleiben inline (Base64) im Item: beim Lesen der Anfrage gibt es noch keine Execution; Binärdaten sind nicht pinbar (wie spezifiziert) | bleibt |
-| Settings › Workflows | keine Seite in Pi Webs Einstellungen (globale Settings inkl. `publicUrl` nur per API); Audit-Ansicht fehlt; `allowUnprotectedActivation` ist die Umgebungsvariable `PI_WEB_ALLOW_UNPROTECTED_ACTIVATION=1` | P5 |
-| CLI | `pi-web workflows rotate-key` und `backup` fehlen (`CredentialRepository.rotate()` existiert) | P5 |
+| Settings › Workflows | eigene Seite im Workflow-Bereich (Workflows › Einstellungen) statt eines Abschnitts in Pi Webs Einstellungen; `allowUnprotectedActivation` bleibt die Umgebungsvariable `PI_WEB_ALLOW_UNPROTECTED_ACTIVATION=1`: eine Einstellung ließe sich auf einer ungeschützten Instanz gerade von dem setzen, vor dem sie schützen soll | bleibt |
+| CLI | `rotate-key` und `backup` gebaut; Wiederherstellen ist dokumentiertes Zurückkopieren bei gestopptem Pi Web, kein eigener Befehl | bleibt |
 | Webhook-IP | Route-Handler sehen keine Socket-Adresse; die IP-Liste nutzt den rechten Eintrag von `X-Forwarded-For` und braucht einen Reverse Proxy (dokumentiert) | bleibt |
 | Rate-Limit | zählt jeden Aufruf einer Route, auch abgelehnte (Reihenfolge laut Spezifikation vor der Authentifizierung) | bleibt |
 | Error-Workflow | nicht für Sub-Workflow-Executions (`integrated`); der Fehler landet im Aufrufer | bleibt (wie n8n) |
@@ -204,32 +223,32 @@ Tests: 21 neue Unit-/Integrationstests (Workflow-Tests gesamt 139). E2E: `flow-d
 | Daten-Nodes | XLSX/ODS fehlen in Convert to/Extract from File (05: nur mit einem lookbehind-freien MIT-Parser); Sort ohne Modus *Code*; Pi Session ohne *Export HTML*; Git ohne Token-Credential (nutzt die Git-Anmeldung der Umgebung); `$('Loop Over Items').context` gibt es in Expressions nicht | P6 / bei Bedarf |
 | Approval / Human in the loop | nicht gebaut (Plan P4 nennt es, 05 und D4 legen es nach das MVP); Wait mit Webhook und *Resume now* decken das Warten auf eine Antwort ab | P6 |
 | Sub-Workflow mit Wait | eine wartende `integrated`-Execution meldet dem Aufrufer `waiting` ohne Items; der Aufrufer wartet nicht auf ihr Ende | bei Bedarf |
-| Pi-Picker für Modell und Projektordner | weiterhin Vorschlagslisten (datalist) aus `GET /api/models` bzw. `node-options`, nicht `ModelSelector`/`DirectoryPicker`; Profile, Skills, MCP-Server und Sessions ebenso | P5 |
-| Overrides im NDV (06 §13) | kein Punkt-Marker und kein „Auf Profil zurücksetzen“ an Feldern, die vom Profil abweichen | P5 |
+| Pi-Picker für Modell und Projektordner | weiterhin Vorschlagslisten (datalist) aus `GET /api/models` bzw. `node-options`, nicht `ModelSelector`/`DirectoryPicker`; Profile, Skills, MCP-Server und Sessions ebenso | offen (in P5 nicht umgesetzt) |
+| Overrides im NDV (06 §13) | kein Punkt-Marker und kein „Auf Profil zurücksetzen“ an Feldern, die vom Profil abweichen | offen (in P5 nicht umgesetzt) |
 | Agent-Karte | 400 px statt 240 px breit, Port-Beschriftungen kurz und versetzt (acht Ports passen sonst nicht) | bleibt |
 | Agent-Parameter | `keepSessionAliveMs` fehlt (der Wrapper nutzt Pi Webs Idle-Zeit); Anhänge nur als Bilder (andere Dateien nicht ins `cwd` geschrieben, Hinweis am Lauf); Profile mit `codemode: inherit` laufen ohne Code mode | P4/P5 |
-| Subagent-Kosten | werden nach dem Lauf aus den Session-Dateien gelesen; ein Budget greift für Subagents daher erst am Ende des Laufs, nicht mitten im Subagent | P5 |
+| Subagent-Kosten | werden nach dem Lauf aus den Session-Dateien gelesen; ein Budget greift für Subagents daher erst am Ende des Laufs, nicht mitten im Subagent | offen (in P5 nicht umgesetzt) |
 | Profile ohne Extensions | laden auch keinen Provider, den eine Extension registriert (wie Subagents); das Profil muss die Extension nennen (`extensions: <name>`) | bleibt (dokumentiert) |
 | NDV | Spalten nicht verstellbar; keine Item-Verknüpfung beim Hover; Dateien als Liste (Ansehen/Herunterladen) statt eigener Binary-Ansicht; JSON-Ausgabe ohne Syntaxfarben; Tabelle blättert in 200er-Schritten statt zu virtualisieren | bei Bedarf |
-| Versionen-Panel (09 §9) | nicht gebaut (API vorhanden) | P5 |
+| Versionen-Panel (09 §9) | gebaut; Vergleich nur mit dem aktuellen Stand, nicht zwischen zwei beliebigen Versionen | bei Bedarf |
 | Verlassen mit ungespeicherten Änderungen | Ja/Nein-Abfrage (`confirm`) statt *Speichern / Verwerfen / Abbrechen* | bei Bedarf |
 | Undo nach Umbenennen | der Name kehrt zurück, die Lauf-Anzeige des Editors behält den neuen Namen bis zum nächsten Lauf | klein, bei Bedarf |
-| Deutsch (`de`) | noch keine deutsche Sprache; die Workflow-Texte sind vorbereitet für weitere Sprachdateien | P5 |
+| Deutsch (`de`) | vollständig; Beschreibungen und Parameterbezeichnungen der Node-Typen bleiben Englisch (wie in n8n, sie kommen vom Server) | bleibt |
 | WebKit-Smoke-Test | nicht gelaufen (in der Umgebung nur Chromium); statische Prüfung der Abhängigkeiten statt dessen | vor dem Release |
 
-## 9. Bekannte Lücken und Risiken
+## 10. Bekannte Lücken und Risiken
 
-- **Graceful Shutdown** (`lib/workflows/lifecycle.ts`): Ob Next.js den Prozess die 30 s Gnadenfrist leben lässt, ist ungetestet. Abgestürzte Läufe werden beim nächsten Start korrekt `crashed`. → P5.
+- **Graceful Shutdown**: am Workflow-Service mit SIGTERM geprüft (Resilienz-Szenario 2); ob der Next.js-Produktionsserver die Gnadenfrist ebenso einhält, ist ungetestet. Abgestürzte Läufe werden beim nächsten Start `crashed` und je nach `autoResumeCrashed` fortgesetzt.
 - **Produktionsbuild ungeprüft:** `next build` (Webpack) mit `node:sqlite`, der zur Laufzeit gelesenen Luxon-Datei, dem `/workflows`-Chunk und jetzt `croner`/`proper-lockfile` in den Webhook-Routen wurde nicht gebaut (laut `AGENTS.md` während der Entwicklung verboten). Im Turbopack-Dev-Server funktioniert alles. → vor dem ersten Docker-Release prüfen, dabei auch das Image selbst (Healthcheck, `WITH_PYTHON`, `stop_grace_period`) und A2.1/A2.2 im Container mit Reverse Proxy wiederholen.
 - **Docker und Reverse Proxy nicht ausprobiert:** in dieser Umgebung gibt es kein Docker; A2.1 und A2.2 wurden am echten Server-Prozess geprüft (siehe §4).
-- Noch nicht vorhanden: `$jmespath`, Pruning (auch der Binärordner), `versionsMaxPerWorkflow`. Wartende (`new`) Executions in der Queue gehen bei einem Neustart nicht verloren, werden aber auch nicht wieder aufgenommen (P5).
+- Noch nicht vorhanden: `$jmespath`. Der 24-Stunden-Soak (`SOAK_MS=86400000`) ist nicht gelaufen, nur drei Minuten.
 - Die Gesamtsuite zeigt weiterhin die vier umgebungsbedingten Fehlschläge, die schon vor P0 bestanden (siehe §11).
 
-## 10. Übergabe an P5 (Härtung)
+## 11. Übergabe an P6 (Extras)
 
-Umfang laut Plan §11: Crash-Recovery (inkl. `autoResumeCrashed`), Graceful Shutdown, Concurrency und Queue (persistente Queue über Neustarts), Provider-Rate-Limits, Pruning (Executions, Binärordner, optional Sessions), Versionen und Diff (Panel), n8n-Import/Export, Audit-Log-Ansicht, Debug-Panel, Soak- und Chaos-Tests (13 §3), Security-Review, Docker/Reverse-Proxy-Doku, Backups (`pi-web workflows backup`, `rotate-key`), deutsche Übersetzung, Settings › Workflows, Einfrieren der Plugin-API (`apiVersion 1`, `workflow-sdk`-Typen, Beispiel-Plugin). Abnahme A5.1–A5.3.
+Umfang laut Plan §11: Chat Trigger mit gehosteter Seite, Form Trigger und Form-Node, Insights-Dashboard, Evaluations, Templates-Galerie. Abnahme legt 13 erst bei Beauftragung fest; P7 (fremde Plugins und Konnektoren) wird separat beauftragt, die Wahl des Chat-Dienstes (D11) ist offen.
 
-## 11. Arbeitsweise und Prüfbefehle
+## 12. Arbeitsweise und Prüfbefehle
 
 ```bash
 npm ci                                   # node_modules fehlen in einer frischen Session
@@ -243,6 +262,8 @@ PI_CODING_AGENT_DIR=$(node e2e/workflows/agents-setup.mjs) npm run dev   # Dev-S
 node e2e/workflows/agents.mjs            # P3a-Abnahme gegen diesen Server
 node e2e/workflows/builder.mjs           # P3b-Abnahme gegen denselben Server
 node e2e/workflows/flow-data.mjs         # P4-Abnahme (beliebiger Dev-Server)
+node e2e/workflows/resilience/run.mjs    # P5: Resilienz-Szenarien als echte Prozesse (ohne Dev-Server)
+node e2e/workflows/resilience/soak.mjs   # P5: Soak, 3 Minuten; SOAK_MS=86400000 für 24 h
 ```
 
 `next dev` kann `AGENTS.md` verändern (generierter Block) — vor dem Commit `git status` prüfen.

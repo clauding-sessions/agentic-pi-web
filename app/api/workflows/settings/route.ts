@@ -16,7 +16,10 @@ export async function GET() {
 export async function PUT(request: Request) {
   try {
     const body = await readJsonBody(request);
-    return NextResponse.json(getWorkflowService().settings.update(body), { headers: NO_STORE });
+    const service = getWorkflowService();
+    const settings = service.settings.update(body);
+    service.executions.audit("settings_changed", { data: { keys: Object.keys(body).sort() } }); // 12 §7: names, not values
+    return NextResponse.json(settings, { headers: NO_STORE });
   } catch (error) {
     return errorResponse(error);
   }

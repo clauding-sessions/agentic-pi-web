@@ -19,6 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (typeof body.versionId !== "string") return apiError("invalid_request", "versionId is required");
     const nodeNames = Array.isArray(body.nodeNames) ? body.nodeNames.filter((name): name is string => typeof name === "string") : undefined;
     const workflow = await host.acceptProposal(id, proposalId, body.versionId, nodeNames);
+    service.executions.audit("builder_accepted", { workflowId: id, data: { proposalId, versionId: workflow.versionId, ...(nodeNames ? { nodes: nodeNames.length } : {}) } });
     await service.triggers.onSaved(workflow);
     return workflowResponse(service, workflow);
   } catch (error) {

@@ -6,6 +6,7 @@ import { statSync } from "fs";
 import { NO_STORE } from "@/lib/workflows/api";
 import { workflowsDbPath } from "@/lib/workflows/paths";
 import { getWorkflowService, workflowHealthStatus } from "@/lib/workflows/service";
+import { unprotectedHost } from "@/lib/workflows/triggers/manager";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,7 @@ export async function GET(request: Request) {
       ...(service.triggers.lockOwnerPid !== undefined ? { lockOwnerPid: service.triggers.lockOwnerPid } : {}),
       ...(service.triggers.nextDue(1)[0] ? { nextTriggerAt: service.triggers.nextDue(1)[0].nextDueAt } : {}),
       credentialKey: service.credentials.keyStatus(),
+      ...(unprotectedHost() ? { unprotectedHost: unprotectedHost() } : {}),
     }, { status: httpStatus, headers: NO_STORE });
   } catch (error) {
     if ((error as { name?: string }).name === "MigrationError") status = "migration_failed";

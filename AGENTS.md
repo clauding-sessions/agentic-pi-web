@@ -130,7 +130,11 @@ app/api/
   workflows/credential-types/route.ts GET credential types and their form properties
   workflows/validate/route.ts      POST { workflow, forActivation? } issues, plus ports of nodes whose type computes them
   workflows/settings/route.ts      GET/PUT global workflow settings · workflows/variables/route.ts GET/PUT $vars
-  workflows/health/route.ts        GET status ready|passive|starting|migration_failed|error (no login: only { status }, see proxy.ts)
+  workflows/health/route.ts        GET status ready|passive|starting|migration_failed|error (no login: only { status }, see proxy.ts; logged in also counts, lock owner, key state, unprotectedHost)
+  workflows/backup/route.ts        POST { target, binary? } back up into a new folder inside the allowed roots · prune/route.ts POST prune now
+  workflows/audit/route.ts         GET ?action=&workflowId=&before=&limit= audit log, newest first
+  workflows/import/route.ts        POST { workflow } import a Pi Web or n8n workflow → 201 { workflow, warnings } (inactive)
+  workflows/plugins/route.ts       GET loaded workflow plugins, their node types and errors
 app/webhook/[...path]/route.ts     [agentic-fork] ALL public production webhooks (outside the proxy matcher; the node's own auth)
 app/webhook-test/[...path]/route.ts ALL public test webhooks while the editor listens
 app/webhook-waiting/[executionId]/[token]/route.ts ALL public resume of a Wait node (one-time token)

@@ -279,6 +279,7 @@ export const workflowMessagesZhCN: Record<string, string> = {
   "workflows.active.openEditor": "在编辑器中打开",
   "workflows.active.reactivateFailed": "已保存的版本无法激活，之前的版本继续运行：{message}",
   "workflows.manager.passive": "触发器由进程 {pid} 运行；此进程仅用于编辑和手动运行。",
+  "workflows.manager.unprotected": "Pi Web 在 {host} 上运行且未设置网页密码：任何能访问它的人都能控制你的工作流。请设置 PI_WEB_PASSWORD；在此之前，会写入文件或执行命令的代理无法激活。",
   "workflows.editor.more": "更多",
   "workflows.credentials.create": "创建凭据",
   "workflows.credentials.edit": "编辑凭据",

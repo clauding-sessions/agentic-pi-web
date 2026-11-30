@@ -27,6 +27,8 @@ export async function PUT(request: Request, { params }: Context) {
     const source = body.source === "autosave" || body.source === "builder" || body.source === "restore" ? body.source : "editor";
     const service = getWorkflowService();
     const workflow = service.store.save({ ...(body.workflow as WorkflowFile), id }, body.versionId, source);
+    // [agentic-fork] 12 §7: saves are audited by version id only; autosaves would flood the log.
+    if (source !== "autosave") service.executions.audit("workflow_saved", { workflowId: id, data: { versionId: workflow.versionId, source } });
     // Saving an active workflow re-activates it; on failure the old version keeps running (07 §1.2).
     await service.triggers.onSaved(workflow);
     return workflowResponse(service, workflow, undefined, request);
@@ -46,6 +48,7 @@ export async function PATCH(request: Request, { params }: Context) {
       ...(Array.isArray(body.tags) ? { tags: body.tags.filter((tag): tag is string => typeof tag === "string") } : {}),
       ...(body.settings && typeof body.settings === "object" ? { settings: body.settings as WorkflowSettings } : {}),
     }, body.versionId);
+    service.executions.audit("workflow_saved", { workflowId: id, data: { versionId: workflow.versionId, source: "patch" } });
     await service.triggers.onSaved(workflow);
     return workflowResponse(service, workflow, undefined, request);
   } catch (error) {
