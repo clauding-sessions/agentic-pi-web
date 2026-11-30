@@ -17,6 +17,7 @@ const rssKb = (pid: number | undefined): number =>
   pid === undefined ? 0 : Number(execFileSync("ps", ["-o", "rss=", "-p", String(pid)], { encoding: "utf8" }).trim()) || 0;
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
 const mb = (kb: number) => (kb / 1024).toFixed(0);
+const print = (line: string) => process.stdout.write(`${line}\n`);
 
 async function firstToken(proc: SessionProcess): Promise<number> {
   const started = performance.now();
@@ -40,9 +41,9 @@ const llm = await startMockLlm();
 const home = mkdtempSync(join(tmpdir(), "p2w-measure-"));
 writeMockAgentDir(join(home, "agent"), llm.baseUrl);
 const version = execFileSync(piPath, ["--version"], { encoding: "utf8" }).trim();
-console.log(`pi ${version}, node ${process.version}, ${process.platform}/${process.arch}`);
-console.log("| sessions | start (median, ms) | start (all, ms) | RSS per pi (median, MB) | RSS total (MB) | first token (median, ms) |");
-console.log("| --- | --- | --- | --- | --- | --- |");
+print(`pi ${version}, node ${process.version}, ${process.platform}/${process.arch}`);
+print("| sessions | start (median, ms) | start (all, ms) | RSS per pi (median, MB) | RSS total (MB) | first token (median, ms) |");
+print("| --- | --- | --- | --- | --- | --- |");
 
 for (const n of counts.length ? counts : [1, 5, 20]) {
   const m = new ProcessManager({
@@ -51,7 +52,7 @@ for (const n of counts.length ? counts : [1, 5, 20]) {
     env: { PATH: process.env.PATH, HOME: home, PI_OFFLINE: "1" },
     idleTimeoutMs: 0,
     maxProcesses: n,
-    log: { warn: (w) => console.error(w) },
+    log: { warn: (w) => console.warn(w) },
   });
   const all = performance.now();
   const starts: number[] = [];
@@ -68,7 +69,7 @@ for (const n of counts.length ? counts : [1, 5, 20]) {
   for (const proc of procs) tokens.push(await firstToken(proc));
   const rss = procs.map((p) => rssKb(p.client.pid));
   const total = rss.reduce((a, b) => a + b, 0);
-  console.log(`| ${n} | ${median(starts).toFixed(0)} | ${allMs.toFixed(0)} | ${mb(median(rss))} | ${mb(total)} | ${median(tokens).toFixed(0)} |`);
+  print(`| ${n} | ${median(starts).toFixed(0)} | ${allMs.toFixed(0)} | ${mb(median(rss))} | ${mb(total)} | ${median(tokens).toFixed(0)} |`);
   await m.closeAll();
 }
 
