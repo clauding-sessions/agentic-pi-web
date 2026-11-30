@@ -14,6 +14,7 @@ import { workflowApi } from "@/lib/workflows/client/api";
 import { WfIcon } from "./icons";
 import { WorkflowList } from "./WorkflowList";
 import { ExecutionsPage } from "./executions/ExecutionsPage";
+import { SettingsPage } from "./SettingsPage";
 import { VariablesPage } from "./VariablesPage";
 import { CredentialsPage } from "./credentials/CredentialsPage";
 import { WorkflowEditor } from "./editor/WorkflowEditor";
@@ -41,6 +42,7 @@ type View =
   | { kind: "executions" }
   | { kind: "variables" }
   | { kind: "credentials" }
+  | { kind: "settings" }
   | { kind: "new" }
   | { kind: "editor"; id: string; tab: "editor" | "executions"; executionId?: string };
 
@@ -50,6 +52,7 @@ export function viewFromSlug(slug: readonly string[] | undefined): View {
   if (parts.length === 1 && parts[0] === "executions") return { kind: "executions" };
   if (parts.length === 1 && parts[0] === "variables") return { kind: "variables" };
   if (parts.length === 1 && parts[0] === "credentials") return { kind: "credentials" };
+  if (parts.length === 1 && parts[0] === "settings") return { kind: "settings" };
   if (parts.length === 1 && parts[0] === "new") return { kind: "new" };
   const [id, tab, executionId] = parts;
   return { kind: "editor", id, tab: tab === "executions" ? "executions" : "editor", ...(executionId ? { executionId } : {}) };
@@ -122,6 +125,7 @@ export function WorkflowsApp() {
     { href: "/workflows/executions", icon: "executions", label: t("workflows.nav.executions"), on: view.kind === "executions" },
     { href: "/workflows/credentials", icon: "key", label: t("workflows.nav.credentials"), on: view.kind === "credentials" },
     { href: "/workflows/variables", icon: "variables", label: t("workflows.nav.variables"), on: view.kind === "variables" },
+    { href: "/workflows/settings", icon: "settings", label: t("workflows.nav.settings"), on: view.kind === "settings" },
   ];
 
   const onNavClick = (event: React.MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -176,6 +180,7 @@ export function WorkflowsApp() {
           {view.kind === "executions" && <ExecutionsPage />}
           {view.kind === "variables" && <VariablesPage />}
           {view.kind === "credentials" && <CredentialsPage />}
+          {view.kind === "settings" && <SettingsPage />}
           {view.kind === "new" && <NewWorkflow />}
           {view.kind === "editor" && <WorkflowEditor key={view.id} id={view.id} tab={view.tab} {...(view.executionId ? { executionId: view.executionId } : {})} />}
         </main>

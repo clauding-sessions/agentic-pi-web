@@ -133,7 +133,7 @@ export interface WorkflowFile {
   versionId: string;
   createdAt: string;
   updatedAt: string;
-  meta: { builtWith?: "pi"; templateId?: string; builderSessionId?: string; projectCwd?: string };
+  meta: { builtWith?: "pi"; templateId?: string; builderSessionId?: string; projectCwd?: string; importedFrom?: "n8n" };
 }
 
 export type IssueSeverity = "error" | "warning";

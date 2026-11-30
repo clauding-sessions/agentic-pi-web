@@ -971,6 +971,19 @@ function ServerHead({ reply, ctx }: { reply: DebugSnapshotResponse | null; ctx: 
         label={watchesLabel}
       />
       <BadgeRun text={t("debug.box.terminal")} items={terminalItems} cap={4} label={terminalsLabel} />
+      {/* [agentic-fork] The workflow manager (docs/specs/workflows/12-security-ops.md §8.6). */}
+      {global.workflows && (() => {
+        const wf = global.workflows;
+        const text = t("debug.workflows.value", { status: wf.status, running: wf.running, queued: wf.queued, waiting: wf.waiting });
+        const title = [
+          `${t("debug.workflows.label")}: ${text}`,
+          wf.lockOwnerPid !== undefined ? t("debug.workflows.lock", { pid: wf.lockOwnerPid }) : null,
+          t("debug.workflows.active", { workflows: wf.activeWorkflows, webhooks: wf.webhookRoutes }),
+          `${t("debug.workflows.db")}: ${Math.round(wf.dbSizeBytes / 1024)} KB`,
+          ...wf.nextDue.map((due) => `${t("debug.workflows.next")}: ${due.workflowId} ${formatCountdown(clock.remaining(Date.parse(due.nextDueAt)), t)}`),
+        ].filter(Boolean).join("\n");
+        return <span className="debug-server-item" title={title}><span>{`${t("debug.workflows.label")} ${text}`}</span></span>;
+      })()}
     </div>
   );
 }

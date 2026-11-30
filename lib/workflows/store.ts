@@ -278,6 +278,12 @@ export class WorkflowStore {
     this.db.prepare(`DELETE FROM workflow_index WHERE id = ?`).run(id);
   }
 
+  /** `versionsMaxPerWorkflow` (01 §5): keeps the newest versions of every workflow. */
+  pruneVersions(maxPerWorkflow: number): number {
+    return Number(this.db.prepare(`DELETE FROM workflow_versions WHERE rowid IN (
+      SELECT rowid FROM (SELECT rowid, ROW_NUMBER() OVER (PARTITION BY workflow_id ORDER BY created_at DESC) AS n FROM workflow_versions) WHERE n > ?)`).run(maxPerWorkflow).changes);
+  }
+
   versions(id: string, limit = 50): { versionId: string; createdAt: string; source: VersionSource; nodeCount: number }[] {
     const rows = this.db.prepare(`SELECT version_id, created_at, source, snapshot FROM workflow_versions WHERE workflow_id = ? ORDER BY created_at DESC LIMIT ?`)
       .all(id, Math.min(Math.max(limit, 1), 200)) as { version_id: string; created_at: string; source: VersionSource; snapshot: string }[];

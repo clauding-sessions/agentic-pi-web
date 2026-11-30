@@ -547,6 +547,15 @@ export class TriggerManager {
     }
   }
 
+  /** For the Debug panel (12 §8.6). */
+  activeCount(): number {
+    return this.active.size;
+  }
+
+  routeCount(): number {
+    return [...this.active.values()].reduce((count, entry) => count + entry.routes.length, 0);
+  }
+
   nextDue(limit = 20): { workflowId: string; nodeId: string; nextDueAt: string }[] {
     return this.state.nextDue(limit);
   }

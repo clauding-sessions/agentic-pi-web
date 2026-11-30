@@ -34,6 +34,9 @@ import { WorkflowSettingsDialog } from "./WorkflowSettingsDialog";
 import { ActiveToggle } from "../ActiveToggle";
 import type { WebhookInfo } from "../ndv/NodeExtras";
 import { BuilderPanel, BuilderPrompt } from "../builder/BuilderPanel";
+import { VersionsPanel } from "./VersionsPanel";
+import { diffWorkflows } from "@/lib/workflows/builder/proposal";
+import type { WorkflowFile } from "@/lib/workflows/types";
 import { previewWorkflow, ProposalBar } from "../builder/ProposalBar";
 
 type CreatorState =
@@ -127,6 +130,9 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   const [builderBusy, setBuilderBusy] = useState(false);
   const [proposal, setProposal] = useState<BuilderProposal | null>(null);
   const [proposalBusy, setProposalBusy] = useState(false);
+  // Versions (09 §9): the panel and the version shown on the canvas.
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [versionView, setVersionView] = useState<{ versionId: string; workflow: WorkflowFile } | null>(null);
   const listeningRef = useRef<typeof listening>(null);
   listeningRef.current = listening;
   const flow = useRef<ReactFlowInstance<WfFlowNode, WfFlowEdge> | null>(null);
@@ -350,9 +356,42 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
     }
   }, [proposal, workflow.id]);
 
-  const preview = useMemo(() => (proposal ? previewWorkflow(proposal, workflow) : null), [proposal, workflow]);
+  // A shown version reuses the builder's preview: its differences to the current state.
+  const preview = useMemo(() => {
+    if (versionView) {
+      const pseudo = { id: versionView.versionId, summary: "", workflow: versionView.workflow, diff: diffWorkflows(workflow, versionView.workflow), issues: [], baseVersionId: workflow.versionId, createdAt: "" };
+      return previewWorkflow(pseudo, workflow);
+    }
+    return proposal ? previewWorkflow(proposal, workflow) : null;
+  }, [proposal, workflow, versionView]);
+  const showVersion = useCallback(async (versionId: string | null) => {
+    if (!versionId) {
+      setVersionView(null);
+      return;
+    }
+    try {
+      const { workflow: version } = await workflowApi.version(workflow.id, versionId);
+      setVersionView({ versionId, workflow: version });
+    } catch (reason) {
+      setBanner({ kind: "error", text: reason instanceof Error ? reason.message : String(reason) });
+    }
+  }, [workflow.id]);
+  const restoreVersion = useCallback(async () => {
+    if (!versionView) return;
+    const current = store.getSnapshot().workflow;
+    try {
+      const response = await workflowApi.save({ ...versionView.workflow, id: current.id, active: current.active }, current.versionId, "restore");
+      store.apply("replace", () => response.workflow);
+      store.markSaved(response.workflow);
+      setIssues(response.issues);
+      setVersionView(null);
+      setBanner({ kind: "info", text: t("workflows.versions.restored") });
+    } catch (reason) {
+      setBanner({ kind: reason instanceof WorkflowApiError && reason.code === "version_conflict" ? "conflict" : "error", text: reason instanceof Error ? reason.message : String(reason) });
+    }
+  }, [versionView, store, t]);
   const previewing = useRef(false);
-  previewing.current = Boolean(proposal);
+  previewing.current = Boolean(proposal || versionView);
 
   const triggers = useMemo(() => workflow.nodes.filter((node) => typesByName.get(node.type)?.isTrigger && !node.disabled).sort(compareByPosition), [workflow.nodes, typesByName]);
 
@@ -609,7 +648,7 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
     const current = store.getSnapshot();
     const first = current.selection[0];
     // The canvas is read-only while a proposal is shown (10 §4).
-    if (proposal && !["zoomFit", "zoomReset", "zoomIn", "zoomOut", "escape", "help", "builder", "save"].includes(action)) return;
+    if ((proposal || versionView) && !["zoomFit", "zoomReset", "zoomIn", "zoomOut", "escape", "help", "builder", "save"].includes(action)) return;
     switch (action) {
       case "openCreator": if (!mobile) setCreator({ mode: current.workflow.nodes.some((node) => typesByName.get(node.type)?.isTrigger) ? "action" : "trigger" }); break;
       case "executeWorkflow": void startRun(); break;
@@ -644,7 +683,7 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
       case "builder": setBuilderOpen((value) => !value); break;
       default: break;
     }
-  }, [store, mobile, typesByName, startRun, save, toggleDisabled, togglePin, addSticky, duplicate, removeNames, doTidyUp, moveSelection, menu, creator, help, proposal]);
+  }, [store, mobile, typesByName, startRun, save, toggleDisabled, togglePin, addSticky, duplicate, removeNames, doTidyUp, moveSelection, menu, creator, help, proposal, versionView]);
 
   // Keyboard: only on the Editor tab and while no modal of its own is open (the NDV handles Esc).
   useEffect(() => {
@@ -806,6 +845,19 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
                 setHeadMenu(false);
                 setSettingsOpen(true);
               }}>{t("workflows.wfSettings.title")}</button>
+              <button type="button" role="menuitem" onClick={() => {
+                setHeadMenu(false);
+                setVersionsOpen(true);
+              }}>{t("workflows.versions.title")}</button>
+              <button type="button" role="menuitem" onClick={() => {
+                setHeadMenu(false);
+                const blob = new Blob([`${JSON.stringify(store.getSnapshot().workflow, null, 2)}\n`], { type: "application/json" });
+                const link = document.createElement("a");
+                link.href = URL.createObjectURL(blob);
+                link.download = `${(workflow.name || "workflow").replace(/[^\w.-]+/g, "_")}.json`;
+                link.click();
+                window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+              }}>{t("workflows.editor.export")}</button>
             </span>
           )}
         </span>
@@ -868,7 +920,18 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
               pointer.current = [point.x, point.y];
             }}
           >
-            {proposal && <ProposalBar key={proposal.id} proposal={proposal} current={workflow} busy={proposalBusy} onAccept={(names) => void acceptProposal(names)} onReject={() => void rejectProposal()} />}
+            {versionView && (
+              <div className="wf-proposal wf-version-bar" role="region" aria-label={t("workflows.versions.viewing")}>
+                <div className="wf-proposal-head">
+                  <WfIcon name="history" size={16} />
+                  <p className="wf-proposal-summary">{t("workflows.versions.viewing")}</p>
+                  <span className="wf-spacer" />
+                  <button type="button" className="wf-btn wf-btn-sm" onClick={() => setVersionView(null)}>{t("workflows.versions.back")}</button>
+                  <button type="button" className="wf-btn wf-btn-primary wf-btn-sm" onClick={() => void restoreVersion()}>{t("workflows.versions.restore")}</button>
+                </div>
+              </div>
+            )}
+            {proposal && !versionView && <ProposalBar key={proposal.id} proposal={proposal} current={workflow} busy={proposalBusy} onAccept={(names) => void acceptProposal(names)} onReject={() => void rejectProposal()} />}
             <WorkflowCanvas
               agentCatalog={agentCatalog}
               workflow={preview?.workflow ?? workflow}
@@ -888,7 +951,7 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
               onDisconnect={(input) => store.apply("disconnect", (draft) => ops.disconnect(draft, input))}
               onInsertOnEdge={(edge) => setCreator({ mode: "action", edge })}
               onPaneMenu={(at) => {
-                if (proposal) return;
+                if (proposal || versionView) return;
                 const point = flow.current?.screenToFlowPosition(at) ?? { x: 0, y: 0 };
                 setMenu({ kind: "pane", x: at.x, y: at.y, flow: [point.x, point.y] });
               }}
@@ -946,6 +1009,12 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
               </div>
             </footer>
           </div>
+          {versionsOpen && (
+            <VersionsPanel workflowId={workflow.id} currentVersionId={workflow.versionId} selected={versionView?.versionId ?? null} onSelect={(versionId) => void showVersion(versionId)} onClose={() => {
+              setVersionsOpen(false);
+              setVersionView(null);
+            }} />
+          )}
           {builderOpen && (
             <BuilderPanel sessionId={builderSession} busy={builderBusy} empty={empty} onSend={(message) => void sendToBuilder(message)} onClose={() => setBuilderOpen(false)} />
           )}

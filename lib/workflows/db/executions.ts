@@ -317,6 +317,72 @@ export class ExecutionRepository {
     return deleted;
   }
 
+  /**
+   * Pruning (01 §5): finished executions older than `maxAgeDays`, then beyond the newest
+   * `maxCount`, in batches of 500. Never running, queued or waiting ones. Returns the ids and the
+   * agent sessions they referenced (for `pruneAgentSessions`).
+   */
+  prune(options: { maxAgeDays: number; maxCount: number; now?: number }): { ids: string[]; sessionIds: string[] } {
+    const cutoff = new Date((options.now ?? Date.now()) - options.maxAgeDays * 86_400_000).toISOString();
+    const finished = `status NOT IN ('running','new','waiting')`;
+    const old = (this.db.prepare(`SELECT id FROM executions WHERE ${finished} AND created_at < ?`).all(cutoff) as { id: string }[]).map((row) => row.id);
+    const overflow = (this.db.prepare(`SELECT id FROM executions WHERE ${finished} ORDER BY created_at DESC, id DESC LIMIT -1 OFFSET ?`).all(options.maxCount) as { id: string }[]).map((row) => row.id);
+    const ids = [...new Set([...old, ...overflow])];
+    const sessionIds: string[] = [];
+    for (let start = 0; start < ids.length; start += 500) {
+      const batch = ids.slice(start, start + 500);
+      const marks = batch.map(() => "?").join(",");
+      sessionIds.push(...(this.db.prepare(`SELECT DISTINCT session_id FROM execution_agent_runs WHERE execution_id IN (${marks})`).all(...batch) as { session_id: string }[]).map((row) => row.session_id));
+      transaction(this.db, () => {
+        this.db.prepare(`DELETE FROM executions WHERE id IN (${marks}) AND ${finished}`).run(...batch);
+      });
+    }
+    return { ids, sessionIds };
+  }
+
+  /** Executions queued (`new`) when the process ended: they start again after a restart (02 §8). */
+  queued(): ExecutionSummary[] {
+    return (this.db.prepare(`SELECT * FROM executions WHERE status = 'new' ORDER BY created_at`).all() as unknown as ExecutionRow[]).map(toSummary);
+  }
+
+  /** Crashed executions of this boot whose run can continue (autoResumeCrashed). */
+  crashedWithStack(ids: readonly string[]): string[] {
+    if (!ids.length) return [];
+    return (this.db.prepare(`SELECT execution_id FROM execution_data WHERE execution_stack IS NOT NULL AND execution_id IN (${ids.map(() => "?").join(",")})`).all(...ids) as { execution_id: string }[]).map((row) => row.execution_id);
+  }
+
+  pruneAudit(maxAgeDays = 90, now = Date.now()): number {
+    return Number(this.db.prepare(`DELETE FROM audit_log WHERE at < ?`).run(new Date(now - maxAgeDays * 86_400_000).toISOString()).changes);
+  }
+
+  auditEntries(query: { action?: string; workflowId?: string; before?: number; limit?: number } = {}): { id: number; at: string; action: string; workflowId?: string; executionId?: string; credentialId?: string; details?: unknown }[] {
+    const where: string[] = [];
+    const params: (string | number)[] = [];
+    if (query.action) {
+      where.push("action = ?");
+      params.push(query.action);
+    }
+    if (query.workflowId) {
+      where.push("workflow_id = ?");
+      params.push(query.workflowId);
+    }
+    if (query.before) {
+      where.push("id < ?");
+      params.push(query.before);
+    }
+    const limit = Math.min(Math.max(query.limit ?? 100, 1), 500);
+    const rows = this.db.prepare(`SELECT * FROM audit_log ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY id DESC LIMIT ?`).all(...params, limit) as { id: number; at: string; action: string; workflow_id: string | null; execution_id: string | null; credential_id: string | null; details: string | null }[];
+    return rows.map((row) => ({
+      id: row.id,
+      at: row.at,
+      action: row.action,
+      ...(row.workflow_id ? { workflowId: row.workflow_id } : {}),
+      ...(row.execution_id ? { executionId: row.execution_id } : {}),
+      ...(row.credential_id ? { credentialId: row.credential_id } : {}),
+      ...(row.details ? { details: parseJson<unknown>(row.details, null) } : {}),
+    }));
+  }
+
   deleteForWorkflow(workflowId: string): number {
     return Number(this.db.prepare(`DELETE FROM executions WHERE workflow_id = ? AND status NOT IN ('running','new','waiting')`).run(workflowId).changes);
   }

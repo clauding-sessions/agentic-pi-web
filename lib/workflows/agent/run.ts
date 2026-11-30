@@ -8,7 +8,8 @@ import type { Item, Usage } from "../types";
 import type { WorkflowRunMetadata } from "./meta";
 import { classifyProviderError, correctionPrompt, extractJson, structuredOutputInstruction, validateJsonSchema } from "./output";
 import type { AgentPlan, ModelRef } from "./plan";
-import { getAgentSessionDriver, type AgentEventLike, type AgentSessionDriver, type AgentSessionLike } from "./session";
+import { agentPersistence, getAgentSessionDriver, type AgentEventLike, type AgentSessionDriver, type AgentSessionLike } from "./session";
+import { waitForProviderSlot } from "./rate-limit";
 
 const SETTLE_STABLE_MS = 500;
 const POLL_MS = 50;
@@ -347,6 +348,18 @@ async function driveSession(input: DriveInput): Promise<Item> {
   const turn = async (message: string, images: AgentRunOptions["images"] = []): Promise<void> => {
     if (ctx.signal.aborted) onAbort();
     if (stopError) return;
+    // Provider rate limit (Settings › Workflows): wait for a free slot of the session's provider.
+    const limits = agentPersistence()?.providerRateLimits?.() ?? {};
+    const provider = Object.keys(limits).length ? (await currentModel(session))?.provider : undefined;
+    const perMinute = provider ? limits[provider] : undefined;
+    if (provider && perMinute) {
+      const waited = await waitForProviderSlot(provider, perMinute, ctx.signal).catch((error: unknown) => {
+        if (!stopError) throw error;
+        return 0;
+      });
+      if (waited > 0) hints.push(`Waited ${Math.round(waited / 1000)} s for the ${provider} rate limit`);
+      if (stopError) return;
+    }
     try {
       await session.send({ type: "prompt", message, ...(images.length ? { images } : {}) });
     } catch (error) {

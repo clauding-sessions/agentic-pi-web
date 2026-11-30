@@ -109,6 +109,12 @@ async function runCommand(options, {
         log,
         error,
       });
+    // [agentic-fork] pi-web workflows backup | rotate-key
+    case "workflows": {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const { runWorkflowsCommand } = require("./pi-web-workflows");
+      return runWorkflowsCommand(options.positionals ?? [], options.values ?? {}, { log, error });
+    }
     default:
       error(`Unknown command: ${options.command}`);
       return 1;

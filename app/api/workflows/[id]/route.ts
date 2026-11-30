@@ -24,7 +24,7 @@ export async function PUT(request: Request, { params }: Context) {
     const body = await readJsonBody(request);
     if (typeof body.versionId !== "string") return apiError("invalid_request", "versionId is required");
     if (!body.workflow || typeof body.workflow !== "object") return apiError("invalid_request", "workflow is required");
-    const source = body.source === "autosave" || body.source === "builder" ? body.source : "editor";
+    const source = body.source === "autosave" || body.source === "builder" || body.source === "restore" ? body.source : "editor";
     const service = getWorkflowService();
     const workflow = service.store.save({ ...(body.workflow as WorkflowFile), id }, body.versionId, source);
     // Saving an active workflow re-activates it; on failure the old version keeps running (07 §1.2).

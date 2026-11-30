@@ -12,6 +12,8 @@ import { registerBuilderService } from "./builder/host";
 import { CredentialRepository } from "./credentials/store";
 import { publishExecutionEvent } from "./engine/events";
 import { ExecutionManager, type StartExecutionInput } from "./engine/manager";
+import type { StackEntry, WaitingEntry } from "./engine/runner";
+import { effectiveSettings } from "./schema";
 import type { RunResult } from "./engine/runner";
 import { ExecutionRepository } from "./db/executions";
 import { MigrationError, openWorkflowDb } from "./db/index";
@@ -47,6 +49,10 @@ export interface WorkflowService {
   readonly started: Promise<void>;
   validate(workflow: WorkflowFile, options?: { forActivation?: boolean }): Issue[];
   run(input: StartExecutionInput): ReturnType<ExecutionManager["start"]>;
+  /** Boot recovery (02 §8): queued executions start again, crashed ones resume where allowed. */
+  recover(crashedIds?: readonly string[]): { requeued: number; resumed: number };
+  /** Pruning (01 §5): executions, their files, versions, audit; returns what went. */
+  prune(now?: number): Promise<{ executions: number; versions: number; audit: number; sessions: number }>;
   close(): Promise<void>;
 }
 
@@ -242,7 +248,7 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     onFinished: (summary, result, input) => onFinished(summary, result, input),
   });
 
-  registerAgentPersistence({ db, executions, store, run: (input) => manager.start(input), stop: (id) => manager.stop(id) });
+  registerAgentPersistence({ db, executions, store, run: (input) => manager.start(input), stop: (id) => manager.stop(id), providerRateLimits: () => Object.fromEntries(Object.entries(settings.get().providerRateLimits).map(([provider, limit]) => [provider, limit.requestsPerMinute])) });
 
   const triggers = new TriggerManager({
     db,
@@ -313,6 +319,99 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     }
   }
 
+  /** 02 §8 steps 2, 4, 5: requeue `new`, auto-resume crashed runs that allow it, tell the owner. */
+  function recover(crashedIds: readonly string[] = []): { requeued: number; resumed: number } {
+    let requeued = 0;
+    for (const queued of executions.queued()) {
+      const data = executions.getData(queued.id);
+      if (!data) continue;
+      try {
+        manager.start({
+          workflow: data.workflow,
+          mode: queued.mode,
+          existingExecutionId: queued.id,
+          ...(queued.triggerNode ? { triggerNode: queued.triggerNode } : {}),
+          ...(data.triggerPayload ? { triggerItems: data.triggerPayload } : {}),
+          ...(queued.customData ? { customData: queued.customData } : {}),
+          ...(queued.retryOf ? { retryOf: queued.retryOf } : {}),
+        });
+        requeued += 1;
+      } catch (error) {
+        console.error(`[pi-web:workflow] exec=${queued.id} could not be requeued:`, error instanceof Error ? error.message : error);
+      }
+    }
+    let resumed = 0;
+    const withStack = new Set(executions.crashedWithStack(crashedIds));
+    for (const id of crashedIds) {
+      const summary = executions.get(id);
+      const data = executions.getData(id);
+      if (!summary || !data || !withStack.has(id)) continue;
+      const options = effectiveSettings(data.workflow.settings);
+      if (!options.autoResumeCrashed || !options.saveExecutionProgress) continue;
+      const persisted = data.stack as { stack?: StackEntry[]; waiting?: WaitingEntry[] } | undefined;
+      if (!persisted?.stack?.length && !persisted?.waiting?.length) continue;
+      try {
+        manager.start({
+          workflow: data.workflow,
+          mode: "retry",
+          retryOf: id,
+          ...(summary.triggerNode ? { triggerNode: summary.triggerNode } : {}),
+          resume: { runData: data.runData, stack: persisted.stack ?? [], waiting: persisted.waiting ?? [] },
+        });
+        executions.audit("execution_auto_resumed", { workflowId: summary.workflowId, executionId: id });
+        resumed += 1;
+      } catch (error) {
+        console.error(`[pi-web:workflow] exec=${id} could not resume:`, error instanceof Error ? error.message : error);
+      }
+    }
+    // One notice for the interrupted runs whose workflows want notifications (02 §8 step 5).
+    const notified = crashedIds.map((id) => executions.get(id)).filter((summary): summary is ExecutionSummary => Boolean(summary))
+      .filter((summary) => (executions.getData(summary.id)?.workflow.settings.notify ?? "onError") !== "never");
+    if (notified.length) {
+      void import("../web-push").then(({ notifyWorkflow }) => notifyWorkflow({
+        title: `${notified.length} workflow execution${notified.length === 1 ? "" : "s"} interrupted`,
+        body: `Pi Web stopped while they ran${resumed ? `; ${resumed} resumed` : ""}.`,
+        url: "/workflows/executions",
+        tag: "pi-workflow:crashed",
+      })).catch(() => undefined);
+    }
+    return { requeued, resumed };
+  }
+
+  async function prune(now = Date.now()): Promise<{ executions: number; versions: number; audit: number; sessions: number }> {
+    const current = settings.get();
+    const { ids, sessionIds } = executions.prune({ maxAgeDays: current.pruneMaxAgeDays, maxCount: current.pruneMaxCount, now });
+    const binary = new BinaryStore(workflowDataDir(agentDir));
+    for (const id of ids) {
+      try {
+        binary.remove(id);
+      } catch {
+        // a missing folder is fine
+      }
+    }
+    const versions = store.pruneVersions(current.versionsMaxPerWorkflow);
+    const audit = executions.pruneAudit(90, now);
+    let sessions = 0;
+    if (current.pruneAgentSessions && sessionIds.length) {
+      try {
+        const { deleteSessions } = await import("../session-delete");
+        const result = await deleteSessions(sessionIds, { keepRunning: true });
+        sessions = (result as { deleted?: unknown[] }).deleted?.length ?? 0;
+      } catch (error) {
+        console.error("[pi-web:workflow] could not delete pruned sessions:", error instanceof Error ? error.message : error);
+      }
+    }
+    try {
+      db.exec("PRAGMA incremental_vacuum");
+    } catch {
+      // vacuum is best effort
+    }
+    if (ids.length || versions || sessions) executions.audit("pruned", { data: { executions: ids.length, versions, audit, sessions } });
+    return { executions: ids.length, versions, audit, sessions };
+  }
+
+  let maintenanceTimer: ReturnType<typeof setInterval> | undefined;
+
   let started: Promise<void> = Promise.resolve();
   const service: WorkflowService = {
     agentDir,
@@ -330,9 +429,17 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     },
     validate,
     run: (input) => manager.start(input),
+    recover,
+    prune,
     close: async () => {
+      if (maintenanceTimer) clearInterval(maintenanceTimer);
       manager.close();
       await triggers.close();
+      try {
+        db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+      } catch {
+        // an in-memory database has no WAL
+      }
       db.close();
     },
   };
@@ -345,9 +452,19 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     manager.startHeartbeat();
     manager.startWaitSweeper();
     service.status = "ready";
-    // Lock, then activate the active workflows (07 §1.1); routes answer meanwhile.
+    // Lock, then activate the active workflows (07 §1.1); routes answer meanwhile. The owner of the
+    // lock recovers queued and crashed runs and prunes; a passive process leaves them alone.
     if (options.startTriggers !== false) {
-      started = triggers.start().catch((error: unknown) => {
+      started = triggers.start().then(() => {
+        if (triggers.status === "passive") return;
+        recover(crashed.map((summary) => summary.id));
+        void prune().catch((error: unknown) => console.error("[pi-web:workflow] pruning failed:", error instanceof Error ? error.message : error));
+        maintenanceTimer = setInterval(() => {
+          if (triggers.status === "passive") return;
+          void prune().catch((error: unknown) => console.error("[pi-web:workflow] pruning failed:", error instanceof Error ? error.message : error));
+        }, 60 * 60_000);
+        maintenanceTimer.unref?.();
+      }).catch((error: unknown) => {
         console.error("[pi-web:workflow] the trigger manager could not start:", error instanceof Error ? error.message : error);
       });
     }

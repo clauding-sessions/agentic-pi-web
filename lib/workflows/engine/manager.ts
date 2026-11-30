@@ -59,6 +59,8 @@ export interface StartExecutionInput {
    * Continue from a state instead of the trigger: a resumed wait (`executionId` set, the same
    * execution), a retry or a partial run (a new execution).
    */
+  /** A queued execution of an earlier process (status `new`): runs under its id (02 §8). */
+  existingExecutionId?: string;
   resume?: { executionId?: string; runData: RunResult["runData"]; stack: StackEntry[]; waiting: WaitingEntry[]; resumeData?: ResumeData; nodeContexts?: Record<string, Record<string, unknown>> };
   /** Builder test run: agents and nodes with side effects only simulate (10 §2); inherited by sub-workflows. */
   dryRun?: boolean;
@@ -188,7 +190,7 @@ export class ExecutionManager {
     if (!immediate && this.queue.length >= settings.maxQueueLength) {
       throw new WorkflowError("queue_full", "The execution queue is full");
     }
-    const resumed = input.resume?.executionId;
+    const resumed = input.resume?.executionId ?? input.existingExecutionId;
     const executionId = resumed ?? newId();
     const secrets = new Set(input.secrets ?? []);
     this.secrets.set(executionId, secrets);

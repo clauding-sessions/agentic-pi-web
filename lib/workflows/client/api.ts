@@ -26,6 +26,30 @@ async function request<T>(path: string, init: RequestInit & { json?: unknown } =
   return body as T;
 }
 
+export interface GlobalSettings {
+  timezone: string;
+  publicUrl?: string;
+  maxConcurrentExecutions: number;
+  maxQueueLength: number;
+  maxExecutionTimeout: number;
+  pruneMaxAgeDays: number;
+  pruneMaxCount: number;
+  versionsMaxPerWorkflow: number;
+  pruneAgentSessions: boolean;
+  providerRateLimits: Record<string, { requestsPerMinute: number }>;
+  showWorkflowSessionsInSidebar: boolean;
+}
+
+export interface AuditEntry {
+  id: number;
+  at: string;
+  action: string;
+  workflowId?: string;
+  executionId?: string;
+  credentialId?: string;
+  details?: unknown;
+}
+
 /** The builder's open proposal (08 §7). */
 export interface BuilderProposal {
   id: string;
@@ -126,7 +150,7 @@ export const workflowApi = {
   },
   create: (name?: string, workflow?: Partial<WorkflowFile>) => request<WorkflowResponse>("/api/workflows", { method: "POST", json: { ...(name ? { name } : {}), ...(workflow ? { workflow } : {}) } }),
   get: (id: string) => request<WorkflowResponse>(`/api/workflows/${encodeURIComponent(id)}`),
-  save: (workflow: WorkflowFile, versionId: string) => request<WorkflowResponse>(`/api/workflows/${encodeURIComponent(workflow.id)}`, { method: "PUT", json: { workflow, versionId, source: "editor" } }),
+  save: (workflow: WorkflowFile, versionId: string, source: "editor" | "restore" = "editor") => request<WorkflowResponse>(`/api/workflows/${encodeURIComponent(workflow.id)}`, { method: "PUT", json: { workflow, versionId, source } }),
   remove: (id: string) => request<void>(`/api/workflows/${encodeURIComponent(id)}`, { method: "DELETE" }),
   duplicate: (id: string) => request<WorkflowFile>(`/api/workflows/${encodeURIComponent(id)}/duplicate`, { method: "POST", json: {} }),
   run: (id: string, body: { workflow?: WorkflowFile; triggerNode?: string; destinationNode?: string; previousExecutionId?: string }) =>
@@ -178,6 +202,19 @@ export const workflowApi = {
       return [];
     }
   },
+  globalSettings: () => request<GlobalSettings>("/api/workflows/settings"),
+  saveGlobalSettings: (settings: Partial<GlobalSettings>) => request<GlobalSettings>("/api/workflows/settings", { method: "PUT", json: settings }),
+  prune: () => request<{ executions: number; versions: number; audit: number; sessions: number }>("/api/workflows/prune", { method: "POST", json: {} }),
+  backup: (target: string, binary: boolean) => request<{ manifest: { folders: string[]; migrations: number[] } }>("/api/workflows/backup", { method: "POST", json: { target, binary } }),
+  audit: (params: { action?: string; before?: number } = {}) => {
+    const search = new URLSearchParams();
+    if (params.action) search.set("action", params.action);
+    if (params.before) search.set("before", String(params.before));
+    return request<{ items: AuditEntry[] }>(`/api/workflows/audit${search.size ? `?${search}` : ""}`);
+  },
+  importWorkflow: (json: unknown) => request<WorkflowResponse & { warnings: string[] }>("/api/workflows/import", { method: "POST", json: { workflow: json } }),
+  version: (id: string, versionId: string) => request<{ workflow: WorkflowFile; source: string; createdAt: string }>(`/api/workflows/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}`),
+  versions: (id: string) => request<{ items: { versionId: string; createdAt: string; source: string; nodeCount: number }[] }>(`/api/workflows/${encodeURIComponent(id)}/versions`),
   variables: () => request<{ items: { key: string; value: string; updatedAt?: string }[] }>("/api/workflows/variables"),
   saveVariables: (items: { key: string; value: string }[]) => request<{ items: { key: string; value: string }[] }>("/api/workflows/variables", { method: "PUT", json: { items } }),
 };

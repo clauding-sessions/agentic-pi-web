@@ -100,6 +100,20 @@ export function WorkflowList() {
       <header className="wf-page-head">
         <h1>{t("workflows.nav.workflows")}</h1>
         <span className="wf-spacer" />
+        {/* Import a Pi Web or n8n workflow file (D5). */}
+        <label className="wf-btn">
+          <WfIcon name="file" size={16} /> {t("workflows.list.import")}
+          <input type="file" accept="application/json,.json" className="wf-sr-only" onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (!file) return;
+            void file.text().then(async (text) => {
+              const response = await workflowApi.importWorkflow(JSON.parse(text));
+              if (response.warnings.length) window.alert(`${t("workflows.list.importWarnings")}\n\n${response.warnings.join("\n")}`);
+              navigate(`/workflows/${encodeURIComponent(response.workflow.id)}`);
+            }).catch((reason: unknown) => setError(reason instanceof SyntaxError ? t("workflows.form.invalidJson") : reason instanceof Error ? reason.message : String(reason)));
+          }} />
+        </label>
         <button type="button" className="wf-btn wf-btn-primary" onClick={() => navigate("/workflows/new")}>
           <WfIcon name="plus" size={16} /> {t("workflows.list.create")}
         </button>

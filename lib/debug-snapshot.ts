@@ -1,3 +1,5 @@
+import { statSync } from "fs"; // [agentic-fork]
+import { join } from "path"; // [agentic-fork]
 import { AGENT_EVENT_HEARTBEAT_MS } from "./agent-event-wire";
 import { countAgentEventStreams, listAgentEventStreams } from "./agent-event-stream";
 import type {
@@ -163,6 +165,7 @@ export function buildDebugSnapshot(sessionId: string | null, now = Date.now()): 
     pages: [...pages.values()],
     fileWatches,
     terminals,
+    workflows: read(() => workflowDebug(), null), // [agentic-fork]
   };
 
   return {
@@ -172,5 +175,36 @@ export function buildDebugSnapshot(sessionId: string | null, now = Date.now()): 
     session: sessionId === null
       ? null
       : buildDetail(sessionId, wrapperById.get(sessionId), starting, streams),
+  };
+}
+
+// [agentic-fork] The workflow manager as the Debug panel shows it (12 §8.6). Reads the service only if
+// one runs: the panel never starts it.
+function workflowDebug(): import("./debug-types").DebugWorkflows | null {
+  const scope = globalThis as { __piWebWorkflowService?: { service: {
+    agentDir: string;
+    status: string;
+    manager: { runningCount: number; queuedCount: number };
+    executions: { countByStatus(): Record<string, number> };
+    triggers: { status: string; lockOwnerPid?: number; nextDue(limit: number): { workflowId: string; nextDueAt: string }[]; activeCount?: () => number; routeCount?: () => number };
+  } } };
+  const service = scope.__piWebWorkflowService?.service;
+  if (!service) return null;
+  let dbSizeBytes = 0;
+  try {
+    dbSizeBytes = statSync(join(service.agentDir, "workflows.db")).size;
+  } catch {
+    dbSizeBytes = 0;
+  }
+  return {
+    status: service.triggers.status === "passive" ? "passive" : service.status,
+    ...(service.triggers.lockOwnerPid !== undefined ? { lockOwnerPid: service.triggers.lockOwnerPid } : {}),
+    running: service.manager.runningCount,
+    queued: service.manager.queuedCount,
+    waiting: service.executions.countByStatus().waiting ?? 0,
+    activeWorkflows: service.triggers.activeCount?.() ?? 0,
+    webhookRoutes: service.triggers.routeCount?.() ?? 0,
+    nextDue: service.triggers.nextDue(20).map(({ workflowId, nextDueAt }) => ({ workflowId, nextDueAt })),
+    dbSizeBytes,
   };
 }

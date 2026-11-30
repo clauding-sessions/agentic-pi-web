@@ -98,6 +98,8 @@ interface AgentPersistence {
   store: { get(id: string): import("../types").WorkflowFile | undefined };
   run(input: import("../engine/manager").StartExecutionInput): ReturnType<import("../engine/manager").ExecutionManager["start"]>;
   stop(executionId: string): boolean;
+  /** Prompts per minute per provider for workflow agents (Settings › Workflows). */
+  providerRateLimits?(): Record<string, number>;
 }
 
 const PERSISTENCE_KEY = Symbol.for("pi-web.workflowAgentPersistence");
