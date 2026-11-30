@@ -12,6 +12,7 @@ import { ExecutionStatusBadge } from "../StatusBadge";
 import { formatCost, formatDuration, formatTime } from "../format";
 import { WfIcon } from "../icons";
 
+const MODES = ["manual", "trigger", "webhook", "retry", "integrated", "error", "builder_test", "evaluation"] as const;
 const STATUSES: ExecutionStatus[] = ["running", "success", "error", "canceled", "crashed", "waiting"];
 
 export interface ExecutionsListProps {
@@ -33,19 +34,30 @@ export function ExecutionsList({ workflowId, compact = false, selectedId, onOpen
   const { t, locale } = useI18n();
   const [page, setPage] = useState<ExecutionPage | null>(null);
   const [status, setStatus] = useState<string>("");
+  // [agentic-fork] 09 §2.2: mode, time range and (on the global page) workflow filters.
+  const [mode, setMode] = useState<string>("");
+  const [range, setRange] = useState<string>("");
+  const [workflowFilter, setWorkflowFilter] = useState<string>("");
+  const [workflowOptions, setWorkflowOptions] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => {
+    if (workflowId || compact) return;
+    workflowApi.list().then((body) => setWorkflowOptions(body.items.map((item) => ({ id: item.id, name: item.name })))).catch(() => undefined);
+  }, [workflowId, compact]);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const reloadTimer = useRef<number | null>(null);
 
   const load = useCallback(async (cursor?: string) => {
     try {
-      const next = await workflowApi.executions({ ...(workflowId ? { workflowId } : {}), ...(status ? { status } : {}), ...(cursor ? { cursor } : {}), limit: 50 });
+      const scope = workflowId ?? workflowFilter;
+      const from = range ? new Date(Date.now() - Number(range) * 3_600_000).toISOString() : "";
+      const next = await workflowApi.executions({ ...(scope ? { workflowId: scope } : {}), ...(status ? { status } : {}), ...(mode ? { mode } : {}), ...(from ? { from } : {}), ...(cursor ? { cursor } : {}), limit: 50 });
       setPage((current) => (cursor && current ? { ...next, items: [...current.items, ...next.items] } : next));
       setError(null);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     }
-  }, [workflowId, status]);
+  }, [workflowId, status, mode, range, workflowFilter]);
 
   useEffect(() => {
     void load();
@@ -91,6 +103,26 @@ export function ExecutionsList({ workflowId, compact = false, selectedId, onOpen
           <option value="">{t("workflows.exec.allStatuses")}</option>
           {STATUSES.map((entry) => <option key={entry} value={entry}>{t(`workflows.status.${entry}`)}</option>)}
         </select>
+        {!compact && (
+          <>
+            {!workflowId && (
+              <select className="wf-input" value={workflowFilter} onChange={(event) => setWorkflowFilter(event.target.value)} aria-label={t("workflows.exec.workflow")}>
+                <option value="">{t("workflows.list.filterAll")}</option>
+                {workflowOptions.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+              </select>
+            )}
+            <select className="wf-input" value={mode} onChange={(event) => setMode(event.target.value)} aria-label={t("workflows.exec.mode")}>
+              <option value="">{t("workflows.exec.allModes")}</option>
+              {MODES.map((entry) => <option key={entry} value={entry}>{t(`workflows.mode.${entry}`)}</option>)}
+            </select>
+            <select className="wf-input" value={range} onChange={(event) => setRange(event.target.value)} aria-label={t("workflows.insights.range")}>
+              <option value="">{t("workflows.exec.anyTime")}</option>
+              <option value="24">{t("workflows.insights.range24h")}</option>
+              <option value="168">{t("workflows.insights.range7d")}</option>
+              <option value="720">{t("workflows.insights.range30d")}</option>
+            </select>
+          </>
+        )}
         {page && !compact && (page.running > 0 || page.queued > 0) && (
           <span className="wf-muted" role="status">{t("workflows.exec.runningQueued", { running: page.running, queued: page.queued })}</span>
         )}

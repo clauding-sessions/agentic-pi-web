@@ -34,6 +34,7 @@ import { WorkflowSettingsDialog } from "./WorkflowSettingsDialog";
 import { ActiveToggle } from "../ActiveToggle";
 import type { WebhookInfo } from "../ndv/NodeExtras";
 import { BuilderPanel, BuilderPrompt } from "../builder/BuilderPanel";
+import { EvaluationsPanel } from "./EvaluationsPanel";
 import { VersionsPanel } from "./VersionsPanel";
 import { diffWorkflows } from "@/lib/workflows/builder/proposal";
 import type { WorkflowFile } from "@/lib/workflows/types";
@@ -53,7 +54,7 @@ interface EditorRun {
 
 let memoryClipboard: string | null = null;
 
-export function WorkflowEditor({ id, tab, executionId }: { id: string; tab: "editor" | "executions"; executionId?: string }) {
+export function WorkflowEditor({ id, tab, executionId }: { id: string; tab: "editor" | "executions" | "evaluations"; executionId?: string }) {
   const { t } = useI18n();
   const { typesByName, types, navigate } = useWorkflows();
   const [store, setStore] = useState<EditorStore | null>(null);
@@ -93,7 +94,7 @@ export function WorkflowEditor({ id, tab, executionId }: { id: string; tab: "edi
 interface BodyProps {
   store: EditorStore;
   initial: WorkflowResponse | null;
-  tab: "editor" | "executions";
+  tab: "editor" | "executions" | "evaluations";
   executionId?: string;
   typesByName: Map<string, NodeTypeDescription>;
   types: NodeTypeDescription[];
@@ -125,7 +126,8 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [headMenu, setHeadMenu] = useState(false);
   // Build with pi (10-builder.md §4): the panel, the builder session and its open proposal.
-  const [builderOpen, setBuilderOpen] = useState(false);
+  // "Build with pi" from the list opens the builder right away (09 §2.1).
+  const [builderOpen, setBuilderOpen] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("builder") === "1");
   const [builderSession, setBuilderSession] = useState<string | null>(null);
   const [builderBusy, setBuilderBusy] = useState(false);
   const [proposal, setProposal] = useState<BuilderProposal | null>(null);
@@ -749,13 +751,20 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   const ndvWebhook = useMemo<WebhookInfo | undefined>(() => {
     if (!ndvNode || !typesByName.get(ndvNode.type)?.isWebhook) return undefined;
     const rawPath = typeof ndvNode.parameters.path === "string" ? ndvNode.parameters.path.trim() : "";
-    const path = (rawPath || ndvNode.webhookId || ndvNode.id).split("/").filter(Boolean).join("/");
+    // [agentic-fork] P6: a chat lives at /chat/<webhook id>, a form at /form/<path>.
+    const chat = ndvNode.type === "pi.chatTrigger";
+    const form = ndvNode.type === "pi.formTrigger";
+    const path = ((chat ? "" : rawPath) || ndvNode.webhookId || ndvNode.id).split("/").filter(Boolean).join("/");
     const raw = ndvNode.parameters.httpMethod;
-    const methods = (Array.isArray(raw) ? raw : [raw ?? "POST"]).map((method) => String(method).toUpperCase());
+    const methods = chat || form ? ["GET", "POST"] : (Array.isArray(raw) ? raw : [raw ?? "POST"]).map((method) => String(method).toUpperCase());
+    const prefix = chat ? "chat" : form ? "form" : "webhook";
     return {
       path,
       methods: methods.length ? methods : ["POST"],
       baseUrl: webhookBase,
+      testUrl: `${webhookBase}/${prefix}-test/${path}`,
+      productionUrl: `${webhookBase}/${prefix}/${path}`,
+      ...(chat || form ? { hosted: true } : {}),
       active: activation.active,
       ...(listening && listening.node === ndvNode.name ? { listening: { url: listening.url, expiresAt: listening.expiresAt } } : {}),
       onListen: () => void listen(ndvNode.name),
@@ -764,9 +773,9 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
   }, [ndvNode, typesByName, webhookBase, activation.active, listening, listen, stopListening]);
   const empty = workflow.nodes.filter((node) => node.type !== "core.stickyNote").length === 0;
 
-  const setTab = (next: "editor" | "executions") => {
+  const setTab = (next: "editor" | "executions" | "evaluations") => {
     if (next === tab) return;
-    navigate(next === "editor" ? `/workflows/${encodeURIComponent(workflow.id)}` : `/workflows/${encodeURIComponent(workflow.id)}/executions`, { withinEditor: true });
+    navigate(next === "editor" ? `/workflows/${encodeURIComponent(workflow.id)}` : `/workflows/${encodeURIComponent(workflow.id)}/${next}`, { withinEditor: true });
   };
 
   const commitName = (name: string) => {
@@ -824,6 +833,7 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
         <div className="wf-seg wf-editor-tabs" role="tablist" aria-label={t("workflows.editor.tabs")}>
           <button type="button" role="tab" aria-selected={tab === "editor"} className={tab === "editor" ? "is-on" : ""} onClick={() => setTab("editor")}>{t("workflows.editor.tabEditor")}</button>
           <button type="button" role="tab" aria-selected={tab === "executions"} className={tab === "executions" ? "is-on" : ""} onClick={() => setTab("executions")}>{t("workflows.editor.tabExecutions")}</button>
+          <button type="button" role="tab" aria-selected={tab === "evaluations"} className={tab === "evaluations" ? "is-on" : ""} onClick={() => setTab("evaluations")}>{t("workflows.editor.tabEvaluations")}</button>
         </div>
         <span className="wf-spacer" />
         {dirty && <span className="wf-dirty" role="status">{t("workflows.editor.unsaved")}</span>}
@@ -890,7 +900,9 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
         </div>
       )}
 
-      {tab === "executions" ? (
+      {tab === "evaluations" ? (
+        <EvaluationsPanel workflowId={workflow.id} hasTrigger={workflow.nodes.some((node) => node.type === "pi.evaluationTrigger" && !node.disabled)} unsaved={dirty} onOpenExecution={(executionId) => navigate(`/workflows/${encodeURIComponent(workflow.id)}/executions/${encodeURIComponent(executionId)}`, { withinEditor: true })} />
+      ) : tab === "executions" ? (
         <div className="wf-editor-executions">
           <div className="wf-editor-exec-list">
             <ExecutionsList

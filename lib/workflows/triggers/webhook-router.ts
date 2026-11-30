@@ -42,7 +42,7 @@ export class RateLimiter {
   }
 }
 
-function respond(response: WebhookResponse, extraHeaders: Record<string, string> = {}): Response {
+export function respond(response: WebhookResponse, extraHeaders: Record<string, string> = {}): Response {
   const headers = new Headers({ "Cache-Control": "no-store", ...extraHeaders, ...(response.headers ?? {}) });
   let body: BodyInit | null = null;
   if (response.body !== undefined && response.body !== null) {
@@ -59,7 +59,7 @@ function respond(response: WebhookResponse, extraHeaders: Record<string, string>
   return new Response([204, 205, 304].includes(status) ? null : body, { status, headers });
 }
 
-function jsonError(status: number, code: string, message: string, extra: Record<string, unknown> = {}, headers: Record<string, string> = {}): Response {
+export function jsonError(status: number, code: string, message: string, extra: Record<string, unknown> = {}, headers: Record<string, string> = {}): Response {
   return respond({ status, body: { code, message, ...extra } }, headers);
 }
 
@@ -68,13 +68,13 @@ function jsonError(status: number, code: string, message: string, extra: Record<
  * the reverse proxy appends the address it saw). Route handlers see no socket address, so the
  * IP allow-list needs a reverse proxy (docs/workflows-deploy.md).
  */
-function clientIp(request: Request): string {
+export function clientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",").map((part) => part.trim()).filter(Boolean).pop();
   return forwarded || request.headers.get("x-real-ip")?.trim() || "127.0.0.1";
 }
 
 /** Reads the body up to `limit` bytes; null when it is larger. */
-async function readBody(request: Request, limit: number): Promise<Buffer | null> {
+export async function readBody(request: Request, limit: number): Promise<Buffer | null> {
   if (!request.body) return Buffer.alloc(0);
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -92,7 +92,7 @@ async function readBody(request: Request, limit: number): Promise<Buffer | null>
   return Buffer.concat(chunks);
 }
 
-function corsHeaders(request: Request, allowed: readonly string[]): Record<string, string> {
+export function corsHeaders(request: Request, allowed: readonly string[]): Record<string, string> {
   const origin = request.headers.get("origin");
   if (!origin || allowed.length === 0) return {};
   if (!allowed.includes("*") && !allowed.includes(origin)) return {};
@@ -104,6 +104,23 @@ function lastNodeBody(result: RunResult | undefined, mode: string): unknown {
   if (mode === "noData") return undefined;
   if (mode === "allEntries") return items.map((item) => item.json);
   return items[0]?.json ?? {};
+}
+
+/** The context a webhook node's `handle()` gets; decrypted secrets land in `secrets` for masking. */
+export function webhookContext(service: WorkflowService, route: { node: WebhookContext["node"]; workflow: { id: string; name: string } }, params: Record<string, unknown>, secrets: Set<string>): WebhookContext {
+  return {
+    node: route.node,
+    workflow: { id: route.workflow.id, name: route.workflow.name },
+    getNodeParameter: <T>(name: string, fallback?: T) => ((name in params ? params[name] : getByPath(params as never, name)) ?? fallback) as T,
+    getCredentials: async (name) => {
+      const reference = route.node.credentials?.[name];
+      if (!reference?.id) throw Object.assign(new Error(`The webhook has no ${name} credential`), { code: "missing_credential" });
+      const credential = service.credentials.decrypt(reference.id);
+      if (credential.summary.type !== name) throw Object.assign(new Error(`Credential "${credential.summary.name}" is no ${name} credential`), { code: "missing_credential" });
+      for (const secret of secretStrings(credential.data)) secrets.add(secret);
+      return credential.data;
+    },
+  };
 }
 
 export async function handleWebhook(service: WorkflowService, request: Request, kind: "production" | "test", segments: string[]): Promise<Response> {
@@ -137,6 +154,10 @@ export async function handleWebhook(service: WorkflowService, request: Request, 
     });
   }
   const { route, params: pathParams } = found;
+  // Form and chat triggers answer only at their own pages (/form, /chat).
+  if (route.node.type === "pi.formTrigger" || route.node.type === "pi.chatTrigger") {
+    return jsonError(404, "webhook_not_registered", `The webhook "${method} ${path}" is not registered`);
+  }
   const registered = service.registry.get(route.node.type);
   const webhook = registered?.definition.webhook;
   if (!registered || !webhook) return jsonError(500, "webhook_not_registered", "The webhook node type is missing");
@@ -185,19 +206,7 @@ export async function handleWebhook(service: WorkflowService, request: Request, 
     webhookUrl,
     executionMode: kind,
   };
-  const ctx: WebhookContext = {
-    node: route.node,
-    workflow: { id: route.workflow.id, name: route.workflow.name },
-    getNodeParameter: <T>(name: string, fallback?: T) => ((name in params ? params[name] : getByPath(params, name)) ?? fallback) as T,
-    getCredentials: async (name) => {
-      const reference = route.node.credentials?.[name];
-      if (!reference?.id) throw Object.assign(new Error(`The webhook has no ${name} credential`), { code: "missing_credential" });
-      const credential = service.credentials.decrypt(reference.id);
-      if (credential.summary.type !== name) throw Object.assign(new Error(`Credential "${credential.summary.name}" is no ${name} credential`), { code: "missing_credential" });
-      for (const secret of secretStrings(credential.data)) secrets.add(secret);
-      return credential.data;
-    },
-  };
+  const ctx = webhookContext(service, route, params, secrets);
 
   let outcome;
   try {

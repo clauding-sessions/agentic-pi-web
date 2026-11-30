@@ -7,7 +7,7 @@ import type { ExecutionMode, ExecutionStatus } from "@/lib/workflows/types";
 export const dynamic = "force-dynamic";
 
 const STATUSES: readonly ExecutionStatus[] = ["new", "running", "waiting", "success", "error", "canceled", "crashed"];
-const MODES: readonly ExecutionMode[] = ["manual", "trigger", "webhook", "retry", "integrated", "error", "builder_test"];
+const MODES: readonly ExecutionMode[] = ["manual", "trigger", "webhook", "retry", "integrated", "error", "builder_test", "evaluation"];
 
 export async function GET(request: Request) {
   try {

@@ -118,7 +118,7 @@ export interface NodeError {
   stack?: string;
 }
 
-export type ExecutionMode = "manual" | "trigger" | "webhook" | "retry" | "integrated" | "error" | "builder_test";
+export type ExecutionMode = "manual" | "trigger" | "webhook" | "retry" | "integrated" | "error" | "builder_test" | "evaluation";
 
 export type ExecutionStatus = "new" | "running" | "waiting" | "success" | "error" | "canceled" | "crashed";
 
@@ -127,7 +127,7 @@ export type CustomData = Record<string, string>;
 
 export const NODE_API_VERSION = 1;
 
-export type NodeGroup = "trigger" | "flow" | "transform" | "action" | "core" | "agent" | "subnode";
+export type NodeGroup = "trigger" | "flow" | "transform" | "action" | "core" | "agent" | "subnode" | "human";
 
 export interface PortSpec {
   type: ConnectionType;
@@ -207,7 +207,7 @@ export interface ExecuteContext {
   readonly node: Readonly<WorkflowNode>;
   readonly workflow: { id: string; name: string; active: boolean; timezone: string };
   /** `dryRun`: a builder test run (10 §2); nodes with side effects only simulate their work. */
-  readonly execution: { id: string; mode: ExecutionMode; resumeUrl?: string; customData: CustomData; dryRun?: true };
+  readonly execution: { id: string; mode: ExecutionMode; resumeUrl?: string; resumeFormUrl?: string; customData: CustomData; dryRun?: true };
   readonly runIndex: number;
   readonly signal: AbortSignal;
   getInputData(inputIndex?: number): Item[];
@@ -261,7 +261,34 @@ export interface WaitRequest {
   waitTill?: string;
   /** The resume webhook (`/webhook-waiting/<execution>/<token>`, `$execution.resumeUrl`). */
   webhook?: { method: string; responseMode: "onReceived" | "lastNode" };
+  /** A page the browser fills in at `/form-waiting/<execution>/<token>` (`$execution.resumeFormUrl`, P6). */
+  form?: HostedFormPage;
   reason: string;
+}
+
+/** One page of a hosted form (Form Trigger, Form node). */
+export interface HostedFormPage {
+  title: string;
+  description?: string;
+  buttonLabel: string;
+  fields: HostedFormField[];
+  /** Several submit buttons instead of one; the chosen value arrives as `__decision` (Approval node). */
+  buttons?: { label: string; value: string }[];
+}
+
+export interface HostedFormField {
+  label: string;
+  /** The key in the item's JSON. */
+  name: string;
+  type: "text" | "textarea" | "number" | "email" | "password" | "date" | "dropdown" | "checkbox" | "file";
+  required: boolean;
+  placeholder?: string;
+  /** Choices of a dropdown or a checkbox group. */
+  options?: string[];
+  multiple?: boolean;
+  defaultValue?: string;
+  /** File types a file field accepts, e.g. ".pdf,image/*". */
+  accept?: string;
 }
 
 export interface ResumeData {

@@ -9,6 +9,8 @@ import { listSubagentProfiles } from "../subagents";
 import { agentMayWrite, type PrivilegeProfile } from "./agent/privileges";
 import { registerAgentPersistence } from "./agent/session";
 import { registerBuilderService } from "./builder/host";
+import { cancelEvaluation, EvaluationRepository, startEvaluation } from "./evaluations"; // [agentic-fork] P6
+import { registerEvaluationDatasets } from "./nodes/evaluation";
 import { CredentialRepository } from "./credentials/store";
 import { publishExecutionEvent } from "./engine/events";
 import { ExecutionManager, type StartExecutionInput } from "./engine/manager";
@@ -45,6 +47,11 @@ export interface WorkflowService {
   readonly manager: ExecutionManager;
   readonly credentials: CredentialRepository;
   readonly triggers: TriggerManager;
+  /** Test datasets and runs of evaluations (P6). */
+  readonly evaluations: EvaluationRepository;
+  /** Runs the saved workflow once per dataset row in the background; returns the run id. */
+  evaluate(workflowId: string): string;
+  cancelEvaluation(runId: string): boolean;
   status: WorkflowServiceStatus;
   /** Resolves once the trigger manager took the lock (or went passive). */
   readonly started: Promise<void>;
@@ -253,6 +260,13 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     onFinished: (summary, result, input) => onFinished(summary, result, input),
   });
 
+  const evaluations = new EvaluationRepository(db);
+  registerEvaluationDatasets((workflowId) => evaluations.dataset(workflowId).rows);
+  const evaluationHost = {
+    evaluations,
+    run: (input: Parameters<typeof manager.start>[0]) => manager.start(input),
+    stop: (executionId: string) => void manager.stop(executionId),
+  };
   registerAgentPersistence({ db, executions, store, run: (input) => manager.start(input), stop: (id) => manager.stop(id), providerRateLimits: () => Object.fromEntries(Object.entries(settings.get().providerRateLimits).map(([provider, limit]) => [provider, limit.requestsPerMinute])) });
 
   const triggers = new TriggerManager({
@@ -277,7 +291,7 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
 
   /** Error workflow (02 §7) and push notifications (01 §2.2 `notify`). */
   function onFinished(summary: ExecutionSummary, result: RunResult, input: StartExecutionInput): void {
-    const automatic = input.mode !== "manual" && input.mode !== "builder_test";
+    const automatic = input.mode !== "manual" && input.mode !== "builder_test" && input.mode !== "evaluation";
     const errorWorkflowId = input.workflow.settings.errorWorkflow;
     if (summary.status === "error" && automatic && input.mode !== "error" && input.mode !== "integrated" && errorWorkflowId) {
       startErrorWorkflow(errorWorkflowId, summary, result, input);
@@ -449,6 +463,13 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     manager,
     credentials,
     triggers,
+    evaluations,
+    evaluate: (workflowId) => {
+      const runId = startEvaluation(evaluationHost, store.require(workflowId));
+      executions.audit("evaluation_started", { workflowId, data: { runId } });
+      return runId;
+    },
+    cancelEvaluation: (runId) => cancelEvaluation(evaluationHost, runId),
     status: "starting",
     get started() {
       return started;
@@ -495,6 +516,7 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
 
   registerBuilderService(service);
   try {
+    evaluations.markInterrupted();
     store.syncIndex();
     const crashed = executions.markCrashed();
     if (crashed.length) console.warn(`[workflow] ${crashed.length} execution(s) were interrupted by a restart`);

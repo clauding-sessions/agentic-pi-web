@@ -110,7 +110,7 @@ interface Running {
 }
 
 function countsAgainstLimits(mode: ExecutionMode): boolean {
-  return mode !== "manual" && mode !== "builder_test";
+  return mode !== "manual" && mode !== "builder_test" && mode !== "evaluation";
 }
 
 export class ExecutionManager {
@@ -398,7 +398,9 @@ export class ExecutionManager {
     if (result.status === "waiting") return this.parkWaiting(executionId, input, result);
     this.resumeTokens.delete(executionId);
     const workflowSettings = effectiveSettings(input.workflow.settings);
-    const keepData = input.mode === "manual"
+    const keepData = input.mode === "evaluation"
+      ? true
+      : input.mode === "manual"
       ? workflowSettings.saveManualExecutions
       : result.status === "success"
         ? workflowSettings.saveDataSuccessExecution === "all"
@@ -452,6 +454,7 @@ export class ExecutionManager {
     const token = this.resumeTokens.get(executionId);
     this.resumeTokens.delete(executionId);
     const secrets = this.secretsOf(executionId);
+    if (request.webhook && token) result.resumeToken = token;
     const waitingState: WaitingState = {
       request,
       ...(request.webhook && token ? { tokenHash: hashResumeToken(token) } : {}),

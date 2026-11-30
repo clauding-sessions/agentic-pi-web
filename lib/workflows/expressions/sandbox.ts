@@ -15,7 +15,7 @@ import { SANDBOX_BOOTSTRAP } from "./sandbox-source";
 export interface ExpressionStatics {
   timezone: string;
   workflow: { id: string; name: string; active: boolean };
-  execution: { id: string; mode: string; resumeUrl?: string };
+  execution: { id: string; mode: string; resumeUrl?: string; resumeFormUrl?: string };
   vars: Record<string, string>;
   env: Record<string, string>;
 }

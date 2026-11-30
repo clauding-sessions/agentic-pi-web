@@ -8,14 +8,17 @@ import * as m001 from "./migrations/001-initial";
 import * as m002 from "./migrations/002-triggers";
 import * as m003 from "./migrations/003-agent-sessions";
 import * as m004 from "./migrations/004-builder";
+import * as m005 from "./migrations/005-extras";
 
 export interface Migration {
   version: number;
   name: string;
+  /** Run with foreign keys off (a table rebuild); they are switched on again and checked after. */
+  foreignKeysOff?: boolean;
   up(db: DatabaseSync): void;
 }
 
-export const MIGRATIONS: readonly Migration[] = [m001, m002, m003, m004];
+export const MIGRATIONS: readonly Migration[] = [m001, m002, m003, m004, m005];
 
 export class MigrationError extends Error {
   constructor(readonly version: number, cause: unknown) {
@@ -32,6 +35,9 @@ export function migrate(db: DatabaseSync, migrations: readonly Migration[] = MIG
   const ran: number[] = [];
   for (const migration of [...migrations].sort((left, right) => left.version - right.version)) {
     if (applied.has(migration.version)) continue;
+    // PRAGMA foreign_keys has no effect inside a transaction, so it is switched outside it.
+    const keysWereOn = migration.foreignKeysOff ? (db.prepare("PRAGMA foreign_keys").get() as { foreign_keys: number }).foreign_keys === 1 : false;
+    if (migration.foreignKeysOff) db.exec("PRAGMA foreign_keys = OFF");
     db.exec("BEGIN IMMEDIATE");
     try {
       migration.up(db);
@@ -41,6 +47,8 @@ export function migrate(db: DatabaseSync, migrations: readonly Migration[] = MIG
     } catch (error) {
       db.exec("ROLLBACK");
       throw new MigrationError(migration.version, error);
+    } finally {
+      if (keysWereOn) db.exec("PRAGMA foreign_keys = ON");
     }
   }
   return ran;

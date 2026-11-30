@@ -37,6 +37,11 @@ export interface StackEntry {
   resumeData?: ResumeData;
 }
 
+/** The form page of a wait (`/form-waiting/…`, P6): the same token as the resume webhook. */
+export function formUrlOf(resumeUrl: string): string {
+  return resumeUrl.replace("/webhook-waiting/", "/form-waiting/");
+}
+
 /** Thrown by `ctx.putExecutionToWait()`; the runner ends the run as `waiting`. */
 export class WaitSignal extends Error {
   constructor(readonly request: WaitRequest) {
@@ -125,6 +130,8 @@ export interface RunResult {
   waiting: WaitingEntry[];
   /** Output items of the last executed node (Execute Workflow semantics). */
   lastNodeOutput?: Item[];
+  /** Set by the manager on a webhook or form wait: the plain token of its one-time URL, never persisted. */
+  resumeToken?: string;
 }
 
 const MAX_CUSTOM_DATA_KEYS = 10;
@@ -201,7 +208,7 @@ export class WorkflowRunner {
       execution: {
         id: options.executionId,
         mode: options.mode,
-        ...(options.statics?.resumeUrl ? { resumeUrl: options.statics.resumeUrl } : {}),
+        ...(options.statics?.resumeUrl ? { resumeUrl: options.statics.resumeUrl, resumeFormUrl: formUrlOf(options.statics.resumeUrl) } : {}),
       },
       vars: options.statics?.vars ?? {},
       env: options.statics?.env ?? {},
@@ -758,7 +765,7 @@ export class WorkflowRunner {
       execution: {
         id: this.options.executionId,
         mode: this.options.mode,
-        ...(this.options.statics?.resumeUrl ? { resumeUrl: this.options.statics.resumeUrl } : {}),
+        ...(this.options.statics?.resumeUrl ? { resumeUrl: this.options.statics.resumeUrl, resumeFormUrl: formUrlOf(this.options.statics.resumeUrl) } : {}),
         customData: this.customData,
         ...(this.options.dryRun ? { dryRun: true as const } : {}),
       },

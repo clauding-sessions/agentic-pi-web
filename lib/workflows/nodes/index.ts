@@ -20,12 +20,17 @@ import { setNode } from "./set";
 import { stickyNote } from "./sticky-note";
 import { respondToWebhook, webhookTrigger } from "./webhook";
 import { errorTrigger, executeWorkflow, executeWorkflowTrigger, stopAndError } from "./workflow-calls";
+import { approvalNode, chatTrigger, formNode, formTrigger } from "./hosted";
+import { evaluationNode, evaluationTrigger } from "./evaluation";
 
-export const CORE_NODES: readonly NodeType[] = [noOp, ifNode, mergeNode, setNode, stickyNote, executeWorkflow, stopAndError, respondToWebhook, ...FLOW_NODES, ...DATA_NODES, ...TRANSFORM_NODES, ...FILE_CONVERSION_NODES, codeNode, ...ACTION_NODES];
+export const CORE_NODES: readonly NodeType[] = [noOp, ifNode, mergeNode, setNode, stickyNote, executeWorkflow, stopAndError, respondToWebhook, ...FLOW_NODES, ...DATA_NODES, ...TRANSFORM_NODES, ...FILE_CONVERSION_NODES, codeNode, ...ACTION_NODES, formNode, approvalNode, evaluationNode];
 export const PI_NODES: readonly NodeType[] = [
   manualTrigger,
   scheduleTrigger,
   webhookTrigger,
+  formTrigger,
+  chatTrigger,
+  evaluationTrigger,
   executeWorkflowTrigger,
   errorTrigger,
   sessionTrigger,

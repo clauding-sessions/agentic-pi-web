@@ -135,9 +135,15 @@ app/api/
   workflows/audit/route.ts         GET ?action=&workflowId=&before=&limit= audit log, newest first
   workflows/import/route.ts        POST { workflow } import a Pi Web or n8n workflow → 201 { workflow, warnings } (inactive)
   workflows/plugins/route.ts       GET loaded workflow plugins, their node types and errors
+  workflows/insights/route.ts      GET ?from=&to=&workflowId=&tests=1 totals (and the range before), per day, workflow, model, top errors, builder cost
+  workflows/templates/route.ts     GET bundled templates · templates/[templateId] POST { name? } → 201 inactive workflow with meta.templateId
+  workflows/[id]/evaluations/route.ts GET runs | POST start → 202 { runId } · dataset GET/PUT { rows } · runs/[runId] GET | DELETE · runs/[runId]/cancel POST
 app/webhook/[...path]/route.ts     [agentic-fork] ALL public production webhooks (outside the proxy matcher; the node's own auth)
 app/webhook-test/[...path]/route.ts ALL public test webhooks while the editor listens
 app/webhook-waiting/[executionId]/[token]/route.ts ALL public resume of a Wait node (one-time token)
+app/form/[...path]/route.ts        GET/POST public hosted Form Trigger page (form-test/: while the editor listens)
+app/form-waiting/[executionId]/[token]/route.ts GET/POST the next page of a form (Form node wait, one-time token)
+app/chat/[...path]/route.ts        GET page | POST { sessionId, chatInput } → NDJSON stream; chat-test/: while the editor listens
 ```
 
 ---

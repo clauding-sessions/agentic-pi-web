@@ -53,6 +53,8 @@ export async function resumeWebhook(request: Request, { params }: Context): Prom
   if (!state?.request.webhook || !state.tokenHash || !sameHash(state.tokenHash, hashResumeToken(token))) {
     return json(404, { code: "not_waiting", message: "Nothing waits for this URL" });
   }
+  // A form page resumes only through its form (/form-waiting), which checks the fields.
+  if (state.request.form) return json(404, { code: "not_waiting", message: "Nothing waits for this URL" });
   const method = request.method.toUpperCase();
   const allowed = state.request.webhook.method.toUpperCase();
   if (allowed !== "ALL" && allowed !== method) return json(405, { code: "method_not_allowed", message: `${method} is not allowed here` });

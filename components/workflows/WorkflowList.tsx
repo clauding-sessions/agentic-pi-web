@@ -16,7 +16,7 @@ import { ExecutionStatusBadge } from "./StatusBadge";
 import { formatCost } from "./format";
 import { NodeTypeIcon, WfIcon } from "./icons";
 
-type Sort = "updated" | "name";
+type Sort = "updated" | "name" | "lastRun";
 
 export function WorkflowList() {
   const { t, locale } = useI18n();
@@ -24,6 +24,7 @@ export function WorkflowList() {
   const [items, setItems] = useState<WorkflowListItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [activeFilter, setActiveFilter] = useState<"all" | "active" | "inactive">("all");
   const [sort, setSort] = useState<Sort>("updated");
   const [menu, setMenu] = useState<string | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -66,9 +67,13 @@ export function WorkflowList() {
 
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const list = (items ?? []).filter((item) => !needle || item.name.toLowerCase().includes(needle) || item.tags.some((tag) => tag.toLowerCase().includes(needle)));
-    return sort === "name" ? [...list].sort((left, right) => left.name.localeCompare(right.name)) : list;
-  }, [items, query, sort]);
+    const list = (items ?? [])
+      .filter((item) => activeFilter === "all" || (activeFilter === "active") === item.active)
+      .filter((item) => !needle || item.name.toLowerCase().includes(needle) || item.tags.some((tag) => tag.toLowerCase().includes(needle)));
+    if (sort === "name") return [...list].sort((left, right) => left.name.localeCompare(right.name));
+    if (sort === "lastRun") return [...list].sort((left, right) => (right.lastExecution?.startedAt ?? "").localeCompare(left.lastExecution?.startedAt ?? ""));
+    return list;
+  }, [items, query, sort, activeFilter]);
 
   const act = async (action: "duplicate" | "export" | "delete", item: WorkflowListItem) => {
     setMenu(null);
@@ -114,6 +119,12 @@ export function WorkflowList() {
             }).catch((reason: unknown) => setError(reason instanceof SyntaxError ? t("workflows.form.invalidJson") : reason instanceof Error ? reason.message : String(reason)));
           }} />
         </label>
+        <button type="button" className="wf-btn" onClick={() => navigate("/workflows/templates")}>
+          <WfIcon name="template" size={16} /> {t("workflows.list.fromTemplate")}
+        </button>
+        <button type="button" className="wf-btn" onClick={() => navigate("/workflows/new?builder=1")}>
+          <WfIcon name="sparkles" size={16} /> {t("workflows.builder.title")}
+        </button>
         <button type="button" className="wf-btn wf-btn-primary" onClick={() => navigate("/workflows/new")}>
           <WfIcon name="plus" size={16} /> {t("workflows.list.create")}
         </button>
@@ -128,6 +139,15 @@ export function WorkflowList() {
           <select className="wf-input" value={sort} onChange={(event) => setSort(event.target.value as Sort)} aria-label={t("workflows.list.sort")}>
             <option value="updated">{t("workflows.list.sortUpdated")}</option>
             <option value="name">{t("workflows.list.sortName")}</option>
+            <option value="lastRun">{t("workflows.list.sortLastRun")}</option>
+          </select>
+        </label>
+        <label className="wf-inline-field">
+          <span className="wf-sr-only">{t("workflows.list.filterActive")}</span>
+          <select className="wf-input" value={activeFilter} onChange={(event) => setActiveFilter(event.target.value as "all" | "active" | "inactive")} aria-label={t("workflows.list.filterActive")}>
+            <option value="all">{t("workflows.list.filterAll")}</option>
+            <option value="active">{t("workflows.active.on")}</option>
+            <option value="inactive">{t("workflows.active.off")}</option>
           </select>
         </label>
       </div>
@@ -137,7 +157,11 @@ export function WorkflowList() {
         <div className="wf-empty">
           <div className="wf-empty-art" aria-hidden="true"><span /><span /><span /></div>
           <h2>{t("workflows.list.emptyTitle")}</h2>
-          <button type="button" className="wf-btn wf-btn-primary" onClick={() => navigate("/workflows/new")}><WfIcon name="plus" size={16} /> {t("workflows.list.create")}</button>
+          <div className="wf-row">
+            <button type="button" className="wf-btn wf-btn-primary" onClick={() => navigate("/workflows/new")}><WfIcon name="plus" size={16} /> {t("workflows.list.create")}</button>
+            <button type="button" className="wf-btn" onClick={() => navigate("/workflows/new?builder=1")}><WfIcon name="sparkles" size={16} /> {t("workflows.builder.title")}</button>
+            <button type="button" className="wf-btn" onClick={() => navigate("/workflows/templates")}><WfIcon name="template" size={16} /> {t("workflows.list.fromTemplate")}</button>
+          </div>
         </div>
       )}
       {shown.length > 0 && (
@@ -177,6 +201,7 @@ export function WorkflowList() {
                       <button type="button" role="menuitem" onClick={() => navigate(`/workflows/${encodeURIComponent(item.id)}`)}>{t("workflows.list.open")}</button>
                       <button type="button" role="menuitem" onClick={() => void act("duplicate", item)}>{t("workflows.list.duplicate")}</button>
                       <button type="button" role="menuitem" onClick={() => void act("export", item)}>{t("workflows.list.export")}</button>
+                      <a role="menuitem" href={`/api/workflows/${encodeURIComponent(item.id)}/export?format=n8n`} download onClick={() => setMenu(null)}>{t("workflows.list.exportN8n")}</a>
                       <button type="button" role="menuitem" className="is-danger" onClick={() => void act("delete", item)}>{t("workflows.list.delete")}</button>
                     </span>
                   )}

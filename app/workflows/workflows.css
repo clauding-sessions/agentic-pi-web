@@ -221,13 +221,13 @@ textarea.wf-input { resize: vertical; line-height: var(--lh-snug, 1.35); padding
   display: flex; flex-direction: column; background: var(--bg-card, var(--bg)); border: var(--border-w, 1px) solid var(--border);
   border-radius: var(--radius-card, 12px); box-shadow: var(--shadow-pop);
 }
-.wf-menu button {
+.wf-menu button, .wf-menu a {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-4, 16px); height: var(--control-md, 32px);
   padding: 0 var(--space-3, 12px); border: 0; border-radius: var(--radius-row, 6px); background: transparent; color: var(--text);
   font: inherit; font-size: var(--fs-control, 13px); text-align: left; cursor: pointer;
 }
 .wf-menu button.is-danger { color: var(--danger); }
-.wf-menu button:hover, .wf-menu button:focus-visible { background: var(--bg-hover); outline: none; }
+.wf-menu button:hover, .wf-menu button:focus-visible, .wf-menu a:hover, .wf-menu a:focus-visible { background: var(--bg-hover); outline: none; }
 .wf-menu kbd, .wf-help kbd { font-family: var(--font-mono); font-size: var(--fs-caption, 11px); color: var(--text-dim); }
 .wf-context-menu { position: fixed; right: auto; top: auto; }
 
@@ -719,3 +719,46 @@ textarea.wf-input { resize: vertical; line-height: var(--lh-snug, 1.35); padding
 @media (hover: hover) { .wf-versions-row:hover { background: var(--bg-hover); } }
 .wf-versions-time { font-weight: 600; }
 @media (max-width: 640px) { .wf-versions { position: absolute; inset: 0; width: auto; z-index: 20; } }
+
+/* [agentic-fork] P6: segmented switch, Insights, Templates, Evaluations */
+.wf-segmented { display: inline-flex; border: var(--border-w, 1px) solid var(--border); border-radius: var(--radius-control, 8px); overflow: hidden; flex-wrap: wrap; }
+.wf-segment { font: inherit; font-size: var(--fs-control, 13px); color: var(--text-muted); background: transparent; border: 0; padding: 6px 12px; cursor: pointer; }
+.wf-segment + .wf-segment { border-left: var(--border-w, 1px) solid var(--border); }
+.wf-segment.is-on { color: var(--text); background: var(--bg-selected); font-weight: 600; }
+.wf-segment:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wf-insights-page, .wf-templates-page { display: flex; flex-direction: column; gap: var(--space-4, 16px); }
+.wf-insight-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-3, 12px); }
+.wf-insight-tile { gap: 4px; }
+.wf-insight-tile strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+.wf-insight-label { color: var(--text-muted); font-size: var(--fs-small, 12px); }
+.wf-insight-trend { font-size: var(--fs-small, 12px); color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.wf-insight-trend.is-better { color: var(--success); }
+.wf-insight-trend.is-worse { color: var(--danger); }
+.wf-insight-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--space-4, 16px); }
+.wf-insight-chart { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.wf-insight-chart-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-weight: 600; }
+.wf-insight-chart-head .wf-muted { font-weight: 400; font-size: var(--fs-small, 12px); }
+.wf-insight-chart svg { width: 100%; height: 160px; display: block; }
+.wf-insight-ticks { display: flex; justify-content: space-between; color: var(--text-muted); font-size: 11px; }
+.wf-insight-axis { stroke: var(--border); stroke-width: 1; }
+.wf-insight-hit { fill: transparent; }
+.wf-insight-bar { fill: var(--accent); }
+.wf-insight-bar.is-hover { fill: color-mix(in srgb, var(--accent) 75%, var(--text)); }
+.wf-insight-bar-failed { fill: var(--danger); }
+.wf-insight-chart g:focus-visible { outline: none; }
+.wf-insight-chart g:focus-visible .wf-insight-hit { fill: color-mix(in srgb, var(--accent) 12%, transparent); }
+.wf-insight-legend { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: var(--fs-small, 12px); }
+.wf-insight-swatch { width: 10px; height: 10px; border-radius: 3px; background: var(--accent); display: inline-block; }
+.wf-insight-swatch.is-failed { background: var(--danger); margin-left: 8px; }
+.wf-template-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--space-4, 16px); }
+.wf-template-card p { margin: 0; }
+.wf-template-icons { display: flex; gap: 6px; }
+.wf-template-icon { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: var(--bg-hover); color: var(--text); }
+.wf-evaluations { display: flex; flex-direction: column; gap: var(--space-4, 16px); padding: var(--space-4, 16px); overflow: auto; height: 100%; }
+.wf-evaluations-grid { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(320px, 1.4fr); gap: var(--space-4, 16px); align-items: start; }
+@media (max-width: 900px) { .wf-evaluations-grid { grid-template-columns: 1fr; } }
+.wf-eval-json { min-height: 220px; resize: vertical; font-size: 12px; white-space: pre; }
+.wf-eval-output { max-width: 420px; overflow-wrap: anywhere; font-size: var(--fs-small, 12px); }
+.wf-table tr.is-selected td { background: var(--bg-selected); }
+.wf-link-btn { font: inherit; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.wf-menu a { text-decoration: none; }

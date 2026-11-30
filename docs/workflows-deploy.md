@@ -8,6 +8,11 @@ Workflows run inside Pi Web (see [docker.md](docker.md) for the container itself
 |---|---|---|
 | `/webhook/<path>` | anyone who knows the URL, while the workflow is active | the Webhook node's own authentication (header, Basic or HMAC), IP allow-list, rate limit |
 | `/webhook-test/<path>` | anyone, for 120 s after *Listen for test event* in the editor, once | the same |
+| `/webhook-waiting/<execution>/<token>` | anyone who has the one-time URL of a waiting Wait node | the 32-byte token, valid for one call |
+| `/form/<path>` | anyone who knows the URL, while the workflow is active | the Form Trigger's Basic Auth (optional), field checks, rate limit |
+| `/form-test/<path>` | anyone, for 120 s after *Listen for test event*, until one submission | the same |
+| `/form-waiting/<execution>/<token>` | whoever has the one-time URL of the next form page (`$execution.resumeFormUrl`) | the token |
+| `/chat/<id>`, `/chat-test/<id>` | anyone who knows the URL (test: while the editor listens, renewed by each message) | the Chat Trigger's Basic Auth (optional), rate limit, CORS allow-list for the embedded mode |
 | `/api/workflows/health` | anyone | answers only `{ "status": … }` without a login |
 | everything else | the owner | `PI_WEB_PASSWORD` |
 
@@ -50,18 +55,20 @@ Only one Pi Web process per agent directory runs triggers. A second one (for exa
 
 ## Reverse proxy
 
-Expose `/webhook*` publicly; keep everything else behind a VPN or an IP allow-list in addition to the password if you can. Server-sent events (`/api/**/events`) must not be buffered (see [http2.md](http2.md)). The proxy must **set** `X-Forwarded-For`: route handlers see no socket address, so the Webhook node's IP allow-list uses the rightmost `X-Forwarded-For` entry, the one the proxy appended.
+Expose `/webhook*`, `/form*` and `/chat*` publicly; keep everything else behind a VPN or an IP allow-list in addition to the password if you can. Server-sent events (`/api/**/events`) must not be buffered (see [http2.md](http2.md)). The proxy must **set** `X-Forwarded-For`: route handlers see no socket address, so the Webhook node's IP allow-list uses the rightmost `X-Forwarded-For` entry, the one the proxy appended.
 
 ### Caddy
 
 ```caddy
 pi.example.com {
-	@webhooks path /webhook/* /webhook-test/*
+	@webhooks path /webhook/* /webhook-test/* /webhook-waiting/* /form/* /form-test/* /form-waiting/* /chat/* /chat-test/*
 	handle @webhooks {
 		request_body {
 			max_size 16MB
 		}
 		reverse_proxy 127.0.0.1:30141 {
+			# a chat answer streams
+			flush_interval -1
 			transport http {
 				read_timeout 310s
 			}
@@ -84,9 +91,10 @@ server {
   server_name pi.example.com;
   listen 443 ssl http2;
 
-  location ~ ^/webhook(-test)?/ {
+  location ~ ^/(webhook(-test|-waiting)?|form(-test|-waiting)?|chat(-test)?)/ {
     client_max_body_size 16m;
     proxy_read_timeout 310s;
+    proxy_buffering off;   # a chat answer streams
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header X-Forwarded-Host $host;

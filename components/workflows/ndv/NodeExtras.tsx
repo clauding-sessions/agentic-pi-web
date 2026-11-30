@@ -72,19 +72,23 @@ export interface WebhookInfo {
   path: string;
   methods: string[];
   baseUrl: string;
+  /** Hosted form and chat pages have their own addresses (P6); a link opens them. */
+  testUrl: string;
+  productionUrl: string;
+  hosted?: boolean;
   active: boolean;
   listening?: { url: string; expiresAt: string };
   onListen: () => void;
   onStop: () => void;
 }
 
-function CopyField({ label, url }: { label: string; url: string }) {
+function CopyField({ label, url, open }: { label: string; url: string; open?: boolean }) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   return (
     <div className="wf-webhook-url">
       <span className="wf-webhook-kind">{label}</span>
-      <code className="wf-mono">{url}</code>
+      {open ? <a className="wf-mono" href={url} target="_blank" rel="noreferrer">{url}</a> : <code className="wf-mono">{url}</code>}
       <button type="button" className="wf-icon-btn" aria-label={t("workflows.webhook.copy", { label })} onClick={() => {
         void navigator.clipboard?.writeText(url).then(() => {
           setCopied(true);
@@ -109,8 +113,8 @@ export function WebhookBlock({ info, readOnly }: { info: WebhookInfo; readOnly?:
   const methods = info.methods.join(", ");
   return (
     <div className="wf-webhook-block">
-      <CopyField label={`${t("workflows.webhook.test")} · ${methods}`} url={`${info.baseUrl}/webhook-test/${info.path}`} />
-      <CopyField label={`${t("workflows.webhook.production")} · ${methods}`} url={`${info.baseUrl}/webhook/${info.path}`} />
+      <CopyField label={info.hosted ? t("workflows.webhook.test") : `${t("workflows.webhook.test")} · ${methods}`} url={info.testUrl} open={info.hosted && Boolean(info.listening)} />
+      <CopyField label={info.hosted ? t("workflows.webhook.production") : `${t("workflows.webhook.production")} · ${methods}`} url={info.productionUrl} open={info.hosted && info.active} />
       {!info.active && <p className="wf-field-hint">{t("workflows.webhook.productionInactive")}</p>}
       {!readOnly && (
         info.listening && left > 0 ? (

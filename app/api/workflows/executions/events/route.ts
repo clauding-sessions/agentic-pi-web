@@ -33,6 +33,8 @@ export async function GET(request: Request) {
         }
       };
       const unsubscribe = subscribeExecutionEvents((event) => {
+        // Token deltas are for hosted chats in this process; the editor gets whole messages.
+        if (event.type === "node_progress" && event.progress.kind === "agent_delta") return;
         if (matches(event)) send(event);
       });
       const heartbeat = setInterval(() => send({ type: "heartbeat" }), HEARTBEAT_MS);

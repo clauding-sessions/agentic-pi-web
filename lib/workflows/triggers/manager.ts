@@ -78,6 +78,14 @@ interface ActiveWorkflow {
   routes: WebhookRoute[];
 }
 
+/** The public address of a route: hosted form and chat pages have their own prefixes (P6). */
+export function publicRouteUrl(base: string, path: string, nodeType: string, kind: "production" | "test" = "production"): string {
+  const test = kind === "test" ? "-test" : "";
+  if (nodeType === "pi.formTrigger" && path.startsWith("form/")) return `${base}/form${test}/${path.slice(5)}`;
+  if (nodeType === "pi.chatTrigger" && path.startsWith("chat/")) return `${base}/chat${test}/${path.slice(5)}`;
+  return `${base}/webhook${test}/${path}`;
+}
+
 export function normalizeWebhookPath(path: string): string {
   return path.split("/").map((segment) => segment.trim()).filter(Boolean).join("/");
 }
@@ -520,7 +528,7 @@ export class TriggerManager {
     return {
       active: Boolean(workflow?.active),
       ...(failure ? { error: failure.error, ...(failure.issues ? { issues: failure.issues } : {}) } : {}),
-      ...(webhookBase && routes.length ? { webhookUrls: [...new Set(routes.map((route) => `${webhookBase}/webhook/${route.path}`))] } : {}),
+      ...(webhookBase && routes.length ? { webhookUrls: [...new Set(routes.map((route) => publicRouteUrl(webhookBase, route.path, route.node.type)))] } : {}),
       ...(nextRuns[0] ? { nextRunAt: nextRuns[0] } : {}),
     };
   }
@@ -679,6 +687,13 @@ export class TriggerManager {
   /** A test call is one-shot: the editor's listener ends with it. */
   consumeTest(route: WebhookRoute): void {
     if (route.kind === "test") this.tests.delete(route.workflow.id);
+  }
+
+  /** A test chat stays open while it is used: each message gives it another 120 s (P6). */
+  touchTest(route: WebhookRoute): void {
+    if (route.kind !== "test") return;
+    const expiresAt = this.now() + TEST_WEBHOOK_TTL_MS;
+    for (const entry of this.tests.get(route.workflow.id) ?? []) entry.expiresAt = expiresAt;
   }
 
   registeredWebhooks(): { method: string; path: string; workflowId: string; node: string; kind: "production" | "test" }[] {

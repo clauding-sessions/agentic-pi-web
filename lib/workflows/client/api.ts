@@ -163,7 +163,7 @@ export const workflowApi = {
   agents: (cwd?: string) => request<{ profiles: AgentCatalogEntry[] }>(`/api/workflows/agents${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ""}`),
   saveAgentProfile: (body: { scope: "global" | "project"; cwd?: string; profile: Record<string, unknown> }) =>
     request<{ profile: { name: string; scope: string } }>("/api/workflows/agents", { method: "POST", json: body }),
-  executions: (params: { workflowId?: string; status?: string; cursor?: string; limit?: number } = {}) => {
+  executions: (params: { workflowId?: string; status?: string; mode?: string; from?: string; cursor?: string; limit?: number } = {}) => {
     const search = new URLSearchParams();
     for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== "") search.set(key, String(value));
     return request<ExecutionPage>(`/api/workflows/executions${search.size ? `?${search}` : ""}`);
@@ -218,7 +218,35 @@ export const workflowApi = {
   versions: (id: string) => request<{ items: { versionId: string; createdAt: string; source: string; nodeCount: number }[] }>(`/api/workflows/${encodeURIComponent(id)}/versions`),
   variables: () => request<{ items: { key: string; value: string; updatedAt?: string }[] }>("/api/workflows/variables"),
   saveVariables: (items: { key: string; value: string }[]) => request<{ items: { key: string; value: string }[] }>("/api/workflows/variables", { method: "PUT", json: { items } }),
+  // [agentic-fork] P6: insights, templates, evaluations.
+  insights: (params: { from: string; to: string; workflowId?: string }) => {
+    const search = new URLSearchParams({ from: params.from, to: params.to, ...(params.workflowId ? { workflowId: params.workflowId } : {}) });
+    return request<InsightsReport>(`/api/workflows/insights?${search}`);
+  },
+  templates: () => request<{ templates: TemplateSummary[] }>("/api/workflows/templates"),
+  useTemplate: (templateId: string, name?: string) => request<WorkflowResponse>(`/api/workflows/templates/${encodeURIComponent(templateId)}`, { method: "POST", json: name ? { name } : {} }),
+  dataset: (id: string) => request<{ rows: EvaluationRow[]; updatedAt?: string }>(`/api/workflows/${encodeURIComponent(id)}/evaluations/dataset`),
+  saveDataset: (id: string, rows: unknown) => request<{ rows: EvaluationRow[]; updatedAt: string }>(`/api/workflows/${encodeURIComponent(id)}/evaluations/dataset`, { method: "PUT", json: { rows } }),
+  evaluationRuns: (id: string) => request<{ runs: EvaluationRunSummary[] }>(`/api/workflows/${encodeURIComponent(id)}/evaluations`),
+  startEvaluation: (id: string) => request<{ runId: string }>(`/api/workflows/${encodeURIComponent(id)}/evaluations`, { method: "POST", json: {} }),
+  evaluationRun: (id: string, runId: string) => request<{ run: EvaluationRunSummary & { results: EvaluationResult[] } }>(`/api/workflows/${encodeURIComponent(id)}/evaluations/runs/${encodeURIComponent(runId)}`),
+  cancelEvaluation: (id: string, runId: string) => request<{ canceled: boolean }>(`/api/workflows/${encodeURIComponent(id)}/evaluations/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST", json: {} }),
+  deleteEvaluationRun: (id: string, runId: string) => request<void>(`/api/workflows/${encodeURIComponent(id)}/evaluations/runs/${encodeURIComponent(runId)}`, { method: "DELETE" }),
 };
+
+export type { InsightsReport } from "../insights";
+import type { InsightsReport } from "../insights";
+import type { EvaluationResult, EvaluationRow, EvaluationRunSummary } from "../evaluations";
+export type { EvaluationResult, EvaluationRow, EvaluationRunSummary } from "../evaluations";
+
+export interface TemplateSummary {
+  id: string;
+  name: string;
+  description: string;
+  category: "agents" | "triggers" | "forms" | "quality";
+  nodeTypes: string[];
+  nodeCount: number;
+}
 
 /** Live execution events; returns the closer. EventSource reconnects on its own. */
 export function subscribeExecutions(filter: { executionId?: string; workflowId?: string }, onEvent: (event: ExecutionEvent) => void): () => void {

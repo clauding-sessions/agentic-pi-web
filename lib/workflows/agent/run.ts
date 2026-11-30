@@ -264,6 +264,12 @@ async function driveSession(input: DriveInput): Promise<Item> {
 
   const onEvent = (event: AgentEventLike) => {
     switch (event.type) {
+      case "message_update": {
+        // Token deltas for a hosted chat that streams the answer (P6); nothing else reads them.
+        const update = event.assistantMessageEvent as { type?: string; delta?: unknown } | undefined;
+        if (update?.type === "text_delta" && typeof update.delta === "string" && update.delta) ctx.sendProgress({ kind: "agent_delta", itemIndex, delta: update.delta });
+        return;
+      }
       case "message_end": {
         const message = event.message as { role?: string; content?: unknown; usage?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; cost?: { total?: number } }; stopReason?: string; errorMessage?: string; toolCallId?: string; toolName?: string; details?: unknown } | undefined;
         if (message?.role === "toolResult" && typeof message.toolCallId === "string") {

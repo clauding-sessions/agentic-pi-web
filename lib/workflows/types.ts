@@ -217,7 +217,7 @@ export interface NodeRun {
 
 export type RunData = Record<string, NodeRun[]>;
 
-export type ExecutionMode = "manual" | "trigger" | "webhook" | "retry" | "integrated" | "error" | "builder_test";
+export type ExecutionMode = "manual" | "trigger" | "webhook" | "retry" | "integrated" | "error" | "builder_test" | "evaluation";
 
 export type ExecutionStatus = "new" | "running" | "waiting" | "success" | "error" | "canceled" | "crashed";
 
@@ -310,6 +310,7 @@ export type NodeProgressEvent =
       stoppedAt?: string;
     }
   | { kind: "agent_text"; itemIndex: number; text: string }
+  | { kind: "agent_delta"; itemIndex: number; delta: string }
   | { kind: "agent_tool"; itemIndex: number; toolName: string; phase: "start" | "end" }
   | { kind: "cost"; costUsd: number; tokens: Usage }
   | { kind: "resolved_profile"; profile: Record<string, unknown> }

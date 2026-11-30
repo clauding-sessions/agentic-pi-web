@@ -3,15 +3,15 @@
 
 import type { NodeGroup, NodeTypeDescription } from "../node-types";
 
-export type CreatorCategory = "trigger" | "agent" | "flow" | "transform" | "action" | "core";
+export type CreatorCategory = "trigger" | "agent" | "flow" | "transform" | "action" | "human" | "core";
 
-export const CREATOR_CATEGORIES: readonly CreatorCategory[] = ["agent", "flow", "transform", "action", "core"];
+export const CREATOR_CATEGORIES: readonly CreatorCategory[] = ["agent", "flow", "transform", "action", "human", "core"];
 
 export function categoryOf(description: NodeTypeDescription): CreatorCategory | null {
   const groups = description.group as NodeGroup[];
   if (description.isTrigger || groups.includes("trigger")) return "trigger";
   if (groups.includes("subnode")) return null;
-  for (const group of ["agent", "flow", "transform", "action", "core"] as const) {
+  for (const group of ["agent", "human", "flow", "transform", "action", "core"] as const) {
     if (groups.includes(group)) return group;
   }
   return "core";

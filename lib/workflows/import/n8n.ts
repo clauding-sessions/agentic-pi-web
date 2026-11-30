@@ -208,3 +208,89 @@ export function importWorkflow(input: unknown): ImportResult {
     native: false,
   };
 }
+
+// ------------------------------------------------------------------ export (08 §2, P6)
+
+const REVERSE_TYPES: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(TYPE_MAP).map(([n8n, pi]) => [pi, `${BASE}${n8n}`])),
+  ...Object.fromEntries(Object.entries(LANGCHAIN_MAP).map(([n8n, pi]) => [pi, `${LANGCHAIN}${n8n}`])),
+  "pi.formTrigger": `${BASE}formTrigger`,
+  "core.form": `${BASE}form`,
+  "pi.chatTrigger": `${LANGCHAIN}chatTrigger`,
+};
+const REVERSE_CONNECTIONS: Record<string, string> = Object.fromEntries(Object.entries(SUBNODE_CONNECTIONS).map(([n8n, pi]) => [pi, n8n]));
+const REVERSE_SCHEDULE: Record<string, string> = Object.fromEntries(Object.entries(SCHEDULE_FIELD).map(([n8n, pi]) => [pi, n8n]));
+
+function exportParameters(type: string, parameters: Json): Json {
+  switch (type) {
+    case "pi.scheduleTrigger": {
+      const rules = isRecord(parameters.rules) && Array.isArray(parameters.rules.rule) ? parameters.rules.rule as Json[] : [];
+      return { rule: { interval: rules.map(({ interval, expression, ...rest }) => ({ ...rest, field: REVERSE_SCHEDULE[String(interval ?? "days")] ?? "days", ...(interval === "cron" ? { expression } : {}) })) } };
+    }
+    case "core.code": {
+      const python = parameters.language === "python";
+      const each = parameters.mode === "runOnceForEachItem";
+      return { language: python ? "pythonNative" : "javaScript", mode: each ? "runOnceForEachItem" : "runOnceForAllItems", ...(python ? { pythonCode: parameters.pythonCode ?? "" } : { jsCode: (each ? parameters.jsCodeEach : parameters.jsCode) ?? "" }) };
+    }
+    case "pi.agent": {
+      const limits = isRecord(parameters.limits) ? parameters.limits : {};
+      return {
+        promptType: parameters.promptSource === "define" ? "define" : "auto",
+        text: parameters.prompt ?? "",
+        options: {
+          ...(parameters.systemPrompt ? { systemMessage: parameters.systemPrompt } : {}),
+          ...(typeof limits.maxTurns === "number" ? { maxIterations: limits.maxTurns } : {}),
+        },
+      };
+    }
+    case "pi.outputParser":
+      return parameters.schemaType === "manual" ? { schemaType: "manual", inputSchema: parameters.schema ?? "{}" } : { jsonSchemaExample: parameters.example ?? "{}" };
+    case "pi.memory":
+      return { contextWindowLength: parameters.windowSize ?? 5 };
+    default:
+      return parameters;
+  }
+}
+
+/**
+ * A workflow as n8n reads it: n8n type names where a counterpart exists (others keep their Pi Web
+ * type and show as unknown there), n8n's sub-node ports, the parameters that differ converted
+ * back; credentials only as { id, name }; no static data. Returns the types left without a counterpart.
+ */
+export function exportToN8n(workflow: { name: string; nodes: Json[]; connections: Json; settings?: Json; tags?: string[] }): { workflow: Json; unmapped: string[] } {
+  const unmapped = new Set<string>();
+  const nodes = workflow.nodes.map((node) => {
+    const type = String(node.type);
+    const mapped = REVERSE_TYPES[type];
+    if (!mapped) unmapped.add(type);
+    const credentials = isRecord(node.credentials)
+      ? Object.fromEntries(Object.entries(node.credentials).map(([key, value]) => [key, isRecord(value) ? { id: value.id, name: value.name } : value]))
+      : undefined;
+    return {
+      id: node.id,
+      name: node.name,
+      type: mapped ?? type,
+      typeVersion: node.typeVersion ?? 1,
+      position: node.position,
+      parameters: exportParameters(type, isRecord(node.parameters) ? node.parameters : {}),
+      ...(credentials ? { credentials } : {}),
+      ...(node.disabled ? { disabled: true } : {}),
+      ...(node.notes ? { notes: node.notes } : {}),
+      ...(node.webhookId ? { webhookId: node.webhookId } : {}),
+    };
+  });
+  const connections: Json = {};
+  for (const [source, ports] of Object.entries(workflow.connections)) {
+    if (!isRecord(ports)) continue;
+    const out: Json = {};
+    for (const [port, outputs] of Object.entries(ports)) {
+      const name = REVERSE_CONNECTIONS[port] ?? port;
+      out[name] = Array.isArray(outputs) ? outputs.map((list) => (Array.isArray(list) ? list.map((connection) => (isRecord(connection) ? { ...connection, type: REVERSE_CONNECTIONS[String(connection.type)] ?? connection.type } : connection)) : list)) : outputs;
+    }
+    connections[source] = out;
+  }
+  return {
+    workflow: { name: workflow.name, nodes, connections, settings: { executionOrder: "v1" }, ...(workflow.tags?.length ? { tags: workflow.tags.map((name) => ({ name })) } : {}), meta: { exportedFrom: "pi-web" } },
+    unmapped: [...unmapped].sort(),
+  };
+}

@@ -15,6 +15,8 @@ import { WfIcon } from "./icons";
 import { WorkflowList } from "./WorkflowList";
 import { ExecutionsPage } from "./executions/ExecutionsPage";
 import { SettingsPage } from "./SettingsPage";
+import { InsightsPage } from "./InsightsPage";
+import { TemplatesPage } from "./TemplatesPage";
 import { VariablesPage } from "./VariablesPage";
 import { CredentialsPage } from "./credentials/CredentialsPage";
 import { WorkflowEditor } from "./editor/WorkflowEditor";
@@ -44,7 +46,9 @@ type View =
   | { kind: "credentials" }
   | { kind: "settings" }
   | { kind: "new" }
-  | { kind: "editor"; id: string; tab: "editor" | "executions"; executionId?: string };
+  | { kind: "insights" }
+  | { kind: "templates" }
+  | { kind: "editor"; id: string; tab: "editor" | "executions" | "evaluations"; executionId?: string };
 
 export function viewFromSlug(slug: readonly string[] | undefined): View {
   const parts = slug ?? [];
@@ -54,8 +58,10 @@ export function viewFromSlug(slug: readonly string[] | undefined): View {
   if (parts.length === 1 && parts[0] === "credentials") return { kind: "credentials" };
   if (parts.length === 1 && parts[0] === "settings") return { kind: "settings" };
   if (parts.length === 1 && parts[0] === "new") return { kind: "new" };
+  if (parts.length === 1 && parts[0] === "insights") return { kind: "insights" };
+  if (parts.length === 1 && parts[0] === "templates") return { kind: "templates" };
   const [id, tab, executionId] = parts;
-  return { kind: "editor", id, tab: tab === "executions" ? "executions" : "editor", ...(executionId ? { executionId } : {}) };
+  return { kind: "editor", id, tab: tab === "executions" || tab === "evaluations" ? tab : "editor", ...(executionId ? { executionId } : {}) };
 }
 
 function NewWorkflow() {
@@ -66,8 +72,9 @@ function NewWorkflow() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
+    const builder = new URLSearchParams(window.location.search).get("builder") === "1";
     workflowApi.create(t("workflows.list.untitled"))
-      .then(({ workflow }) => navigate(`/workflows/${encodeURIComponent(workflow.id)}`, { replace: true }))
+      .then(({ workflow }) => navigate(`/workflows/${encodeURIComponent(workflow.id)}${builder ? "?builder=1" : ""}`, { replace: true }))
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
   }, [navigate, t]);
   return <div className="wf-page-center">{error ? <p className="wf-banner wf-banner-error">{error}</p> : <p className="wf-muted">{t("workflows.loading")}</p>}</div>;
@@ -123,6 +130,8 @@ export function WorkflowsApp() {
   const nav: { href: string; icon: string; label: string; on: boolean }[] = [
     { href: "/workflows", icon: "workflow", label: t("workflows.nav.workflows"), on: view.kind === "list" || view.kind === "editor" || view.kind === "new" },
     { href: "/workflows/executions", icon: "executions", label: t("workflows.nav.executions"), on: view.kind === "executions" },
+    { href: "/workflows/insights", icon: "chart", label: t("workflows.nav.insights"), on: view.kind === "insights" },
+    { href: "/workflows/templates", icon: "template", label: t("workflows.nav.templates"), on: view.kind === "templates" },
     { href: "/workflows/credentials", icon: "key", label: t("workflows.nav.credentials"), on: view.kind === "credentials" },
     { href: "/workflows/variables", icon: "variables", label: t("workflows.nav.variables"), on: view.kind === "variables" },
     { href: "/workflows/settings", icon: "settings", label: t("workflows.nav.settings"), on: view.kind === "settings" },
@@ -182,6 +191,8 @@ export function WorkflowsApp() {
           {view.kind === "variables" && <VariablesPage />}
           {view.kind === "credentials" && <CredentialsPage />}
           {view.kind === "settings" && <SettingsPage />}
+          {view.kind === "insights" && <InsightsPage />}
+          {view.kind === "templates" && <TemplatesPage />}
           {view.kind === "new" && <NewWorkflow />}
           {view.kind === "editor" && <WorkflowEditor key={view.id} id={view.id} tab={view.tab} {...(view.executionId ? { executionId: view.executionId } : {})} />}
         </main>
