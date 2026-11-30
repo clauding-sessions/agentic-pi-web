@@ -5,10 +5,11 @@
 import { isRetryableError, toNodeError, WorkflowError } from "../errors";
 import { ExpressionSandbox, type ExpressionDataSource, type ExpressionStatics } from "../expressions/sandbox";
 import { buildGraph, compareByPosition, type WorkflowGraph } from "../graph";
-import type { ExecuteContext, NodeLogger, SubNodeHandle, SubWorkflowRequest, SubWorkflowResult, WebhookResponse } from "../node-types";
+import type { ExecuteContext, NodeLogger, ResumeData, SubNodeHandle, SubWorkflowRequest, SubWorkflowResult, WaitRequest, WebhookResponse } from "../node-types";
 import { getByPath, isExpressionValue, withDefaults } from "../parameters";
 import { isSubnodeType, isTriggerType, nodePorts, type NodeTypeRegistry, type RegisteredNodeType } from "../registry";
 import type {
+  BinaryRef,
   ConnectionType,
   CustomData,
   ExecutionEvent,
@@ -32,6 +33,16 @@ export interface StackEntry {
   node: string;
   data: { main: (Item[] | null)[] };
   source: (NodeRunSource | null)[];
+  /** Set when a waiting node runs again (02 §1 waiting → running). */
+  resumeData?: ResumeData;
+}
+
+/** Thrown by `ctx.putExecutionToWait()`; the runner ends the run as `waiting`. */
+export class WaitSignal extends Error {
+  constructor(readonly request: WaitRequest) {
+    super("The execution waits");
+    this.name = "WaitSignal";
+  }
 }
 
 export interface WaitingEntry {
@@ -69,6 +80,8 @@ export interface RunnerHooks {
   sendWebhookResponse?(response: WebhookResponse): boolean;
   /** Execute Workflow: the manager starts the target as `integrated` child. */
   executeWorkflow?(request: SubWorkflowRequest, caller: { node: WorkflowNode; signal: AbortSignal }): Promise<SubWorkflowResult>;
+  /** Binary data of this execution (workflow-data/); without it binaries stay inline. */
+  binary?: { write(data: Buffer, meta: { fileName?: string; mimeType?: string }): BinaryRef; read(ref: BinaryRef): Buffer };
   logger?: NodeLogger;
 }
 
@@ -88,8 +101,8 @@ export interface RunOptions {
   signal?: AbortSignal;
   limits?: Partial<RunnerLimits>;
   hooks?: RunnerHooks;
-  /** Continue a persisted run (recovery, resume). */
-  resume?: { runData: RunData; stack: StackEntry[]; waiting: WaitingEntry[] };
+  /** Continue a persisted run (recovery, resume, retry): `resumeData` goes to the first stack entry. */
+  resume?: { runData: RunData; stack: StackEntry[]; waiting: WaitingEntry[]; resumeData?: ResumeData; nodeContexts?: Record<string, Record<string, unknown>> };
   /** Stop after this node ran (Execute step, 02 §12). */
   destinationNode?: string;
   /** Builder test run: nodes with side effects are simulated (10 §2). */
@@ -97,7 +110,11 @@ export interface RunOptions {
 }
 
 export interface RunResult {
-  status: Extract<ExecutionStatus, "success" | "error" | "canceled">;
+  status: Extract<ExecutionStatus, "success" | "error" | "canceled" | "waiting">;
+  /** Set with status `waiting`. */
+  wait?: WaitRequest;
+  /** Per-node execution state (Loop Over Items), kept across waits. */
+  nodeContexts?: Record<string, Record<string, unknown>>;
   runData: RunData;
   lastNodeExecuted?: string;
   error?: NodeError & { node?: string };
@@ -163,6 +180,7 @@ export class WorkflowRunner {
   private runData: RunData = {};
   private stack: StackEntry[] = [];
   private waiting: WaitingEntry[] = [];
+  private nodeContexts: Record<string, Record<string, unknown>> = {};
   private nodeExecutionCount = 0;
   private costUsd = 0;
   private tokens: Usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
@@ -256,7 +274,7 @@ export class WorkflowRunner {
     }
   }
 
-  private finish(status: RunResult["status"], error?: RunResult["error"]): RunResult {
+  private finish(status: RunResult["status"], error?: RunResult["error"], wait?: WaitRequest): RunResult {
     const lastRuns = this.lastNodeExecuted ? this.runData[this.lastNodeExecuted] : undefined;
     const lastRun = lastRuns?.[lastRuns.length - 1];
     return {
@@ -269,6 +287,8 @@ export class WorkflowRunner {
       customData: { ...this.customData },
       stack: this.stack,
       waiting: this.waiting,
+      ...(Object.keys(this.nodeContexts).length ? { nodeContexts: this.nodeContexts } : {}),
+      ...(wait ? { wait } : {}),
       ...(lastRun?.data?.main?.[0] ? { lastNodeOutput: lastRun.data.main[0] } : {}),
     };
   }
@@ -278,6 +298,14 @@ export class WorkflowRunner {
       this.runData = structuredClone(this.options.resume.runData);
       this.stack = structuredClone(this.options.resume.stack);
       this.waiting = structuredClone(this.options.resume.waiting);
+      this.nodeContexts = structuredClone(this.options.resume.nodeContexts ?? {});
+      const first = this.stack[0];
+      if (first && this.options.resume.resumeData) {
+        first.resumeData = this.options.resume.resumeData;
+        // The waiting run is replaced by the resumed one (same run index).
+        const runs = this.runData[first.node];
+        if (runs?.length && runs[runs.length - 1].executionStatus === "waiting") runs.pop();
+      }
     } else {
       let start: WorkflowNode;
       try {
@@ -320,6 +348,13 @@ export class WorkflowRunner {
       if (outcome.kind === "canceled") {
         this.recordRun(node, entry, runIndex, startTime, { executionStatus: "canceled", error: toNodeError(outcome.reason), hints: outcome.hints, tries: outcome.tries });
         return this.canceledResult(node.name);
+      }
+      if (outcome.kind === "wait") {
+        // The node runs again on resume, with the same input (02 §1).
+        this.recordRun(node, entry, runIndex, startTime, { executionStatus: "waiting", hints: outcome.hints, tries: outcome.tries });
+        this.stack.unshift({ node: entry.node, data: entry.data, source: entry.source });
+        this.options.hooks?.onNodeFinished?.({ runData: this.runData, stack: this.stack, waiting: this.waiting, node: node.name });
+        return this.finish("waiting", undefined, outcome.request);
       }
       if (outcome.kind === "error") {
         this.recordRun(node, entry, runIndex, startTime, { executionStatus: "error", error: outcome.error, hints: outcome.hints, tries: outcome.tries });
@@ -469,6 +504,7 @@ export class WorkflowRunner {
     | { kind: "success"; output: (Item[] | null)[]; hints: NodeRunHint[]; tries: number; pinned?: boolean; disabled?: boolean; agentRuns?: { itemIndex: number; sessionId: string }[] }
     | { kind: "error"; error: NodeError; hints: NodeRunHint[]; tries: number }
     | { kind: "canceled"; reason: WorkflowError; hints: NodeRunHint[]; tries: number }
+    | { kind: "wait"; request: WaitRequest; hints: NodeRunHint[]; tries: number }
   > {
     const hints: NodeRunHint[] = [];
     let registered: RegisteredNodeType;
@@ -536,6 +572,7 @@ export class WorkflowRunner {
         }
         return { kind: "success", output, hints, tries, ...(agentRuns.length ? { agentRuns } : {}) };
       } catch (error) {
+        if (error instanceof WaitSignal) return { kind: "wait", request: error.request, hints, tries };
         if (error instanceof AbortedByEngine) return { kind: "canceled", reason: error.reason, hints, tries };
         if (this.signal.aborted) return { kind: "canceled", reason: abortReason(this.signal), hints, tries };
         if (tries < maxTries && isRetryableError(error)) {
@@ -790,11 +827,28 @@ export class WorkflowRunner {
         if (hints.length < 50) hints.push({ message, type });
       },
       sendWebhookResponse: (response) => this.options.hooks?.sendWebhookResponse?.(response) ?? false,
+      putExecutionToWait: (request) => {
+        throw new WaitSignal(request);
+      },
+      getResumeData: () => entry.resumeData,
+      getNodeContext: () => (this.nodeContexts[node.name] ??= {}),
       executeWorkflow: async (request) => {
         if (!this.options.hooks?.executeWorkflow) throw new WorkflowError("invalid_parameter", "Sub-workflows cannot run here");
         return this.options.hooks.executeWorkflow(request, { node, signal: this.signal });
       },
       helpers: {
+        prepareBinaryData: async (data, fileName, mimeType) => {
+          if (this.options.hooks?.binary) return this.options.hooks.binary.write(data, { ...(fileName ? { fileName } : {}), ...(mimeType ? { mimeType } : {}) });
+          const { mimeTypeOf } = await import("./binary");
+          return { id: `inline-${Date.now().toString(36)}`, ...(fileName ? { fileName } : {}), mimeType: mimeType || mimeTypeOf(fileName), fileSize: data.length, data: data.toString("base64") };
+        },
+        getBinaryDataBuffer: async (itemIndex, property, inputIndex = 0) => {
+          const ref = inputs[inputIndex]?.[itemIndex]?.binary?.[property];
+          if (!ref) throw new WorkflowError("invalid_parameter", `Item ${itemIndex} has no binary property "${property}"`, { itemIndex });
+          if (ref.data !== undefined) return Buffer.from(ref.data, "base64");
+          if (!this.options.hooks?.binary) throw new WorkflowError("binary_not_found", "Binary data is not available here");
+          return this.options.hooks.binary.read(ref);
+        },
         returnJsonArray: (data) => data.map((value) => (isRecord(value) ? { json: value } : { json: { value } })),
         constructExecutionMetaData: (items, { itemData }) => items.map((item) => ({ ...item, pairedItem: itemData })),
       },

@@ -185,6 +185,55 @@ export class ExecutionRepository {
     });
   }
 
+  /** running → waiting (02 §1): the state to resume from; the slot is free again. */
+  setWaiting(id: string, state: {
+    runData: RunData;
+    stack: unknown;
+    waitTill?: string;
+    waitingState: unknown;
+    costUsd: number;
+    tokens: Usage;
+    customData?: CustomData;
+  }): void {
+    transaction(this.db, () => {
+      this.db.prepare(`UPDATE executions SET status = 'waiting', wait_till = ?, cost_usd = ?, tokens_input = ?, tokens_output = ?,
+          tokens_cache_read = ?, custom_data = ?, owner_pid = NULL, heartbeat_at = NULL WHERE id = ?`).run(
+        state.waitTill ?? null,
+        state.costUsd,
+        state.tokens.input,
+        state.tokens.output,
+        state.tokens.cacheRead,
+        state.customData && Object.keys(state.customData).length ? JSON.stringify(state.customData) : null,
+        id,
+      );
+      this.db.prepare(`UPDATE execution_data SET run_data = ?, execution_stack = ?, waiting_state = ? WHERE execution_id = ?`)
+        .run(JSON.stringify(state.runData), JSON.stringify(state.stack), JSON.stringify(state.waitingState), id);
+    });
+  }
+
+  /**
+   * waiting → running, atomically: true for exactly one caller (two processes, the sweeper and
+   * the resume webhook never resume the same wait twice).
+   */
+  claimWaiting(id: string, pid = process.pid): boolean {
+    const now = new Date().toISOString();
+    const result = this.db.prepare(`UPDATE executions SET status = 'running', wait_till = NULL, owner_pid = ?, heartbeat_at = ? WHERE id = ? AND status = 'waiting'`)
+      .run(pid, now, id);
+    if (Number(result.changes) !== 1) return false;
+    this.db.prepare(`UPDATE execution_data SET waiting_state = NULL WHERE execution_id = ?`).run(id);
+    return true;
+  }
+
+  /** Waiting executions whose time has come (the wait sweeper). */
+  dueWaiting(nowIso = new Date().toISOString(), limit = 50): string[] {
+    return (this.db.prepare(`SELECT id FROM executions WHERE status = 'waiting' AND wait_till IS NOT NULL AND wait_till <= ? ORDER BY wait_till LIMIT ?`)
+      .all(nowIso, limit) as { id: string }[]).map((row) => row.id);
+  }
+
+  countWaiting(): number {
+    return Number((this.db.prepare(`SELECT COUNT(*) AS n FROM executions WHERE status = 'waiting'`).get() as { n: number }).n);
+  }
+
   setRetrySuccess(originalId: string, retryId: string): void {
     this.db.prepare(`UPDATE executions SET retry_success_id = ? WHERE id = ?`).run(retryId, originalId);
   }

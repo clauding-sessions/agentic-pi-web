@@ -21,7 +21,8 @@ import { buildGraph, reachableFrom } from "./graph";
 import { createBuiltinRegistry } from "./nodes/index";
 import { mapSubWorkflowInput } from "./nodes/workflow-calls";
 import { matchesDisplayOptions, withDefaults } from "./parameters";
-import { workflowsDbPath, workflowsDir, workflowsLockPath, workflowsTrashDir } from "./paths";
+import { workflowDataDir, workflowsDbPath, workflowsDir, workflowsLockPath, workflowsTrashDir } from "./paths";
+import { BinaryStore } from "./engine/binary";
 import type { NodeTypeRegistry } from "./registry";
 import { WorkflowStore } from "./store";
 import { TriggerManager } from "./triggers/manager";
@@ -237,6 +238,7 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     },
     loadWorkflow: (id) => store.get(id),
     subWorkflowInput: mapSubWorkflowInput,
+    binary: new BinaryStore(workflowDataDir(agentDir)),
     onFinished: (summary, result, input) => onFinished(summary, result, input),
   });
 
@@ -341,6 +343,7 @@ export function createWorkflowService(options: { agentDir?: string; dbPath?: str
     const crashed = executions.markCrashed();
     if (crashed.length) console.warn(`[workflow] ${crashed.length} execution(s) were interrupted by a restart`);
     manager.startHeartbeat();
+    manager.startWaitSweeper();
     service.status = "ready";
     // Lock, then activate the active workflows (07 §1.1); routes answer meanwhile.
     if (options.startTriggers !== false) {

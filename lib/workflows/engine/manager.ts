@@ -4,19 +4,38 @@
 import { maskSecrets } from "../credentials/mask";
 import { secretStrings } from "../credentials/store";
 import { WorkflowError } from "../errors";
-import type { SubWorkflowRequest, SubWorkflowResult, WebhookResponse } from "../node-types";
+import { createHash, randomBytes } from "crypto";
+import type { ResumeData, SubWorkflowRequest, SubWorkflowResult, WaitRequest, WebhookResponse } from "../node-types";
+import { configuredBaseUrl } from "../triggers/urls";
 import type { ExecutionRepository } from "../db/executions";
 import type { GlobalWorkflowSettings } from "../db/settings";
 import { newId } from "../ids";
 import type { NodeTypeRegistry } from "../registry";
 import { checkWorkflowStructure, effectiveSettings } from "../schema";
 import type { CustomData, ExecutionEvent, ExecutionMode, ExecutionSummary, Item, WorkflowFile, WorkflowNode } from "../types";
-import { runWorkflow, type RunResult, type WorkflowRunner } from "./runner";
+import { runWorkflow, type RunResult, type StackEntry, type WaitingEntry, type WorkflowRunner } from "./runner";
 
 const MANUAL_LIMIT = 3;
 const MAX_SUBWORKFLOW_DEPTH = 10;
 const HEARTBEAT_MS = 10_000;
 const PROGRESS_THROTTLE_MS = 250;
+const WAIT_SWEEP_MS = 5_000;
+
+/** What a waiting execution keeps (`waiting_state`, 02 §1); the token only as its hash. */
+export interface WaitingState {
+  request: WaitRequest;
+  tokenHash?: string;
+  nodeContexts?: Record<string, Record<string, unknown>>;
+}
+
+export function hashResumeToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+/** The resume webhook's address (08 §8). */
+export function resumeUrlFor(base: string, executionId: string, token: string): string {
+  return `${base}/webhook-waiting/${encodeURIComponent(executionId)}/${token}`;
+}
 
 export interface StartExecutionInput {
   workflow: WorkflowFile;
@@ -36,6 +55,11 @@ export interface StartExecutionInput {
   depth?: number;
   /** Values masked before anything of this execution is persisted (e.g. the webhook's credential). */
   secrets?: string[];
+  /**
+   * Continue from a state instead of the trigger: a resumed wait (`executionId` set, the same
+   * execution), a retry or a partial run (a new execution).
+   */
+  resume?: { executionId?: string; runData: RunResult["runData"]; stack: StackEntry[]; waiting: WaitingEntry[]; resumeData?: ResumeData; nodeContexts?: Record<string, Record<string, unknown>> };
   /** Builder test run: agents and nodes with side effects only simulate (10 §2); inherited by sub-workflows. */
   dryRun?: boolean;
 }
@@ -64,6 +88,8 @@ export interface ExecutionManagerDependencies {
   loadWorkflow?: (id: string) => WorkflowFile | undefined;
   /** Maps the caller's items onto the target trigger's input schema (Execute Workflow Trigger). */
   subWorkflowInput?: (trigger: WorkflowNode, items: Item[]) => Item[];
+  /** workflow-data/ (01 §1); without it binaries stay inline. */
+  binary?: import("./binary").BinaryStore;
 }
 
 interface Pending {
@@ -90,6 +116,8 @@ export class ExecutionManager {
   private readonly queue: Pending[] = [];
   private readonly secrets = new Map<string, Set<string>>();
   private heartbeatTimer: ReturnType<typeof setInterval> | undefined;
+  private sweepTimer: ReturnType<typeof setInterval> | undefined;
+  private readonly resumeTokens = new Map<string, string>();
   private accepting = true;
 
   constructor(private readonly deps: ExecutionManagerDependencies) {}
@@ -109,6 +137,8 @@ export class ExecutionManager {
   stopHeartbeat(): void {
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
     this.heartbeatTimer = undefined;
+    if (this.sweepTimer) clearInterval(this.sweepTimer);
+    this.sweepTimer = undefined;
   }
 
   get runningCount(): number {
@@ -158,10 +188,11 @@ export class ExecutionManager {
     if (!immediate && this.queue.length >= settings.maxQueueLength) {
       throw new WorkflowError("queue_full", "The execution queue is full");
     }
-    const executionId = newId();
+    const resumed = input.resume?.executionId;
+    const executionId = resumed ?? newId();
     const secrets = new Set(input.secrets ?? []);
     this.secrets.set(executionId, secrets);
-    this.deps.executions.create({
+    if (!resumed) this.deps.executions.create({
       id: executionId,
       workflow: input.workflow,
       mode: input.mode,
@@ -291,10 +322,15 @@ export class ExecutionManager {
       }
     };
 
+    // A fresh resume token per run: the URL of a wait is valid once (08 §8).
+    const resumeToken = randomBytes(32).toString("base64url");
+    this.resumeTokens.set(executionId, resumeToken);
+    const base = configuredBaseUrl(settings.publicUrl) || `http://127.0.0.1:${process.env.PORT ?? "30141"}`;
     const { runner, done } = runWorkflow({
       executionId,
       workflow: input.workflow,
       mode: input.mode,
+      ...(input.resume ? { resume: { runData: input.resume.runData, stack: input.resume.stack, waiting: input.resume.waiting, ...(input.resume.resumeData ? { resumeData: input.resume.resumeData } : {}), ...(input.resume.nodeContexts ? { nodeContexts: input.resume.nodeContexts } : {}) } } : {}),
       registry: this.deps.registry(),
       ...(input.triggerNode ? { startNode: input.triggerNode } : {}),
       ...(input.triggerItems ? { triggerItems: input.triggerItems } : {}),
@@ -303,6 +339,7 @@ export class ExecutionManager {
       ...(input.destinationNode ? { destinationNode: input.destinationNode } : {}),
       ...(input.customData ? { customData: input.customData } : {}),
       statics: {
+        resumeUrl: resumeUrlFor(base, executionId, resumeToken),
         timezone: input.workflow.settings.timezone ?? settings.timezone,
         vars: this.deps.variables(),
         env: this.deps.environment(),
@@ -317,6 +354,7 @@ export class ExecutionManager {
         getCredentials: this.credentialsHook(executionId, input.workflow.id),
         ...(input.sendWebhookResponse ? { sendWebhookResponse: input.sendWebhookResponse } : {}),
         executeWorkflow: (request, caller) => this.executeSubWorkflow({ executionId, input }, request, caller.signal),
+        ...(this.deps.binary ? { binary: { write: (data: Buffer, meta: { fileName?: string; mimeType?: string }) => this.deps.binary!.write(executionId, data, meta), read: (ref: import("../types").BinaryRef) => this.deps.binary!.read(executionId, ref) } } : {}),
         onNodeFinished: workflowSettings.saveExecutionProgress
           ? ({ runData, stack, waiting }) => {
             latestProgress = { runData, stack: { stack, waiting } };
@@ -355,6 +393,8 @@ export class ExecutionManager {
   }
 
   private complete(executionId: string, input: StartExecutionInput, result: RunResult): ExecutionSummary {
+    if (result.status === "waiting") return this.parkWaiting(executionId, input, result);
+    this.resumeTokens.delete(executionId);
     const workflowSettings = effectiveSettings(input.workflow.settings);
     const keepData = input.mode === "manual"
       ? workflowSettings.saveManualExecutions
@@ -404,6 +444,96 @@ export class ExecutionManager {
     return summary;
   }
 
+  /** running → waiting: state and token hash saved, slot freed (02 §1). */
+  private parkWaiting(executionId: string, input: StartExecutionInput, result: RunResult): ExecutionSummary {
+    const request = result.wait ?? { reason: "wait" };
+    const token = this.resumeTokens.get(executionId);
+    this.resumeTokens.delete(executionId);
+    const secrets = this.secretsOf(executionId);
+    const waitingState: WaitingState = {
+      request,
+      ...(request.webhook && token ? { tokenHash: hashResumeToken(token) } : {}),
+      ...(result.nodeContexts ? { nodeContexts: result.nodeContexts } : {}),
+    };
+    try {
+      this.deps.executions.setWaiting(executionId, {
+        runData: maskSecrets(result.runData, secrets),
+        stack: { stack: result.stack, waiting: result.waiting },
+        ...(request.waitTill ? { waitTill: request.waitTill } : {}),
+        waitingState,
+        costUsd: result.costUsd,
+        tokens: result.tokens,
+        customData: result.customData,
+      });
+    } catch (error) {
+      console.error(`[workflow] exec=${executionId} could not be parked:`, error instanceof Error ? error.message : error);
+    }
+    this.secrets.delete(executionId);
+    this.running.delete(executionId);
+    const summary = this.deps.executions.get(executionId)!;
+    this.deps.publish({ type: "execution_waiting", executionId, workflowId: input.workflow.id, ...(request.waitTill ? { waitTill: request.waitTill } : {}), reason: request.reason });
+    this.drain();
+    return summary;
+  }
+
+  /**
+   * waiting → running (02 §1): the time came, the resume webhook was called or the UI resumed it.
+   * False when the execution is not waiting (anymore) or someone else resumed it first.
+   */
+  resume(executionId: string, resumeData: ResumeData = {}): { done: Promise<ExecutionSummary>; result: Promise<RunResult | undefined> } | null {
+    if (!this.accepting) return null;
+    const summary = this.deps.executions.get(executionId);
+    const data = this.deps.executions.getData(executionId);
+    if (!summary || summary.status !== "waiting" || !data) return null;
+    const state = data.waitingState as WaitingState | undefined;
+    const persisted = data.stack as { stack?: StackEntry[]; waiting?: WaitingEntry[] } | undefined;
+    if (!this.deps.executions.claimWaiting(executionId)) return null;
+    const started = this.start({
+      workflow: data.workflow,
+      mode: summary.mode,
+      ...(summary.triggerNode ? { triggerNode: summary.triggerNode } : {}),
+      ...(summary.customData ? { customData: summary.customData } : {}),
+      resume: {
+        executionId,
+        runData: data.runData,
+        stack: persisted?.stack ?? [],
+        waiting: persisted?.waiting ?? [],
+        resumeData,
+        ...(state?.nodeContexts ? { nodeContexts: state.nodeContexts } : {}),
+      },
+    });
+    return { done: started.done, result: started.result };
+  }
+
+  /** The waiting state of an execution (the resume webhook checks the token and method). */
+  waitingState(executionId: string): WaitingState | undefined {
+    const summary = this.deps.executions.get(executionId);
+    if (summary?.status !== "waiting") return undefined;
+    return this.deps.executions.getData(executionId)?.waitingState as WaitingState | undefined;
+  }
+
+  /** Resumes waits whose time came, every few seconds; survives restarts (the state is in the DB). */
+  startWaitSweeper(): void {
+    if (this.sweepTimer) return;
+    this.sweepTimer = setInterval(() => this.sweepWaiting(), WAIT_SWEEP_MS);
+    this.sweepTimer.unref?.();
+    this.sweepWaiting();
+  }
+
+  sweepWaiting(now = new Date()): number {
+    let resumed = 0;
+    try {
+      for (const id of this.deps.executions.dueWaiting(now.toISOString())) {
+        const state = this.deps.executions.getData(id)?.waitingState as WaitingState | undefined;
+        // A webhook wait whose time limit ran out continues without webhook data.
+        if (this.resume(id, state?.request.webhook ? { timeout: true } : {})) resumed += 1;
+      }
+    } catch (error) {
+      console.error("[workflow] wait sweep failed:", error instanceof Error ? error.message : error);
+    }
+    return resumed;
+  }
+
   private drain(): void {
     for (let index = 0; index < this.queue.length;) {
       const pending = this.queue[index];
@@ -425,7 +555,7 @@ export class ExecutionManager {
       return true;
     }
     const index = this.queue.findIndex((entry) => entry.executionId === executionId);
-    if (index === -1) return false;
+    if (index === -1) return this.cancelWaiting(executionId);
     const [pending] = this.queue.splice(index, 1);
     this.secrets.delete(executionId);
     this.deps.executions.finish(executionId, {
@@ -441,6 +571,25 @@ export class ExecutionManager {
     this.deps.publish({ type: "execution_finished", executionId, workflowId: summary.workflowId, status: "canceled", stoppedAt: summary.stoppedAt!, costUsd: 0 });
     pending.resolveResult(undefined);
     pending.resolve(summary);
+    return true;
+  }
+
+  /** Stop on a waiting execution: it ends `canceled` with its run data (02 §1). */
+  private cancelWaiting(executionId: string): boolean {
+    const data = this.deps.executions.getData(executionId);
+    const summary = this.deps.executions.get(executionId);
+    if (summary?.status !== "waiting" || !this.deps.executions.claimWaiting(executionId)) return false;
+    this.deps.executions.finish(executionId, {
+      status: "canceled",
+      runData: data?.runData ?? {},
+      costUsd: summary.costUsd,
+      tokens: summary.tokens,
+      errorMessage: "The execution was stopped while it waited",
+      ...(summary.customData ? { customData: summary.customData } : {}),
+      keepData: true,
+    });
+    const finished = this.deps.executions.get(executionId)!;
+    this.deps.publish({ type: "execution_finished", executionId, workflowId: finished.workflowId, status: "canceled", stoppedAt: finished.stoppedAt!, costUsd: finished.costUsd });
     return true;
   }
 

@@ -4,6 +4,10 @@
 import type { NodeType } from "../node-types";
 import { NodeTypeRegistry } from "../registry";
 import { ifNode, manualTrigger, noOp } from "./basic";
+import { DATA_NODES } from "./data";
+import { FILE_CONVERSION_NODES } from "./files";
+import { FLOW_NODES } from "./flow";
+import { TRANSFORM_NODES } from "./transform";
 import { mergeNode } from "./merge";
 import { piAgent } from "./pi-agent";
 import { AGENT_SUBNODES } from "./agent-subnodes";
@@ -15,7 +19,7 @@ import { stickyNote } from "./sticky-note";
 import { respondToWebhook, webhookTrigger } from "./webhook";
 import { errorTrigger, executeWorkflow, executeWorkflowTrigger, stopAndError } from "./workflow-calls";
 
-export const CORE_NODES: readonly NodeType[] = [noOp, ifNode, mergeNode, setNode, stickyNote, executeWorkflow, stopAndError, respondToWebhook];
+export const CORE_NODES: readonly NodeType[] = [noOp, ifNode, mergeNode, setNode, stickyNote, executeWorkflow, stopAndError, respondToWebhook, ...FLOW_NODES, ...DATA_NODES, ...TRANSFORM_NODES, ...FILE_CONVERSION_NODES];
 export const PI_NODES: readonly NodeType[] = [
   manualTrigger,
   scheduleTrigger,

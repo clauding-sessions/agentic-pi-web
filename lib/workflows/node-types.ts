@@ -2,6 +2,7 @@
 // (docs/specs/workflows/11-plugins.md §2, 02-engine.md §5). Plugins see only these types.
 
 import type {
+  BinaryRef,
   ConnectionType,
   CustomData,
   ExecutionMode,
@@ -122,13 +123,41 @@ export interface ExecuteContext {
    * when nothing waits for a response node or another one answered already.
    */
   sendWebhookResponse(response: WebhookResponse): boolean;
+  /**
+   * Wait (02 §1, 05 Wait): ends this run of the execution as `waiting`; the node runs again with
+   * `getResumeData()` set when the time is reached or the resume webhook is called.
+   */
+  putExecutionToWait(request: WaitRequest): never;
+  /** What resumed this node after a wait: `{ items }` from the resume webhook, `{ timeout: true }` … */
+  getResumeData(): ResumeData | undefined;
+  /** State the node keeps for the whole execution (Loop Over Items), saved across waits. */
+  getNodeContext(): Record<string, unknown>;
   /** Execute Workflow: runs another workflow in mode `integrated` (05, Execute Workflow). */
   executeWorkflow(input: SubWorkflowRequest): Promise<SubWorkflowResult>;
   helpers: {
+    /** Stores bytes for an item's `binary` (01 §3); small files also inline. */
+    prepareBinaryData(data: Buffer, fileName?: string, mimeType?: string): Promise<BinaryRef>;
+    /** The bytes of `item.binary[property]` of an input item. */
+    getBinaryDataBuffer(itemIndex: number, property: string, inputIndex?: number): Promise<Buffer>;
     returnJsonArray(data: unknown[]): Item[];
     constructExecutionMetaData(items: Item[], opts: { itemData: PairedItem | PairedItem[] }): Item[];
   };
   logger: NodeLogger;
+}
+
+export interface WaitRequest {
+  /** ISO time; missing = until the resume webhook is called. */
+  waitTill?: string;
+  /** The resume webhook (`/webhook-waiting/<execution>/<token>`, `$execution.resumeUrl`). */
+  webhook?: { method: string; responseMode: "onReceived" | "lastNode" };
+  reason: string;
+}
+
+export interface ResumeData {
+  /** The resume webhook's request as items. */
+  items?: Item[];
+  /** The time limit ran out (a webhook wait with `limitWaitTime`). */
+  timeout?: boolean;
 }
 
 export interface WebhookResponse {
