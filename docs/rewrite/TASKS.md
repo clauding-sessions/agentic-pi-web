@@ -192,6 +192,7 @@ Neue Session starten und schreiben:
   - **Routen:** `/api/agent/new`, `/api/agent/[id]` (GET/POST), `/api/agent/[id]/events`, `/api/agent/[id]/lease`, `/api/agent/running`, `/api/sessions/[id]/state`.
   - **Zuerst:** prüfen, ob die RPC-Events 1:1 zu `hooks/useAgentSession.ts` passen; Abweichungen in einer Adapter-Datei auf dem Server ausgleichen, nicht in der UI.
   - **Abnahme:** Mit der echten UI chatten, inkl. Streaming und Abbruch.
+  - **Stand:** Schritt „Zuerst“ erledigt: `pi2web/docs/event-adapter.md`. pi's eigene Events passen 1:1; Pi Webs Server erzeugte aber zehn weitere (`connected`, Antwort-Snapshot, Daten-Heartbeat, `prompt_done`/`prompt_error`, `user_message_entry`, `bash_output`, `extension_ui_closed`, `session_ended`, `startup_error`) und formte einige um. Die Analyse legt fest, woraus der Adapter sie über RPC gewinnt, und welche UI-Befehle RPC nicht kennt (`get_argument_completions`, `reload`, `get_tools`/`set_tools`, `navigate_tree`, `extension_ui_input`) und in welcher Task sie gelöst werden. Umsetzung folgt.
 
 - [ ] **T3.2 Slash-Befehle (behebt B9)**
   - **Umfang:**

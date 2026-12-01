@@ -1,0 +1,80 @@
+# Chat over RPC: what the UI expects and what pi sends
+
+Task T3.1 starts with this check: do the events of `pi --mode rpc` match what
+`packages/web/hooks/useAgentSession.ts` reads? They do for pi's own session
+events. They do not for the events Pi Web's server made up around them: its
+in-process wrapper (`lib/rpc-manager.ts`, `lib/agent-event-stream.ts`,
+`lib/agent-event-wire.ts` in the old code) sent a dozen more. Per the plan, the
+gaps close in a server-side adapter in `modules/chat`, not in the UI.
+
+Checked against pi 1.7.0 (`docs/json.md`, `docs/rpc-commands.md`,
+`docs/rpc-extension-ui.md`).
+
+## Events
+
+### Passed through as pi sends them
+
+`agent_start`, `agent_end`, `agent_settled`, `message_start` (assistant),
+`message_update`, `message_end`, `tool_execution_start|update|end` (top level),
+`queue_update`, `compaction_start`, `compaction_end`,
+`auto_retry_start|end`, `summarization_retry_scheduled|attempt_start|finished`,
+`extension_error`, `extension_ui_request` (dialogs, `notify`, `setStatus`,
+`setWidget`, `setTitle`, `set_editor_text`).
+
+`message_update` already comes without the cumulative `partial` message, the
+shape the UI expects since Pi Web stripped it too (finding of T0.3).
+
+### Reshaped before sending (Pi Web's `toClientAgentEvent`)
+
+| Event | Change |
+| --- | --- |
+| `entry_appended` | dropped: the browser reads nothing of it, and an entry can be 1 MiB |
+| `bash_execution_update` | dropped; becomes `bash_output` (below) |
+| `message_start` of a non-assistant message | only `{ role }`: the browser builds only assistant replies from it |
+| nested `tool_execution_*` (`parentToolCallId`) | slimmed to ids and names; updates dropped |
+| `tool_execution_update` of codemode | the newest 200 calls of `details.calls`, the rest counted |
+| content signatures | removed from tool calls and messages (`message-signatures`) |
+
+### Made by the adapter
+
+| Event | When | Source over RPC |
+| --- | --- | --- |
+| `connected` `{ sessionId, isStreaming, pendingExtensionUiIds }` | first on every stream | the process manager's `running` flag and open dialogs |
+| reply snapshot (`message_start` with the reply so far) | right after `connected` while a reply streams | **the adapter keeps the reply**: `message_start` plus the deltas, the reducer of `lib/streaming-message.ts` on the server, since RPC has no "current message" query |
+| `heartbeat` | every 30 s, as data | `AgentEventConnection` reconnects a stream silent for a few of them; the SSE comment ping does not count |
+| `prompt_done` `{ aborted?, subagentsActive? }` | the run a prompt started has settled; at once for `disposition: "handled"`; with `aborted` when a parked prompt is recalled | `agent_settled` after a prompt answered `started` |
+| `prompt_error` `{ errorMessage }` | pi refused the prompt | the prompt's failed response |
+| `user_message_entry` `{ entryId, timestamp }` | a user message was written | pi does not announce the id; the adapter asks `get_fork_messages` after the user `message_end` |
+| `bash_output` `{ command, output }` | while a `!` command runs | the tail of the `bash_execution_update` deltas |
+| `extension_ui_closed` `{ id }` | a dialog was answered elsewhere, or its timeout ran out | the adapter: `respondUi` from any page, or the request's `timeout` |
+| `session_ended` `{ sessionId }` | the session's pi stopped | the process manager's exit event (today `process_exit`) |
+| `startup_error` `{ errorMessage }` | the stream asked for a session whose pi failed to start | `ProcessError` from `open()` |
+
+## Commands the UI sends to `POST /api/agent/:id`
+
+| Command | Over RPC | Task |
+| --- | --- | --- |
+| `prompt`, `steer`, `follow_up`, `abort`, `clear_queue`, `compact`, `bash`, `abort_bash`, `set_model`, `set_thinking_level`, `set_auto_compaction`, `set_session_name`, `get_state`, `get_session_stats`, `get_last_assistant_text`, `get_commands` | the same command | T3.1–T3.5 |
+| `fork`, `clone` | the same command, through the routes of T4.3 (they switch the process's session) | T4.3 |
+| `extension_ui_response` | `extension_ui_response` | T3.3 |
+| `abort_compaction` | `abort` stops a running compaction in pi 1.7; to verify | T3.1 |
+| `get_argument_completions` | **none**: the bridge (T7.1) answers from the extension's `getArgumentCompletions` | T3.2 |
+| `reload` | **none**: restart the session's pi, which reloads extensions, skills and settings | T3.2 |
+| `get_tools`, `set_tools` | **none**: tool presets become `--tools` at start, a change restarts pi | T7.4 |
+| `navigate_tree` | **none**: the bridge's hidden command (prototype in T1.6) | T7.2 |
+| `extension_ui_input` | **none**: input for `ctx.ui.custom()`, which RPC does not support ([proposal](proposals/rpc-custom-ui.md)) | — |
+
+## Consequences for T3.1
+
+1. `modules/chat/src/events.ts`: the stream with `connected`, the reply
+   snapshot, data heartbeats, `session_ended`, `startup_error`, and the
+   reshaping above (ported from `agent-event-wire.ts`, server part).
+2. `modules/chat/src/session-adapter.ts`: per session process, the reply so
+   far, `prompt_done` / `prompt_error`, `user_message_entry`, `bash_output`,
+   `extension_ui_closed`. One adapter per process, shared by every stream.
+3. `GET /api/agent/running` and `GET /api/sessions/:id/state` from the
+   process manager.
+4. Opening a session that is not running (`events` for a known id) needs its
+   file: a lookup by id under `~/.pi/agent/sessions/`, the first piece of T4.1.
+5. The old tests that belong here (`docs/tests-takeover.md`, T3.1) are ported
+   with these files.
