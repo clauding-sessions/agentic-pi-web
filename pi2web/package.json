@@ -31,6 +31,7 @@
   },
   "dependencies": {
     "@pi2web/module-chat": "0.0.0",
+    "@pi2web/module-files": "0.0.0",
     "@pi2web/module-sessions": "0.0.0",
     "@pi2web/server": "0.0.0"
   },

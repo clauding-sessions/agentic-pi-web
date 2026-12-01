@@ -18,7 +18,7 @@ export default tseslint.config(
     // Tests taken over from Pi Web stay JavaScript (as in packages/web); Node's globals.
     files: ["**/*.test.mjs"],
     languageOptions: {
-      globals: { AbortSignal: "readonly", Buffer: "readonly", URL: "readonly", process: "readonly", setTimeout: "readonly", clearTimeout: "readonly", TextDecoder: "readonly", TextEncoder: "readonly" },
+      globals: { AbortSignal: "readonly", Buffer: "readonly", Response: "readonly", FormData: "readonly", File: "readonly", URL: "readonly", process: "readonly", setTimeout: "readonly", clearTimeout: "readonly", TextDecoder: "readonly", TextEncoder: "readonly" },
     },
   },
   {

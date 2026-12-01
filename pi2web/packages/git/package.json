@@ -1,0 +1,11 @@
+{
+  "name": "@pi2web/git",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Hardened git: every call runs nothing a repository configures (S5)",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

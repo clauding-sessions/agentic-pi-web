@@ -49,6 +49,10 @@ src/         The `pi2web` command: configuration, startup, the list of modules
 packages/
   pi-rpc/    JSONL client for `pi --mode rpc`, plus test helpers (fake pi, mock model)
   server/    Hono server: auth, request guard, security headers, SSE, pi processes
+  files/     File access inside the allowed folders: list, read, upload, move, delete, watch, previews
+  git/       Hardened git: no hook, fsmonitor or filter a repository configures ever runs
+  shared/    Pure functions for browser and server (display rules, formats)
+  session-files/  Reads pi's session files (never writes them)
   web/       Vite + React single-page app: Pi Web's components, hooks and design layer
   bridge/    pi extension for features RPC lacks (tree navigation, subagents, approvals)
 modules/     One package per feature area (chat, sessions, files, …): routes, schemas, tests

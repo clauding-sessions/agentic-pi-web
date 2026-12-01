@@ -304,11 +304,21 @@ Neue Session starten und schreiben:
 
 ## Phase 5: Projekt und Dateien
 
-- [ ] **T5.1 Datei-API**
+- [x] **T5.1 Datei-API**
   - **Portieren:** `app/api/files/[...path]`, `lib/file-*.ts`, Uploads, Vorschauen (DOCX, PDF, SVG mit CSP), Watch.
   - **Entscheiden und dokumentieren:** Bedeutung der Freigabe-Liste (S7). Fehlertexte kurz (B8).
   - **Für Phase 12:** Den Dateizugriff (Lesen, Liste, Upload, Verschieben, Watch) als Paket unter `packages/` bauen, nicht nur in `modules/files`; der Remote-Runner nutzt ihn mit (PLAN.md §7.3).
   - **Abnahme:** übernommene Tests grün, Explorer voll nutzbar.
+  - **Ergebnis:** Zwei neue Pakete und das Modul `modules/files` (PLAN §8 E18–E20).
+    - `packages/files`: die Freigabe-Liste (`FileAccess`, `access.ts`), Pfadregeln ohne Windows, Link-Ziele außerhalb, Uploads, Ordner/Verschieben/Löschen, Textvorschau, Streamen mit Gegendruck, Watch, DOCX-Vorschau (`mammoth`, in `docs/dependencies.md`), `@`-Index. Kein Import aus dem Server: der Remote-Runner (Phase 12) nimmt es mit eigener Ordnerliste.
+    - `packages/git`: das gehärtete `runGit()` (E20) samt Sichtbarkeit im Dateibaum und `git ls-files` für den `@`-Index; T5.2 baut Status, Diff und Worktrees darauf. Bestätigt im Test: ein in `.git/config` hinterlegter Filter läuft bei `git diff` sonst, mit geleertem Treiber nicht.
+    - `packages/shared`: `file-types.ts` und `file-fuzzy.ts` (vorher nur im Browser), damit Server und Browser dieselben Tabellen und Ranglisten nutzen; `packages/web/lib` reicht sie weiter.
+    - `packages/session-files`: `file-references.ts` (eine Datei außerhalb lesen, wenn das Transkript genau sie nennt).
+    - Routen: `GET/POST /api/files/*` (alle Typen wie Pi Web), `GET /api/file-index`. Jede Eingabe per Zod, Fehler kurz und ohne Serverpfad.
+    - **S7 entschieden (offen zur Bestätigung):** Die Liste bedeutet „die Ordner, in denen du arbeitest“ (Session-Ordner, Projektwurzeln, in diesem Serverlauf gewählte Ordner), schützt vor Pfaden aus Transkripten, Links in geklonten Repos und Tippfehlern, ist aber keine Sandbox und keine Grenze gegen den angemeldeten Nutzer. So steht es in `pi2web/SECURITY.md`. Gewählte Ordner gelten bis zum Neustart, wie in Pi Web.
+    - **Schärfer als Pi Web:** Dateien werden über den geprüften realen Pfad mit `O_NOFOLLOW` geöffnet (kein Link-Tausch zwischen Prüfung und Lesen); SVG und DOCX-Vorschau mit `sandbox`; JSON-Schreiben unter `/api/files` höchstens 1 MiB trotz Upload-Limit.
+    - Abnahme: `src/files.e2e.test.ts` im echten UI (Dateibaum, Datei im Viewer, Neuer Ordner, Upload, Löschen); `modules/files/src/routes.test.ts` (13 Fälle aus Pi Webs Routentests) und die übernommenen Paket-Tests.
+    - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T5.1 (done)“); Tests, die nichts mit Dateien zu tun hatten, sind ihren Tasks zugeordnet.
 
 - [ ] **T5.2 Git und Worktrees (behebt S5)**
   - **Portieren:** `lib/git-*.ts`, `lib/worktree.ts`, `lib/file-tree-visibility.ts`; jeder git-Aufruf über eine gehärtete Funktion.

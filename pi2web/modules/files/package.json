@@ -1,0 +1,20 @@
+{
+  "name": "@pi2web/module-files",
+  "version": "0.0.0",
+  "private": true,
+  "description": "File routes: the explorer's listing, reading, previews, uploads, folder writes, watch and the @ index",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pi2web/files": "0.0.0",
+    "@pi2web/git": "0.0.0",
+    "@pi2web/server": "0.0.0",
+    "@pi2web/session-files": "0.0.0",
+    "@pi2web/shared": "0.0.0",
+    "hono": "4.13.18",
+    "zod": "4.6.7"
+  }
+}

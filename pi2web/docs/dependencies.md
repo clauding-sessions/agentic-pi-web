@@ -10,6 +10,7 @@ get a package. Versions are exact; `package-lock.json` holds the whole tree.
 | --- | --- |
 | `hono`, `@hono/node-server` | HTTP server (plan: Hono replaces Next's API routes) |
 | `zod` | Schema at every boundary (plan) |
+| `mammoth` | The DOCX preview in the file viewer (`packages/files`), as in Pi Web: no small own code reads Word's format. Loaded only when a preview is asked for; no access to files the document names |
 
 pi itself is not a dependency: Pi2Web runs the `pi` installed on the system.
 

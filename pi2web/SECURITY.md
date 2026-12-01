@@ -29,5 +29,13 @@ Only the latest release receives security fixes.
   `Content-Security-Policy: sandbox`, so it cannot call the API. A session
   export may also load nothing from the network and cannot be framed.
 - Error responses never contain internal error text or stack traces.
+- The file routes reach only the folders you work in: your sessions' folders,
+  their project roots, and folders you chose in this server's life (a project
+  folder, a worktree, a link target you allowed). This keeps a path from a
+  transcript or a link inside a cloned repository from opening `~/.ssh`. It is
+  not a sandbox: you can choose any folder, and pi runs `bash` with your
+  rights. The boundary against other people is the login.
+- git runs hardened: no fsmonitor, hook, filter, external diff or textconv a
+  repository configures is ever executed by Pi2Web's own git calls.
 
 The full threat model follows in `docs/threat-model.md`.

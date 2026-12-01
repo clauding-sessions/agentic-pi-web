@@ -45,6 +45,7 @@ The terminal is dropped (2026-12-01), with its UI; in `packages/web` the tests o
 ### T10.1
 
 - `lib/app-update.test.mjs`
+- `lib/file-watch-registry.test.mjs` (from T5.1)
 - `lib/debug-snapshot.test.mjs`
 - `lib/web-push.test.mjs`
 
@@ -201,50 +202,46 @@ Not taken over:
 - `lib/session-reader-external-write.test.mjs`: Pi Web kept a `SessionManager` per open session that could fall behind the file. Pi2Web holds none; the file is read as it is, and pi adds only what it has not written.
 - `lib/session-reader-latest-entry.test.mjs`: the latest entry id served Pi Web's in-memory manager check above; the history's revision now comes from the file's size and time, the entry count and the leaf.
 
-### T5.1
+### T5.1 (done)
 
-- `app/api/file-index/route.test.mjs`
-- `app/api/files/backpressure-route.test.mjs`
-- `app/api/files/language-route.test.mjs`
-- `app/api/files/linked-directory-route.test.mjs`
-- `app/api/files/list-route.test.mjs`
-- `app/api/files/manage-route.test.mjs`
-- `app/api/files/range-route.test.mjs`
-- `app/api/files/stream-route.test.mjs`
-- `app/api/files/upload-route.test.mjs`
-- `app/api/files/watch-route.test.mjs`
-- `app/api/subagents/profiles/route.test.mjs`
-- `lib/atomic-file.test.mjs`
-- `lib/bounded-form-data.test.mjs`
-- `lib/file-access.test.mjs`
-- `lib/file-dirent.test.mjs`
-- `lib/file-tree-visibility.test.mjs`
-- `lib/file-upload-mode.test.mjs`
-- `lib/file-upload.test.mjs`
-- `lib/file-watch-registry.test.mjs`
-- `lib/git-literal-paths.test.mjs`
-- `lib/global-settings-file.test.mjs`
-- `lib/linked-directory.test.mjs`
-- `lib/mcp-config-file.test.mjs`
-- `lib/open-in-file-manager.test.mjs`
-- `lib/paths.test.mjs`
-- `lib/regular-file.test.mjs`
-- `lib/rotate-preview-secrets.test.mjs`
-- `lib/search-tree.test.mjs`
-- `lib/session-file-references.test.mjs`
-- `lib/session-path.test.mjs`
-- `lib/text-preview-utf16.test.mjs`
-- `lib/text-preview.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `app/api/files/list-route.test.mjs` | `modules/files/src/routes.test.ts` (Git decides in a work tree, the name list outside, `hidden=1` with reasons) |
+| `app/api/files/language-route.test.mjs` | `routes.test.ts` (the language of a read, `.m` plain, a binary file without its bytes); the table itself is `packages/files/src/language.ts` |
+| `app/api/files/range-route.test.mjs`, `stream-route.test.mjs` | `routes.test.ts` (ranges, 416, nosniff, SVG under a policy that runs nothing, downloads as attachments) |
+| `app/api/files/backpressure-route.test.mjs` | `packages/files/src/stream.test.mjs` (against the stream: reads follow the client; a link at the end is refused) |
+| `app/api/files/manage-route.test.mjs` | `routes.test.ts` (mkdir, rename, move, delete, no replace, hard link, `.git` in any case, outside, the project folder, a link deleted itself) |
+| `app/api/files/upload-route.test.mjs` | `routes.test.ts` (strategies, folders with paths, unsafe paths, a link on the way, a directory not replaced, the 100MB limit) |
+| `app/api/files/linked-directory-route.test.mjs` | `routes.test.ts` (listed with its target, refused beneath, allowed only for the target shown) |
+| `app/api/files/watch-route.test.mjs` | `routes.test.ts` (connected, a change with its version, a file not there yet); the Debug panel's count of watches moves to T10.1 with `lib/file-watch-registry.test.mjs` |
+| `app/api/file-index/route.test.mjs` | `routes.test.ts` (a merge conflict once, ranked matches, refusals) |
+| `lib/file-access.test.mjs` | `packages/files/src/paths.test.mjs` (canonical roots afresh each check, a link out, `..` beside a link); the call-order test of the synchronous version is gone with it |
+| `lib/paths.test.mjs` | `paths.test.mjs` (POSIX only: `samePath`, `resolveExistingPath`); the Windows and UNC cases are gone |
+| `lib/linked-directory.test.mjs` | `packages/files/src/linked-directory.test.mjs` |
+| `lib/file-upload.test.mjs`, `lib/file-upload-mode.test.mjs` | `packages/files/src/upload.test.mjs` (the conflict strategy is a Zod enum now) |
+| `lib/text-preview.test.mjs`, `lib/text-preview-utf16.test.mjs` | `packages/files/src/text-preview*.test.mjs` (reads from the opened handle) |
+| `lib/file-tree-visibility.test.mjs` | `packages/git/src/visibility.test.mjs` |
+| `lib/session-file-references.test.mjs` | `packages/session-files/src/file-references.test.mjs`; the bash-output case is the chat module's (E4), the id case the route's Zod schema |
+| `lib/search-tree.test.mjs` | `packages/web/lib/search-tree.test.mjs` (browser code, taken over with T2.3 but its test was left here) |
+| `lib/file-dirent.test.mjs` | `routes.test.ts` (a link to a folder lists as a folder; a dangling one is left out) |
+
+Not taken over:
+- Fault injection by replacing `fs` functions (`upload-route.test.mjs`: a full disk, a failed rename): the ported code imports Node's functions directly, which a test cannot swap. The staging folder is still removed in a `finally`, and the overwrite case checks no staging folder is left.
+- `lib/bounded-form-data.test.mjs`: the server's body limit (`packages/server`, per module) bounds the request before it is parsed.
+
+Moved: `lib/git-literal-paths.test.mjs` to T5.2; `lib/open-in-file-manager.test.mjs` to T5.4; `lib/file-watch-registry.test.mjs` to T10.1; `lib/regular-file.test.mjs`, `lib/atomic-file.test.mjs`, `lib/global-settings-file.test.mjs` to T6.6 (settings files); `lib/mcp-config-file.test.mjs` to T6.5; `app/api/subagents/profiles/route.test.mjs` to T7.3; Dropped: `lib/session-path.test.mjs` (Pi2Web finds a session by its checked header, `packages/session-files`) and `lib/rotate-preview-secrets.test.mjs` (Next's preview secrets).
 
 ### T5.2
 
 - `app/api/git/diff/route.test.mjs`
+- `lib/git-literal-paths.test.mjs`
 - `lib/git-changes.test.mjs`
 - `lib/worktree.test.mjs`
 
 ### T5.4
 
 - `app/api/cwd/validate/route.test.mjs`
+- `lib/open-in-file-manager.test.mjs`
 - `app/api/open-in-explorer/route.test.mjs`
 - `app/api/project-trust/route.test.mjs`
 - `lib/default-cwd.test.mjs`
@@ -309,6 +306,7 @@ Not taken over:
 ### T6.5
 
 - `app/api/mcp/route-add.test.mjs`
+- `lib/mcp-config-file.test.mjs` (from T5.1)
 - `app/api/mcp/route-write.test.mjs`
 - `app/api/mcp/route.test.mjs`
 - `app/api/mcp/sign-in/route.test.mjs`
@@ -333,6 +331,9 @@ Not taken over:
 ### T6.6
 
 - `app/api/http-proxy/route.test.mjs`
+- `lib/atomic-file.test.mjs` (from T5.1)
+- `lib/global-settings-file.test.mjs` (from T5.1)
+- `lib/regular-file.test.mjs` (from T5.1)
 - `app/api/notices/route.test.mjs`
 - `app/api/subagents/settings/route.test.mjs`
 - `app/api/tools/settings/route.test.mjs`
@@ -346,6 +347,7 @@ Not taken over:
 
 ### T7.3
 
+- `app/api/subagents/profiles/route.test.mjs` (from T5.1)
 - `app/api/subagents/runtime-route.test.mjs`
 - `lib/side-session.test.mjs`
 - `lib/subagent-extension-scope.integration.test.mjs`
