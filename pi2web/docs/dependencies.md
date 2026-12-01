@@ -10,6 +10,7 @@ get a package. Versions are exact; `package-lock.json` holds the whole tree.
 | --- | --- |
 | `hono`, `@hono/node-server` | HTTP server (plan: Hono replaces Next's API routes) |
 | `zod` | Schema at every boundary (plan) |
+| `mammoth` (`modules/files`) | The DOCX preview: Word's XML to HTML is no few-line job. Taken over from Pi Web with its options: no external file access, images as `data:` URLs; the page it builds runs under `default-src 'none'; sandbox` (`docs/file-access.md`) |
 
 pi itself is not a dependency: Pi2Web runs the `pi` installed on the system.
 

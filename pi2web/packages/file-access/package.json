@@ -1,0 +1,16 @@
+{
+  "name": "@pi2web/file-access",
+  "version": "0.0.0",
+  "private": true,
+  "description": "File access inside allowed folders: listing, reading, uploads, folder writes, watches. Shared by the server and the remote runner",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pi2web/git": "0.0.0",
+    "@pi2web/session-files": "0.0.0",
+    "@pi2web/shared": "0.0.0"
+  }
+}

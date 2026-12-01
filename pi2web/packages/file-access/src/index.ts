@@ -1,0 +1,10 @@
+export { FileIndex, MAX_INDEX_FILES } from "./file-index.ts";
+export { approveLinkedDirectory } from "./linked-directory.ts";
+export { isHiddenOutsideGit, listDirectory, nameListHiddenReasons, nameListReason, type HiddenReason, type HiddenReasons, type ListedEntry } from "./listing.ts";
+export { createDirectory, deleteEntry, managedDirectory, moveEntry } from "./manage.ts";
+export { FileAccessError, FileRoots, accessDenied, hasParentSegment, isPlainAbsolutePath, isWithin, resolveExisting } from "./roots.ts";
+export { sessionFileRoots, type RootsHost } from "./session-roots.ts";
+export { fileResponse, parseRange } from "./stream.ts";
+export { readTextPreviewChunk, type TextPreviewChunk } from "./text-preview.ts";
+export * from "./upload.ts";
+export { watchFile, type FileChange } from "./watch.ts";

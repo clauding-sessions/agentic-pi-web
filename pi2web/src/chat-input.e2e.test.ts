@@ -1,8 +1,10 @@
 // Acceptance of T3.4: each of the composer's input functions once in the real
 // UI, with the real server and the system pi (mock model). Stop is in
-// chat-ui.e2e.test.ts. The file index (T5.1) is answered in the browser; what
-// the model receives is checked at the model.
+// chat-ui.e2e.test.ts. The `@` files come from the real file index (T5.1);
+// what the model receives is checked at the model.
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { countUntil, runEnded, skipE2e as skip, startUi, waitFor, type Page, type Ui } from "./e2e-support.ts";
 
@@ -87,10 +89,12 @@ test("an attached image reaches the model", { skip, timeout: 60_000 }, async () 
 });
 
 test("@ completes a file of the project", { skip, timeout: 60_000 }, async () => {
-  const files = ["src/deep/widget.ts", "README.md"];
-  const { page, errors } = await ui.openComposer(async (p) => {
-    await p.route(/\/api\/file-index\?/, (route) => route.fulfill({ json: { files, truncated: false, matches: [{ path: files[0], isDir: false }] } }));
-  });
+  mkdirSync(join(ui.project, "src", "deep"), { recursive: true });
+  writeFileSync(join(ui.project, "src", "deep", "widget.ts"), "");
+  writeFileSync(join(ui.project, "README.md"), "");
+  // A pi working in the project makes it one of the folders the file index serves.
+  await ui.api("/api/agent/new", { body: { cwd: ui.project, type: "ensure_session" } });
+  const { page, errors } = await ui.openComposer();
   const input = composer(page);
   await input.fill("look at @widg");
   await countUntil(page, "text=widget.ts", (n) => n > 0);

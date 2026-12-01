@@ -32,6 +32,9 @@ workflow endpoints and the web manifest.
 | Error bodies carry a short message only | S11 |
 | `/api/sessions/:id/auto-name` and its toolbar button are gone; a new session is named automatically from its first message (`/api/sessions/title-settings` picks the model) | Decided with the user, 2026-12-01 |
 | The sidebar state lives in Pi2Web's state directory (`session-ui-state.json`), not beside pi's files | PLAN §8 E14 |
+| `/api/files`: absolute POSIX paths only; Windows drive and UNC paths are gone | Linux and macOS only |
+| `/api/files`: SVG and the DOCX preview carry `sandbox` in their CSP; a PDF only `frame-ancestors 'self'` | S3/S4; PLAN §8 E18 |
+| `/api/files` upload: a file's error is a short reason, never the system's text with a server path | B8 |
 
 ## Routes
 
@@ -54,8 +57,8 @@ workflow endpoints and the web manifest.
 | `/api/cwd/browse` | GET, POST | `path` | files | File / OS | T5.4 |  |
 | `/api/cwd/validate` | POST |  | files | File / OS | T5.4 |  |
 | `/api/default-cwd` | POST |  | files | File / OS | T5.4 |  |
-| `/api/file-index` | GET | `cwd`, `q` | files | File | T5.1 |  |
-| `/api/files/:path*` | POST, GET | `type`, `conflict`, `sessionId`, `offset`, `hidden` | files | File | T5.1 | S7: document what the allow-list means; B8: short errors |
+| `/api/file-index` | GET | `cwd`, `q` | files | File, git CLI (hardened) | T5.1 | Built with T5.1: `git ls-files` through `packages/git` |
+| `/api/files/:path*` | POST, GET | `type`, `conflict`, `sessionId`, `offset`, `hidden` | files | File | T5.1 | Built with T5.1. S7: the allow-list's meaning in `docs/file-access.md` (PLAN §8 E18); B8: short errors |
 | `/api/git/diff` | GET | `cwd`, `path` | git | git CLI (hardened) | T5.2 | S5: hardened git |
 | `/api/git/status` | GET | `cwd` | git | git CLI (hardened) | T5.2 | S5: hardened git |
 | `/api/home` | GET |  | files | File / OS | T5.4 |  |

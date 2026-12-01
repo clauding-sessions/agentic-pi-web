@@ -304,11 +304,19 @@ Neue Session starten und schreiben:
 
 ## Phase 5: Projekt und Dateien
 
-- [ ] **T5.1 Datei-API**
+- [x] **T5.1 Datei-API**
   - **Portieren:** `app/api/files/[...path]`, `lib/file-*.ts`, Uploads, Vorschauen (DOCX, PDF, SVG mit CSP), Watch.
   - **Entscheiden und dokumentieren:** Bedeutung der Freigabe-Liste (S7). Fehlertexte kurz (B8).
   - **Für Phase 12:** Den Dateizugriff (Lesen, Liste, Upload, Verschieben, Watch) als Paket unter `packages/` bauen, nicht nur in `modules/files`; der Remote-Runner nutzt ihn mit (PLAN.md §7.3).
   - **Abnahme:** übernommene Tests grün, Explorer voll nutzbar.
+  - **Ergebnis:** Paket `packages/file-access` (für den Remote-Runner mit), Modul `modules/files`, Paket `packages/git` (PLAN §8 E18–E21, `pi2web/docs/file-access.md`).
+    - **S7 entschieden:** Die Freigabe-Liste (Ordner der pi-Sessions, deren Projekte, was der Nutzer gewählt hat) ist keine Grenze gegen den angemeldeten Nutzer, sondern begrenzt, was die Seite von sich aus liest: Inhalte (ein Link im Repo, ein Pfad im Transkript) erweitern sie nicht ohne Klick. Eine Prüfung statt zwei: echter Pfad im echten Pfad eines Ordners, kein `..`, kein `%2F` im Segment. Die Liste ist eine Instanz pro Server (`sessionFileRoots`), aus dem geteilten Session-Katalog (`sessionCatalog`, jetzt in `packages/session-files`).
+    - Routen `/api/files/*` (list, read, download, meta, preview, watch; upload, upload-check, allow-link, mkdir, move, delete) und `/api/file-index`, Pfade und Antworten wie Pi Web. Ranges über `Readable.toWeb` (Gegendruck von Node), Watch über den SSE-Helfer mit `ping`-Events, DOCX über `mammoth` (neue Abhängigkeit, begründet in `docs/dependencies.md`).
+    - `file-types`, `file-version`, `file-fuzzy` und die Sprachzuordnung liegen jetzt in `packages/shared`; Server und Browser nutzen dieselben.
+    - **Vorgezogen aus T5.2:** `packages/git` mit `runGit()`, weil die `@`-Liste `git ls-files` braucht. **Über den Plan hinaus (S5):** Ein Test zeigte, dass `git status` einen Clean-Filter aus `.git/config` ausführt; die Filter der Repo-Konfiguration werden darum abgeschaltet (E19).
+    - **Abweichungen, offen zur Bestätigung:** Windows- und UNC-Pfade entfallen (nur Linux/macOS); ein Upload höchstens 10 000 Dateien (Pi Web: unbegrenzt); PDF bekommt nur `frame-ancestors 'self'` als CSP, SVG und DOCX zusätzlich `sandbox`; bis T5.2 blendet die Liste nur nach Namen aus (Git entscheidet ab T5.2); bis T5.4 kommt ein Ordner nur über eine Session in die Liste.
+    - Abnahme: `src/files.e2e.test.ts` im echten UI (Datei öffnen, Live-Sync, Markdown, neuer Ordner, Upload, Umbenennen, Löschen); `@` in `src/chat-input.e2e.test.ts` nutzt jetzt den echten Index; Routentests (`modules/files`), Paket- und Git-Härtungstests.
+    - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T5.1 (done)“).
 
 - [ ] **T5.2 Git und Worktrees (behebt S5)**
   - **Portieren:** `lib/git-*.ts`, `lib/worktree.ts`, `lib/file-tree-visibility.ts`; jeder git-Aufruf über eine gehärtete Funktion.

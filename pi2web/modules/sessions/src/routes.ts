@@ -2,23 +2,14 @@
 // and JSON shapes follow the API contract (docs/api-contract.md), so the
 // sidebar reads them unchanged. `/api/agent/running` lives here because its
 // `sessionListVersion` must be the list's own: the sidebar compares the two.
-import { join } from "node:path";
-import { SessionCatalog, resolveProject, searchSessionContents, sessionsDir, withProject, type SessionInfo } from "@pi2web/session-files";
+import { resolveProject, searchSessionContents, sessionCatalog, withProject, type SessionCatalog, type SessionInfo } from "@pi2web/session-files";
 import { readQuery, type App, type ServerContext } from "@pi2web/server";
 import { ListQuery, SearchQuery } from "./schemas.ts";
 import type { UiStateStore } from "./ui-state-store.ts";
 
+/** The server's one catalog (the file module reads it too). */
 export function createCatalog(ctx: ServerContext): SessionCatalog {
-  const catalog = new SessionCatalog(() => sessionsDir(ctx.config), join(ctx.config.stateDir, "session-index.json"));
-  // What changes the list: a run that ended (count, first message), a rename, a session that started or stopped.
-  ctx.processes.onStart((proc) => {
-    catalog.invalidate();
-    proc.client.onEvent((event) => {
-      if (event.type === "agent_end" || event.type === "session_info_changed") catalog.invalidate();
-    });
-  });
-  ctx.processes.onExit(() => catalog.invalidate());
-  return catalog;
+  return sessionCatalog(ctx);
 }
 
 export function listRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog, store: UiStateStore): void {

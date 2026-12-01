@@ -1,0 +1,12 @@
+{
+  "name": "@pi2web/git",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Hardened git for project folders: nothing a repository configures runs. Shared by the server and the remote runner",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {}
+}

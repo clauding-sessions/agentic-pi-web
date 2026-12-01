@@ -64,11 +64,14 @@ function testApp(modules: P2wModule[], env: Record<string, string>, processes: P
     { config: loadConfig(env), auth: new Authenticator(undefined, randomBytes(32)), throttle: new AuthThrottle(), log, pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" }, processes, version: "test" },
     modules,
   );
-  const call: Call = (path, body, method, headers) =>
-    server.request(`http://127.0.0.1${path}`, {
+  // A FormData body goes as it is (multipart); anything else as JSON.
+  const call: Call = (path, body, method, headers) => {
+    const raw = body instanceof FormData;
+    return server.request(`http://127.0.0.1${path}`, {
       method: method ?? (body === undefined ? "GET" : "POST"),
-      headers: { host: "127.0.0.1", ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      headers: { host: "127.0.0.1", ...(body === undefined || raw ? {} : { "content-type": "application/json" }), ...headers },
+      ...(body === undefined ? {} : { body: raw ? body : JSON.stringify(body) }),
     });
+  };
   return { call, processes };
 }

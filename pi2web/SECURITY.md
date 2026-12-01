@@ -28,6 +28,11 @@ Only the latest release receives security fixes.
 - Foreign HTML (session exports, file previews) is served with
   `Content-Security-Policy: sandbox`, so it cannot call the API. A session
   export may also load nothing from the network and cannot be framed.
+- The file API serves only the folders pi sessions work in and folders the
+  user chose, by real path; links out of them need the user's click. This
+  bounds what the page reads by itself, not what a logged-in user can do
+  (`docs/file-access.md`).
+- Pi2Web's own git runs no hook, fsmonitor or filter a repository configures.
 - Error responses never contain internal error text or stack traces.
 
 The full threat model follows in `docs/threat-model.md`.
