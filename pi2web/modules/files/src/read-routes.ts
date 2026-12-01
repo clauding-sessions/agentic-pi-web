@@ -10,11 +10,10 @@ import {
   accessDenied,
   fileResponse,
   listDirectory,
-  nameListHiddenReasons,
+  gitHiddenReasons,
   readTextPreviewChunk,
   sessionFileRoots,
   watchFile,
-  type HiddenReasons,
 } from "@pi2web/file-access";
 import { contentDisposition, readQuery, sse, type App, type ServerContext } from "@pi2web/server";
 import { findSessionFile, readSessionCached, sessionsDir } from "@pi2web/session-files";
@@ -47,12 +46,7 @@ async function referencedBySession(ctx: ServerContext, path: string, sessionId: 
   }
 }
 
-export interface ReadOptions {
-  /** What the listing leaves out (T5.2 asks Git; without it, the name list). */
-  hiddenReasons?: HiddenReasons;
-}
-
-export function readRoutes(app: App, ctx: ServerContext, options: ReadOptions = {}): void {
+export function readRoutes(app: App, ctx: ServerContext): void {
   const roots = sessionFileRoots(ctx);
   const frameAncestors = ["frame-ancestors 'self'", ...ctx.config.frameAncestors].join(" ");
   // Documents the viewer frames: nothing runs or loads, and only our page may frame them.
@@ -86,7 +80,7 @@ export function readRoutes(app: App, ctx: ServerContext, options: ReadOptions = 
         if (!s?.isDirectory()) throw new FileAccessError(400, "Not a directory");
         const entries = await listDirectory(target, {
           showHidden: query.hidden === "1",
-          hiddenReasons: options.hiddenReasons ?? nameListHiddenReasons,
+          hiddenReasons: gitHiddenReasons,
           realRoots: await roots.realRoots(all),
           home: ctx.config.home,
         });

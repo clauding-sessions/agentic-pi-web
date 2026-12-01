@@ -139,6 +139,19 @@ Not taken over: `lib/extension-ui-theme.test.mjs` tests the theme Pi Web
 handed to `ctx.ui.custom()` components; RPC has no `custom()` (see
 [proposal](proposals/rpc-custom-ui.md)).
 
+### T5.2 (done)
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/git-changes.test.mjs` | `packages/git/src/changes.test.ts` (porcelain, classes, counts of untracked lines, a repository through a link, abort) |
+| `app/api/git/diff/route.test.mjs`, `lib/git-literal-paths.test.mjs` | `changes.test.ts` (modified, untracked, deleted with its folder gone, `[id].tsx`, a file turned into a link, large and binary new files, the file's own repository) and `src/git-routes.test.ts` (the route refuses files outside, `..` and links out) |
+| `lib/worktree.test.mjs` | `packages/git/src/worktree.test.ts` (add new and existing branches, in use and folder gone, invalid names, dirty removal with force, through a link, main never, no hook); project grouping without git was T4.1 (`packages/session-files`) |
+| `lib/file-tree-visibility.test.mjs` | `packages/file-access/src/git-visibility.test.ts` (Git decides in a work tree, tracked below ignored, name list outside and in an ignored folder, literal names, no fsmonitor) |
+| (new) | `src/git-routes.test.ts`: the acceptance, a planted fsmonitor, filter and hook through status, diff, listing, `@` index and worktree add; the worktree routes |
+| (new) | `src/files.e2e.test.ts`: the changes view and a diff in the real UI |
+
+Not ported: Pi Web's cache and transient-failure tests of `resolveProject()` (git-based); Pi2Web reads the project from git's files (T4.1). The tests of Windows junctions and letter case: Linux and macOS only.
+
 ### T5.1 (done)
 
 | Pi Web | Pi2Web |
@@ -225,14 +238,6 @@ Taken over as `.test.mjs` next to the ported code, as in T2.3, or rewritten:
 Not taken over:
 - `lib/session-reader-external-write.test.mjs`: Pi Web kept a `SessionManager` per open session that could fall behind the file. Pi2Web holds none; the file is read as it is, and pi adds only what it has not written.
 - `lib/session-reader-latest-entry.test.mjs`: the latest entry id served Pi Web's in-memory manager check above; the history's revision now comes from the file's size and time, the entry count and the leaf.
-
-### T5.2
-
-- `app/api/git/diff/route.test.mjs`
-- `lib/git-changes.test.mjs`
-- `lib/worktree.test.mjs`
-- `lib/file-tree-visibility.test.mjs`
-- `lib/git-literal-paths.test.mjs`
 
 ### T5.4
 

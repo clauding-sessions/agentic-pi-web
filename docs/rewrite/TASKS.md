@@ -318,10 +318,15 @@ Neue Session starten und schreiben:
     - Abnahme: `src/files.e2e.test.ts` im echten UI (Datei öffnen, Live-Sync, Markdown, neuer Ordner, Upload, Umbenennen, Löschen); `@` in `src/chat-input.e2e.test.ts` nutzt jetzt den echten Index; Routentests (`modules/files`), Paket- und Git-Härtungstests.
     - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T5.1 (done)“).
 
-- [ ] **T5.2 Git und Worktrees (behebt S5)**
+- [x] **T5.2 Git und Worktrees (behebt S5)**
   - **Portieren:** `lib/git-*.ts`, `lib/worktree.ts`, `lib/file-tree-visibility.ts`; jeder git-Aufruf über eine gehärtete Funktion.
   - **Für Phase 12:** Die gehärteten Git-Funktionen als Paket unter `packages/`, damit der Remote-Runner sie nutzt (PLAN.md §7.3).
   - **Abnahme:** Test mit präparierter `.git/config` (`core.fsmonitor`) beweist: Es wird nichts ausgeführt.
+  - **Ergebnis:** `packages/git` (Status, Diff, Worktrees; `runGit()` aus T5.1), Modul `modules/git` mit `/api/git/status`, `/api/git/diff`, `/api/worktrees`; die Sichtbarkeit im Dateibaum fragt jetzt Git (`packages/file-access/src/git-visibility.ts`). PLAN §8 E19, E22; `pi2web/docs/file-access.md`.
+    - Gehärtet über den Plan hinaus: neben fsmonitor, Hooks, `--no-ext-diff --no-textconv` auch die Filter der Repo-Konfiguration aus (E19); Submodule werden nicht betreten.
+    - **Abweichung, offen zur Bestätigung:** Auch der fsmonitor des eigenen Projekts läuft nicht mehr (Pi Web ließ ihn für das Repo des cwd an); auf sehr großen Repos kann die Änderungsansicht dadurch langsamer sein. Worktree-Fehler zeigen nur die erste Zeile von git.
+    - Abnahme: `src/git-routes.test.ts` pflanzt fsmonitor, einen Filter und einen Hook in `.git/config` bzw. `.git/hooks` und ruft Status, Diff, Liste, `@`-Index und Worktree-Anlage auf: nichts davon läuft (mit normalem git schon). Dazu Paket-Tests und in `src/files.e2e.test.ts` die Änderungsansicht mit Diff im echten UI.
+    - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T5.2 (done)“).
 
 - [x] **T5.3 Terminal: entfällt** (Entscheidung des Nutzers, 2026-12-01)
   - **Erledigt:** Terminal-UI, ihre Tests und die Abhängigkeiten `@xterm/xterm` und `@xterm/addon-fit` aus `pi2web/` entfernt; die Routen `/api/terminal*` stehen in `pi2web/docs/api-contract.md` als entfallen. node-pty kommt nicht hinzu.

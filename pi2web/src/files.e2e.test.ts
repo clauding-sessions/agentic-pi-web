@@ -1,9 +1,11 @@
 // Acceptance of T5.1: the file explorer in the real UI on the real server.
 // Files open in the viewer (text, Markdown, live sync), and New folder,
-// upload, rename and delete reach the disk through the file API. The project
-// is an allowed folder because a pi session works there. Skipped without pi,
+// upload, rename and delete reach the disk through the file API. T5.2: the
+// changes view and a file's diff from the hardened git. The project is an
+// allowed folder because a pi session works there. Skipped without pi,
 // Playwright or a build.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -18,6 +20,10 @@ before(async () => {
   writeFileSync(join(ui.project, "src", "main.ts"), "export const answer = 42;\n");
   writeFileSync(join(ui.project, "README.md"), "# Readme\n\nHello **bold world**\n");
   writeFileSync(join(ui.project, "old.txt"), "old\n");
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.email=t@t", "-c", "user.name=t", ...args], { cwd: ui.project });
+  git("init", "-q");
+  git("add", ".");
+  git("commit", "-qm", "init");
   // A session in the project makes it one of pi's folders, so the file API serves it.
   await ui.api("/api/agent/new", { body: { cwd: ui.project, type: "prompt", message: "hi" } });
   for (let i = 0; i < 100; i++) {
@@ -80,5 +86,17 @@ test("the explorer: open files, live sync, new folder, upload, rename and delete
   await rowAction(page, "new.txt", "Delete…");
   await page.locator('button:text-is("Delete")').first().click();
   await until(() => !existsSync(join(ui.project, "new.txt")), "the file deleted");
+  assert.deepEqual(errors, []);
+});
+
+test("the changes view lists a changed file and opens its diff", { skip, timeout: 120_000 }, async () => {
+  writeFileSync(join(ui.project, "README.md"), "# Readme\n\nHello **bold world**\nOne more line\n");
+  const { page, errors } = await ui.openComposer();
+  await countUntil(page, ".file-tree-row", (n) => n >= 2);
+  await page.locator('.sidebar-files-keys button[title*="changed"]').first().click();
+  // The header of the changes view, with git's counts (the first test changed more files).
+  assert.ok((await countUntil(page, '[aria-label*="changed files"]', (n) => n > 0)) > 0, "the changes view");
+  await page.locator('.file-tree-row:has(span:text-is("README.md"))').last().click();
+  await waitFor(page, (t) => t.includes("One more line"), "the diff in the viewer");
   assert.deepEqual(errors, []);
 });

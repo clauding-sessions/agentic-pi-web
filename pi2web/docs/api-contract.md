@@ -35,6 +35,8 @@ workflow endpoints and the web manifest.
 | `/api/files`: absolute POSIX paths only; Windows drive and UNC paths are gone | Linux and macOS only |
 | `/api/files`: SVG and the DOCX preview carry `sandbox` in their CSP; a PDF only `frame-ancestors 'self'` | S3/S4; PLAN §8 E18 |
 | `/api/files` upload: a file's error is a short reason, never the system's text with a server path | B8 |
+| `/api/git/*`, `/api/worktrees`, the tree's Git visibility: the project's own `core.fsmonitor` no longer runs either (Pi Web kept it for the cwd's repository), nor do its filters or hooks | S5; PLAN §8 E19 |
+| `/api/worktrees` errors: git's first line without `fatal:`, not its whole output | B8 |
 
 ## Routes
 
@@ -59,8 +61,8 @@ workflow endpoints and the web manifest.
 | `/api/default-cwd` | POST |  | files | File / OS | T5.4 |  |
 | `/api/file-index` | GET | `cwd`, `q` | files | File, git CLI (hardened) | T5.1 | Built with T5.1: `git ls-files` through `packages/git` |
 | `/api/files/:path*` | POST, GET | `type`, `conflict`, `sessionId`, `offset`, `hidden` | files | File | T5.1 | Built with T5.1. S7: the allow-list's meaning in `docs/file-access.md` (PLAN §8 E18); B8: short errors |
-| `/api/git/diff` | GET | `cwd`, `path` | git | git CLI (hardened) | T5.2 | S5: hardened git |
-| `/api/git/status` | GET | `cwd` | git | git CLI (hardened) | T5.2 | S5: hardened git |
+| `/api/git/diff` | GET | `cwd`, `path` | git | git CLI (hardened) | T5.2 | Built with T5.2. S5: hardened git; the file passes the file API's check too |
+| `/api/git/status` | GET | `cwd` | git | git CLI (hardened) | T5.2 | Built with T5.2. S5: hardened git |
 | `/api/home` | GET |  | files | File / OS | T5.4 |  |
 | `/api/http-proxy` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
 | `/api/mcp` | GET, POST | `cwd` | settings | `mcp.json`, `pi mcp` | T6.5 |  |
@@ -167,7 +169,7 @@ workflow endpoints and the web manifest.
 
 | Route | Methods | Query | Module | Backend | Task | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `/api/worktrees` | GET, POST, DELETE | `cwd` | git | git CLI (hardened) | T5.2 | S5: hardened git |
+| `/api/worktrees` | GET, POST, DELETE | `cwd` | git | git CLI (hardened) | T5.2 | Built with T5.2. S5: hardened git; a branch name git refuses (`check-ref-format`) answers 400 before anything runs |
 
 ### Public workflow endpoints (separate listener)
 

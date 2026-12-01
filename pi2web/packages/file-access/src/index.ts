@@ -1,4 +1,5 @@
 export { FileIndex, MAX_INDEX_FILES } from "./file-index.ts";
+export { gitHiddenReasons, gitIgnoredNames } from "./git-visibility.ts";
 export { approveLinkedDirectory } from "./linked-directory.ts";
 export { isHiddenOutsideGit, listDirectory, nameListHiddenReasons, nameListReason, type HiddenReason, type HiddenReasons, type ListedEntry } from "./listing.ts";
 export { createDirectory, deleteEntry, managedDirectory, moveEntry } from "./manage.ts";

@@ -1,0 +1,19 @@
+{
+  "name": "@pi2web/module-git",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Git routes: the changes view, a file's diff, worktrees; all through the hardened git",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pi2web/file-access": "0.0.0",
+    "@pi2web/git": "0.0.0",
+    "@pi2web/server": "0.0.0",
+    "@pi2web/session-files": "0.0.0",
+    "hono": "4.13.18",
+    "zod": "4.6.7"
+  }
+}

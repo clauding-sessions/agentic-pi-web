@@ -98,5 +98,13 @@ the repository configures may run:
 - no shell, arguments as an array; the environment drops Pi2Web's settings
   and every `GIT_*` variable; read-only commands take no optional locks.
 
+Through it run the changes view (`/api/git/status`), a file's diff
+(`/api/git/diff`), the worktrees (`/api/worktrees`; `worktree add` would run
+post-checkout and smudge filters), what the tree hides (`check-ignore`,
+`ls-files`) and the `@` index (`ls-files`). The project's own fsmonitor
+does not run either, unlike in Pi Web: on a large repository the changes
+view may be slower, which is the price of running nothing the folder says.
+
 `packages/git/src/run.test.ts` plants a working fsmonitor, filters (one named
-with `=`, one from an included file) and a hook, and shows that none runs.
+with `=`, one from an included file) and a hook, and shows that none runs;
+`src/git-routes.test.ts` does the same through every route that runs git.
