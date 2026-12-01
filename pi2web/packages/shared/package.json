@@ -1,0 +1,11 @@
+{
+  "name": "@pi2web/shared",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pure functions used by both the browser app and the server: no node:*, no I/O, no secrets",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  }
+}

@@ -2,6 +2,7 @@
 // Pi Web's server sent them (lib/agent-event-wire.ts there), so the copied UI
 // reads them unchanged. Pure functions; the adapter and the stream use them.
 // See docs/event-adapter.md.
+import { withoutContentSignatures, withoutMessageSignatures } from "@pi2web/shared/message-signatures";
 
 export type ClientEvent = { type: string } & Record<string, unknown>;
 
@@ -20,27 +21,10 @@ const OMITTED = new Set([
   "bash_execution_update",
 ]);
 
-const SIGNATURE_FIELDS = ["thinkingSignature", "textSignature", "thoughtSignature"] as const;
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** Provider signatures belong to the model's context, not to the browser's copy. */
-export function withoutContentSignatures<T>(block: T): T {
-  if (!isRecord(block) || !SIGNATURE_FIELDS.some((field) => Object.hasOwn(block, field))) return block;
-  return Object.fromEntries(Object.entries(block).filter(([key]) => !(SIGNATURE_FIELDS as readonly string[]).includes(key))) as T;
-}
-
-export function withoutMessageSignatures<T>(message: T): T {
-  if (!isRecord(message) || message.role !== "assistant" || !Array.isArray(message.content)) return message;
-  let changed = false;
-  const content = message.content.map((block: unknown) => {
-    const slim = withoutContentSignatures(block);
-    changed ||= slim !== block;
-    return slim;
-  });
-  return changed ? ({ ...message, content } as T) : message;
-}
+export { withoutContentSignatures, withoutMessageSignatures };
 
 /**
  * A tool call another tool made while it ran (`ctx.executeTool()`, which

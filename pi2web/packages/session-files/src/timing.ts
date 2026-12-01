@@ -7,7 +7,7 @@
 // added since the last read are parsed; a file that shrank (rewritten) is read
 // again from the start.
 import { open, stat } from "node:fs/promises";
-import type { SessionEntry } from "./session-files.ts";
+import type { SessionEntry } from "./files.ts";
 
 const TIMED = new Set(["message", "compaction", "branch_summary", "custom_message"]);
 

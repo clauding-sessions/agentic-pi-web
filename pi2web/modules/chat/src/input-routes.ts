@@ -7,7 +7,7 @@ import { z } from "zod";
 import { MAX_INLINE_BASH_OUTPUT_BYTES, isBashOutputReferenced, openRegularFileNoFollow, readUtf8FileWithinLimit, resolveBashOutputPath } from "./bash-output.ts";
 import { QueueModesSchema, applyQueueModes, readQueueModes } from "./queue-modes.ts";
 import { SessionIdSchema } from "./schemas.ts";
-import { findSessionFile, readSessionFile, sessionsDir } from "./session-files.ts";
+import { findSessionFile, readSessionFile, sessionsDir } from "@pi2web/session-files";
 
 const BashOutputQuery = z.object({ path: z.string().min(1).max(4096), download: z.literal("1").optional() });
 

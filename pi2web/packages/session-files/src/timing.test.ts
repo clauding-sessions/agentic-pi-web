@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { computeSessionTotalActiveMs } from "./session-timing.ts";
+import { computeSessionTotalActiveMs } from "./timing.ts";
 
 test("active time counts the agent's work, not the human's pauses", () => {
   const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
@@ -20,7 +20,7 @@ test("the file's active time is read incrementally as pi appends, and again afte
   const { appendFileSync, mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
-  const { sessionTotalActiveMs } = await import("./session-timing.ts");
+  const { sessionTotalActiveMs } = await import("./timing.ts");
   const dir = mkdtempSync(join(tmpdir(), "p2w-timing-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, "s.jsonl");

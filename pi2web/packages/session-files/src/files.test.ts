@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { findSessionFile, readSessionFile, sessionsDir } from "./session-files.ts";
+import { findSessionFile, readSessionFile, sessionsDir } from "./files.ts";
 
 function temp(t: { after(fn: () => unknown): void }): string {
   const dir = mkdtempSync(join(tmpdir(), "p2w-files-"));

@@ -1,4 +1,2 @@
-/** A plain object: not null, not an array. */
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
+// Moved to the shared package: the server applies the same rules.
+export * from "@pi2web/shared/is-record";

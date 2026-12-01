@@ -14,9 +14,9 @@
 // Its prose is English, like every other message the app writes into a prompt:
 // the quote is model input, and the server has no locale there. Moved here
 // from Pi Web's lib/session-reference.ts; it reads session files without pi's
-// SDK (session-files.ts).
+// SDK (@pi2web/session-files).
 
-import type { SessionContents } from "./session-files.ts";
+import type { SessionContents } from "@pi2web/session-files";
 import { TRANSCRIPT_MAX_CHARS, sessionToMarkdown } from "./session-markdown.ts";
 
 export const SESSION_REFERENCE_TOKEN_RE =

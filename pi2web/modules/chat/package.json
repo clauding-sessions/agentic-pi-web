@@ -11,6 +11,7 @@
   "dependencies": {
     "@pi2web/pi-rpc": "0.0.0",
     "@pi2web/server": "0.0.0",
+    "@pi2web/session-files": "0.0.0",
     "hono": "4.13.18",
     "zod": "4.6.7"
   }

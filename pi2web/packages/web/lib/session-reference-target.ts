@@ -3,14 +3,9 @@
 // sent, so the textarea keeps the user's own words and the reference shows as a
 // removable chip beside the attachments (#1716). The server turns each token
 // into a `<session-reference>` block at send time
-// (modules/chat/src/session-reference.ts, which reads the same token format).
+// (the chat module's session-reference.ts; the format is in the shared package).
 
-/** The token the server expands; its tests check the server's pattern. */
-export const SESSION_REFERENCE_TOKEN_RE =
-  /\[([^\]\r\n]*)\]\(#session:([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\)/g;
-
-/** The element name the server's expanded block opens and closes with. */
-export const SESSION_REFERENCE_TAG = "session-reference";
+export { SESSION_REFERENCE_TAG, SESSION_REFERENCE_TOKEN_RE } from "@pi2web/shared/session-reference-token";
 
 export interface SessionReferenceTarget {
   id: string;

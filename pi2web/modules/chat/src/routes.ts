@@ -12,8 +12,7 @@ import { HEARTBEAT_MS, isDroppableEvent } from "./events.ts";
 import { validateAgentImages } from "./images.ts";
 import { CommandSchema, NewSessionSchema, SessionIdSchema, UNBOUNDED_COMMANDS, UiResponseSchema } from "./schemas.ts";
 import { SessionAdapter } from "./session-adapter.ts";
-import { sessionTotalActiveMs } from "./session-timing.ts";
-import { findSessionFile, readSessionFile, sessionsDir } from "./session-files.ts";
+import { findSessionFile, readSessionFile, sessionTotalActiveMs, sessionsDir } from "@pi2web/session-files";
 import { expandSessionReferences, resolveSessionReferenceForSend } from "./session-reference.ts";
 
 /** Larger session files are named as unreadable in a # quote instead of parsed whole. */

@@ -5,7 +5,7 @@
 import { constants } from "node:fs";
 import { lstat, open, type FileHandle } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
-import type { SessionEntry } from "./session-files.ts";
+import type { SessionEntry } from "@pi2web/session-files";
 
 export const MAX_INLINE_BASH_OUTPUT_BYTES = 5 * 1024 * 1024;
 

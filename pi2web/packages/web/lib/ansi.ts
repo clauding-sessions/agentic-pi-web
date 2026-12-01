@@ -1,16 +1,8 @@
-const ANSI_ESCAPE_RE = /\x1B(?:\][^\x07\x1B]*(?:\x07|\x1B\\)|\[[0-?]*[ -/]*[@-~]|[@-Z\\-_])/g;
-const ANSI_ESCAPE_AT_START_RE = /^\x1B(?:\][^\x07\x1B]*(?:\x07|\x1B\\)|\[[0-?]*[ -/]*[@-~]|[@-Z\\-_])/;
-// pi-tui's zero-width APC markers: CURSOR_MARKER `\x1B_pi:c\x07` and the fake cursor's
-// FAKE_CURSOR_START / FAKE_CURSOR_END (`\x1B_pi:fc\x07`, `\x1B_pi:/fc\x07`). pi's TUI turns the fake
-// cursor into reverse video, which ansi_up does not draw, so all of them are dropped. A marker never
-// spans a line: an unterminated one must not swallow the text up to a later BEL.
-export const TUI_CURSOR_MARKER_RE = /\x1B_pi:[^\x07\x1B\n]*(?:\x07|\x1B\\)/g;
+import { TUI_CURSOR_MARKER_RE, stripAnsi } from "@pi2web/shared/ansi";
 
-export function stripAnsi(text: string): string {
-  // Called on whole streamed replies: text with no ESC skips both scans.
-  if (!text.includes("\x1B")) return text;
-  return text.replace(TUI_CURSOR_MARKER_RE, "").replace(ANSI_ESCAPE_RE, "");
-}
+export { TUI_CURSOR_MARKER_RE, stripAnsi };
+
+const ANSI_ESCAPE_AT_START_RE = /^\x1B(?:\][^\x07\x1B]*(?:\x07|\x1B\\)|\[[0-?]*[ -/]*[@-~]|[@-Z\\-_])/;
 
 function visibleCharPositions(text: string): Array<{ start: number; end: number; char: string }> {
   const positions: Array<{ start: number; end: number; char: string }> = [];

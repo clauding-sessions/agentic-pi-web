@@ -8,7 +8,7 @@
 // whole turns, so a question is never kept without the reply it got. Read-only:
 // entries come from a SessionManager, never a running wrapper.
 
-import type { SessionEntry } from "./session-files.ts";
+import type { SessionEntry } from "@pi2web/session-files";
 
 export interface SessionMarkdownResult {
   /** The transcript: the beginning, the omitted note when cut, the recent end. */

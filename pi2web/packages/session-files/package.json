@@ -1,0 +1,14 @@
+{
+  "name": "@pi2web/session-files",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reads pi's session files (never writes them): lookup, entries, history pages, the session list and search",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pi2web/shared": "0.0.0"
+  }
+}

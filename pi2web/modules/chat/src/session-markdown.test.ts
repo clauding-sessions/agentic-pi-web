@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { SessionEntry } from "./session-files.ts";
+import type { SessionEntry } from "@pi2web/session-files";
 import { sessionToMarkdown } from "./session-markdown.ts";
 
 const entries: SessionEntry[] = [
