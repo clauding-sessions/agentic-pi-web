@@ -1,20 +1,13 @@
 // The chat routes against the real system pi with a mock model: what a page
 // sees of a run, a page joining mid-reply, Stop, and resuming a stopped session.
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
-import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
-import { AuthThrottle, Authenticator, ProcessManager, createApp, loadConfig, resolvePiPath } from "@pi2web/server";
-import { chatModule } from "./index.ts";
+import { has, realPiApp, skipWithoutPi as skip, stream, textDeltas } from "./test-support.ts";
 
-const piPath = resolvePiPath(process.env);
-const skip = piPath === undefined || spawnSync(piPath, ["--version"]).status !== 0 ? "pi not installed" : false;
-
-type Event = { type: string } & Record<string, unknown>;
 let llm: MockLlm;
 let home: string;
 
@@ -31,76 +24,7 @@ after(async () => {
   rmSync(home, { recursive: true, force: true });
 });
 
-function setup(t: { after(fn: () => unknown): void }, agentDir = join(home, "agent")) {
-  const env = { HOME: home, PI_CODING_AGENT_DIR: agentDir, P2W_AUTH: "none" };
-  const log = { info() {}, warn() {}, error() {} };
-  const processes = new ProcessManager({
-    piPath,
-    env: { PATH: process.env.PATH, HOME: home, PI_CODING_AGENT_DIR: env.PI_CODING_AGENT_DIR, PI_OFFLINE: "1" },
-    idleTimeoutMs: 0,
-    maxProcesses: 4,
-    log,
-  });
-  t.after(() => processes.closeAll());
-  const app = createApp(
-    {
-      config: loadConfig(env),
-      auth: new Authenticator(undefined, randomBytes(32)),
-      throttle: new AuthThrottle(),
-      log,
-      pi: { ok: true, path: piPath ?? "", version: "1.7.0" },
-      processes,
-      version: "test",
-    },
-    [chatModule],
-  );
-  const call = (path: string, body?: unknown) =>
-    app.request(`http://127.0.0.1${path}`, {
-      method: body === undefined ? "GET" : "POST",
-      headers: { host: "127.0.0.1", ...(body === undefined ? {} : { "content-type": "application/json" }) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-  return { call, processes };
-}
-
-/** A page's event stream, read in the background. */
-async function stream(call: (path: string) => Response | Promise<Response>, sessionId: string) {
-  const res = await call(`/api/agent/${sessionId}/events`);
-  const reader = res.body!.getReader();
-  const decoder = new TextDecoder();
-  const events: Event[] = [];
-  let buffer = "";
-  let wake = () => {};
-  void (async () => {
-    for (;;) {
-      const { value, done } = await reader.read().catch(() => ({ value: undefined, done: true }));
-      if (done) return;
-      buffer += decoder.decode(value, { stream: true });
-      let end;
-      while ((end = buffer.indexOf("\n\n")) !== -1) {
-        const data = /^data: (.*)$/m.exec(buffer.slice(0, end))?.[1];
-        buffer = buffer.slice(end + 2);
-        if (data) events.push(JSON.parse(data) as Event);
-      }
-      wake();
-    }
-  })();
-  const until = async (ok: (events: Event[]) => boolean, ms = 20_000) => {
-    const deadline = Date.now() + ms;
-    while (!ok(events)) {
-      if (Date.now() > deadline) assert.fail(`timed out; got ${events.map((e) => e.type).join(", ")}`);
-      await new Promise<void>((resolve) => {
-        wake = resolve;
-        setTimeout(resolve, 100);
-      });
-    }
-  };
-  return { events, until, close: () => reader.cancel() };
-}
-
-const has = (type: string) => (events: Event[]) => events.some((e) => e.type === type);
-const textDeltas = (events: Event[]) =>
-  events.filter((e) => e.type === "message_update" && (e.assistantMessageEvent as Event).type === "text_delta").length;
+const setup = (t: { after(fn: () => unknown): void }, agentDir = join(home, "agent")) => realPiApp(t, home, agentDir);
 
 test("real pi: a run as the page sees it, and a page joining mid-reply", { skip, timeout: 60_000 }, async (t) => {
   const { call } = setup(t);

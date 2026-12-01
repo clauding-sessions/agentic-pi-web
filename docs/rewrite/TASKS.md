@@ -225,9 +225,17 @@ Neue Session starten und schreiben:
     - Abnahme: Test-Extension `packages/pi-rpc/src/testing/ui-extension.ts` mit select, confirm, input, editor, notify, setStatus, setWidget, setTitle, setEditorText; `src/chat-ui.e2e.test.ts` bedient alle in der echten UI. Neu laden und wieder sehen prüft bis T4.1 der Server-Test (die Ansicht nach dem Neuladen braucht `/api/sessions/:id`).
     - `setTitle` kommt an, die App behält aber ihren eigenen Fenstertitel (wie in Pi Web).
 
-- [ ] **T3.4 Eingabe-Funktionen**
+- [x] **T3.4 Eingabe-Funktionen**
   - **Umfang:** Steer und Follow-up, Queue-Modi, `!`-Bash, Bilder, `@`-Dateien, `#`-Session-Referenzen, Auto-Compaction- und Auto-Retry-Schalter, Abbruch.
   - **Abnahme:** jede Funktion einmal in E2E.
+  - **Ergebnis:** Steer, Follow-up und die Schalter sind pi's eigene Befehle; ergänzt wurde, was Pi Webs Server dazu tat (`pi2web/docs/event-adapter.md`, „Input functions“).
+    - `#`-Referenzen löst der Server vor dem Senden auf, aus der Session-Datei ohne SDK (`readSessionFile`). Ein später gesendeter Prompt überholt keinen, dessen Zitat noch gelesen wird. Code und Tests sind aus `packages/web/lib/` nach `modules/chat` gezogen; der Browser behält nur Token-Format und Tag-Namen.
+    - `!`-Befehle: kein Prompt, solange einer läuft (Steer und Follow-up schon, wie in pi's TUI). `GET /api/agent/:id/bash-output` liefert die abgeschnittene Ausgabe nur, wenn der `bashExecution`-Eintrag der Session genau diesen Pfad nennt, nie über einen Symlink.
+    - Bilder werden vor pi geprüft (höchstens 10, gültiges Base64, je ≤ 10 MB); eine Ablehnung lässt den Entwurf im Composer.
+    - Queue-Modi (`/api/queue-modes`, Settings › Allgemein): Lesen aus pi's `settings.json`, Schreiben über pi's `set_steering_mode`/`set_follow_up_mode`; pi speichert unter seiner eigenen Sperre, alle offenen Sessions bekommen den Modus sofort. Kein `proper-lockfile`. Die Route stand im API-Vertrag bei T6.6; gebaut hier, weil diese Task die Queue-Modi nennt.
+    - Auto-Retry: Die UI hat keinen Schalter (Pi Web auch nicht), sie zeigt pi's Retry-Ereignisse; `set_auto_retry` wird durchgereicht. Der Schalter in der UI ist `/auto-compact`.
+    - Abnahme: `src/chat-input.e2e.test.ts` bedient in der echten UI Steer + Follow-up, Settings › Steering mode, `!`-Befehl, Bild, `@`-Datei, `#`-Referenz und `/auto-compact`; was beim Modell ankommt, prüft der Mock. Abbruch: `chat-ui.e2e.test.ts`. Die Dateiliste (`/api/file-index`, T5.1) und die Session-Liste (T4.1) beantwortet der Test im Browser. Dazu `input.integration.test.ts` gegen echtes pi (u. a. Retry nach einem 503 und abgeschaltet ohne Retry).
+    - Testhilfen: `modules/chat/src/test-support.ts`, `src/e2e-support.ts`; Mock-Modell kann Bilder und Fehler, Retry wartet 50 ms.
 
 - [ ] **T3.5 Modelle, Reasoning, Statistik im Chat**
   - **Umfang:** `get_available_models`, `set_model`, `set_thinking_level`, `get_session_stats`, Kontextanzeige.

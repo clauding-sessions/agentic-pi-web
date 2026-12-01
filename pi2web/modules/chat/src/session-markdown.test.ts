@@ -1,14 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createJiti } from "jiti";
+import type { SessionEntry } from "./session-files.ts";
+import { sessionToMarkdown } from "./session-markdown.ts";
 
-const jiti = createJiti(import.meta.url, {
-  interopDefault: true,
-  moduleCache: false,
-});
-const { sessionToMarkdown } = await jiti.import("./session-markdown.ts");
-
-const entries = [
+const entries: SessionEntry[] = [
   { type: "session", id: "hdr", timestamp: "2026-11-14T00:00:00Z", version: 3 },
   { type: "model_change", id: "m1", parentId: "hdr", timestamp: "t", provider: "deepseek", modelId: "deepseek-v4" },
   { type: "message", id: "u1", parentId: "m1", timestamp: "t", message: { role: "user", content: [{ type: "text", text: "帮我看下 provider 插件" }] } },
@@ -125,7 +120,7 @@ test("sessionToMarkdown drops the oldest turns whole, so no reply loses its ques
 });
 
 test("sessionToMarkdown cuts the messages of a turn that is over the char cap on its own", () => {
-  const entry = (id, role, parentId, text) => ({
+  const entry = (id: string, role: string, parentId: string, text: string): SessionEntry => ({
     type: "message", id, parentId, timestamp: "t",
     message: { role, ...(role === "assistant" ? { stopReason: "stop" } : {}), content: [{ type: "text", text }] },
   });
@@ -142,7 +137,7 @@ test("sessionToMarkdown cuts the messages of a turn that is over the char cap on
 });
 
 test("sessionToMarkdown gives a short question all it needs when the reply is cut", () => {
-  const entry = (id, role, parentId, text) => ({
+  const entry = (id: string, role: string, parentId: string, text: string): SessionEntry => ({
     type: "message", id, parentId, timestamp: "t",
     message: { role, ...(role === "assistant" ? { stopReason: "stop" } : {}), content: [{ type: "text", text }] },
   });
@@ -159,7 +154,7 @@ test("sessionToMarkdown gives a short question all it needs when the reply is cu
 });
 
 test("sessionToMarkdown quotes a session under both caps whole", () => {
-  const turns = [{ type: "session", id: "hdr", timestamp: "2026-11-14T00:00:00Z", version: 3 }];
+  const turns: SessionEntry[] = [{ type: "session", id: "hdr", timestamp: "2026-11-14T00:00:00Z", version: 3 }];
   for (let index = 0; index < 5; index += 1) {
     turns.push(
       { type: "message", id: `u${index}`, parentId: index === 0 ? "hdr" : `a${index - 1}`, timestamp: "t", message: { role: "user", content: `问${index}\n第二行` } },
@@ -171,7 +166,7 @@ test("sessionToMarkdown quotes a session under both caps whole", () => {
   assert.equal(result.markdown, Array.from({ length: 5 }, (_, index) => `User: 问${index}\n第二行\n\nAssistant: 答${index}`).join("\n\n"));
 });
 
-const turnPair = (index, question, answer, parentId) => ([
+const turnPair = (index: number, question: string, answer: string, parentId: string): SessionEntry[] => ([
   {
     type: "message", id: `u${index}`, parentId, timestamp: "t",
     message: { role: "user", content: [{ type: "text", text: question }] },
@@ -183,7 +178,7 @@ const turnPair = (index, question, answer, parentId) => ([
 ]);
 
 test("sessionToMarkdown spends most of the char cap on the recent end and counts the note", () => {
-  const long = [{ type: "session", id: "hdr", timestamp: "2026-11-14T00:00:00Z", version: 3 }];
+  const long: SessionEntry[] = [{ type: "session", id: "hdr", timestamp: "2026-11-14T00:00:00Z", version: 3 }];
   for (let index = 0; index < 40; index += 1) {
     long.push(...turnPair(index, `问${index} ${"q".repeat(1000)}`, `答${index} ${"a".repeat(1000)}`, index === 0 ? "hdr" : `a${index - 1}`));
   }
@@ -193,7 +188,7 @@ test("sessionToMarkdown spends most of the char cap on the recent end and counts
   // Whole turns from both ends, more of them from the recent end, one note.
   assert.deepEqual(kept, [0, 1, 2, 3, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]);
   assert.equal(result.omittedMessages, 80 - kept.length * 2);
-  assert.equal(result.markdown.match(/… \d+ messages omitted …/g).length, 1);
+  assert.equal(result.markdown.match(/… \d+ messages omitted …/g)?.length, 1);
   assert.match(result.markdown, /Assistant: 答3 a+\n\n… 42 messages omitted …\n\nUser: 问25 /);
 });
 

@@ -7,6 +7,7 @@ const respond = (id: unknown, command: string, data?: unknown) =>
   out({ type: "response", id, command, success: true, data });
 const waiting = new Map<string, (answer: Record<string, unknown>) => void>();
 let compacting = false;
+const modes = { steeringMode: "one-at-a-time", followUpMode: "one-at-a-time" };
 // `--ask-at-start`: an extension's session_start asks a dialog, and pi reads no command until then.
 let askAtStart = process.argv.includes("--ask-at-start") ? "plain" : process.argv.includes("--ask-at-start-timeout") ? "timeout" : undefined;
 
@@ -28,7 +29,13 @@ function handle(command: Record<string, unknown>): void {
         messageCount: 0,
         pendingMessageCount: 0,
         extra: "kept",
+        ...modes,
       });
+      return;
+    case "set_steering_mode":
+    case "set_follow_up_mode":
+      modes[type === "set_steering_mode" ? "steeringMode" : "followUpMode"] = String(command.mode);
+      respond(id, type);
       return;
     case "get_commands":
       respond(id, "get_commands", { commands: [{ name: "fake-cmd", source: "extension" }] });
@@ -46,6 +53,11 @@ function handle(command: Record<string, unknown>): void {
         // A scripted run: the answer and its events in one chunk, as a fast pi writes them.
         const answer = { type: "response", id, command: "prompt", success: true, data: command.answer ?? { disposition: "started" } };
         process.stdout.write([answer, ...command.records].map((r) => encodeRecord(r)).join(""));
+        return;
+      }
+      if (command.answer === "echo") {
+        // What reached pi, for tests of what the server sends.
+        respond(id, "prompt", { disposition: "queued", message: command.message });
         return;
       }
       respond(id, "prompt", { disposition: "started" });

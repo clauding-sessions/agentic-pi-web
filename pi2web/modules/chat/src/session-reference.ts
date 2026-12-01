@@ -1,6 +1,6 @@
 // The composer's # session reference: `[title](#session:<uuid>)` tokens that the
 // server expands at send time into a `<session-reference>` block holding the
-// referenced session's bounded transcript (lib/session-markdown.ts). A token
+// referenced session's bounded transcript (session-markdown.ts). A token
 // inside fenced code, indented code, inline backticks or escaped with a
 // backslash stays as text, so a pasted example or a doc showing the syntax
 // never expands (the same protection rules pi-session-mentions uses for its
@@ -11,12 +11,13 @@
 // resume all read the same text, and the collapsed block the transcript shows
 // reads its title, id and message count from the tag's attributes.
 //
-// Its prose is English, like every other message the app writes into a prompt
-// (`SIDE_BOUNDARY_TEXT` in lib/side-session.ts): the quote is model input, and
-// the app has no locale there. UI copy stays in lib/i18n.
+// Its prose is English, like every other message the app writes into a prompt:
+// the quote is model input, and the server has no locale there. Moved here
+// from Pi Web's lib/session-reference.ts; it reads session files without pi's
+// SDK (session-files.ts).
 
-import type { SessionEntry } from "@/lib/types";
-import { TRANSCRIPT_MAX_CHARS, sessionToMarkdown } from "./session-markdown";
+import type { SessionContents } from "./session-files.ts";
+import { TRANSCRIPT_MAX_CHARS, sessionToMarkdown } from "./session-markdown.ts";
 
 export const SESSION_REFERENCE_TOKEN_RE =
   /\[([^\]\r\n]*)\]\(#session:([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\)/g;
@@ -59,9 +60,11 @@ function codeRanges(text: string): Array<[number, number]> {
     }
     const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(line);
     if (match) {
-      if (!fence && (match[1][0] !== "`" || !match[2].includes("`"))) {
-        fence = { char: match[1][0], length: match[1].length, start: offset };
-      } else if (fence && match[1][0] === fence.char && match[1].length >= fence.length && !match[2].trim()) {
+      const marks = match[1] ?? "";
+      const rest = match[2] ?? "";
+      if (!fence && (marks[0] !== "`" || !rest.includes("`"))) {
+        fence = { char: marks[0] ?? "", length: marks.length, start: offset };
+      } else if (fence && marks[0] === fence.char && marks.length >= fence.length && !rest.trim()) {
         ranges.push([fence.start, offset + line.length]);
         fence = undefined;
       }
@@ -99,8 +102,8 @@ export function findSessionReferences(text: string): SessionReference[] {
     references.push({
       start: match.index,
       end: match.index + match[0].length,
-      title: match[1],
-      id: match[2],
+      title: match[1] ?? "",
+      id: match[2] ?? "",
       protected: isProtected(match.index) || isEscaped(match.index),
     });
   }
@@ -212,28 +215,18 @@ export async function expandSessionReferences(
   return result;
 }
 
-/** The minimal SessionManager surface the send-time resolver needs. */
-export interface SessionManagerLike {
-  getEntries(): unknown[];
-  getLeafId(): string | null;
-  getSessionName(): string | undefined;
-  getHeader(): { cwd?: string; timestamp?: string } | null | undefined;
-}
-
-/** What the send-time resolver reads besides the reference itself. Injected so
- *  this module stays free of node imports: lib/session-reference-block.ts (and
- *  so the chat) imports its tag name. */
+/** What the send-time resolver reads besides the reference itself; injected for tests. */
 export interface SessionReferenceSendDeps {
-  openSessionManager: (filePath: string, options?: { mutable?: boolean }) => SessionManagerLike;
   resolveSessionPath: (id: string) => Promise<string | null>;
+  readSession: (filePath: string) => Promise<SessionContents>;
   /** The session file's last change, ISO, for the block's tooltip; unknown is fine. */
   modifiedAt?: (filePath: string) => Promise<string | undefined>;
 }
 
-/** The send-time resolver for pi-web: read the referenced session file from
- *  disk and render its active branch as bounded Markdown. Never starts a
- *  wrapper; a file that vanished answers null. `maxChars` is what the message's
- *  shared budget has left, capped at one transcript's own limit. */
+/** The send-time resolver: read the referenced session file from disk and
+ *  render its active branch as bounded Markdown. Never starts a pi; a file
+ *  that vanished answers null. `maxChars` is what the message's shared budget
+ *  has left, capped at one transcript's own limit. */
 export async function resolveSessionReferenceForSend(
   id: string,
   deps: SessionReferenceSendDeps,
@@ -241,16 +234,8 @@ export async function resolveSessionReferenceForSend(
 ): Promise<ReferenceSession | null> {
   const filePath = await deps.resolveSessionPath(id);
   if (!filePath) return null;
-  const sm = deps.openSessionManager(filePath);
-  // SAFETY: the SDK's SessionManager parses the same JSONL that lib/types.ts
-  // describes, so its entries satisfy SessionEntry structurally; the session
-  // GET reads them the same way.
-  const rendered = sessionToMarkdown(
-    sm.getEntries() as unknown as SessionEntry[],
-    sm.getLeafId(),
-    { maxChars: Math.min(maxChars, TRANSCRIPT_MAX_CHARS) },
-  );
-  const header = sm.getHeader?.();
+  const session = await deps.readSession(filePath);
+  const rendered = sessionToMarkdown(session.entries, session.leafId, { maxChars: Math.min(maxChars, TRANSCRIPT_MAX_CHARS) });
   let modified: string | undefined;
   try {
     modified = await deps.modifiedAt?.(filePath);
@@ -260,8 +245,8 @@ export async function resolveSessionReferenceForSend(
   return {
     id,
     path: filePath,
-    title: sm.getSessionName() ?? undefined,
-    cwd: header?.cwd || undefined,
+    title: session.name,
+    cwd: typeof session.header.cwd === "string" && session.header.cwd ? session.header.cwd : undefined,
     modified,
     markdown: rendered.markdown,
     messageCount: rendered.messageCount,

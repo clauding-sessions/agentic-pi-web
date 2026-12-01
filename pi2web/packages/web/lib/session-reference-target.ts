@@ -2,7 +2,15 @@
 // `[title](#session:<uuid>)` token is written into the message only when it is
 // sent, so the textarea keeps the user's own words and the reference shows as a
 // removable chip beside the attachments (#1716). The server turns each token
-// into a `<session-reference>` block at send time (lib/session-reference.ts).
+// into a `<session-reference>` block at send time
+// (modules/chat/src/session-reference.ts, which reads the same token format).
+
+/** The token the server expands; its tests check the server's pattern. */
+export const SESSION_REFERENCE_TOKEN_RE =
+  /\[([^\]\r\n]*)\]\(#session:([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\)/g;
+
+/** The element name the server's expanded block opens and closes with. */
+export const SESSION_REFERENCE_TAG = "session-reference";
 
 export interface SessionReferenceTarget {
   id: string;

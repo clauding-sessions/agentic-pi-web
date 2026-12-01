@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { findSessionFile, sessionsDir } from "./session-files.ts";
+import { findSessionFile, readSessionFile, sessionsDir } from "./session-files.ts";
 
 function temp(t: { after(fn: () => unknown): void }): string {
   const dir = mkdtempSync(join(tmpdir(), "p2w-files-"));
@@ -39,4 +39,22 @@ test("the session directory follows pi: environment, then settings, then the age
   assert.equal(await sessionsDir({ ...base, piSessionDir: "/env/sessions" }), "/env/sessions");
   writeFileSync(join(agent, "settings.json"), "{ not json");
   assert.equal(await sessionsDir(base), join(agent, "sessions"));
+});
+
+test("a session file reads as its header, entries, leaf and latest name", async (t) => {
+  const dir = temp(t);
+  const lines = [
+    JSON.stringify({ type: "session", version: 3, id: "s", timestamp: "t", cwd: "/work" }),
+    JSON.stringify({ type: "message", id: "a", parentId: null, message: { role: "user", content: "hi" } }),
+    "{not json",
+    JSON.stringify({ type: "session_info", id: "b", parentId: "a", name: " First " }),
+    JSON.stringify({ type: "session_info", id: "c", parentId: "b", name: "Second" }),
+    "",
+  ];
+  writeFileSync(join(dir, "s.jsonl"), lines.join("\n"));
+  const session = await readSessionFile(join(dir, "s.jsonl"));
+  assert.equal(session.header.cwd, "/work");
+  assert.deepEqual(session.entries.map((e) => e.id), ["a", "b", "c"]);
+  assert.equal(session.leafId, "c");
+  assert.equal(session.name, "Second");
 });

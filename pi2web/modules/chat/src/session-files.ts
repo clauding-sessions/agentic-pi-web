@@ -72,3 +72,45 @@ async function readHeader(path: string): Promise<{ id?: unknown; cwd?: unknown }
     await file?.close();
   }
 }
+
+/** One line of a session file after the header (pi's docs/session-format.md); only what Pi2Web reads is typed. */
+export interface SessionEntry {
+  type: string;
+  id: string;
+  parentId?: string | null;
+  message?: { role?: string; content?: unknown; stopReason?: string; fullOutputPath?: unknown; [field: string]: unknown };
+  name?: unknown;
+  [field: string]: unknown;
+}
+
+export interface SessionContents {
+  header: { id?: unknown; cwd?: unknown; timestamp?: unknown };
+  entries: SessionEntry[];
+  /** Where pi resumes: the last entry written. */
+  leafId: string | null;
+  /** The latest `session_info` name, if any. */
+  name: string | undefined;
+}
+
+/** Reads a whole session file as pi does on resume; a line that does not parse is skipped. */
+export async function readSessionFile(path: string): Promise<SessionContents> {
+  const lines = (await readFile(path, "utf8")).split("\n");
+  let header: SessionContents["header"] = {};
+  const entries: SessionEntry[] = [];
+  for (const line of lines) {
+    if (!line.trim()) continue;
+    let record: unknown;
+    try {
+      record = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (typeof record !== "object" || record === null) continue;
+    const { type, id } = record as { type?: unknown; id?: unknown };
+    if (type === "session") header = record as SessionContents["header"];
+    else if (typeof type === "string" && typeof id === "string") entries.push(record as SessionEntry);
+  }
+  let name: string | undefined;
+  for (const entry of entries) if (entry.type === "session_info") name = typeof entry.name === "string" && entry.name.trim() ? entry.name.trim() : undefined;
+  return { header, entries, leafId: entries.at(-1)?.id ?? null, name };
+}

@@ -17,6 +17,8 @@ export interface MockLlmOptions {
   reply?: (request: unknown) => string[];
   /** Delay before each delta, to make runs abortable. */
   delayMs?: number;
+  /** An HTTP error status to answer the request with instead, e.g. 503 to make pi retry. */
+  fail?: (request: unknown) => number | undefined;
 }
 
 export async function startMockLlm(options: MockLlmOptions = {}): Promise<MockLlm> {
@@ -25,6 +27,12 @@ export async function startMockLlm(options: MockLlmOptions = {}): Promise<MockLl
   const server = createServer((req, res) => {
     void readJson(req).then(async (body) => {
       requests.push(body);
+      const status = options.fail?.(body);
+      if (status) {
+        res.writeHead(status, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: { message: "Service unavailable, try again", type: "server_error" } }));
+        return;
+      }
       res.writeHead(200, { "content-type": "text/event-stream" });
       const base = { id: "mock", object: "chat.completion.chunk", created: 0, model: "mock-1" };
       const send = (chunk: unknown) => res.write(`data: ${JSON.stringify(chunk)}\n\n`);
@@ -64,13 +72,14 @@ export function writeMockAgentDir(dir: string, baseUrl: string): void {
         baseUrl,
         api: "openai-completions",
         apiKey: "mock-key",
-        models: [{ id: "mock-1", contextWindow: 100_000, maxTokens: 1_000 }],
+        models: [{ id: "mock-1", input: ["text", "image"], contextWindow: 100_000, maxTokens: 1_000 }],
       },
     },
   };
   writeFileSync(join(dir, "models.json"), JSON.stringify(models));
   // keepRecentTokens: 1 lets /compact summarize even a two-turn test session.
-  const settings = { defaultProvider: "mock", defaultModel: "mock-1", compaction: { keepRecentTokens: 1 } };
+  // A retry after a provider error waits 50 ms, not pi's default 2 s.
+  const settings = { defaultProvider: "mock", defaultModel: "mock-1", compaction: { keepRecentTokens: 1 }, retry: { baseDelayMs: 50 } };
   writeFileSync(join(dir, "settings.json"), JSON.stringify(settings));
 }
 

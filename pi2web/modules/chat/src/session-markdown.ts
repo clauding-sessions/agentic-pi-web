@@ -8,7 +8,7 @@
 // whole turns, so a question is never kept without the reply it got. Read-only:
 // entries come from a SessionManager, never a running wrapper.
 
-import type { SessionEntry } from "@/lib/types";
+import type { SessionEntry } from "./session-files.ts";
 
 export interface SessionMarkdownResult {
   /** The transcript: the beginning, the omitted note when cut, the recent end. */
@@ -92,8 +92,7 @@ function assistantText(content: MessageContent): string {
  *  quote reads in the order the conversation happened. */
 function quotedMessages(chain: SessionEntry[]): QuotedMessage[] {
   const messages: QuotedMessage[] = [];
-  for (let position = chain.length - 1; position >= 0; position -= 1) {
-    const entry = chain[position];
+  for (const entry of [...chain].reverse()) {
     if (entry.type !== "message") continue;
     const role = entry.message?.role;
     if (role === "user") {
@@ -102,7 +101,7 @@ function quotedMessages(chain: SessionEntry[]): QuotedMessage[] {
     } else if (role === "assistant") {
       // A turn that ends in a tool call is not the assistant's reply: its text
       // only narrates the calls the quote leaves out.
-      if ((entry.message as { stopReason?: string }).stopReason === "toolUse") continue;
+      if (entry.message?.stopReason === "toolUse") continue;
       const text = assistantText(messageContent(entry));
       if (text) messages.push({ label: ASSISTANT_LABEL, text });
     }
@@ -118,8 +117,9 @@ function quotedMessages(chain: SessionEntry[]): QuotedMessage[] {
 function turnsOf(messages: QuotedMessage[]): number[][] {
   const turns: number[][] = [];
   messages.forEach((message, index) => {
-    if (message.label === USER_LABEL || !turns.length) turns.push([index]);
-    else turns[turns.length - 1].push(index);
+    const current = turns.at(-1);
+    if (message.label === USER_LABEL || !current) turns.push([index]);
+    else current.push(index);
   });
   return turns;
 }
@@ -132,11 +132,13 @@ function omittedNote(count: number): string {
 /** Cut the given messages so their text fits `room` characters: the shortest
  *  first takes all it needs, the rest share what is left. */
 function cutToFit(rendered: string[], indexes: number[], room: number): void {
-  const shortestFirst = [...indexes].sort((a, b) => rendered[a].length - rendered[b].length);
+  const length = (index: number) => rendered[index]?.length ?? 0;
+  const shortestFirst = [...indexes].sort((a, b) => length(a) - length(b));
   shortestFirst.forEach((index, position) => {
     const share = Math.max(1, Math.floor(room / (shortestFirst.length - position)));
-    if (rendered[index].length > share) rendered[index] = `${rendered[index].slice(0, share - 1)}…`;
-    room -= rendered[index].length;
+    const line = rendered[index] ?? "";
+    if (line.length > share) rendered[index] = `${line.slice(0, share - 1)}…`;
+    room -= length(index);
   });
 }
 
@@ -175,12 +177,13 @@ export function sessionToMarkdown(
   // count can only be shorter than the branch's).
   const turns = turnsOf(messages);
   const room = maxChars - omittedNote(messages.length).length;
-  const cost = (turn: number[]) => turn.reduce((sum, index) => sum + rendered[index].length + 2, 0);
+  const cost = (turn: number[]) => turn.reduce((sum, index) => sum + (rendered[index]?.length ?? 0) + 2, 0);
   let chars = 0;
   let count = 0;
-  const fits = (turn: number[], limitChars: number, limitMessages: number) =>
-    chars + cost(turn) <= limitChars && count + turn.length <= limitMessages;
-  const take = (turn: number[]) => {
+  // A turn past either end (undefined) never fits.
+  const fits = (turn: number[] | undefined, limitChars: number, limitMessages: number) =>
+    turn !== undefined && chars + cost(turn) <= limitChars && count + turn.length <= limitMessages;
+  const take = (turn: number[] = []) => {
     chars += cost(turn);
     count += turn.length;
   };
@@ -200,7 +203,7 @@ export function sessionToMarkdown(
   if (last === turns.length) {
     // The newest turn does not fit even beside nothing: it is quoted alone,
     // its messages cut to share the room.
-    const newest = turns[turns.length - 1].slice(-maxMessages);
+    const newest = (turns.at(-1) ?? []).slice(-maxMessages);
     const omitted = messages.length > newest.length;
     cutToFit(rendered, newest, (omitted ? room - 2 : maxChars) - (newest.length - 1) * 2);
     return result([], newest);

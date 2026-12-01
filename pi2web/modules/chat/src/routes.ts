@@ -9,16 +9,29 @@ import { ProcessError, fail, readJson, readQuery, sse, type App, type ServerCont
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { HEARTBEAT_MS, isDroppableEvent } from "./events.ts";
+import { validateAgentImages } from "./images.ts";
 import { CommandSchema, NewSessionSchema, SessionIdSchema, UNBOUNDED_COMMANDS, UiResponseSchema } from "./schemas.ts";
 import { SessionAdapter } from "./session-adapter.ts";
-import { findSessionFile, sessionsDir } from "./session-files.ts";
+import { findSessionFile, readSessionFile, sessionsDir } from "./session-files.ts";
+import { expandSessionReferences, resolveSessionReferenceForSend } from "./session-reference.ts";
 
 export function chatRoutes(app: App, ctx: ServerContext): void {
+  /** The composer's # session references, quoted from their files at send time. */
+  const expandReferences = async (text: string): Promise<string> => {
+    if (!text.includes("#session:")) return text;
+    const dir = await sessionsDir(ctx.config);
+    const deps = {
+      resolveSessionPath: async (id: string) => (await findSessionFile(dir, id))?.path ?? null,
+      readSession: readSessionFile,
+      modifiedAt: async (path: string) => (await stat(path)).mtime.toISOString(),
+    };
+    return expandSessionReferences(text, (id, maxChars) => resolveSessionReferenceForSend(id, deps, maxChars));
+  };
   const adapters = new WeakMap<SessionProcess, SessionAdapter>();
   // Bumped whenever the session list may have changed; the sidebar reloads it then.
   let sessionListVersion = 0;
   ctx.processes.onStart((proc) => {
-    adapters.set(proc, new SessionAdapter(proc, ctx.processes));
+    adapters.set(proc, new SessionAdapter(proc, ctx.processes, { expandReferences }));
     proc.client.onEvent((event) => {
       if (event.type === "agent_end" || event.type === "session_info_changed") sessionListVersion++;
     });
@@ -175,6 +188,10 @@ function parseId(id: string): string {
 }
 
 async function forward(adapter: SessionAdapter, command: RpcCommand): Promise<unknown> {
+  if (command.type === "prompt" || command.type === "steer" || command.type === "follow_up") {
+    const imageError = validateAgentImages(command.images);
+    if (imageError) throw new HTTPException(400, { res: Response.json({ error: imageError, ...promptRejected(command.type) }, { status: 400 }) });
+  }
   const timeoutMs = UNBOUNDED_COMMANDS.has(command.type) ? 0 : 30_000;
   try {
     return await adapter.send(command, timeoutMs);

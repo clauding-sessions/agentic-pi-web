@@ -4,11 +4,11 @@ import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { FAKE_PI } from "@pi2web/pi-rpc/testing";
 import { ProcessManager } from "@pi2web/server";
 import type { ClientEvent } from "./events.ts";
-import { BASH_OUTPUT_INTERVAL_MS, SessionAdapter, TOOL_UPDATE_COALESCE_MS } from "./session-adapter.ts";
+import { BASH_OUTPUT_INTERVAL_MS, SessionAdapter, TOOL_UPDATE_COALESCE_MS, type AdapterOptions } from "./session-adapter.ts";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function setup(t: { after(fn: () => unknown): void }) {
+async function setup(t: { after(fn: () => unknown): void }, options: AdapterOptions = {}) {
   const processes = new ProcessManager({
     piPath: "/usr/bin/pi",
     env: { PATH: process.env.PATH },
@@ -20,7 +20,7 @@ async function setup(t: { after(fn: () => unknown): void }) {
   });
   t.after(() => processes.closeAll());
   const adapters: SessionAdapter[] = [];
-  processes.onStart((proc) => adapters.push(new SessionAdapter(proc, processes)));
+  processes.onStart((proc) => adapters.push(new SessionAdapter(proc, processes, options)));
   processes.onExit((proc, reason) => adapters.find((a) => a.proc === proc)?.end(reason));
   const proc = await processes.open({ cwd: "/tmp", sessionId: "s" });
   const adapter = adapters[0]!;
@@ -280,4 +280,28 @@ test("statuses, widgets and early notices reach a page that connects later", asy
       { key: "below", lines: ["z"], placement: "belowEditor" },
     ],
   });
+});
+
+test("a prompt's references expand before it goes out, and a later prompt never overtakes it", async (t) => {
+  const { adapter } = await setup(t, {
+    expandReferences: async (text) => {
+      if (text.includes("#session:")) await sleep(150);
+      return text.replace(/\[(\w+)\]\(#session:[\w-]+\)/, "<quoted $1>");
+    },
+  });
+  const arrived: unknown[] = [];
+  const send = (message: string) =>
+    adapter.send({ type: "prompt", message, answer: "echo" }, 5_000).then((data) => arrived.push((data as { message: string }).message));
+  await Promise.all([send("see [old](#session:01a1d03f-83b1-7311-b88e-4fa7a73ace2f)"), send("plain")]);
+  assert.deepEqual(arrived, ["see <quoted old>", "plain"]);
+});
+
+test("no prompt while a `!` command runs, but a steer joins a run beside it", async (t) => {
+  const { adapter } = await setup(t);
+  const bash = adapter.send({ type: "bash", command: "slow" }, 5_000);
+  await sleep(50);
+  await assert.rejects(adapter.send({ type: "prompt", message: "now" }, 5_000), /while a shell command is running/);
+  await assert.rejects(adapter.send({ type: "prompt", message: "steer", streamingBehavior: "steer" }, 5_000), /shell command/, "no run to join");
+  await bash;
+  assert.deepEqual(await adapter.send({ type: "prompt", message: "after", answer: "echo" }, 5_000), { disposition: "queued", message: "after", queued: true });
 });

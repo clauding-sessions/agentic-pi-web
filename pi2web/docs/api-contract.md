@@ -37,7 +37,7 @@ workflow endpoints and the web manifest.
 | Route | Methods | Query | Module | Backend | Task | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | `/api/agent/:id` | POST, GET | `systemPrompt` | chat | RPC | T3.1 |  |
-| `/api/agent/:id/bash-output` | GET | `path`, `download` | chat | File (pi's bash output file) | T3.4 |  |
+| `/api/agent/:id/bash-output` | GET | `path`, `download` | chat | File (pi's bash output file) | T3.4 | Built: only a log the session's `bashExecution` entry names |
 | `/api/agent/:id/events` | GET | `holder` | chat | RPC | T3.1 | Built: the session adapter ([event-adapter.md](event-adapter.md)) |
 | `/api/agent/:id/lease` | POST |  | chat | RPC | T3.1 |  |
 | `/api/agent/debug` | GET | `session` | server | Server status | T10.1 |  |
@@ -77,7 +77,7 @@ workflow endpoints and the web manifest.
 | `/api/provider-usage/query` | POST |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
 | `/api/push/config` | GET |  | notify | web-push | T10.1 |  |
 | `/api/push/subscribe` | POST |  | notify | web-push | T10.1 | S12: limit endpoints |
-| `/api/queue-modes` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
+| `/api/queue-modes` | GET, PUT |  | chat | File `settings.json` (read), RPC `set_steering_mode`/`set_follow_up_mode` (write) | T3.4 | Built with T3.4, where TASKS.md lists queue modes |
 | `/api/sessions` | GET | `force`, `summary` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id` | GET, PATCH, DELETE | `force`, `tree`, `tail` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/auto-name` | POST |  | sessions | RPC (control process) | T4.2 |  |

@@ -1,23 +1,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createJiti } from "jiti";
-
-const jiti = createJiti(import.meta.url, {
-  interopDefault: true,
-  moduleCache: false,
-});
-const {
+import type { SessionEntry } from "./session-files.ts";
+import {
   TOTAL_REFERENCE_MAX_CHARS,
-  findSessionReferences,
-  expandSessionReferences,
   buildReferenceBlock,
+  expandSessionReferences,
+  findSessionReferences,
   resolveSessionReferenceForSend,
-} = await jiti.import("./session-reference.ts");
+  type ReferenceSession,
+} from "./session-reference.ts";
 
 const UUID = "01a1d03f-83b1-7311-b88e-4fa7a73ace2f";
 const TOKEN = `[运行pi-web](#session:${UUID})`;
 
-const fakeSession = {
+const fakeSession: ReferenceSession = {
   id: UUID,
   path: "/Users/me/.pi/agent/sessions/--p-pi-web--/2026-11-14T02-00-00Z_01a1.jsonl",
   title: "运行pi-web",
@@ -26,7 +22,7 @@ const fakeSession = {
   omittedMessages: 0,
 };
 
-const tag = (block) => /^<session-reference [^>]*>/.exec(block)?.[0];
+const tag = (block: string) => /^<session-reference [^>]*>/.exec(block)?.[0] ?? "";
 
 test("findSessionReferences finds tokens and marks code or escaped ones protected", () => {
   assert.equal(findSessionReferences(TOKEN).length, 1);
@@ -44,7 +40,7 @@ test("findSessionReferences finds tokens and marks code or escaped ones protecte
   // Two tokens, one protected (in a fence), one live.
   const mixed = findSessionReferences(`引用 ${TOKEN}\n\n\`\`\`\n${TOKEN}\n\`\`\``);
   assert.deepEqual(mixed.map((r) => r.protected), [false, true]);
-  assert.equal(mixed[0].id, UUID);
+  assert.equal(mixed[0]!.id, UUID);
 });
 
 test("buildReferenceBlock writes a session-reference tag around the quote", () => {
@@ -90,7 +86,7 @@ test("buildReferenceBlock names an empty branch instead of leaving the body blan
 });
 
 test("expandSessionReferences replaces live tokens, keeps protected ones, reports unavailable", async () => {
-  const resolver = async (id) => (id === UUID ? fakeSession : null);
+  const resolver = async (id: string) => (id === UUID ? fakeSession : null);
   const expanded = await expandSessionReferences(`先看 ${TOKEN} 的结论`, resolver);
   assert.match(expanded, /^先看 <session-reference /);
   assert.match(expanded, /<\/session-reference> 的结论$/);
@@ -116,8 +112,8 @@ test("expandSessionReferences resolves each session once", async () => {
 });
 
 test("expandSessionReferences hands the first reference the whole message budget", async () => {
-  const seen = [];
-  await expandSessionReferences(TOKEN, async (id, maxChars) => {
+  const seen: number[] = [];
+  await expandSessionReferences(TOKEN, async (_id, maxChars) => {
     seen.push(maxChars);
     return fakeSession;
   });
@@ -127,8 +123,8 @@ test("expandSessionReferences hands the first reference the whole message budget
 test("expandSessionReferences shares that budget in reference order and names what it cannot fit", async () => {
   const second = "01a1d03f-83b1-7311-b88e-4fa7a73ace30";
   const third = "01a1d03f-83b1-7311-b88e-4fa7a73ace31";
-  const seen = [];
-  const resolver = async (id, maxChars) => {
+  const seen: number[] = [];
+  const resolver = async (id: string, maxChars: number) => {
     seen.push(maxChars);
     // A quote that fills whatever the message has left.
     return { ...fakeSession, id, markdown: "q".repeat(maxChars) };
@@ -142,15 +138,15 @@ test("expandSessionReferences shares that budget in reference order and names wh
   // are never even resolved.
   assert.equal(seen.length, 1);
   assert.equal(seen[0], 1_000);
-  assert.equal(expanded.match(/\(A referenced session was not quoted:/g).length, 2);
+  assert.equal(expanded.match(/\(A referenced session was not quoted:/g)?.length, 2);
   assert.match(expanded, /budget is used up: b\./);
   assert.doesNotMatch(expanded, /#session:/);
 });
 
 test("expandSessionReferences quotes a later reference when the budget still has room", async () => {
   const second = "01a1d03f-83b1-7311-b88e-4fa7a73ace30";
-  const seen = [];
-  const resolver = async (id, maxChars) => {
+  const seen: number[] = [];
+  const resolver = async (_id: string, maxChars: number) => {
     seen.push(maxChars);
     return fakeSession;
   };
@@ -159,15 +155,14 @@ test("expandSessionReferences quotes a later reference when the budget still has
     resolver,
   );
   assert.equal(seen.length, 2);
-  assert.ok(seen[1] < seen[0]);
-  assert.ok(seen[1] > 1_000);
+  assert.ok(seen[1]! < seen[0]!);
+  assert.ok(seen[1]! > 1_000);
 });
 
 test("resolveSessionReferenceForSend carries the project, the file time and the capped quote", async () => {
-  const entries = [
-    { type: "session", id: "hdr", timestamp: "2026-11-14T00:00:00Z", version: 3 },
+  const entries: SessionEntry[] = [
     {
-      type: "message", id: "u0", parentId: "hdr", timestamp: "t",
+      type: "message", id: "u0", parentId: null, timestamp: "t",
       message: { role: "user", content: [{ type: "text", text: "z".repeat(500) }] },
     },
     {
@@ -177,14 +172,15 @@ test("resolveSessionReferenceForSend carries the project, the file time and the 
   ];
   const reference = await resolveSessionReferenceForSend(UUID, {
     resolveSessionPath: async () => "/tmp/sess.jsonl",
-    openSessionManager: () => ({
-      getEntries: () => entries,
-      getLeafId: () => "a0",
-      getSessionName: () => "标题",
-      getHeader: () => ({ cwd: "/Users/me/projects/pi-web", timestamp: "2026-11-14T00:00:00Z" }),
+    readSession: async () => ({
+      header: { cwd: "/Users/me/projects/pi-web", timestamp: "2026-11-14T00:00:00Z" },
+      entries,
+      leafId: "a0",
+      name: "标题",
     }),
     modifiedAt: async () => "2026-11-22T09:00:00.000Z",
   }, 120);
+  assert.ok(reference);
   assert.equal(reference.id, UUID);
   assert.equal(reference.title, "标题");
   assert.equal(reference.cwd, "/Users/me/projects/pi-web");
@@ -198,14 +194,10 @@ test("resolveSessionReferenceForSend carries the project, the file time and the 
 test("resolveSessionReferenceForSend reads a session without a header or a file time", async () => {
   const reference = await resolveSessionReferenceForSend(UUID, {
     resolveSessionPath: async () => "/tmp/sess.jsonl",
-    openSessionManager: () => ({
-      getEntries: () => [],
-      getLeafId: () => null,
-      getSessionName: () => undefined,
-      getHeader: () => null,
-    }),
+    readSession: async () => ({ header: {}, entries: [], leafId: null, name: undefined }),
     modifiedAt: async () => { throw new Error("gone"); },
   });
+  assert.ok(reference);
   assert.equal(reference.cwd, undefined);
   assert.equal(reference.modified, undefined);
   assert.equal(reference.messageCount, 0);

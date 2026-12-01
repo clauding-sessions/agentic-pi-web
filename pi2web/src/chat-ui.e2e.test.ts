@@ -4,128 +4,30 @@
 // T4.1) are answered in the browser; every /api/agent route is the real one.
 // Skipped without pi, Playwright or a build (`npm run build`).
 import assert from "node:assert/strict";
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { UI_EXTENSION, startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
+import { countUntil, runEnded, skipE2e as skip, startUi, waitFor, type Ui } from "./e2e-support.ts";
 
-interface Locator {
-  fill(value: string): Promise<void>;
-  press(key: string): Promise<void>;
-  click(): Promise<void>;
-  count(): Promise<number>;
-  first(): Locator;
-  inputValue(): Promise<string>;
-  locator(selector: string): Locator;
-}
-interface Route {
-  fulfill(response: { json: unknown }): Promise<void>;
-}
-interface Page {
-  on(event: "pageerror", listener: (e: Error) => void): void;
-  route(url: string | RegExp, handler: (route: Route) => Promise<void> | void): Promise<void>;
-  goto(url: string): Promise<unknown>;
-  locator(selector: string): Locator;
-  textContent(selector: string): Promise<string | null>;
-  reload(): Promise<unknown>;
-}
-interface Browser {
-  newPage(): Promise<Page>;
-  close(): Promise<void>;
-}
-const require = createRequire(import.meta.url);
-let playwright: { chromium: { launch(): Promise<Browser> } } | undefined;
-try {
-  playwright = require("playwright") as typeof playwright;
-} catch {
-  playwright = undefined;
-}
-const hasPi = spawnSync(process.env.P2W_PI_BIN ?? "pi", ["--version"]).status === 0;
-const built = existsSync(new URL("../packages/web/dist/index.html", import.meta.url));
-const skip = !hasPi ? "pi not installed" : !playwright ? "playwright not installed" : !built ? "web app not built (npm run build)" : false;
-
-const MAIN = new URL("./main.ts", import.meta.url).pathname;
 /** A reply long enough to stop while it streams. */
 const SLOW_PIECES = Array.from({ length: 60 }, (_, i) => `word${i} `);
 
-let llm: MockLlm;
-let home: string;
-let project: string;
-let server: ChildProcess;
-let startUrl: URL;
-let browser: Browser;
+let ui: Ui;
 
 before(async () => {
   if (skip) return;
-  llm = await startMockLlm({
+  ui = await startUi({
     reply: (request) => (JSON.stringify(request).includes("take your time") ? SLOW_PIECES : ["Hello", " from", " pi"]),
     delayMs: 100,
   });
-  home = mkdtempSync(join(tmpdir(), "p2w-chat-ui-"));
-  writeMockAgentDir(join(home, ".pi", "agent"), llm.baseUrl);
-  mkdirSync(join(home, ".pi", "agent", "extensions"));
-  copyFileSync(UI_EXTENSION, join(home, ".pi", "agent", "extensions", "p2w-ui.ts"));
-  project = join(home, "project");
-  mkdirSync(project);
-  server = spawn(process.execPath, [MAIN], { env: { PATH: process.env.PATH, HOME: home, PI_OFFLINE: "1", P2W_PORT: "0" } });
-  startUrl = new URL(
-    await new Promise<string>((resolve, reject) => {
-      let out = "";
-      const timer = setTimeout(() => reject(new Error("server did not start")), 15_000);
-      server.stdout?.on("data", (d) => {
-        out += d;
-        const match = /Open: (\S+)/.exec(out);
-        if (match?.[1]) {
-          clearTimeout(timer);
-          resolve(match[1]);
-        }
-      });
-    }),
-  );
-  browser = await playwright!.chromium.launch();
 });
 
 after(async () => {
-  if (skip) return;
-  await browser.close();
-  server.kill("SIGTERM");
-  await new Promise((resolve) => server.once("exit", resolve));
-  await llm.close();
-  rmSync(home, { recursive: true, force: true });
+  if (!skip) await ui.stop();
 });
 
-async function openComposer(): Promise<{ page: Page; errors: string[] }> {
-  const page = await browser.newPage();
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  await page.route("**/api/cwd/validate", (route) =>
-    route.fulfill({ json: { success: true, cwd: project, projectRoot: project, projectKey: project } }),
-  );
-  await page.route(/\/api\/sessions(\?.*)?$/, (route) => route.fulfill({ json: { sessions: [], sessionListVersion: 0 } }));
-  await page.goto(startUrl.href);
-  await page.goto(new URL(`/?cwd=${encodeURIComponent(project)}`, startUrl.origin).href);
-  return { page, errors };
-}
-
-async function waitFor(page: Page, ok: (text: string) => boolean, what: string): Promise<string> {
-  // Polled from Node: the page's CSP forbids the eval behind waitForFunction.
-  let text = "";
-  for (let i = 0; i < 300; i++) {
-    text = (await page.textContent("body").catch(() => null)) ?? "";
-    if (ok(text)) return text;
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  return assert.fail(`${what}: ${text.slice(-300)}`);
-}
+const openComposer = () => ui.openComposer();
 
 async function running(): Promise<string[]> {
-  const token = startUrl.searchParams.get("token") ?? "";
-  const res = await fetch(new URL("/api/agent/running", startUrl.origin), {
-    headers: { authorization: `Basic ${Buffer.from(`pi:${token}`).toString("base64")}` },
-  });
+  const res = await ui.api("/api/agent/running");
   assert.equal(res.status, 200);
   return ((await res.json()) as { runningSessionIds: string[] }).runningSessionIds;
 }
@@ -137,9 +39,7 @@ test("chat in the real UI: the reply streams in and stays", { skip, timeout: 60_
   await input.press("Enter");
   await waitFor(page, (t) => t.includes("hello there"), "the prompt's bubble");
   await waitFor(page, (t) => t.includes("Hello from pi"), "the streamed reply");
-  // The run is over: the composer offers to send again, not to stop.
-  for (let i = 0; i < 100 && (await page.locator("button:has-text('Stop')").count()) > 0; i++) await new Promise((r) => setTimeout(r, 50));
-  assert.equal(await page.locator("button:has-text('Stop')").count(), 0);
+  await runEnded(page);
   assert.deepEqual(errors, []);
 });
 
@@ -150,23 +50,12 @@ test("Stop ends a reply while it streams", { skip, timeout: 60_000 }, async () =
   await input.press("Enter");
   await waitFor(page, (t) => t.includes("word2"), "the reply streaming");
   await page.locator("button:has-text('Stop')").first().click();
-  for (let i = 0; i < 100 && (await page.locator("button:has-text('Stop')").count()) > 0; i++) await new Promise((r) => setTimeout(r, 50));
-  assert.equal(await page.locator("button:has-text('Stop')").count(), 0, "the run ended");
+  await runEnded(page);
   const text = await waitFor(page, (t) => t.includes("word"), "the reply so far");
   assert.ok(!text.includes(SLOW_PIECES.at(-1)!.trim()), "the reply was cut short");
   assert.deepEqual(await running(), []);
   assert.deepEqual(errors, []);
 });
-
-async function countUntil(page: Page, selector: string, ok: (n: number) => boolean): Promise<number> {
-  let n = 0;
-  for (let i = 0; i < 100; i++) {
-    n = await page.locator(selector).count();
-    if (ok(n)) return n;
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  return n;
-}
 
 test("/ offers compact when idle and while a reply streams (B9), and a run is not stopped by it", { skip, timeout: 60_000 }, async () => {
   const { page, errors } = await openComposer();

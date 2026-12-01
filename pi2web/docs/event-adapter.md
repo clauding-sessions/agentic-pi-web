@@ -153,3 +153,34 @@ Starting a session (`ProcessManager`):
   resolves itself in pi and is waited for.
 - A request pi did not live to answer (it stopped, was reloaded, crashed) is
   a 503 "The session's pi stopped.", not an internal error.
+
+## Input functions (T3.4)
+
+What the composer sends is mostly pi's own: a steer or a follow-up is a
+`prompt` with `streamingBehavior`, which pi queues (`disposition: "queued"`);
+`set_auto_compaction` and `set_auto_retry` go to pi unchanged. Around them:
+
+- **# session references** (`session-reference.ts`, moved from the web app's
+  `lib/`): before a prompt goes to pi, each `[title](#session:<uuid>)` token
+  becomes a `<session-reference>` block with the referenced session's bounded
+  transcript, read from its file (`readSessionFile`, no SDK). Prompts reach pi
+  in the order they were sent, however long a quote takes to read; a later
+  one never overtakes it. The browser keeps only the token format and the tag
+  name (`lib/session-reference-target.ts`).
+- **`!` commands**: pi's `bash`. No prompt starts while one runs ("Cannot send
+  a prompt while a shell command is running"); a steer or follow-up still
+  joins a running reply, as in pi's TUI. Output reaches the page as
+  `bash_output` at most every 150 ms; a command done sooner shows its output
+  from the answer. Output pi cut off is in `<tmpdir>/pi-bash-*.log`:
+  `GET /api/agent/:id/bash-output` serves it only when the session's own
+  `bashExecution` entry names that path, never through a symbolic link.
+- **Images**: checked before pi sees them (at most 10, each valid base64 and
+  10 MB or less); a refusal keeps the composer's draft (`prompt_rejected`).
+- **Queue modes** (`queue-modes.ts`, Settings › General): read from pi's
+  global `settings.json`; changed through pi's `set_steering_mode` /
+  `set_follow_up_mode`, which apply the mode and save it under pi's own lock,
+  sent to the control process and every open session.
+- **Auto-retry**: the UI has no switch (Pi Web had none either); it shows pi's
+  `auto_retry_start`/`auto_retry_end`. `/auto-compact` is the one switch.
+- **`@` files** complete in the composer from `/api/file-index` (T5.1), then
+  travel as plain text; pi reads the file when the model asks.

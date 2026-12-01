@@ -1,43 +1,11 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
-import { FAKE_PI } from "@pi2web/pi-rpc/testing";
-import { AuthThrottle, Authenticator, ProcessManager, createApp, loadConfig, type ServerContext } from "@pi2web/server";
-import { chatModule } from "./index.ts";
+import { fakePiApp } from "./test-support.ts";
 
-function setup(env: Record<string, string> = {}, piPath = "/usr/bin/pi") {
-  const log = { info() {}, warn() {}, error() {} };
-  const processes = new ProcessManager({
-    piPath,
-    env: { PATH: process.env.PATH },
-    idleTimeoutMs: 0,
-    maxProcesses: 4,
-    log,
-    shutdownGraceMs: 500,
-    createClient: (o: RpcClientOptions) => new RpcClient({ ...o, command: process.execPath, args: [FAKE_PI, ...o.args] }),
-  });
-  const ctx: ServerContext = {
-    config: loadConfig({ HOME: "/home/u", P2W_AUTH: "none", ...env }),
-    auth: new Authenticator(undefined, randomBytes(32)),
-    throttle: new AuthThrottle(),
-    log,
-    pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" },
-    processes,
-    version: "test",
-  };
-  const app = createApp(ctx, [chatModule]);
-  const call = (path: string, body?: unknown) =>
-    app.request(`http://127.0.0.1${path}`, {
-      method: body === undefined ? "GET" : "POST",
-      headers: { host: "127.0.0.1", ...(body === undefined ? {} : { "content-type": "application/json" }) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-  return { call, processes };
-}
+const setup = fakePiApp;
 
 test("new session, a forwarded command and its state", async (t) => {
   const { call, processes } = setup();

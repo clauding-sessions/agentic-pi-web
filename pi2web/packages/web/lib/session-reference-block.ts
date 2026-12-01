@@ -1,5 +1,5 @@
 // Reading a sent message's `<session-reference>` blocks back: the server writes
-// one into the text for every # reference (lib/session-reference.ts), so a
+// one into the text for every # reference (modules/chat/src/session-reference.ts), so a
 // message that quoted other sessions carries their whole transcript. The chat
 // shows each block as one collapsed line — its title, its message count and a
 // link to that session — and only expands to the text the model actually read.
@@ -8,7 +8,7 @@
 // and a nested block (a quoted message that quoted another session) reads back
 // as body text inside the outer one.
 
-import { SESSION_REFERENCE_TAG } from "./session-reference";
+import { SESSION_REFERENCE_TAG } from "./session-reference-target";
 
 export interface SessionReferenceView {
   kind: "reference";
@@ -38,7 +38,7 @@ export interface MessageTextSegment {
 export type MessageSegment = MessageTextSegment | SessionReferenceView;
 
 // Only a tag carrying attributes opens a block: the server always writes
-// `title`, `id`, `path` and `messages` (lib/session-reference.ts), while a
+// `title`, `id`, `path` and `messages` (modules/chat/src/session-reference.ts), while a
 // conversation *about* this feature writes the bare name in prose. Reading a
 // bare `<session-reference>` as an opening tag would swallow the message.
 const ATTRIBUTES = String.raw`(?:\s+[a-zA-Z-]+="[^"]*")+`;

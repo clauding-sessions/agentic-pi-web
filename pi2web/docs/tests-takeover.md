@@ -53,6 +53,16 @@ Next configuration, the old CLI wrapper of pi's SDK, and code Pi2Web already reb
 - `lib/pi-web-options.test.mjs`
 - `lib/process-lifecycle.test.mjs`
 
+### T3.4 (done)
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/bash-output.test.mjs` | `modules/chat/src/bash-output.test.ts`, `input-routes.test.ts` (the route), `input.integration.test.ts` (real pi) |
+| `lib/session-reference.test.mjs`, `lib/session-markdown.test.mjs` (taken over in T2.3) | moved with their code to `modules/chat/src/*.test.ts`; the resolver reads session files without the SDK |
+| `lib/rpc-manager-session-reference.test.mjs` | `session-adapter.test.ts` (order of prompts), `input.integration.test.ts`, `chat-input.e2e.test.ts` |
+| `app/api/queue-modes/route.test.mjs` | `input-routes.test.ts`, `input.integration.test.ts` (pi saves and applies the mode) |
+| the queue part of `-stop-queue.integration` | `input.integration.test.ts` (steer, follow-up), `session-adapter.test.ts` (Stop and Recall, T3.2) |
+
 ### T3.1 (done)
 
 Pi Web's in-process wrapper (`lib/rpc-manager.ts`) does not exist in Pi2Web,
@@ -77,7 +87,6 @@ Moved to the task that ports their code:
 | --- | --- |
 | T3.2 | `lib/rpc-manager-compaction-queue.test.mjs`, `-compaction-queue.integration`, `-command-completion.integration` |
 | T3.3 | `lib/rpc-manager-extension-ui.test.mjs`, `-extension-timeout`, `-session-start-dialog`, `-widgets`, `lib/startup-issues.integration.test.mjs` |
-| T3.4 | `lib/bash-output.test.mjs`, `lib/rpc-manager-session-reference.test.mjs`, `app/api/queue-modes/route.test.mjs`, the queue part of `-stop-queue.integration` |
 | T3.5 | `lib/rpc-manager-branch-model.integration.test.mjs`, `-deferred-model.integration`, `-model-config.integration`, `lib/thinking-level-mid-run.integration.test.mjs`, `lib/thinking-levels.test.mjs`, `lib/refreshing-cache.test.mjs` |
 | T4.2 | `lib/rpc-manager-session-name.integration.test.mjs`, `lib/rpc-session-info.test.mjs` |
 | T4.3 | `lib/rpc-manager.test.mjs` (fork, clone, `session_before_fork`) |

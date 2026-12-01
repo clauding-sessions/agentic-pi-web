@@ -4,7 +4,8 @@
 // pi's own: prompt_done, user_message_entry, bash_output, extension_ui_closed,
 // session_ended. It also orders what pi would refuse or misread: a /compact
 // sent during a run waits for its end, a prompt sent during a compaction
-// waits for that (queue.ts). See docs/event-adapter.md.
+// waits for that (queue.ts). A prompt's # session references expand before
+// it goes out, in the order prompts were sent. See docs/event-adapter.md.
 import { RpcCommandError, type RpcCommand, type UiRequest, type UiResponse } from "@pi2web/pi-rpc";
 import type { ExitReason, ProcessManager, SessionProcess } from "@pi2web/server";
 import { isNestedToolEvent, toClientEvent, type ClientEvent } from "./events.ts";
@@ -38,6 +39,11 @@ interface RunningBash {
   timer: NodeJS.Timeout | undefined;
 }
 
+export interface AdapterOptions {
+  /** Expands the composer's # session references (session-reference.ts). */
+  expandReferences?: (text: string) => Promise<string>;
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -60,10 +66,14 @@ export class SessionAdapter {
   /** /compact commands waiting for the run to end: true to go, false when withdrawn. */
   private readonly compactWaits = new Set<(go: boolean) => void>();
   private ended = false;
+  private readonly expandReferences: (text: string) => Promise<string>;
+  /** Prompts go to pi in the order they came, however long their expansion takes. */
+  private admission: Promise<void> = Promise.resolve();
 
-  constructor(proc: SessionProcess, processes: ProcessManager) {
+  constructor(proc: SessionProcess, processes: ProcessManager, options: AdapterOptions = {}) {
     this.proc = proc;
     this.processes = processes;
+    this.expandReferences = options.expandReferences ?? (async (text) => text);
     proc.client.onEvent((event) => this.handle(event));
     proc.client.onUiRequest((request) => this.handleUiRequest(request));
   }
@@ -110,7 +120,7 @@ export class SessionAdapter {
       case "clear_queue":
         return (await this.recallAll()) ?? { steering: [], followUp: [] };
       case "prompt":
-        return this.prompt(command, timeoutMs);
+        return this.admit(command, timeoutMs);
     }
     if (command.type === "bash" && typeof command.command === "string") this.startBash(command.command);
     try {
@@ -118,6 +128,24 @@ export class SessionAdapter {
     } finally {
       if (command.type === "bash") this.stopBash();
     }
+  }
+
+  /** Expands the prompt's references, then sends it once every earlier prompt went out. */
+  private admit(command: RpcCommand, timeoutMs: number): Promise<unknown> {
+    const turn = this.admission.then(async () => {
+      const message = typeof command.message === "string" ? await this.expandReferences(command.message) : command.message;
+      // A steer or follow-up joins a run beside a `!` command, as pi's TUI queues it.
+      if (this.bash && !(command.streamingBehavior !== undefined && this.proc.running)) {
+        throw new RpcCommandError("prompt", "Cannot send a prompt while a shell command is running");
+      }
+      // Not awaited here: the next prompt may go out before pi answers this one.
+      return { reply: this.prompt(message === command.message ? command : { ...command, message }, timeoutMs) };
+    });
+    this.admission = turn.then(
+      () => undefined,
+      () => undefined,
+    );
+    return turn.then(({ reply }) => reply);
   }
 
   private async prompt(command: RpcCommand, timeoutMs: number): Promise<unknown> {
