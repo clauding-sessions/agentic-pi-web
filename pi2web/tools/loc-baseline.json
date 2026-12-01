@@ -42,6 +42,5 @@
   "packages/web/lib/mcp-import.ts": 468,
   "packages/web/lib/mcp-secrets.ts": 514,
   "packages/web/lib/session-tree.ts": 1180,
-  "packages/web/lib/session-ui-state-shared.ts": 694,
   "packages/web/lib/types.ts": 411
 }

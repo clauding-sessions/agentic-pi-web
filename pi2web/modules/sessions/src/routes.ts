@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { SessionCatalog, resolveProject, searchSessionContents, sessionsDir, withProject, type SessionInfo } from "@pi2web/session-files";
 import { readQuery, type App, type ServerContext } from "@pi2web/server";
 import { ListQuery, SearchQuery } from "./schemas.ts";
+import type { UiStateStore } from "./ui-state-store.ts";
 
 export function createCatalog(ctx: ServerContext): SessionCatalog {
   const catalog = new SessionCatalog(() => sessionsDir(ctx.config), join(ctx.config.stateDir, "session-index.json"));
@@ -20,7 +21,7 @@ export function createCatalog(ctx: ServerContext): SessionCatalog {
   return catalog;
 }
 
-export function listRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog): void {
+export function listRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog, store: UiStateStore): void {
   const running = () => {
     const sessions = ctx.processes.sessions();
     return {
@@ -47,7 +48,7 @@ export function listRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog
     );
   };
 
-  app.get("/api/agent/running", (c) => {
+  app.get("/api/agent/running", async (c) => {
     c.header("Cache-Control", "no-store");
     // Sessions another pi process created or deleted move the version too.
     void catalog.checkMembership();
@@ -55,8 +56,8 @@ export function listRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog
       sessionListVersion: catalog.version,
       ...running(),
       subagentsActiveSessionIds: [],
-      // Pins and archive arrive with T4.2.
-      sessionUiStateRevision: null,
+      // The sidebar reloads pins and archive when another tab or device changed them.
+      sessionUiStateRevision: await store.revision(),
       serverNow: Date.now(),
     });
   });

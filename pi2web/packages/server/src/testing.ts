@@ -27,6 +27,8 @@ export function fakePiTestApp(modules: P2wModule[], env: Record<string, string> 
     log,
     shutdownGraceMs: 500,
     createClient: (o: RpcClientOptions) => new RpcClient({ ...o, command: process.execPath, args: [FAKE_PI, ...o.args] }),
+    // The fake pi has no one-off mode: side jobs such as a title fail quietly.
+    runOnce: () => Promise.reject(new Error("no one-off runs on the fake pi")),
   });
   return testApp(modules, { HOME: "/home/u", P2W_AUTH: "none", ...env }, processes);
 }

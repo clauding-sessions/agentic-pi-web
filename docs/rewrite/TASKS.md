@@ -262,9 +262,18 @@ Neue Session starten und schreiben:
     - Die Browser-Tests (`chat-ui`, `chat-input`) laufen jetzt ohne Platzhalter für `/api/sessions`; nach einem Neuladen sind Verlauf, Status und Widget der Extension wieder da.
     - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T4.1 (done)“).
 
-- [ ] **T4.2 Sidebar-Zustand und Verwaltung**
+- [x] **T4.2 Sidebar-Zustand und Verwaltung**
   - **Routen:** `ui-state` (Pins, Archiv, Projektreihenfolge, Namen, Gelesen), Umbenennen, Löschen, `delete` (mehrere), `stats`, `auto-name`.
   - **Abnahme:** Sidebar voll funktionsfähig.
+  - **Ergebnis:** Alle Routen im Modul `modules/sessions` (PLAN §8 E12–E14).
+    - `ui-state`: Die Regeln (Normalisieren, Anwenden, Grenzen) liegen jetzt in `packages/shared` (`ui-state.ts`, `ui-state-apply.ts`); Browser und Server wenden dieselben an. Anfragen prüft ein Zod-Schema statt Pi Webs Handparser. Die Datei `session-ui-state.json` liegt im Datenverzeichnis von Pi2Web (`0600`, atomar, Sperrdatei gegen eine zweite Instanz, kaputte Datei wird beiseitegelegt). `/api/agent/running` meldet ihre Revision.
+    - Umbenennen über pi (`set_session_name`): läuft die Session, über ihren pi; sonst wird pi kurz gestartet und wieder beendet. pi schreibt, Pi2Web nie in Session-Einträge.
+    - Löschen wie Pi Web: Subagents und Side-Chats darunter gehen mit, beim Massenlöschen bleiben laufende Familien stehen; Forks einer gelöschten Session bekommen atomar den nächsten noch vorhandenen Vorfahren (eine Session, die pi gerade ausführt, wird nicht umgeschrieben). pi-Prozesse gelöschter Sessions werden beendet, Pins und Lesezeiten vergessen.
+    - `stats`: Tokens, Kosten, Tool-Aufrufe, aktive Zeit, Modell und Thinking je Session, aus der Datei plus `get_entries`; startet nie pi.
+    - **Abweichung (mit dem Nutzer entschieden, 2026-12-01):** Der Menüpunkt „Titel erzeugen“ und `/api/sessions/:id/auto-name` entfallen. Stattdessen bekommt jede neue Session beim Start einen Titel aus ihrer ersten Nachricht: ein Einmal-pi (`--mode json -p --no-session`, ohne Tools, Skills, Kontextdateien und MCP, Extensions an; Text über stdin) mit dem Titel-Modell der Einstellung (`/api/sessions/title-settings`, Standard: Modell der Session). Ein Name, den der Nutzer vergibt, gilt immer; der Titel überschreibt nie einen vorhandenen Namen.
+    - **Abweichung:** Eine Session, deren Ordner gelöscht ist, lässt sich nicht umbenennen (409 mit Grund): pi öffnet sie nicht. Pi Web schrieb den Namen selbst in die Datei. Abhilfe kommt mit T4.3 (Fork in einen anderen Ordner).
+    - Abnahme: `src/sidebar.e2e.test.ts` im echten UI (automatische Titel, Anheften, Umbenennen, Archivieren, Löschen, Neuladen); `src/sessions.integration.test.ts` gegen echtes pi (Umbenennen laufend und ruhend, Titel mit eingestelltem Modell, der Name des Nutzers gilt); Routentests auf dem Fake-pi.
+    - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T4.2 (done)“).
 
 - [ ] **T4.3 Fork, Clone, Baum**
   - **Umfang:** `/api/sessions/[id]/fork` (inkl. Side-Chat und `cwd`), RPC `fork`/`clone`/`get_tree`, Branch-Navigator.
@@ -323,6 +332,7 @@ Neue Session starten und schreiben:
 
 - [ ] **T6.6 Allgemein**
   - **Routen:** `http-proxy`, `queue-modes`, `notices`, `tools/settings`, `subagents/settings`, `web-auth`, `app-update` (eigenes Paket statt agegr, behebt B4).
+  - **Aus T4.2:** Auswahl des Titel-Modells für automatische Session-Titel (Route `/api/sessions/title-settings` gibt es schon; Standard: Modell der Session).
   - **Abnahme:** Settings › Allgemein komplett.
 
 ## Phase 7: Bridge-Extension

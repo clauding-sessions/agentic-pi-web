@@ -15,6 +15,7 @@ export interface Locator {
   fill(value: string): Promise<void>;
   press(key: string): Promise<void>;
   click(): Promise<void>;
+  hover(): Promise<void>;
   count(): Promise<number>;
   first(): Locator;
   inputValue(): Promise<string>;

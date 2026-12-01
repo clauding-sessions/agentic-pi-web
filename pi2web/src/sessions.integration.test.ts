@@ -12,11 +12,20 @@ import { realPiTestApp, skipWithoutPi as skip } from "@pi2web/server/testing";
 import { MODULES } from "./modules.ts";
 
 let llm: MockLlm;
+/** Each title request: the model asked and what it was asked to name. */
+const titleRequests: { model: string; text: string }[] = [];
+function isTitleRequest(body: unknown): boolean {
+  const { model, messages } = body as { model?: string; messages?: { role: string; content: unknown }[] };
+  const title = messages?.[0]?.role === "system" && String(messages[0].content).startsWith("You name chat sessions");
+  if (title) titleRequests.push({ model: String(model), text: JSON.stringify(messages?.[1]?.content) });
+  return title;
+}
 let home: string;
 
 before(async () => {
   if (skip) return;
-  llm = await startMockLlm({ reply: () => ["Hello", " world"] });
+  // A title request (the one-off run's system prompt) gets a title; everything else a greeting.
+  llm = await startMockLlm({ reply: (body) => (isTitleRequest(body) ? ["Turquoise kettle search"] : ["Hello", " world"]) });
   home = mkdtempSync(join(tmpdir(), "p2w-sessions-real-"));
   writeMockAgentDir(join(home, "agent"), llm.baseUrl);
 });
@@ -28,6 +37,16 @@ after(async () => {
 
 const json = async <R = Record<string, unknown>>(res: Response | Promise<Response>) => (await res).json() as Promise<R>;
 
+/** The session's name once its automatic title (or a rename) landed; undefined after 10 s. */
+async function waitForName(call: (path: string) => Response | Promise<Response>, id: string): Promise<string | undefined> {
+  for (let i = 0; i < 100; i++) {
+    const name = (await json<{ sessions: { id: string; name?: string }[] }>(call("/api/sessions?force=1"))).sessions.find((s) => s.id === id)?.name;
+    if (name) return name;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return undefined;
+}
+
 async function settle(processes: { get(id: string): { running: boolean } | undefined }, id: string) {
   for (let i = 0; i < 200 && processes.get(id)?.running !== false; i++) await new Promise((r) => setTimeout(r, 50));
   for (let i = 0; i < 200 && processes.get(id)?.running; i++) await new Promise((r) => setTimeout(r, 50));
@@ -37,6 +56,8 @@ test("real pi: a session's file in the list, its history live and from the file,
   const { call, processes } = realPiTestApp(t, [...MODULES], home, join(home, "agent"));
   const { sessionId } = await json<{ sessionId: string }>(call("/api/agent/new", { cwd: home, type: "prompt", message: "remember the turquoise kettle" }));
   await settle(processes, sessionId);
+  // The automatic title is an entry too: wait for it, so the leaf below is the last reply.
+  assert.equal(await waitForName(call, sessionId), "Turquoise kettle search");
   await call(`/api/agent/${sessionId}`, { type: "prompt", message: "and the second question" });
   await settle(processes, sessionId);
 
@@ -103,4 +124,63 @@ test("real pi: a session pi has not written yet opens from pi alone", { skip, ti
   assert.deepEqual(detail.context.messages, []);
   assert.equal((await call(`/api/sessions/${sessionId}/context`)).status, 200);
   assert.equal((await call("/api/sessions/00000000-0000-4000-8000-00000000dead")).status, 404);
+});
+
+test("real pi: rename goes through pi, for a session it runs and for one it does not", { skip, timeout: 90_000 }, async (t) => {
+  const { call, processes } = realPiTestApp(t, [...MODULES], home, join(home, "agent"));
+  const { sessionId } = await json<{ sessionId: string }>(call("/api/agent/new", { cwd: home, type: "prompt", message: "name me" }));
+  await settle(processes, sessionId);
+  const name = async () => (await json<{ sessions: { id: string; name?: string }[] }>(call("/api/sessions?force=1"))).sessions.find((s) => s.id === sessionId)?.name;
+
+  // Running: its own pi writes the name.
+  assert.equal((await call(`/api/sessions/${sessionId}`, { name: "  Live name  " }, "PATCH")).status, 200);
+  assert.equal(await name(), "Live name");
+
+  // Not running: pi is started for the change and stopped again.
+  await processes.close(sessionId);
+  assert.equal((await call(`/api/sessions/${sessionId}`, { name: "Idle name" }, "PATCH")).status, 200);
+  assert.equal(processes.get(sessionId), undefined, "the pi started for the rename stopped");
+  assert.equal(await name(), "Idle name");
+
+  assert.equal((await call("/api/sessions/00000000-0000-4000-8000-00000000dead", { name: "x" }, "PATCH")).status, 404);
+  assert.equal((await call(`/api/sessions/${sessionId}`, { name: 7 }, "PATCH")).status, 400);
+});
+
+test("real pi: a session whose folder is gone cannot be renamed (pi will not open it), and says why", { skip, timeout: 90_000 }, async (t) => {
+  const { mkdirSync } = await import("node:fs");
+  const { call, processes } = realPiTestApp(t, [...MODULES], home, join(home, "agent"));
+  const folder = join(home, "gone-soon");
+  mkdirSync(folder);
+  const { sessionId } = await json<{ sessionId: string }>(call("/api/agent/new", { cwd: folder, type: "prompt", message: "hello" }));
+  await settle(processes, sessionId);
+  await processes.close(sessionId);
+  rmSync(folder, { recursive: true });
+  const res = await call(`/api/sessions/${sessionId}`, { name: "Orphan" }, "PATCH");
+  assert.equal(res.status, 409);
+  assert.match((await json<{ error: string }>(res)).error, /folder no longer exists/);
+});
+
+test("real pi: a new session is named from its first message, with the title model of the settings", { skip, timeout: 90_000 }, async (t) => {
+  const { call, processes } = realPiTestApp(t, [...MODULES], home, join(home, "agent"));
+  assert.deepEqual(await json(call("/api/sessions/title-settings")), { model: null });
+  assert.equal((await call("/api/sessions/title-settings", { model: { provider: "mock", modelId: "-x" } }, "PUT")).status, 400);
+  const settings = { model: { provider: "mock", modelId: "mock-think" } };
+  assert.deepEqual(await json(call("/api/sessions/title-settings", settings, "PUT")), settings);
+  // Other tests' sessions are named too, some after their test ended: only this session's requests count.
+  const models = () => titleRequests.filter((r) => r.text.includes("where is my turquoise kettle?")).map((r) => r.model);
+
+  const { sessionId } = await json<{ sessionId: string }>(call("/api/agent/new", { cwd: home, type: "prompt", message: "where is my turquoise kettle?" }));
+  await settle(processes, sessionId);
+  assert.equal(await waitForName(call, sessionId), "Turquoise kettle search");
+  assert.deepEqual(models(), ["mock-think"]);
+
+  // Only the first message names a session; the user's name holds.
+  await call(`/api/sessions/${sessionId}`, { name: "Mine" }, "PATCH");
+  await call(`/api/agent/${sessionId}`, { type: "prompt", message: "and the lid?" });
+  await settle(processes, sessionId);
+  assert.deepEqual(models(), ["mock-think"]);
+  assert.equal(titleRequests.some((r) => r.text.includes("and the lid?")), false);
+  const row = (await json<{ sessions: { id: string; name?: string }[] }>(call("/api/sessions?force=1"))).sessions.find((s) => s.id === sessionId);
+  assert.equal(row?.name, "Mine");
+  await call("/api/sessions/title-settings", { model: null }, "PUT");
 });

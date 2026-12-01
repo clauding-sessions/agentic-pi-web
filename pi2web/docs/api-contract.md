@@ -30,6 +30,8 @@ workflow endpoints and the web manifest.
 | The terminal (`/api/terminal*`) is dropped, with its UI | Not needed (decided 2026-12-01) |
 | `/api/workflows/:id/versions/:versionId/restore` is dropped unless a caller appears | unused by the UI |
 | Error bodies carry a short message only | S11 |
+| `/api/sessions/:id/auto-name` and its toolbar button are gone; a new session is named automatically from its first message (`/api/sessions/title-settings` picks the model) | Decided with the user, 2026-12-01 |
+| The sidebar state lives in Pi2Web's state directory (`session-ui-state.json`), not beside pi's files | PLAN §8 E14 |
 
 ## Routes
 
@@ -80,18 +82,18 @@ workflow endpoints and the web manifest.
 | `/api/push/subscribe` | POST |  | notify | web-push | T10.1 | S12: limit endpoints |
 | `/api/queue-modes` | GET, PUT |  | chat | File `settings.json` (read), RPC `set_steering_mode`/`set_follow_up_mode` (write) | T3.4 | Built with T3.4, where TASKS.md lists queue modes |
 | `/api/sessions` | GET | `force`, `summary` | sessions | File (session reader) | T4.1 |  |
-| `/api/sessions/:id` | GET, PATCH, DELETE | `force`, `tree`, `tail` | sessions | File (session reader), RPC `get_entries` while pi runs it | T4.1 (GET), T4.2 | |
-| `/api/sessions/:id/auto-name` | POST |  | sessions | RPC (control process) | T4.2 |  |
+| `/api/sessions/:id` | GET, PATCH, DELETE | `force`, `tree`, `tail` | sessions | File (session reader), RPC `get_entries` while pi runs it; PATCH: RPC `set_session_name` (pi started for it when not running); DELETE: files | T4.1 (GET), T4.2 | PATCH answers 409 for a session whose folder is gone (pi will not open it) |
 | `/api/sessions/:id/context` | GET | `leafId`, `tail`, `before` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/entries/:entryId/thinking` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/entries/:entryId/tool-result-image` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/export` | GET | `inline` | sessions | RPC `export_html` / `pi --export` | T4.4 | S3: always `Content-Security-Policy: sandbox` |
 | `/api/sessions/:id/fork` | POST |  | sessions | RPC `fork`/`clone`, files | T4.3 |  |
 | `/api/sessions/:id/state` | GET |  | chat | RPC `get_state` | T3.1 |  |
-| `/api/sessions/delete` | POST |  | sessions | File | T4.2 |  |
+| `/api/sessions/delete` | POST |  | sessions | Files; pi processes of deleted sessions stop | T4.2 |  |
 | `/api/sessions/search` | GET | `q` | sessions | File (session reader) | T4.1 |  |
-| `/api/sessions/stats` | POST |  | sessions | File | T4.2 |  |
-| `/api/sessions/ui-state` | GET, POST |  | sessions | File | T4.2 |  |
+| `/api/sessions/stats` | POST |  | sessions | File, RPC `get_entries` while pi runs it | T4.2 |  |
+| `/api/sessions/title-settings` | GET, PUT |  | sessions | Pi2Web state file | T4.2 | New: `{ model: { provider, modelId } \| null }`, the model of automatic titles (null: the session's own) |
+| `/api/sessions/ui-state` | GET, POST |  | sessions | Pi2Web state file (`session-ui-state.json`) | T4.2 | Refusals are `{ error }` (no `reason`; the client reads only `error`) |
 | `/api/skills` | GET, PATCH | `cwd` | settings | Skill folders, `npx skills@<pinned>` | T6.3 |  |
 | `/api/skills/check` | POST |  | settings | Skill folders, `npx skills@<pinned>` | T6.3 |  |
 | `/api/skills/content` | GET | `cwd`, `filePath`, `document` | settings | Skill folders, `npx skills@<pinned>` | T6.3 |  |

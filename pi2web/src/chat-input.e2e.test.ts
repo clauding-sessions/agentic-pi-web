@@ -108,6 +108,12 @@ test("# quotes another session to the model", { skip, timeout: 60_000 }, async (
   const { sessionId } = (await created.json()) as { sessionId: string };
   for (let i = 0; i < 200 && !ui.llm.requests.some((r) => JSON.stringify(r).includes("apples are red")); i++) await new Promise((r) => setTimeout(r, 50));
   await new Promise((r) => setTimeout(r, 1_000)); // the reply is written
+  // Its automatic title lands first, so the name below is the last one.
+  for (let i = 0; i < 100; i++) {
+    const list = (await (await ui.api("/api/sessions?force=1")).json()) as { sessions: { id: string; name?: string }[] };
+    if (list.sessions.find((s) => s.id === sessionId)?.name) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
   // Named, so the # picker finds it by that name in the real session list.
   await ui.api(`/api/agent/${sessionId}`, { body: { type: "set_session_name", name: "fruit talk" } });
   const { page, errors } = await ui.openComposer();
@@ -117,9 +123,10 @@ test("# quotes another session to the model", { skip, timeout: 60_000 }, async (
   await input.press("Enter");
   await input.fill("what colour were they?");
   await input.press("Enter");
-  await modelGot("User: apples are red");
-  const request = JSON.stringify(ui.llm.requests.at(-1));
+  await modelGot("what colour were they?");
+  const request = JSON.stringify(ui.llm.requests.findLast((r) => JSON.stringify(r).includes("what colour were they?")));
   assert.match(request, /<session-reference title=\\"fruit talk\\"/);
+  assert.match(request, /apples are red/, "the quoted session's text");
   await runEnded(page);
   assert.deepEqual(errors, []);
 });

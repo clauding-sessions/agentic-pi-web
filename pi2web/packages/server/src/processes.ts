@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions, type UiRequest } from "@pi2web/pi-rpc";
+import { PiOnceError, runPiOnce, type PiOnceOptions, type PiOnceResult, type RunPiOnce } from "./pi-once.ts";
 
 export interface ProcessLogger {
   warn(message: string): void;
@@ -24,8 +25,9 @@ export interface ProcessManagerOptions {
   log: ProcessLogger;
   shutdownGraceMs?: number;
   startTimeoutMs?: number;
-  /** Tests replace how pi is started. */
+  /** Tests replace how pi is started, and how a one-off run is. */
   createClient?: (options: RpcClientOptions) => RpcClient;
+  runOnce?: RunPiOnce;
 }
 
 export type OpenTarget =
@@ -36,6 +38,8 @@ export class SessionProcess {
   readonly sessionId: string;
   readonly cwd: string;
   readonly client: RpcClient;
+  /** Started for a new session (`--session-id`), not to open an existing file. */
+  readonly created: boolean;
   readonly startedAt = Date.now();
   sessionFile: string | undefined;
   lastActivityAt = Date.now();
@@ -48,10 +52,11 @@ export class SessionProcess {
   /** Set once pi answered its first command; a failed start is not a crash. */
   ready = false;
 
-  constructor(sessionId: string, cwd: string, client: RpcClient) {
+  constructor(sessionId: string, cwd: string, client: RpcClient, created = false) {
     this.sessionId = sessionId;
     this.cwd = cwd;
     this.client = client;
+    this.created = created;
   }
 
   get busy(): boolean {
@@ -123,6 +128,13 @@ export class ProcessManager {
     );
     this.starting.set(CONTROL_ID, start);
     return start;
+  }
+
+  /** One short pi run outside any session (pi-once.ts); not counted against the process limit. */
+  runOnce(args: readonly string[], input: string, options: PiOnceOptions): Promise<PiOnceResult> {
+    const { piPath, env, runOnce } = this.options;
+    if (runOnce) return runOnce(args, input, options);
+    return piPath && !this.stopped ? runPiOnce(piPath, env, args, input, options) : Promise.reject(new PiOnceError("pi is not available"));
   }
 
   /** The session's live process; never the control process. */
@@ -212,7 +224,7 @@ export class ProcessManager {
       env: this.options.env,
       processGroup: true,
     });
-    const proc = new SessionProcess(sessionId, cwd, client);
+    const proc = new SessionProcess(sessionId, cwd, client, sessionArgs[0] === "--session-id");
     this.track(proc);
     try {
       await this.started(proc);

@@ -139,18 +139,22 @@ Not taken over: `lib/extension-ui-theme.test.mjs` tests the theme Pi Web
 handed to `ctx.ui.custom()` components; RPC has no `custom()` (see
 [proposal](proposals/rpc-custom-ui.md)).
 
-### T4.2
+### T4.2 (done)
 
-- `app/api/sessions/delete-route.test.mjs`
-- `app/api/sessions/export-route.test.mjs` (T4.4)
-- `app/api/sessions/fork-route.test.mjs` (T4.3)
-- `app/api/sessions/rename-route.test.mjs`
-- `app/api/sessions/runtime-route.test.mjs`: the deletion cases (an unsaved session's runtime, subagent descendants)
-- `app/api/sessions/stats-route.test.mjs`
-- `app/api/sessions/ui-state/route.test.mjs`
-- `lib/session-title.test.mjs`
-- `lib/session-ui-state-shared.test.mjs`
-- `lib/session-ui-state.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/session-ui-state-shared.test.mjs` | `modules/sessions/src/ui-state.test.mjs` (the shared rules from `@pi2web/shared/ui-state*`; the parse cases against the Zod schema) |
+| `lib/session-ui-state.test.mjs` | `modules/sessions/src/ui-state-store.test.mjs` (the file now lives in Pi2Web's state directory; the lock is a lock file) |
+| `app/api/sessions/ui-state/route.test.mjs` | `manage-routes.test.ts` (round trip, revision in the running poll, refusals, no room for a name) |
+| `app/api/sessions/delete-route.test.mjs` | `manage-routes.test.ts` (subagents with their parent, running families kept, re-pointing to the nearest ancestor or none, refusals) |
+| `app/api/sessions/runtime-route.test.mjs`: the deletion cases | `manage-routes.test.ts` (an unsaved session's pi stopped, subagent descendants, pins forgotten) |
+| `app/api/sessions/rename-route.test.mjs` | `src/sessions.integration.test.ts` against the real pi (running and idle, a gone folder); the wrapper races are gone with the wrapper |
+| `app/api/sessions/stats-route.test.mjs` | `manage-routes.test.ts` (totals, model and thinking, unknown ids, refusals) |
+| `lib/session-title.test.mjs` | `modules/sessions/src/title-text.test.ts` (answer cleanup, input, pi's events); `src/sessions.integration.test.ts` (a new session named with the chosen model, the user's name holds). The transcript and thinking-level cases are gone: the title reads the first message only, and pi clamps the level |
+| (new) | `src/sidebar.e2e.test.ts`: the sidebar in the real UI |
+
+Moved: `app/api/sessions/export-route.test.mjs` to T4.4,
+`app/api/sessions/fork-route.test.mjs` to T4.3.
 
 ### T4.1 (done)
 
@@ -176,7 +180,12 @@ Not taken over:
 
 ### T4.3
 
+- `app/api/sessions/fork-route.test.mjs`
 - `lib/session-fork.test.mjs`
+
+### T4.4
+
+- `app/api/sessions/export-route.test.mjs`
 
 ### T5.1
 
