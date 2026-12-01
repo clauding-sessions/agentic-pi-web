@@ -5,7 +5,8 @@
 // another pi process created or deleted); `version` tells the page to reload.
 import { skillExpansionToCommand } from "@pi2web/shared/slash-display";
 import { sessionReferencesAsMentions } from "@pi2web/shared/session-reference-block";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { sessionsDir, type SessionDirConfig } from "./files.ts";
 import { projectIdentityKey, resolveProject, type ProjectInfo } from "./project.ts";
 import type { RelationMeta, ScannedSession } from "./scan-rules.ts";
 import { SessionScanner } from "./scanner.ts";
@@ -94,7 +95,23 @@ export async function toSessionInfos(scanned: ScannedSession[]): Promise<Session
   });
 }
 
+const sharedCatalogs = new Map<string, SessionCatalog>();
+
 export class SessionCatalog {
+  /**
+   * One catalog per state and pi directory, shared by the modules that read
+   * the list (the sidebar's, the file roots): one scan, one writer of the index.
+   */
+  static shared(config: SessionDirConfig & { stateDir: string }): SessionCatalog {
+    const key = JSON.stringify([config.stateDir, config.home, config.piAgentDir, config.piSessionDir ?? null]);
+    let catalog = sharedCatalogs.get(key);
+    if (!catalog) {
+      catalog = new SessionCatalog(() => sessionsDir(config), join(config.stateDir, "session-index.json"));
+      sharedCatalogs.set(key, catalog);
+    }
+    return catalog;
+  }
+
   private readonly scanner: SessionScanner;
   private readonly dir: () => Promise<string>;
   private generation = 0;

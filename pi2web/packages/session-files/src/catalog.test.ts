@@ -150,7 +150,10 @@ test("the whole-file cache keeps at most its count and its byte budget, oldest o
   invalidateSessionCache();
   const paths = ["a", "b", "c"].map((id) => write(id));
   CACHE_LIMITS.maxEntries = 2;
-  const [a, b, c] = await Promise.all(paths.map(async (p) => readSessionCached(p)));
+  // One after another: the cache's order is the order the reads finish in.
+  const a = await readSessionCached(paths[0] as string);
+  const b = await readSessionCached(paths[1] as string);
+  const c = await readSessionCached(paths[2] as string);
   assert.equal(await readSessionCached(paths[2] as string), c, "the newest stays");
   assert.equal(await readSessionCached(paths[1] as string), b);
   assert.notEqual(await readSessionCached(paths[0] as string), a, "the oldest was dropped by count");

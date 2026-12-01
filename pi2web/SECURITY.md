@@ -28,6 +28,12 @@ Only the latest release receives security fixes.
 - Foreign HTML (session exports, file previews) is served with
   `Content-Security-Policy: sandbox`, so it cannot call the API. A session
   export may also load nothing from the network and cannot be framed.
+- File access (`/api/files`) is limited to a working area: the folders of
+  pi's sessions and their projects, and folders the user chose. That keeps the
+  explorer and its writes inside the projects in use; it is not a boundary
+  against the logged-in user, who can run pi (and so bash) in any folder.
+  Single files elsewhere are readable by path. An SVG or a DOCX preview opened
+  as a document may run and load nothing.
 - Error responses never contain internal error text or stack traces.
 
 The full threat model follows in `docs/threat-model.md`.

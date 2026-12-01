@@ -32,6 +32,8 @@ workflow endpoints and the web manifest.
 | Error bodies carry a short message only | S11 |
 | `/api/sessions/:id/auto-name` and its toolbar button are gone; a new session is named automatically from its first message (`/api/sessions/title-settings` picks the model) | Decided with the user, 2026-12-01 |
 | The sidebar state lives in Pi2Web's state directory (`session-ui-state.json`), not beside pi's files | PLAN §8 E14 |
+| `/api/files`: folders chosen to work in (a new session's folder, a worktree, an allowed link target) last across restarts (`file-roots.json`); a single file outside them is readable by path for any request, not only one whose session's transcript names it; `sessionId` is ignored | S7, decided with the user 2026-12-01; PLAN §8 E18 |
+| `/api/files`: a file body (media, PDF, download) may be framed by the app only (`frame-ancestors 'self'` and P2W_FRAME_ANCESTORS); SVG and the DOCX preview may also run and load nothing | Every other API answer may not be framed at all |
 
 ## Routes
 
@@ -54,8 +56,8 @@ workflow endpoints and the web manifest.
 | `/api/cwd/browse` | GET, POST | `path` | files | File / OS | T5.4 |  |
 | `/api/cwd/validate` | POST |  | files | File / OS | T5.4 |  |
 | `/api/default-cwd` | POST |  | files | File / OS | T5.4 |  |
-| `/api/file-index` | GET | `cwd`, `q` | files | File | T5.1 |  |
-| `/api/files/:path*` | POST, GET | `type`, `conflict`, `sessionId`, `offset`, `hidden` | files | File | T5.1 | S7: document what the allow-list means; B8: short errors |
+| `/api/file-index` | GET | `cwd`, `q` | files | File | T5.1 | Built: the folder must be in the file scope; outside Git a walk (T5.2: `git ls-files` inside a work tree) |
+| `/api/files/:path*` | POST, GET | `type`, `conflict`, `sessionId`, `offset`, `hidden` | files | File | T5.1 | Built (PLAN §8 E18): listing and writes in the file scope, single files readable by path; T5.2 adds the Git view of hidden entries |
 | `/api/git/diff` | GET | `cwd`, `path` | git | git CLI (hardened) | T5.2 | S5: hardened git |
 | `/api/git/status` | GET | `cwd` | git | git CLI (hardened) | T5.2 | S5: hardened git |
 | `/api/home` | GET |  | files | File / OS | T5.4 |  |

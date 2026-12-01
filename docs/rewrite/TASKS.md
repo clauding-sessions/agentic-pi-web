@@ -304,11 +304,22 @@ Neue Session starten und schreiben:
 
 ## Phase 5: Projekt und Dateien
 
-- [ ] **T5.1 Datei-API**
+- [x] **T5.1 Datei-API**
   - **Portieren:** `app/api/files/[...path]`, `lib/file-*.ts`, Uploads, Vorschauen (DOCX, PDF, SVG mit CSP), Watch.
   - **Entscheiden und dokumentieren:** Bedeutung der Freigabe-Liste (S7). Fehlertexte kurz (B8).
   - **Für Phase 12:** Den Dateizugriff (Lesen, Liste, Upload, Verschieben, Watch) als Paket unter `packages/` bauen, nicht nur in `modules/files`; der Remote-Runner nutzt ihn mit (PLAN.md §7.3).
   - **Abnahme:** übernommene Tests grün, Explorer voll nutzbar.
+  - **Ergebnis:** Paket `packages/files` (Prüfung, Liste, Vorschau, Streams, Upload, Ordner/Verschieben/Löschen, Watch, `@`-Index) und Modul `modules/files` mit `/api/files/*` und `/api/file-index` (PLAN §8 E18).
+    - **S7, entschieden mit dem Nutzer (2026-12-01):** vereinfachte Liste. Die Wurzeln sind die Ordner der Sessions mit ihren Projekten, die Ordner laufender pi-Prozesse und gewählte Ordner. Gewählte Ordner (ein neuer Session-Ordner ab T5.4, Worktrees ab T5.2, freigegebene Link-Ziele) bleiben über einen Neustart (`file-roots.json`). Dokumentiert als Arbeitsbereich, nicht als Sicherheitsgrenze (`SECURITY.md`): wer angemeldet ist, startet pi überall. Einzelne Dateien außerhalb sind per Pfad lesbar, ohne Analyse des Transkripts. Pi Webs `session-file-references` entfällt. Auf dem Remote-Runner gilt dieselbe Prüfung streng (`readOutsideRoots: false`).
+    - **DOCX, entschieden mit dem Nutzer:** mammoth 1.13.0 (Pi Webs Version), begründet in `pi2web/docs/dependencies.md`; die Vorschau darf nichts laden und nichts ausführen.
+    - Nur Linux und macOS: Windows-Pfade (Laufwerke, UNC, Groß-/Kleinschreibung) entfallen; Pfade aus der URL werden Segment für Segment dekodiert.
+    - Neu gegenüber Pi Web: Jede API-Antwort ist ohne eigene CSP nicht einbettbar (`frame-ancestors 'none'; sandbox`). Dateien sagen deshalb selbst, wer sie einbetten darf: die App und `P2W_FRAME_ANCESTORS`. Dateien werden über den geprüften Handle gelesen; eine FIFO hängt nicht (`O_NONBLOCK`). Fehlertexte nennen keine Serverpfade.
+    - Bis T5.2 kommt die Sichtbarkeit nur aus der Namensliste, und der `@`-Index läuft ohne git.
+    - `SessionCatalog.shared()`: Sessions- und Dateimodul teilen eine Liste, einen Scan und einen Schreiber des Index.
+    - `file-fuzzy` liegt jetzt in `packages/shared`: Browser und Server ranken gleich.
+    - Nebenbei: Der Cache-Test in `session-files` wackelte unter Last (Lesen per `Promise.all`), er liest jetzt nacheinander.
+    - Abnahme: `src/files.e2e.test.ts` im echten UI (Liste, Ordner und Datei öffnen, Upload, neuer Ordner, Ablehnung außerhalb); Routentests `modules/files/src/*.test.ts`; Pakettests `packages/files/src/*.test.*`.
+    - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T5.1 (done)“).
 
 - [ ] **T5.2 Git und Worktrees (behebt S5)**
   - **Portieren:** `lib/git-*.ts`, `lib/worktree.ts`, `lib/file-tree-visibility.ts`; jeder git-Aufruf über eine gehärtete Funktion.

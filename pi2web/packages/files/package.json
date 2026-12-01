@@ -1,0 +1,14 @@
+{
+  "name": "@pi2web/files",
+  "version": "0.0.0",
+  "private": true,
+  "description": "File access inside a set of root folders: listing, previews, uploads, folder/move/delete, watches. Used by the files module and the remote runner",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pi2web/shared": "0.0.0"
+  }
+}
