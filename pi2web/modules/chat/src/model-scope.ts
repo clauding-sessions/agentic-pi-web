@@ -38,7 +38,12 @@ export function supportedThinkingLevels(model: PiModel): string[] {
 
 const hasGlob = (pattern: string) => pattern.includes("*") || pattern.includes("?") || pattern.includes("[");
 
-export function globToRegExp(glob: string): RegExp {
+/** Longer patterns are refused: a glob of many `**` against ids is work for nothing. */
+export const MAX_PATTERN_LENGTH = 200;
+
+/** The glob as a regular expression; null when it is too long or no valid class (`[z-a]`). */
+export function globToRegExp(glob: string): RegExp | null {
+  if (glob.length > MAX_PATTERN_LENGTH) return null;
   let source = "";
   for (let i = 0; i < glob.length; i++) {
     const c = glob[i] ?? "";
@@ -58,7 +63,11 @@ export function globToRegExp(glob: string): RegExp {
       }
     } else source += c.replace(/[.+^${}()|\\\]]/g, "\\$&");
   }
-  return new RegExp(`^${source}$`, "i");
+  try {
+    return new RegExp(`^${source}$`, "i");
+  } catch {
+    return null;
+  }
 }
 
 function splitThinkingSuffix(text: string): { base: string; thinkingLevel: string } | undefined {
@@ -171,6 +180,10 @@ export function resolveModelScope(patterns: string[], models: PiModel[]): { scop
     });
   };
   for (const pattern of patterns) {
+    if (pattern.length > MAX_PATTERN_LENGTH) {
+      diagnostics.push({ code: "no-match", message: `Pattern longer than ${MAX_PATTERN_LENGTH} characters ignored`, pattern: pattern.slice(0, 40) });
+      continue;
+    }
     if (hasGlob(pattern)) {
       const thinking = splitThinkingSuffix(pattern);
       const glob = thinking?.base ?? pattern;
@@ -183,7 +196,7 @@ export function resolveModelScope(patterns: string[], models: PiModel[]): { scop
         ambiguous(pattern, matches);
       } else {
         const re = globToRegExp(glob);
-        matches = models.filter((m) => re.test(`${m.provider}/${m.id}`) || re.test(m.id));
+        matches = re ? models.filter((m) => re.test(`${m.provider}/${m.id}`) || re.test(m.id)) : [];
       }
       if (matches.length === 0) noMatch(pattern);
       for (const model of matches) add(model, thinking?.thinkingLevel);

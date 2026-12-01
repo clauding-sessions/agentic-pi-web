@@ -31,7 +31,7 @@ export async function findSessionFile(dir: string, id: string): Promise<SessionF
   const suffix = `_${id}.jsonl`;
   let folders: string[];
   try {
-    folders = (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name);
+    folders = (await readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory() || e.isSymbolicLink()).map((e) => e.name);
   } catch {
     return undefined;
   }

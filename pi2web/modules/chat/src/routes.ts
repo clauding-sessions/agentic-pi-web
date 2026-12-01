@@ -16,6 +16,9 @@ import { sessionTotalActiveMs } from "./session-timing.ts";
 import { findSessionFile, readSessionFile, sessionsDir } from "./session-files.ts";
 import { expandSessionReferences, resolveSessionReferenceForSend } from "./session-reference.ts";
 
+/** Larger session files are named as unreadable in a # quote instead of parsed whole. */
+export const MAX_QUOTED_SESSION_BYTES = 64 * 1024 * 1024;
+
 export function chatRoutes(app: App, ctx: ServerContext): void {
   /** The composer's # session references, quoted from their files at send time. */
   const expandReferences = async (text: string): Promise<string> => {
@@ -23,7 +26,11 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     const dir = await sessionsDir(ctx.config);
     const deps = {
       resolveSessionPath: async (id: string) => (await findSessionFile(dir, id))?.path ?? null,
-      readSession: readSessionFile,
+      // A quote takes at most 60k characters; a file far larger is not read into memory for it.
+      readSession: async (path: string) => {
+        if ((await stat(path)).size > MAX_QUOTED_SESSION_BYTES) throw new Error("too large to quote");
+        return readSessionFile(path);
+      },
       modifiedAt: async (path: string) => (await stat(path)).mtime.toISOString(),
     };
     return expandSessionReferences(text, (id, maxChars) => resolveSessionReferenceForSend(id, deps, maxChars));

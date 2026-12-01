@@ -16,10 +16,10 @@ const ids = (r: ReturnType<typeof resolveModelScope>) => r.scopedModels.map((s) 
 test("globs match provider/id or a bare id, and stop at a slash", () => {
   assert.deepEqual(ids(resolveModelScope(["anthropic/*"], models)), ["anthropic/claude-sonnet-4-5", "anthropic/claude-sonnet-4-5-20250929", "anthropic/claude-opus-4"]);
   assert.deepEqual(ids(resolveModelScope(["*sonnet*:high"], models)), ["anthropic/claude-sonnet-4-5:high", "anthropic/claude-sonnet-4-5-20250929:high"]);
-  assert.equal(globToRegExp("a/*").test("a/b/c"), false);
-  assert.equal(globToRegExp("a/**").test("a/b/c"), true);
-  assert.equal(globToRegExp("GPT-[45]").test("gpt-5"), true);
-  assert.equal(globToRegExp("gpt-[!4]").test("gpt-4"), false);
+  assert.equal(globToRegExp("a/*")?.test("a/b/c"), false);
+  assert.equal(globToRegExp("a/**")?.test("a/b/c"), true);
+  assert.equal(globToRegExp("GPT-[45]")?.test("gpt-5"), true);
+  assert.equal(globToRegExp("gpt-[!4]")?.test("gpt-4"), false);
 });
 
 test("exact ids, a provider prefix with a slash in it, fuzzy names and aliases first", () => {
@@ -46,4 +46,11 @@ test("reasoning levels as pi-ai lists them", () => {
     supportedThinkingLevels({ ...m("a", "b"), reasoning: true, thinkingLevelMap: { minimal: null, xhigh: "max" } }),
     ["off", "low", "medium", "high", "xhigh"],
   );
+});
+
+test("a broken or overlong pattern matches nothing and never throws", () => {
+  assert.equal(globToRegExp("gpt-[z-a]"), null);
+  const broken = resolveModelScope(["gpt-[z-a]", `${"**a".repeat(100)}`], models);
+  assert.deepEqual(ids(broken), []);
+  assert.deepEqual(broken.diagnostics.map((d) => d.code), ["no-match", "no-match"]);
 });
