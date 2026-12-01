@@ -37,6 +37,8 @@ workflow endpoints and the web manifest.
 | `/api/files` upload: a file's error is a short reason, never the system's text with a server path | B8 |
 | `/api/git/*`, `/api/worktrees`, the tree's Git visibility: the project's own `core.fsmonitor` no longer runs either (Pi Web kept it for the cwd's repository), nor do its filters or hooks | S5; PLAN §8 E19 |
 | `/api/worktrees` errors: git's first line without `fatal:`, not its whole output | B8 |
+| `/api/cwd/validate`: a relative path is refused, not resolved against the server's own folder | The server's folder means nothing to the user |
+| `/api/open-in-explorer`: "local" needs a loopback connection as well as a loopback Host | Host alone is the client's word |
 
 ## Routes
 
@@ -56,14 +58,14 @@ workflow endpoints and the web manifest.
 | `/api/auth/login/:provider` | POST, GET |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
 | `/api/auth/logout/:provider` | POST |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
 | `/api/auth/providers` | GET |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
-| `/api/cwd/browse` | GET, POST | `path` | files | File / OS | T5.4 |  |
-| `/api/cwd/validate` | POST |  | files | File / OS | T5.4 |  |
-| `/api/default-cwd` | POST |  | files | File / OS | T5.4 |  |
+| `/api/cwd/browse` | GET, POST | `path` | files | File / OS | T5.4 | Built with T5.4. Lists the subfolders (names only) of any folder the server's user can read: the picker |
+| `/api/cwd/validate` | POST |  | files | File / OS | T5.4 | Built with T5.4. The folder becomes an allowed one (PLAN §8 E18); a relative path answers 400 |
+| `/api/default-cwd` | POST |  | files | File / OS | T5.4 | Built with T5.4 |
 | `/api/file-index` | GET | `cwd`, `q` | files | File, git CLI (hardened) | T5.1 | Built with T5.1: `git ls-files` through `packages/git` |
 | `/api/files/:path*` | POST, GET | `type`, `conflict`, `sessionId`, `offset`, `hidden` | files | File | T5.1 | Built with T5.1. S7: the allow-list's meaning in `docs/file-access.md` (PLAN §8 E18); B8: short errors |
 | `/api/git/diff` | GET | `cwd`, `path` | git | git CLI (hardened) | T5.2 | Built with T5.2. S5: hardened git; the file passes the file API's check too |
 | `/api/git/status` | GET | `cwd` | git | git CLI (hardened) | T5.2 | Built with T5.2. S5: hardened git |
-| `/api/home` | GET |  | files | File / OS | T5.4 |  |
+| `/api/home` | GET |  | files | File / OS | T5.4 | Built with T5.4 |
 | `/api/http-proxy` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
 | `/api/mcp` | GET, POST | `cwd` | settings | `mcp.json`, `pi mcp` | T6.5 |  |
 | `/api/mcp/sign-in` | POST |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
@@ -78,10 +80,10 @@ workflow endpoints and the web manifest.
 | `/api/models/enabled` | GET, PUT | `cwd` | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
 | `/api/models/refresh` | POST |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
 | `/api/notices` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
-| `/api/open-in-explorer` | GET, POST |  | files | File / OS | T5.4 | loopback clients only |
+| `/api/open-in-explorer` | GET, POST |  | files | File / OS | T5.4 | Built with T5.4. Loopback clients only: the connection's address and the Host header |
 | `/api/plugins` | GET, POST | `cwd` | settings | `pi install/update/remove` | T6.4 |  |
 | `/api/plugins/check` | POST |  | settings | `pi install/update/remove` | T6.4 |  |
-| `/api/project-trust` | GET, POST | `cwd` | settings | pi trust files | T5.4 |  |
+| `/api/project-trust` | GET, POST | `cwd` | settings | pi trust files | T5.4 | Built with T5.4: pi's `trust.json` under pi's own lock (PLAN §8 E23). The `.pi/mcp.json` server list follows with T6.5; until then an existing file is named with `mcpError` |
 | `/api/provider-usage/query` | POST |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
 | `/api/push/config` | GET |  | notify | web-push | T10.1 |  |
 | `/api/push/subscribe` | POST |  | notify | web-push | T10.1 | S12: limit endpoints |

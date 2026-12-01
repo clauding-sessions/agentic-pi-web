@@ -9,6 +9,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@hono/node-server": "2.1.8",
     "@pi2web/file-access": "0.0.0",
     "@pi2web/server": "0.0.0",
     "@pi2web/session-files": "0.0.0",

@@ -331,9 +331,16 @@ Neue Session starten und schreiben:
 - [x] **T5.3 Terminal: entfällt** (Entscheidung des Nutzers, 2026-12-01)
   - **Erledigt:** Terminal-UI, ihre Tests und die Abhängigkeiten `@xterm/xterm` und `@xterm/addon-fit` aus `pi2web/` entfernt; die Routen `/api/terminal*` stehen in `pi2web/docs/api-contract.md` als entfallen. node-pty kommt nicht hinzu.
 
-- [ ] **T5.4 Projektwahl und Kleinteile**
+- [x] **T5.4 Projektwahl und Kleinteile**
   - **Routen:** `cwd/validate`, `cwd/browse`, `default-cwd`, `home`, `open-in-explorer` (nur Loopback), `file-index`, `project-trust` (über pi's Trust-Mechanismus).
   - **Abnahme:** neue Session in einem neuen Ordner anlegen.
+  - **Ergebnis:** Routen der Projektwahl im Modul `modules/files`, `/api/project-trust` im neuen Modul `modules/settings`, Paket `packages/pi-config` für pi's Konfigurationsdateien (PLAN §8 E23, E24). `file-index` kam schon mit T5.1.
+    - Projekt-Trust: pi's `trust.json` mit pi's eigener Sperre und Format; im Test liest pi's `ProjectTrustStore` Pi2Web's Entscheidung und umgekehrt. Nach dem Trust stoppen die pi-Prozesse des Ordners (bei laufendem Lauf 409).
+    - `open-in-explorer` verlangt jetzt Loopback-Verbindung und Loopback-Host; Linux (auch WSL) und macOS.
+    - Die Browser-Tests beantworten `/api/cwd/validate` nicht mehr selbst: alle Routen sind echt. Dabei fiel auf: Der Extension-Test aus T3.3 prüfte den „Verlauf nach dem Neuladen“ über den Text „/p2w-ui“, den nur der Name des temporären Home-Ordners im vollen Projektpfad lieferte; seit `/api/home` zeigt die Seite `~/project`. Eine reine Befehls-Session hat keinen Verlauf; der Test prüft jetzt dieselbe Session, ihre Antwort und Status/Widget nach dem Neuladen.
+    - **Abweichungen, offen zur Bestätigung:** Die MCP-Serverliste im Trust-Dialog folgt mit T6.5 (bis dahin nennt der Dialog eine vorhandene `.pi/mcp.json` mit Hinweis); `/api/cwd/validate` lehnt relative Pfade ab (Pi Web löste sie gegen den Serverordner auf).
+    - Abnahme: `src/project.e2e.test.ts` im echten UI: „Open another project…“ › „Custom path…“, im Picker „New directory“, auswählen, erste Nachricht: die Session läuft im neuen Ordner, und die Datei-API liefert ihn.
+    - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T5.4 (done)“).
 
 ## Phase 6: Einstellungen
 

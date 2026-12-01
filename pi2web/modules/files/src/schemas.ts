@@ -35,3 +35,8 @@ export const FileIndexQuery = z.object({
   cwd: FilePath,
   q: z.string().optional().transform((q) => (q ?? "").slice(0, 500)),
 });
+
+export const ValidateBody = z.object({ cwd: z.string().max(4096).refine((p) => p.trim() !== "", "Path is required") });
+export const BrowseQuery = z.object({ path: z.string().max(4096).optional().transform((p) => p?.trim() || undefined) });
+export const CreateFolderBody = z.object({ path: z.string().min(1).max(4096), name: z.string().min(1).max(255) });
+export const OpenInExplorerBody = z.object({ cwd: z.string().max(4096).optional(), reveal: z.string().max(4096).optional() });

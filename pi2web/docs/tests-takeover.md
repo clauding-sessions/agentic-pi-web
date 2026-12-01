@@ -139,6 +139,19 @@ Not taken over: `lib/extension-ui-theme.test.mjs` tests the theme Pi Web
 handed to `ctx.ui.custom()` components; RPC has no `custom()` (see
 [proposal](proposals/rpc-custom-ui.md)).
 
+### T5.4 (done)
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `app/api/cwd/validate/route.test.mjs`, `lib/directory-browser.test.mjs`, `lib/default-cwd.test.mjs` | `modules/files/src/cwd-routes.test.ts` (validate makes a folder browsable, refusals; browse by real path with links to folders; New directory; the dated default folder; home) |
+| `app/api/open-in-explorer/route.test.mjs`, `lib/open-in-file-manager.test.mjs` | `cwd-routes.test.ts` (local browsers only, allowed folders only, a fake file manager records open and reveal; commands per platform, WSL paths) |
+| `app/api/project-trust/route.test.mjs` | `modules/settings/src/project-trust.test.ts` (fresh folder, trusting restarts the folder's pi, `.pi/mcp.json` named, refusals, an unreadable `trust.json`) |
+| `lib/project-trust.test.mjs` | `packages/pi-config/src/trust.test.ts` (which folders need trust, nearest and inherited decisions, pi's format, a broken file, pi's lock; pi's own store reads Pi2Web's decision and the other way round) |
+| `lib/project-identity.test.mjs`, `lib/project-tree.test.mjs`, `lib/project-tree.summary.test.mjs` | Done in T4.1: `packages/session-files` (`project.test.ts`, `tree.test.mjs`) |
+| (new) | `src/project.e2e.test.ts`: a new session in a new folder made in the picker, in the real UI |
+
+Not ported: `lib/project-groups.test.mjs` (both cases fold Windows path variants), `lib/key-serializer.test.mjs` (Pi Web serialized its own trust writes; Pi2Web takes pi's lock), `lib/subagent-project-trust.integration.test.mjs` moves to T7.3 (subagents).
+
 ### T5.2 (done)
 
 | Pi Web | Pi2Web |
@@ -238,22 +251,6 @@ Taken over as `.test.mjs` next to the ported code, as in T2.3, or rewritten:
 Not taken over:
 - `lib/session-reader-external-write.test.mjs`: Pi Web kept a `SessionManager` per open session that could fall behind the file. Pi2Web holds none; the file is read as it is, and pi adds only what it has not written.
 - `lib/session-reader-latest-entry.test.mjs`: the latest entry id served Pi Web's in-memory manager check above; the history's revision now comes from the file's size and time, the entry count and the leaf.
-
-### T5.4
-
-- `app/api/cwd/validate/route.test.mjs`
-- `app/api/open-in-explorer/route.test.mjs`
-- `app/api/project-trust/route.test.mjs`
-- `lib/default-cwd.test.mjs`
-- `lib/directory-browser.test.mjs`
-- `lib/key-serializer.test.mjs`
-- `lib/project-groups.test.mjs`
-- `lib/project-identity.test.mjs`
-- `lib/project-tree.summary.test.mjs`
-- `lib/project-tree.test.mjs`
-- `lib/project-trust.test.mjs`
-- `lib/subagent-project-trust.integration.test.mjs`
-- `lib/open-in-file-manager.test.mjs`
 
 ### T6.1/T6.2
 
@@ -366,6 +363,7 @@ Not taken over:
 - `lib/subagent-wait.test.mjs`
 - `lib/subagents.test.mjs`
 - `app/api/subagents/profiles/route.test.mjs`
+- `lib/subagent-project-trust.integration.test.mjs`
 
 ### T9.1–T9.6
 

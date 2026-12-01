@@ -1,8 +1,7 @@
 // For the browser tests: the real server and the system pi with a mock model,
-// and Chromium through Playwright. Routes of later tasks that a page needs to
-// get there are answered in the browser (`openComposer`: the project check of
-// T5.4); the chat and session routes are the real ones. Tests skip without pi,
-// Playwright or a build.
+// and Chromium through Playwright. Every route a page needs is the real one;
+// a test may answer more in the browser (`openComposer`'s `routes`). Tests
+// skip without pi, Playwright or a build.
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -101,9 +100,6 @@ export async function startUi(llmOptions: MockLlmOptions): Promise<Ui> {
       const page = await browser.newPage();
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
-      await page.route("**/api/cwd/validate", (route) =>
-        route.fulfill({ json: { success: true, cwd: project, projectRoot: project, projectKey: project } }),
-      );
       await routes?.(page);
       await page.goto(startUrl.href);
       await page.goto(new URL(`/?cwd=${encodeURIComponent(project)}`, startUrl.origin).href);

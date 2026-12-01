@@ -1,6 +1,5 @@
 // Acceptance of T3.1–T3.3: chat in the real UI, the real server and the system pi
-// with a mock model, streaming and Stop included. The project check (T5.4) is
-// answered in the browser; the chat and session routes are the real ones.
+// with a mock model, streaming and Stop included. Every route is the real one.
 // Skipped without pi, Playwright or a build (`npm run build`).
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -108,10 +107,15 @@ test("an extension's dialogs, notices, status, widget and editor text in the rea
   assert.equal(await input.inputValue(), "text from the extension");
   assert.equal(await page.locator("[role=dialog]").count(), 0, "every dialog closed");
 
-  // A reload opens the session through /api/sessions/:id: the history is
-  // there, and so are the extension's status and widget the server kept.
+  // A reload opens the session through /api/sessions/:id, with the
+  // extension's status and widget the server kept. A command and its dialogs
+  // write no message, so there is no history to show. (This used to wait for
+  // "/p2w-ui" in the page, which matched only the temporary home's name in the
+  // full project path, shown before `/api/home` answered.)
+  const sessionId = new URL(page.url()).searchParams.get("session");
   await page.reload();
-  await waitFor(page, (t) => t.includes("answers: Green true Ada my note") || t.includes("/p2w-ui"), "the history after a reload");
+  assert.equal(new URL(page.url()).searchParams.get("session"), sessionId, "the same session after a reload");
+  assert.equal((await ui.api(`/api/sessions/${sessionId}`)).status, 200);
   await waitFor(page, (t) => t.includes("status Green"), "the status after a reload");
   assert.ok((await countUntil(page, "button.extension-widget-trigger[aria-label*=': p2w,']", (n) => n > 0)) > 0, "the widget after a reload");
   assert.deepEqual(errors, []);

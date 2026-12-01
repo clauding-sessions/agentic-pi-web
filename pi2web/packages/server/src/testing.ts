@@ -64,14 +64,19 @@ function testApp(modules: P2wModule[], env: Record<string, string>, processes: P
     { config: loadConfig(env), auth: new Authenticator(undefined, randomBytes(32)), throttle: new AuthThrottle(), log, pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" }, processes, version: "test" },
     modules,
   );
-  // A FormData body goes as it is (multipart); anything else as JSON.
+  // A FormData body goes as it is (multipart); anything else as JSON. The
+  // request comes from a loopback connection, as a browser on the machine.
   const call: Call = (path, body, method, headers) => {
     const raw = body instanceof FormData;
-    return server.request(`http://127.0.0.1${path}`, {
-      method: method ?? (body === undefined ? "GET" : "POST"),
-      headers: { host: "127.0.0.1", ...(body === undefined || raw ? {} : { "content-type": "application/json" }), ...headers },
-      ...(body === undefined ? {} : { body: raw ? body : JSON.stringify(body) }),
-    });
+    return server.request(
+      `http://127.0.0.1${path}`,
+      {
+        method: method ?? (body === undefined ? "GET" : "POST"),
+        headers: { host: "127.0.0.1", ...(body === undefined || raw ? {} : { "content-type": "application/json" }), ...headers },
+        ...(body === undefined ? {} : { body: raw ? body : JSON.stringify(body) }),
+      },
+      { incoming: { socket: { remoteAddress: "127.0.0.1" } } },
+    );
   };
   return { call, processes };
 }

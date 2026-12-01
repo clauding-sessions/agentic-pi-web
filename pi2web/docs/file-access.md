@@ -14,6 +14,10 @@ The file API reads and writes only inside **allowed folders**:
 - what the user chose while the server runs: a folder picked as a project,
   a worktree, the target of a directory link the user allowed.
 
+The folder picker (`/api/cwd/browse`) is how a folder is reached the first
+time: it lists the subfolder names of any folder the server's user can read,
+never files or their contents. Selecting one (`/api/cwd/validate`) adds it.
+
 This is **not a wall against the logged-in user.** Whoever is logged in can
 pick any folder as a project, and pi runs any command they ask for. The list
 keeps what the *page* reads by itself to the folders the user works in, so
