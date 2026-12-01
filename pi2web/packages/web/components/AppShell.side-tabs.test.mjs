@@ -35,7 +35,7 @@ test("switching main sessions swaps their side tabs without removing subagent ta
     rightPanelOpen: true,
     catalogLoaded: true,
     initialSessionRestored: true,
-    fileTabs: [], terminalTabs: [], sessionCatalog: sessions,
+    fileTabs: [], sessionCatalog: sessions,
     restoreSideTabs, sideTabsKey,
     window: { sessionStorage: { getItem: (key) => store.get(key) ?? null } },
     rememberSideTabs(key) {

@@ -36,6 +36,12 @@ Next configuration, the old CLI wrapper of pi's SDK, and code Pi2Web already reb
 - `lib/pi-sdk-internals.test.mjs`
 - `lib/request-security.test.mjs`
 
+The terminal is dropped (2026-12-01), with its UI; in `packages/web` the tests of its panel, tabs, theme and extra keys went with it. `lib/custom-ui-terminal.test.mjs` tests the headless TUI Pi Web gave `ctx.ui.custom()` components, which RPC lacks (see [proposal](proposals/rpc-custom-ui.md)).
+
+- `app/api/terminal/route.test.mjs`
+- `lib/custom-ui-terminal.test.mjs`
+- `lib/terminal-manager.test.mjs`
+
 ### T10.1
 
 - `lib/app-update.test.mjs`
@@ -213,12 +219,6 @@ Not taken over:
 - `app/api/git/diff/route.test.mjs`
 - `lib/git-changes.test.mjs`
 - `lib/worktree.test.mjs`
-
-### T5.3
-
-- `app/api/terminal/route.test.mjs`
-- `lib/custom-ui-terminal.test.mjs`
-- `lib/terminal-manager.test.mjs`
 
 ### T5.4
 

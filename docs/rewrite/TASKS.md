@@ -253,7 +253,7 @@ Neue Session starten und schreiben:
   - **Portieren:** `lib/session-reader.ts`, `lib/session-list-scanner.ts`, `lib/session-tree.ts` (ohne pi-Import), nach pi's `docs/session-format.md`.
   - **Routen:** `/api/sessions` (Liste), `/api/sessions/[id]`, `/api/sessions/[id]/context`, `/api/sessions/search`.
   - **Abnahme:** Tests mit echten pi-Session-Dateien (v3); die Liste ist so schnell wie in Pi Web.
-  - **Ergebnis:** Zwei neue Pakete und das Modul `modules/sessions`; pi's Dateien werden nur gelesen (PLAN §7 E1, E9–E11).
+  - **Ergebnis:** Zwei neue Pakete und das Modul `modules/sessions`; pi's Dateien werden nur gelesen (PLAN §8 E1, E9–E11).
     - `packages/shared`: reine Anzeige-Regeln für Browser und Server (Thinking-Vorschau, Turn-Anker, Tool-Call-Normalisierung, Signaturen, Session-Referenzen, ANSI). Ein Test hält das Paket frei von `node:`-Importen.
     - `packages/session-files`: Suche per ID über die geprüfte Kopfzeile (≤ 64 KiB), ganze Datei mit pi's v1/v2-Migration im Speicher, ein Eintrag per ID ohne große Dateien ganz zu lesen, Cache nach Größe/Zeitstempel, History-Seiten, inkrementeller Listen-Scanner mit Index im Datenverzeichnis von Pi2Web, Projekte und Worktrees, Baum, Statistik, Suche.
     - Routen: `/api/sessions`, `/api/sessions/:id`, `/context`, `/search`, die beiden Eintrags-Routen (Thinking, Tool-Bild) und `/api/agent/running` (zog aus dem Chat-Modul hierher, weil dessen `sessionListVersion` die der Liste sein muss). Liste und Verlauf werden gzip-komprimiert, wenn der Browser es annimmt (in Pi Web tat das Next).
@@ -280,15 +280,16 @@ Neue Session starten und schreiben:
 - [ ] **T5.1 Datei-API**
   - **Portieren:** `app/api/files/[...path]`, `lib/file-*.ts`, Uploads, Vorschauen (DOCX, PDF, SVG mit CSP), Watch.
   - **Entscheiden und dokumentieren:** Bedeutung der Freigabe-Liste (S7). Fehlertexte kurz (B8).
+  - **Für Phase 12:** Den Dateizugriff (Lesen, Liste, Upload, Verschieben, Watch) als Paket unter `packages/` bauen, nicht nur in `modules/files`; der Remote-Runner nutzt ihn mit (PLAN.md §7.3).
   - **Abnahme:** übernommene Tests grün, Explorer voll nutzbar.
 
 - [ ] **T5.2 Git und Worktrees (behebt S5)**
   - **Portieren:** `lib/git-*.ts`, `lib/worktree.ts`, `lib/file-tree-visibility.ts`; jeder git-Aufruf über eine gehärtete Funktion.
+  - **Für Phase 12:** Die gehärteten Git-Funktionen als Paket unter `packages/`, damit der Remote-Runner sie nutzt (PLAN.md §7.3).
   - **Abnahme:** Test mit präparierter `.git/config` (`core.fsmonitor`) beweist: Es wird nichts ausgeführt.
 
-- [ ] **T5.3 Terminal**
-  - **Umfang:** `lib/terminal-manager.ts`, Routen `/api/terminal*`, node-pty.
-  - **Abnahme:** Terminal im Browser; die bereinigte Umgebung enthält keine Server-Geheimnisse.
+- [x] **T5.3 Terminal: entfällt** (Entscheidung des Nutzers, 2026-12-01)
+  - **Erledigt:** Terminal-UI, ihre Tests und die Abhängigkeiten `@xterm/xterm` und `@xterm/addon-fit` aus `pi2web/` entfernt; die Routen `/api/terminal*` stehen in `pi2web/docs/api-contract.md` als entfallen. node-pty kommt nicht hinzu.
 
 - [ ] **T5.4 Projektwahl und Kleinteile**
   - **Routen:** `cwd/validate`, `cwd/browse`, `default-cwd`, `home`, `open-in-explorer` (nur Loopback), `file-index`, `project-trust` (über pi's Trust-Mechanismus).
@@ -357,6 +358,7 @@ Neue Session starten und schreiben:
     - Linux: bubblewrap. Projektordner schreibbar, Agent-Verzeichnis nach Bedarf, Rest nur lesbar oder unsichtbar, Netzwerk an/aus.
     - macOS: ein `sandbox-exec`-Profil.
     - UI-Schalter mit Status.
+    - **Für Phase 12:** Den Sandbox-Start als Paket unter `packages/`, damit der Remote-Runner ihn nutzt; dort ist er ab Werk an (PLAN.md §7.3).
   - **Abnahme:** In der Sandbox scheitert ein Lesezugriff auf `~/.ssh`; ohne Sandbox gelingt er.
 
 - [ ] **T8.2 ⛳ Zwischenstand**
@@ -408,10 +410,63 @@ Neue Session starten und schreiben:
   - **Umfang:** en, de, zh-CN, zh-TW vollständig; fehlende Schlüssel per Test erkennen.
   - **Abnahme:** Der Schlüssel-Test ist grün.
 
+## Phase 12: Remote-Runner (vor Phase 11)
+
+Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor Phase 11**. Setzt Phase 3–5, T7.4 und T8.1 voraus.
+
+- [ ] **T12.0 ⛳ Vorarbeit**
+  - **Umfang:**
+    - Quellen von pi-tower und bkiu/pi-config lesen (PLAN.md §7.2): Protokoll, Wiederverbinden, Dialog-Spiegelung.
+    - Prüfen, ob Node 22 ohne zusätzliche Abhängigkeit einen WebSocket-Server über TLS 1.3 mit mTLS trägt; sonst eine Abhängigkeit vorschlagen.
+    - Bedrohungsmodell Remote entwerfen (`pi2web/docs/threat-model-remote.md`).
+  - ⛳ Dem Nutzer berichten.
+
+- [ ] **T12.1 Protokoll**
+  - **Umfang:** `packages/remote-protocol`: Kontroll- und Datenkanal als Zod-Schemas, Protokollversion, Sequenznummern und Bestätigungen, Größenlimits.
+  - **Abnahme:** Tests für jede Nachricht; eine fremde Protokollversion wird mit klarer Meldung abgelehnt.
+
+- [ ] **T12.2 Kopplung und Sicherheit**
+  - **Umfang:**
+    - Orchestrator-CA, Server-Zertifikat, Settings-Schalter „Orchestrator-Modus“ (aus).
+    - Einladung (Einmal-Code, ≤ 10 min, Fingerprint, Text und QR), Kopplung mit Prüfcode, Gerätezertifikat, mTLS.
+    - Genau ein Orchestrator pro Remote-PC; keine LAN-Suche.
+    - Widerruf, Zertifikatsrotation, Audit auf beiden Seiten.
+    - Remote-Listener getrennt vom Admin-UI und vom öffentlichen Listener, nur an LAN- oder WireGuard-Adressen.
+  - **Abnahme:** Ein nicht eingeladener, abgelaufener oder gesperrter Runner kommt nicht über den TLS-Handshake hinaus (Tests).
+
+- [ ] **T12.3 Runner**
+  - **Umfang:**
+    - `packages/runner` mit Befehl `pi2web-runner` (pair, start, status, pause, unpair).
+    - Sessions per Kontrollkanal starten und beenden, RPC-Frames durchreichen, nur in den beim Koppeln erlaubten Ordnern.
+    - Sandbox und Werkzeug-Freigabe ab Werk an; volle Rechte nur nach Freischaltung pro Gerät.
+    - Verbindungsabbruch nach PLAN.md §7.9: laufende Aufgabe zu Ende, Dialoge und Freigaben warten, neu verbinden, nachberichten.
+    - Vorlagen für systemd und launchd.
+  - **Abnahme:** Test: Verbindung mitten in einem Lauf trennen; der Lauf endet, nach dem Wiederverbinden hat der Orchestrator alle Events und das Ergebnis.
+
+- [ ] **T12.4 Remote im Orchestrator-UI**
+  - **Umfang:** `modules/remote`; Remote-Sessions im Session-Adapter und in der Sidebar (gruppiert nach PC), Status „getrennt, läuft weiter“, Session-Liste und Transkripte, Dateibaum und Git des Remote-PCs, Benachrichtigungen, Settings › Remote (Geräte, Einladungen, Rechte, Ordner).
+  - **Abnahme:** Eine Remote-Session lässt sich im UI wie eine lokale führen, inklusive Extension-Dialog.
+
+- [ ] **T12.5 Delegation**
+  - **Umfang:** Tool `remote_task` für Orchestrator-Sessions und Workflow-Node „Remote agent“; die delegierende Session wartet auch über Unterbrechungen und lässt sich abbrechen.
+  - **Abnahme:** E2E: Eine Orchestrator-Session delegiert an einen Runner und erhält das Ergebnis, auch nach einer Unterbrechung.
+
+- [ ] **T12.6 Modelle und Netz**
+  - **Umfang:** LLM-Zugangsdaten pro Gerät wählbar (eigene Logins oder Modell-Proxy des Orchestrators, Kosten pro Gerät); WireGuard-Schlüssel und -Konfiguration pro Gerät erzeugen.
+  - **Abnahme:** Ein Runner ohne eigene `auth.json` arbeitet über den Modell-Proxy; der Schlüssel erscheint nie auf dem Remote-PC.
+
+- [ ] **T12.7 pi und Runner pflegen**
+  - **Umfang:** `pi install`/`update`/`remove`/`list` über den Kontrollkanal; Bash-Skripte (`install-runner.sh`, `update-pi.sh`, `update-runner.sh`) mit fester Version und SHA-256, zum Herunterladen und vom Runner selbst ausführbar; Runner-Update mit Rückfall auf die alte Version.
+  - **Abnahme:** Ein Runner aktualisiert sich auf Anweisung und meldet die neue Version; eine falsche Prüfsumme wird abgelehnt.
+
+- [ ] **T12.8 ⛳ E2E Remote**
+  - **Umfang:** Orchestrator und Runner in zwei Containern in getrennten Netzen (einmal LAN, einmal über WireGuard); Kopplung, Session, Delegation, Abbruch und Wiederverbinden, Update.
+  - ⛳ Dem Nutzer berichten. Das Sicherheits-Review von Remote folgt in T11.1.
+
 ## Phase 11: Release
 
 - [ ] **T11.1 ⛳ Sicherheits-Review von `pi2web/`**
-  - **Umfang:** alle Punkte S1–S13 und W1–W4 aus REVIEW.md abhaken, Umgehungsversuche live wiederholen, `npm audit`.
+  - **Umfang:** alle Punkte S1–S13 und W1–W4 aus REVIEW.md abhaken, Umgehungsversuche live wiederholen, `npm audit`. Dazu Remote (Phase 12) nach `pi2web/docs/threat-model-remote.md`.
   - **Ergebnis:** `pi2web/docs/threat-model.md`.
   - ⛳ Dem Nutzer berichten.
 

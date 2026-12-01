@@ -207,11 +207,10 @@ function reply() {
       eventStreams: { total: 3 },
       sseTotal: 5,
       pages: [
-        { holder: "page-other-456", address: "192.168.1.20", client: "Safari · iOS", agent: 2, terminal: 1, fileWatch: 0 },
-        { holder: "page-mine-123", address: "127.0.0.1", client: "Chrome · macOS", agent: 1, terminal: 0, fileWatch: 1 },
+        { holder: "page-other-456", address: "192.168.1.20", client: "Safari · iOS", agent: 2, fileWatch: 1 },
+        { holder: "page-mine-123", address: "127.0.0.1", client: "Chrome · macOS", agent: 1, fileWatch: 1 },
       ],
-      fileWatches: 1,
-      terminals: { count: 1, listeners: 1, detached: 0, exited: 0, nextCleanupAt: null },
+      fileWatches: 2,
     },
     sessions: [
       summary("other-session", { state: "closing" }),
@@ -285,9 +284,9 @@ test("a quiet page reads OK: no issue list, the meter's scale in its label, ever
 });
 
 test("the meter names what it holds on h2 and with no protocol known, not a bare code and number", () => {
-  const terminal = { id: 3, kind: "terminal", label: "/work/app", state: "open", createdAt: LOCAL - 30 * SECOND, opens: 1, errors: 0, lastOpenAt: null, lastErrorAt: null };
-  const h2 = render({ page: page({ protocol: "h2", sources: [...page().sources, terminal] }) });
-  assert.ok(ariaLabels(h2).includes("This page · Agent 1 · File watch 1 · Terminal 1 · h2"), ariaLabels(h2).join("\n"));
+  const watch = { id: 3, kind: "file-watch", label: "/work/app/b.ts", state: "open", createdAt: LOCAL - 30 * SECOND, opens: 1, errors: 0, lastOpenAt: null, lastErrorAt: null };
+  const h2 = render({ page: page({ protocol: "h2", sources: [...page().sources, watch] }) });
+  assert.ok(ariaLabels(h2).includes("This page · Agent 1 · File watch 2 · h2"), ariaLabels(h2).join("\n"));
   assert.match(h2, /<span class="debug-chip is-dim">h2<\/span>/);
   const unknown = render({ page: page({ protocol: null }) });
   assert.ok(ariaLabels(unknown).includes("This page · Agent 1 · File watch 1 · unknown"));
@@ -365,20 +364,20 @@ test("one boxed word per stream and provider: this page's first and filled, othe
   ]);
   // Every SSE kind counts, each a connection of the browser's pool; the title says which.
   assert.equal(pages.match(icons)?.length, 2, "two marks each, hidden from screen readers");
-  assert.ok(titles(pages).includes("other page page-oth · Safari · iOS · 192.168.1.20 · SSE 3 · Agent 2 · Terminal 1"), titles(pages).join("\n"));
+  assert.ok(titles(pages).includes("other page page-oth · Safari · iOS · 192.168.1.20 · SSE 3 · Agent 2 · File watch 1"), titles(pages).join("\n"));
   assert.ok(titles(pages).includes("this page page-min · Chrome · macOS · 127.0.0.1 · SSE 2 · Agent 1 · File watch 1"));
   // A page opened without a page id or a known browser still gets its row.
   const bare = reply();
   bare.server.sseTotal = 1;
-  bare.server.pages = [{ holder: null, address: null, client: null, agent: 1, terminal: 0, fileWatch: 0 }];
+  bare.server.pages = [{ holder: null, address: null, client: null, agent: 1, fileWatch: 0 }];
   const bareRow = pageList(render({ server: server({ reply: bare }) }));
   assert.match(bareRow, /<span class="debug-page-icons"><\/span><span class="debug-page-client is-dim">unknown browser<\/span><span class="debug-page-address">—<\/span><span class="debug-page-holder">no page id<\/span>/);
   const strip = serverHead(html);
   assert.doesNotMatch(strip, />SSE</, "the head no longer lists streams");
   assert.doesNotMatch(html, /debug-divider/);
   assert.doesNotMatch(visibleText(section(html, "page", "server")), /\d\/6/);
-  assert.match(strip, /aria-label="File watches: 1"><span class="debug-badge is-muted" title="File watches: 1">File<\/span><\/span>/);
-  assert.match(strip, /aria-label="Terminals: 1 [^"]*"><span class="debug-badge is-muted" title="Terminals: 1 [^"]*">Term<\/span><\/span>/);
+  assert.match(strip, /aria-label="File watches: 2">(<span class="debug-badge is-muted" title="File watches: 2">File<\/span>){2}<\/span>/);
+  assert.doesNotMatch(strip, /Term/);
   assert.ok(titles(strip).some((title) => title.startsWith("Timers: idle 10m 00s · heartbeat 15s\n3 alive · 1 closing · 0 starting")));
 });
 
@@ -431,10 +430,10 @@ test("a session row: up to three SSE and one Provider badge, then counts; this p
   assert.match(narrow, /\.debug-row-badges \{\s*grid-column: 2 \/ -1;\s*grid-row: 2;\s*flex-wrap: wrap;/);
 });
 
-test("the meter's slots say what holds them: SSE, File, Term; a connecting one dashed amber, empty ones dotted", () => {
+test("the meter's slots say what holds them: SSE, File; a connecting one dashed amber, empty ones dotted", () => {
   const extra = (id, kind, label, createdAt, state = "open") => ({ id, kind, label, state, createdAt, opens: 1, errors: 0, lastOpenAt: null, lastErrorAt: null });
   const [chat, watch] = page().sources;
-  const sources = [chat, extra(3, "agent", "notes-1", LOCAL - 4 * MINUTE), watch, extra(4, "terminal", "/work/app", LOCAL - 30 * SECOND, "connecting")];
+  const sources = [chat, extra(3, "agent", "notes-1", LOCAL - 4 * MINUTE), watch, extra(4, "file-watch", "/work/app/b.ts", LOCAL - 30 * SECOND, "connecting")];
   const html = render({ page: page({ sources }) });
   const tile = section(html, "page", "server");
   const meterFrom = tile.indexOf('<span class="debug-meter"');
@@ -444,18 +443,18 @@ test("the meter's slots say what holds them: SSE, File, Term; a connecting one d
     "debug-badge debug-slot is-accent is-filled: SSE",
     "debug-badge debug-slot is-muted: SSE",
     "debug-badge debug-slot is-muted: File",
-    "debug-badge debug-slot is-warning is-dashed: Term",
+    "debug-badge debug-slot is-warning is-dashed: File",
     "debug-slot is-empty: ",
     "debug-slot is-empty: ",
   ]);
-  assert.match(meter, /title="Terminal · app · connecting · opened 1× · 0 errors · 30s ago">Term</);
+  assert.match(meter, /title="File watch · b.ts · connecting · opened 1× · 0 errors · 30s ago">File</);
   assert.match(panelSource, /\.debug-slot\.is-empty \{\s*border: 1px dotted var\(--border\);/);
   // The words follow the language; "SSE" stays as it is.
   const zh = (key, params) => interpolateMessage(zhCNLocale.messages[key], params);
   const zhHtml = render({ page: page({ sources }), t: zh });
   const zhFrom = zhHtml.indexOf('<span class="debug-meter"');
   const zhMeter = zhHtml.slice(zhFrom, zhHtml.indexOf("</div>", zhFrom));
-  assert.deepEqual([...zhMeter.matchAll(/class="debug-badge[^"]*"[^>]*>([^<]*)</g)].map((match) => match[1]), ["SSE", "SSE", "文件", "终端"]);
+  assert.deepEqual([...zhMeter.matchAll(/class="debug-badge[^"]*"[^>]*>([^<]*)</g)].map((match) => match[1]), ["SSE", "SSE", "文件", "文件"]);
 });
 
 test("sessions on the server: grouped by project, the chat's first and not repeated, subagents under their root", () => {

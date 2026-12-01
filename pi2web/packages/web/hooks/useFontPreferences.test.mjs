@@ -99,14 +99,14 @@ test("edits notify all consumers, preserve typed spaces and reset each font inde
   const store = fixture();
   let notifications = 0;
   const stop = store.subscribeFontPreferences(() => notifications++);
-  let terminalNotifications = 0;
-  const stopTerminal = store.subscribeFontPreferences(() => terminalNotifications++);
+  let otherNotifications = 0;
+  const stopOther = store.subscribeFontPreferences(() => otherNotifications++);
   store.setFontPreference("ui", "Times New ");
   store.setFontPreference("mono", "Menlo");
   assert.equal(store.useFontPreferences().ui, "Times New ");
   assert.equal(store.stored.get(fonts.FONT_STORAGE_KEYS.ui), "Times New ");
   assert.equal(notifications, 2);
-  assert.equal(terminalNotifications, 2);
+  assert.equal(otherNotifications, 2);
   store.setFontPreference("mono", "Menlo");
   assert.equal(notifications, 2, "unchanged values do not notify");
   store.setFontPreference("ui", "");
@@ -116,7 +116,7 @@ test("edits notify all consumers, preserve typed spaces and reset each font inde
   assert.equal(store.applied.get("--font-mono"), '"Menlo", var(--font-mono-default)');
   stop();
   assert.equal(store.events.has("storage"), true);
-  stopTerminal();
+  stopOther();
   assert.equal(store.events.size, 0);
 });
 

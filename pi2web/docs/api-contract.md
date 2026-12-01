@@ -27,6 +27,7 @@ workflow endpoints and the web manifest.
 | Public workflow routes (`/webhook*`, `/form*`, `/chat*`, `*-waiting`) move to their own listener and port | W1: they shared the admin origin |
 | `/api/app-update` checks Pi2Web's own npm package | B4 |
 | The PowerShell switch in `/api/tools/settings` is gone | Linux and macOS only |
+| The terminal (`/api/terminal*`) is dropped, with its UI | Not needed (decided 2026-12-01) |
 | `/api/workflows/:id/versions/:versionId/restore` is dropped unless a caller appears | unused by the UI |
 | Error bodies carry a short message only | S11 |
 
@@ -100,9 +101,9 @@ workflow endpoints and the web manifest.
 | `/api/subagents/:id` | GET, POST |  | chat | Bridge | T7.3 |  |
 | `/api/subagents/profiles` | GET, PUT, PATCH, DELETE | `cwd` | chat | Bridge | T7.3 |  |
 | `/api/subagents/settings` | GET, PUT |  | settings | File `settings.json` | T6.6 |  |
-| `/api/terminal` | POST |  | terminal | node-pty | T5.3 |  |
-| `/api/terminal/:id` | GET, POST, DELETE |  | terminal | node-pty | T5.3 |  |
-| `/api/terminal/:id/events` | GET | `after` | terminal | node-pty | T5.3 |  |
+| `/api/terminal` | POST |  | — | — | dropped | Terminal removed |
+| `/api/terminal/:id` | GET, POST, DELETE |  | — | — | dropped | Terminal removed |
+| `/api/terminal/:id/events` | GET | `after` | — | — | dropped | Terminal removed |
 | `/api/tools/settings` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 | PowerShell switch drops (Linux/macOS only) |
 | `/api/web-auth` | GET, POST, DELETE |  | server | Server auth | T1.3 |  |
 

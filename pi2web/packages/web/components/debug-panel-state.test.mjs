@@ -45,9 +45,8 @@ function snapshot(extra = {}) {
       wrappers: { alive: 1, closing: 0, starting: 0 },
       eventStreams: { total: 1 },
       sseTotal: 1,
-      pages: [{ holder: "page-1", address: null, client: null, agent: 1, terminal: 0, fileWatch: 0 }],
+      pages: [{ holder: "page-1", address: null, client: null, agent: 1, fileWatch: 0 }],
       fileWatches: 0,
-      terminals: { count: 0, listeners: 0, detached: 0, exited: 0, nextCleanupAt: null },
     },
     sessions: [summary("s1", { eventStreams: 1, nextIdleCheckAt: 1_000_000 + 8 * MINUTE + 30 * SECOND })],
     session: null,
@@ -270,9 +269,9 @@ const ISSUE_CASES = [
     { id: "reader", tone: "error", text: t("debug.stream.readerFailed") }],
   ["the running poll failed", { page: { runningPoll: { count: 4, failures: 1, last: { at: LOCAL - 2 * SECOND, durationMs: 30, outcome: "error", httpStatus: 503 } } } },
     { id: "runningPoll", tone: "warning", text: "Sidebar poll · failed · HTTP 503 · 2s ago" }],
-  ["five of six connections", { page: { sources: [1, 2, 3, 4, 5].map((id) => source(id, id === 1 ? "agent" : "terminal", id === 1 ? "s1" : "/w")) } },
+  ["five of six connections", { page: { sources: [1, 2, 3, 4, 5].map((id) => source(id, id === 1 ? "agent" : "file-watch", id === 1 ? "s1" : "/w")) } },
     { id: "pool", tone: "warning", text: "This page holds 5 of the six connections HTTP/1.1 allows per origin, for all tabs" }],
-  ["six of six connections", { page: { sources: [1, 2, 3, 4, 5, 6].map((id) => source(id, id === 1 ? "agent" : "terminal", id === 1 ? "s1" : "/w")) } },
+  ["six of six connections", { page: { sources: [1, 2, 3, 4, 5, 6].map((id) => source(id, id === 1 ? "agent" : "file-watch", id === 1 ? "s1" : "/w")) } },
     { id: "pool", tone: "error", text: "This page holds 6 of the six connections HTTP/1.1 allows per origin, for all tabs" }],
   ["a source keeps failing to connect", { page: { sources: [source(1, "agent", "s1"), source(2, "file-watch", "/work/app/a.ts", { state: "connecting", errors: 2 })] } },
     { id: "source", tone: "warning", text: "File watch · a.ts · connecting · opened 1× · 2 errors" }],
@@ -316,7 +315,7 @@ for (const [name, input, expected] of ISSUE_CASES) {
 
 test("issues near their thresholds stay quiet", () => {
   // Retrying sources (the server down) hold no connection between attempts: no pool warning.
-  const retrying = [1, 2, 3, 4, 5].map((id) => source(id, "terminal", "/w", id === 1 ? {} : { state: "connecting" }));
+  const retrying = [1, 2, 3, 4, 5].map((id) => source(id, "file-watch", "/w", id === 1 ? {} : { state: "connecting" }));
   assert.deepEqual(issuesOf({ page: { sources: retrying } }), [], "five sources, one open");
   assert.deepEqual(issuesOf({ page: { pollInFlightSince: LOCAL - 1500 } }), [], "a poll under 2 s");
   assert.deepEqual(issuesOf({ lease: { inFlightSince: LOCAL - 1500 } }), [], "a lease request under 2 s");
@@ -420,7 +419,7 @@ test("the verdict: reading, paused, issues, waiting or OK", () => {
 
 test("the meter: this page's sources against HTTP/1.1's six, the chat's stream apart from a grace one", () => {
   const sources = [
-    source(4, "terminal", "/work/app"),
+    source(4, "file-watch", "/work/app/b.ts"),
     source(1, "agent", "s1"),
     source(2, "agent", "s-old"),
     source(3, "file-watch", "/work/app/a.ts", { state: "connecting", errors: 1 }),
@@ -431,11 +430,11 @@ test("the meter: this page's sources against HTTP/1.1's six, the chat's stream a
     [1, "agent", true, false],
     [2, "agent", false, false],
     [3, "file-watch", false, true],
-    [4, "terminal", false, false],
+    [4, "file-watch", false, false],
   ], "oldest first");
   assert.deepEqual([pool.mine, pool.overflow, pool.tone], [4, 0, "dim"]);
-  assert.deepEqual(pool.kinds, { agent: 2, "file-watch": 1, terminal: 1 });
-  assert.deepEqual(state.debugPoolKindCounts(pool, t), ["Agent 2", "File watch 1", "Terminal 1"]);
+  assert.deepEqual(pool.kinds, { agent: 2, "file-watch": 2 });
+  assert.deepEqual(state.debugPoolKindCounts(pool, t), ["Agent 2", "File watch 2"]);
 
   const many = (count) => Array.from({ length: count }, (_, index) => source(index + 1, "file-watch", "/w/f"));
   assert.equal(state.poolSlots(many(5), "http/1.1", null).tone, "warning");
@@ -444,7 +443,7 @@ test("the meter: this page's sources against HTTP/1.1's six, the chat's stream a
     "drawn, but a source still connecting takes no connection");
   const full = state.poolSlots(many(8), "http/1.1", null);
   assert.deepEqual([full.slots.length, full.mine, full.overflow, full.tone], [6, 8, 2, "error"]);
-  assert.deepEqual(full.kinds, { agent: 0, "file-watch": 8, terminal: 0 }, "those past the six counted too");
+  assert.deepEqual(full.kinds, { agent: 0, "file-watch": 8 }, "those past the six counted too");
   assert.deepEqual(state.debugPoolKindCounts(full, t), ["File watch 8"], "a kind it holds none of is left out");
 
   const h2 = state.poolSlots(many(8), "h2", null);
@@ -459,8 +458,8 @@ test("a source's name and tooltip", () => {
   assert.equal(state.sourceDisplayLabel({ kind: "agent", label: "s1" }, titleOf), "Fix login");
   assert.equal(state.sourceDisplayLabel({ kind: "agent", label: "0123456789abcdef" }, titleOf), "01234567");
   assert.equal(state.sourceDisplayLabel({ kind: "file-watch", label: "C:\\work\\app\\page.tsx" }), "page.tsx");
-  assert.equal(state.sourceDisplayLabel({ kind: "terminal", label: "/work/app/" }), "app");
-  assert.equal(state.sourceDisplayLabel({ kind: "terminal", label: null }), "—");
+  assert.equal(state.sourceDisplayLabel({ kind: "file-watch", label: "/work/app/" }), "app");
+  assert.equal(state.sourceDisplayLabel({ kind: "file-watch", label: null }), "—");
   const [slot] = state.poolSlots([source(1, "file-watch", "/work/app/app.tsx", { createdAt: LOCAL - 4 * MINUTE - 12 * SECOND })], "http/1.1", null).slots;
   assert.equal(state.debugSlotTitle(slot, LOCAL, t), "File watch · app.tsx · open · opened 1× · 0 errors · 4m 12s ago");
   assert.equal(state.pageAgentStreamCount([source(1, "agent", "s1"), source(2, "agent", "s1"), source(3, "agent", "s2"), source(4, "file-watch", "s1")], "s1"), 2);

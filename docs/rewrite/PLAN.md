@@ -62,7 +62,7 @@ pi2web/
     web/          Vite-SPA: übernommene Komponenten, Hooks, CSS, Design, i18n
     bridge/       pi-Extension: Tree-Navigation, Subagents, Side-Chats, Tool-Freigabe, Workflow-Tools
   modules/        Server-Seite je Bereich, jedes mit routes.ts, service.ts, schemas.ts, Tests
-    chat/  sessions/  files/  git/  terminal/  settings/  notify/  workflows/
+    chat/  sessions/  files/  git/  settings/  notify/  workflows/
 ```
 
 **Laufzeitbild:**
@@ -71,8 +71,7 @@ pi2web/
 Browser ──HTTPS/HTTP──> Hono (127.0.0.1:30141, Token/Passwort)
                           ├─ pro Session: pi --mode rpc --session <datei> [--extension bridge] [Sandbox]
                           ├─ Kontrollprozess: pi --mode rpc --no-session (Modell-Liste, Befehle)
-                          ├─ Bridge-Kanal: Unix-Socket + Geheimnis pro Prozess (Extension ↔ Server)
-                          └─ node-pty Terminals
+                          └─ Bridge-Kanal: Unix-Socket + Geheimnis pro Prozess (Extension ↔ Server)
 Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit Webhook/Form/Chat aktiv)
 ```
 
@@ -86,7 +85,7 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 - **Eine TypeScript-Version für alle Pakete, die neueste** (derzeit 6.0.3). Übernommene Tests werden angepasst, nicht der Compiler.
 - **So wenige Abhängigkeiten wie möglich.** Jede steht mit Begründung in `pi2web/docs/dependencies.md`; was wenige Zeilen eigener Code leisten, bekommt kein Paket.
 - Dateien höchstens ~400 Zeilen. Übernommene längere UI-Dateien stehen in `tools/loc-baseline.json` und dürfen nur schrumpfen (bestätigt 2026-12-01).
-- Module importieren einander nicht, nur `packages/*`. Was zwei Module brauchen, kommt in ein Paket (entschieden 2026-12-01, siehe §7 E1).
+- Module importieren einander nicht, nur `packages/*`. Was zwei Module brauchen, kommt in ein Paket (entschieden 2026-12-01, siehe §8 E1).
 - **Entkopplung von Pi Web:** Pi2Web übernimmt nur einzelne Teile; was übernommen wird, gehört danach Pi2Web und wird nicht mit Pi Web synchron gehalten.
 - Jede Route mit Zod-Schema.
 - Kein `String(error)` an den Client.
@@ -107,7 +106,7 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 | W1, W2 | Öffentlicher Listener getrennt; Agent-Nodes hinter öffentlichen Triggern standardmäßig Read-only/Chat-only |
 | W3, W4 | Code-Node und fremde Workflow-Plugins in eigenen Prozessen oder klar als vertrauenswürdig markiert |
 
-**Sicherheitsprüfung jeder Entscheidung (Vorgabe des Nutzers, 2026-12-01).** Jede Architektur- und Entwurfsentscheidung wird vor der Umsetzung sicherheitskritisch hinterfragt und mit ihrer Prüfung in §7 eingetragen: Welche Vertrauensgrenze berührt sie, welche Eingaben kommen von wem, was passiert bei bösartiger, kaputter oder riesiger Eingabe, was bei einem Fehler (fail closed?), welche Rechte bekommt wer. Gilt besonders für die Orchestrator-Bedienung (§6), die volle Kontrolle über Agenten gibt.
+**Sicherheitsprüfung jeder Entscheidung (Vorgabe des Nutzers, 2026-12-01).** Jede Architektur- und Entwurfsentscheidung wird vor der Umsetzung sicherheitskritisch hinterfragt und mit ihrer Prüfung in §8 eingetragen: Welche Vertrauensgrenze berührt sie, welche Eingaben kommen von wem, was passiert bei bösartiger, kaputter oder riesiger Eingabe, was bei einem Fehler (fail closed?), welche Rechte bekommt wer. Gilt besonders für die Orchestrator-Bedienung (§6), die volle Kontrolle über Agenten gibt.
 
 ## 5. Bekannte Lücken und Risiken (in Phase 1 prüfen)
 
@@ -140,7 +139,7 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 | Export | T4.4 |
 | Dateibaum, Vorschauen, Upload (auch Ordner), Neu/Umbenennen/Verschieben/Löschen, Live-Refresh | T5.1 |
 | Git-Status/-Diff, Worktrees | T5.2 |
-| Terminal | T5.3 |
+| Terminal | entfällt (Entscheidung 2026-12-01) |
 | Projektwahl, Projekt-Trust, Im Dateimanager öffnen | T5.4 |
 | Modelle, models.json-Editor, Kataloge, Modell-Test | T6.1 |
 | API-Keys, OAuth-Login, Provider-Nutzung | T6.2 |
@@ -153,8 +152,170 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 | Workflows P0–P7 (Editor, Engine, Trigger, Code, Plugins, Hosted Forms/Chat, Insights, Evaluations, Vorlagen, Build with pi) | T9.1–T9.6 |
 | **Neu:** Werkzeug-Freigabe, Session-Sandbox, Token-Login | T7.4, T8.1, T1.3 |
 | **Neu: Orchestrator-Bedienung**, vollständig mit UI; nichts darf fehlen (Vorgabe des Nutzers, 2026-12-01) | Wird parallel im Plan ergänzt; Tasks folgen. Bis dahin hält jede Entscheidung Platz dafür frei: Agenten-Steuerung nur über den Server mit Auth, Freigaben und Protokoll; kein Weg an §4 vorbei |
+| **Neu:** Remote-Runner (andere PCs an einen Orchestrator anschließen, §7) | T12.0–T12.8 |
 
-## 7. Entscheidungen mit Sicherheitsprüfung
+## 7. Remote-Runner: pi auf anderen PCs an einen Pi2Web-Orchestrator anschließen
+
+Stand 2026-12-01. Entwurf, wird mit den Antworten des Nutzers fortgeschrieben (offene Fragen in 7.11).
+
+### 7.1 Ziel
+
+Auf einem anderen PC laufen pi und ein Pi2Web-Paket für pi. Dieser **Remote-PC** schließt sich einem **Orchestrator** an. Jede Pi2Web-Installation kann Orchestrator werden, mit einer Einstellung in den Settings (Standard: aus).
+
+Der Orchestrator kann mit einem angeschlossenen Remote-PC:
+1. **Sessions im UI steuern:** Remote-Sessions erscheinen in der Sidebar unter dem Namen des PCs und verhalten sich wie lokale: Chat, Streaming, Abbruch, Steer/Follow-up, Extension-Dialoge, Modellwahl.
+2. **Aufgaben delegieren:** Eine Session oder ein Workflow auf dem Orchestrator gibt eine Aufgabe an einen benannten Remote-PC (Tool `remote_task`, Workflow-Node „Remote agent“).
+3. **Überwachen und Chats lesen:** laufende und vergangene Sessions des Remote-PCs sehen, durchsuchen und Benachrichtigungen bekommen.
+4. **Dateien und Git:** Dateibaum, Vorschauen, Upload, Git-Status/-Diff und Worktrees des Remote-PCs wie bei einem lokalen Projekt. Ein Terminal gibt es nicht (Pi2Web hat keins mehr).
+
+Entschieden mit dem Nutzer (2026-12-01):
+
+| Frage | Entscheidung |
+| --- | --- |
+| Kopplung pro Remote-PC | **Genau ein Orchestrator.** Keine Mehrfachkopplung; ein neuer Orchestrator erst nach `unpair`. |
+| Umfang | **Alles wie lokal** (Sessions, Delegation, Überwachung, Dateibaum, Git), **ohne Terminal.** |
+| Plattformen | **Linux und macOS**, kein Windows (wie Pi2Web selbst). |
+| Startmodell | **Nur Runner/Daemon.** Auf dem Remote-PC läuft ein Dienst; der Orchestrator startet und beendet dort Sessions. Niemand muss am Remote-PC sitzen. |
+| Basis | **Eigenbau**, Ideen aus bestehenden Paketen übernehmen (7.2). Passt zu den Regeln aus Abschnitt 3 (wenige Abhängigkeiten, Zod, alles in `pi2web/`). |
+| Verbindung | **Höchste Sicherheit.** Der Remote-PC baut ohne Freigabe des Orchestrators keine Verbindung auf. **LAN zuerst**, WireGuard als Option für Rechner außerhalb des LANs. |
+| Kopplung | **Einladung vom Orchestrator** mit Prüfcode, danach mTLS mit Gerätezertifikat (7.4). **Keine automatische Suche im LAN** (kein mDNS): ein Remote-PC kommt nur über eine Einladung hinzu. |
+| pi auf dem Remote-PC pflegen | **Ja, über pi's CLI** (7.8). Was pi's CLI nicht abdeckt (pi selbst, Node, der Runner), erzeugt der Orchestrator als Bash-Skript zum Kopieren und Ausführen auf dem Remote-PC. |
+| Arbeitsordner | **Liste beim Koppeln:** Auf dem Remote-PC wird eine Liste erlaubter Ordner festgelegt; nur die lokale Konfiguration kann sie ändern (7.4). |
+| Sichtbarkeit am Remote-PC | **Status und Protokoll:** `pi2web-runner status` zeigt die laufenden Sessions, das lokale Audit-Protokoll hält alles fest; keine Desktop-Benachrichtigungen. |
+| Verbindungsabbruch | **Kein Problem:** Der Runner arbeitet die laufende Aufgabe zu Ende, verbindet sich neu und berichtet dann an den Orchestrator (7.9). |
+| Rechte | **Volle Rechte möglich, aber nicht ab Werk:** Werkzeug-Freigaben (T7.4) und Sandbox (T8.1) sind pro Remote-PC einschaltbar und **standardmäßig an**. Volle Rechte (alles, was der Benutzer des Runners darf) schaltet man bewusst pro Gerät ein. |
+| LLM-Zugangsdaten | **Pro Remote-PC wählbar:** eigene pi-Logins des Remote-PCs oder Modelle des Orchestrators (7.6). |
+| WireGuard | **Vorhandenes WireGuard nutzen:** Pi2Web erzeugt Schlüssel und Konfiguration, den Tunnel baut System-WireGuard. Pi2Web braucht kein root. |
+
+### 7.2 Bestehende Pakete (Recherche 2026-12-01)
+
+Kein offizielles Paket von earendil-works. Die Community-Pakete sind alle MIT-lizenziert, aber jung (Versionen 0.x). Wir übernehmen Ideen, keinen Code als Abhängigkeit.
+
+| Paket | Modell | Was wir übernehmen |
+| --- | --- | --- |
+| [pi-tower](https://github.com/iamken1204/pi-tower) (npm 0.3.0, 2026-08) | Runner wählt sich per WSS **ausgehend** beim Tower ein, startet pro Session `pi --mode rpc` und leitet die RPC-JSONL-Frames 1:1 durch. Eine interaktive pi-Session nutzt die Runner über die Tools `runner_list`/`runner_task`. Ein geteiltes Token. | **Grundarchitektur:** Kontrollkanal plus ein Datenkanal pro Session, RPC-Frames unverändert durchreichen, Runner per Name adressieren, Delegation als Tool. Nicht übernehmen: geteiltes Token, Tower als dritte Partei. |
+| [@mipsel64/pi-remote-control](https://github.com/mipsel64/pi-remote-control) (0.1.10, 2026-10) | Extension hängt eine laufende Session per `/rc` an einen eigenen Server (`prc`) an; Web-UI, Push. | Statusanzeige im Footer, Wiederverbinden mit Backoff, Hinweis „Zugriff wie SSH behandeln“. |
+| [bkiu/pi-config](https://github.com/bkiu/pi-config) (`remote-control.ts`) | Extension als ausgehender WS-Client zu einem zentralen Server, Token pro Maschine; spiegelt `ctx.ui.select/confirm/input`, lokale und entfernte Antwort laufen um die Wette. | Dialog-Spiegelung (für uns schon über RPC gelöst, T3.3), Token pro Maschine statt geteiltem Geheimnis. |
+| [Xpropel/Pi-Remote](https://github.com/Xpropel/Pi-Remote) | Extension streamt Session-Events an ein Relay; getrennte Zugangsdaten für Extension- und Viewer-Kanal, optional Ed25519-Geräteschlüssel und QR-Pairing. | Getrennte Rollen und Schlüssel je Kanal, Geräteschlüssel, Pfad-Käfig für Dateizugriffe. |
+| [agent-remote](https://github.com/lanyi1998/agent-remote) (Go) | Reverse-Modus: Worker auf dem Ziel hält eine ausgehende WebSocket-Verbindung zu einem Gateway; ersetzt `read`/`bash`/`edit`/`write`. | Ausgehender Worker mit Auto-Reconnect, benannte Ziele. Nicht übernehmen: eigene Krypto über einem Token (wir nutzen TLS 1.3 + mTLS). |
+| [pi-remote-agent](https://github.com/amanasmuei/pi-remote-agent), [pi-multi-agent-collaboration](https://github.com/DrOlu/pi-multi-agent-collaboration) | Delegation an andere pi-Instanzen (Tailscale bzw. WebSocket mit signierten Umschlägen). | Tool-Form der Delegation (`ask_remote_agent`), Heartbeat. |
+| [@liuscraft/pi-remote](https://github.com/LiusCraft/pi-desktop), [remote-pi](https://github.com/jacobaraujo7/remote_pi), [remote-pi-ext](https://github.com/JC1DA/pi-cockpit), [@ifi/pi-remote-tailscale](https://github.com/ifiokjr/oh-pi), [pi-ssh-remote](https://github.com/petrichor20211/pi-ssh-remote) | Remote-PC lauscht (HTTP/SSE, oft ohne TLS), Relay mit Handy-App, Tailscale-Freigabe oder SSH-Arbeitsverzeichnis. | Protokollversion beim Verbinden vergleichen und bei Abweichung klar sagen, welche Seite zu aktualisieren ist (pi-remote). Ein lauschender Port auf dem Remote-PC passt nicht zu „keine Verbindung ohne Freigabe“. |
+
+Die pi.dev-Paketseiten waren aus der Sandbox nicht erreichbar; die Angaben stammen aus den GitHub-READMEs und der npm-Registry. Vor der Umsetzung (T12.0) die Quellen von pi-tower und bkiu/pi-config lesen.
+
+### 7.3 Architektur
+
+Pi2Web startet lokal schon pro Session `pi --mode rpc` mit der Bridge-Extension (Abschnitt 3). Der Remote-Runner macht auf dem Remote-PC genau das und reicht die RPC-Frames über eine gesicherte Verbindung an den Orchestrator. Der Session-Adapter (T3.1) behandelt eine Remote-Session dann wie eine lokale; UI, Event-Format und API-Vertrag bleiben gleich.
+
+```
+Orchestrator (Pi2Web, Settings: Orchestrator-Modus an)
+  ├─ Admin-UI (127.0.0.1:30141, wie bisher)
+  └─ Remote-Listener (eigener Port, TLS 1.3 + mTLS, nur LAN- oder WireGuard-Adresse)
+          ▲
+          │ ausgehend vom Remote-PC, nur zur gepinnten Orchestrator-Adresse
+          │ Kontrollkanal + ein Datenkanal pro Session (RPC-JSONL unverändert)
+          │
+Remote-PC: pi2web-runner (Dienst, systemd/launchd, normaler Benutzer)
+  ├─ pi --mode rpc --session <datei> --extension <bridge>   × N
+  ├─ Session-Leser (~/.pi/agent/sessions, nur lesend)
+  ├─ Datei- und Git-Dienst (dieselben Funktionen wie lokal, Git gehärtet wie S5)
+  ├─ Sandbox und Werkzeug-Freigabe (dieselben wie lokal, ab Werk an)
+  └─ lokale Konfiguration: Orchestrator-Pin, Gerätezertifikat, Pausenschalter
+```
+
+**Pakete in `pi2web/`:**
+- `packages/remote-protocol/`: Nachrichten des Kontroll- und Datenkanals als Zod-Schemas, Protokollversion. Keine Abhängigkeiten außer zod.
+- `packages/runner/`: der Dienst auf dem Remote-PC. Nutzt `packages/pi-rpc` und die Bridge. Als npm-Paket mit Befehl `pi2web-runner` (pair, start, status, pause, unpair).
+- Das Paket bringt die Bridge als pi-Extension mit und lässt sich mit `pi install npm:<paket>` installieren, damit `pi` auf dem Remote-PC auch ohne Runner einen Befehl `/p2w` (Status, Kopplung anzeigen) hat.
+- `modules/remote/`: Server-Seite im Orchestrator: Listener, Geräteliste, Einladungen, Weiterleitung in den Session-Adapter, Tool `remote_task` (über die Bridge der Orchestrator-Sessions), Workflow-Node.
+
+**Folge für frühere Tasks:** Module dürfen einander nicht importieren, nur `packages/*` (Abschnitt 3). Damit der Runner Dateizugriff, gehärtetes Git und den Sandbox-Start wiederverwenden kann, gehört deren Kern in Pakete unter `packages/`, nicht in `modules/files`, `modules/git` oder den Server (vermerkt in T5.1, T5.2, T8.1).
+
+**Transport:** WebSocket über TLS 1.3 (Node `tls`/`https` und die WebSocket-Implementierung von Node 22, falls ausreichend; sonst eine Abhängigkeit mit Begründung in `docs/dependencies.md`). Der Runner verbindet sich immer ausgehend, damit der Remote-PC keinen offenen Port braucht. Heartbeat, Wiederverbinden mit Backoff; Verhalten bei Verbindungsabbruch in 7.9.
+
+### 7.4 Sicherheit und Kopplung
+
+Grundsatz: **Der Runner verbindet sich nur mit einem Orchestrator, der ihn eingeladen und bestätigt hat, und nur über einen Kanal, dessen Schlüssel beide Seiten kennen.**
+
+1. **Orchestrator-CA:** Beim Einschalten des Orchestrator-Modus erzeugt Pi2Web eine eigene CA und ein Server-Zertifikat für den Remote-Listener. Private Schlüssel nur auf dem Orchestrator, Dateirechte 0600.
+2. **Einladung:** Der Admin erzeugt in Settings › Remote eine Einladung: Orchestrator-Adresse(n), SHA-256-Fingerprint des CA-Zertifikats, Einmal-Code, Ablauf nach höchstens 10 Minuten. Als Text und QR-Code. Eine Einladung gilt für genau einen PC.
+3. **Kopplung:** `pi2web-runner pair <einladung>` erzeugt auf dem Remote-PC ein eigenes Schlüsselpaar (verlässt den PC nie), verbindet sich mit dem gepinnten Fingerprint und sendet eine Zertifikatsanfrage mit dem Einmal-Code. Beide Seiten zeigen einen kurzen **Prüfcode** (aus beiden Schlüsseln abgeleitet). Erst wenn der Admin im Orchestrator bestätigt, signiert die CA ein Gerätezertifikat.
+4. **Betrieb:** Jede Verbindung danach mit mTLS (Gerätezertifikat gegen Orchestrator-CA, Server gegen den gepinnten Fingerprint). Keine Passwörter oder geteilten Tokens. Ohne gültiges Gerätezertifikat nimmt der Listener nur Kopplungsanfragen zu offenen Einladungen an.
+5. **Widerruf und Rotation:** Geräte einzeln sperren (Sperrliste, offene Verbindungen sofort trennen), Zertifikate mit begrenzter Laufzeit und automatischer Erneuerung über den bestehenden Kanal, CA-Rotation mit Übergangszeit.
+6. **Lokale Hoheit:** Auch bei vollen Rechten kann der Benutzer des Remote-PCs jederzeit `pi2web-runner pause` oder `unpair` ausführen; der Runner trennt dann sofort und verbindet sich nicht neu.
+7. **Erlaubte Ordner:** Beim Koppeln (und nur in der lokalen Konfiguration änderbar) legt der Remote-PC fest, in welchen Ordnern Sessions starten und welche Ordner Dateibaum und Git zeigen. Der Orchestrator sieht und wählt nur diese. Grenze ehrlich benannt: Das begrenzt, wo gearbeitet wird, nicht was ein Agent mit `bash` erreicht; dafür bräuchte es die Sandbox (T8.1).
+8. **Netz:** Der Remote-Listener bindet standardmäßig nur an eine gewählte LAN- oder WireGuard-Adresse, nie an `0.0.0.0` ohne ausdrückliche Bestätigung. Er ist vom Admin-UI und vom öffentlichen Workflow-Listener (T9.4) getrennt und nimmt keine Browser-Cookies an.
+9. **Protokoll:** Jede Nachricht wird gegen das Zod-Schema geprüft; Größenlimits und Rate-Limits pro Gerät; Protokollversion beim Verbindungsaufbau.
+10. **Audit:** Kopplung, Sessions, Prompts, Tool-Aufrufe und Trennungen werden auf beiden Seiten protokolliert.
+11. **Folge der Fernsteuerung:** Wer den Orchestrator übernimmt, steuert alle angeschlossenen PCs, bei Geräten mit vollen Rechten ohne Sandbox und Freigaben. Deshalb gelten für den Orchestrator die strengsten Regeln aus Abschnitt 4 (Token-Login, kein Netzwerk-Bind ohne Auth), und das Bedrohungsmodell (T11.1) bekommt einen eigenen Teil für Remote.
+
+### 7.5 LAN zuerst, WireGuard als Option
+
+- **LAN:** Die Einladung enthält die LAN-Adresse(n) des Orchestrators. Ohne WireGuard funktioniert alles im selben Netz.
+- **WireGuard:** Für Remote-PCs außerhalb des LANs erzeugt Pi2Web pro Remote-PC ein WireGuard-Schlüsselpaar und eine fertige Konfiguration (wg-quick-Format, QR-Code) für beide Seiten, dazu eine Anleitung für Router, wg-quick und Headscale/Tailscale. Den Tunnel baut System-WireGuard; Pi2Web braucht dafür kein root. Der Remote-Listener bindet dann zusätzlich an die WireGuard-Adresse.
+- mTLS bleibt auch im Tunnel aktiv (doppelte Absicherung).
+
+### 7.6 LLM-Zugangsdaten
+
+Pro Remote-PC in den Settings wählbar:
+- **Eigene Logins:** Der Remote-PC nutzt seine eigene `auth.json`. Der Orchestrator überträgt keine Schlüssel.
+- **Modelle des Orchestrators:** Der Orchestrator bietet über den gesicherten Kanal einen Modell-Proxy an. Der Runner trägt ihn für seine pi-Prozesse als Provider ein (über `models.json` bzw. Umgebungsvariablen des Kindprozesses). Die echten Schlüssel verlassen den Orchestrator nie; Kosten werden pro Remote-PC erfasst.
+
+### 7.7 Settings im Orchestrator
+
+Bereich **Settings › Remote**:
+- Schalter „Orchestrator-Modus“, Adresse und Port des Remote-Listeners.
+- Einladungen erzeugen, offene Einladungen widerrufen. Remote-PCs kommen nur so hinzu; es gibt keine Suche im LAN.
+- Geräteliste: Name, Status, letzte Verbindung, Zertifikatslaufzeit, Pi- und Runner-Version, Wahl der LLM-Zugangsdaten, Sperren.
+- Pro Gerät: Pakete und Extensions (Liste, Installieren, Aktualisieren, Entfernen) und die Skripte aus 7.8 zum Herunterladen.
+- WireGuard-Konfiguration pro Gerät erzeugen und anzeigen.
+
+### 7.8 pi und Extensions auf dem Remote-PC pflegen
+
+Entschieden 2026-12-01: ja, solange es wenig Zusatzaufwand ist; sonst Skripte.
+
+- **Über pi's CLI (geringer Aufwand):** Pi2Web verwaltet Pakete lokal ohnehin mit `pi install`, `pi update`, `pi remove` und `pi list` (T6.3, T6.4). Der Runner führt genau diese Befehle auf Anweisung des Orchestrators aus, als sein Benutzer, und schickt Ausgabe und Ergebnis zurück. Nur diese festgelegten Befehle mit per Zod geprüften Argumenten, keine freie Shell über diesen Weg. Laufende Sessions bekommen neue Extensions erst beim nächsten Start (wie lokal).
+- **Über Bash-Skripte (was pi's CLI nicht abdeckt):** pi selbst, Node.js und der Runner. Der Orchestrator erzeugt pro Gerät ein Skript (`install-runner.sh`, `update-pi.sh`, `update-runner.sh`) mit festen Versionen und Prüfsummen. Der Benutzer kopiert es auf den Remote-PC und führt es dort aus; das Installationsskript übernimmt auch die Einladung und richtet den Dienst (systemd/launchd) ein. Kein `curl | bash` aus dem Netz.
+- **Selbst ausführen:** Der Runner darf diese Skripte auf Anweisung des Orchestrators auch selbst ausführen (entschieden 2026-12-01). Der Orchestrator schickt Skript, feste Version und SHA-256; der Runner prüft die Prüfsumme, führt das Skript aus, startet sich bei einem eigenen Update neu und meldet die neue Version. Schlägt ein Runner-Update fehl, bleibt die alte Version lauffähig (neue Version erst nach erfolgreichem Start aktivieren).
+
+### 7.9 Verbindungsabbruch
+
+Entschieden 2026-12-01: Ein Abbruch ist kein Fehlerfall.
+
+- Der Runner arbeitet die **laufende Aufgabe zu Ende** (der pi-Prozess läuft weiter; seine Session-Datei hält alles fest). Neue Aufgaben nimmt er erst nach dem Wiederverbinden an.
+- Er **versucht ständig neu zu verbinden** (Backoff, gedeckelt z. B. bei 60 s), nur zur gepinnten Orchestrator-Adresse.
+- Nach dem Wiederverbinden **berichtet er**: Status jeder Session, Ergebnis delegierter Aufgaben, die Events seit der letzten bestätigten Sequenznummer (aus einem Puffer auf der Festplatte, sonst aus der Session-Datei nachgeladen). Der Orchestrator bestätigt, was er übernommen hat.
+- Im Orchestrator-UI ist eine getrennte Session als „getrennt, läuft weiter“ markiert; Benachrichtigung, wenn sich der PC mit einem Ergebnis zurückmeldet.
+- **Rückfragen einer Extension (Dialoge) ohne Verbindung warten unbegrenzt**, bis der Orchestrator wieder erreichbar ist und jemand antwortet. Setzt die Extension selbst eine Frist (`timeout` in `ctx.ui.*`), gilt diese wie im pi-CLI; der Runner fügt keine eigene hinzu.
+- **Werkzeug-Freigaben im Modus „nachfragen“** verhalten sich ohne Verbindung wie Dialoge: Sie warten, bis jemand im Orchestrator antwortet.
+- **Eine delegierende Orchestrator-Session wartet weiter**, bis das Ergebnis da ist, auch über lange Unterbrechungen. Sie bleibt „läuft“ und lässt sich wie jede Session abbrechen; ein Abbruch wird dem Remote-PC beim Wiederverbinden zugestellt.
+
+### 7.10 Schritte
+
+Als **Phase 12 (T12.0–T12.8)** in [TASKS.md](TASKS.md). Entschieden 2026-12-01: Remote kommt **ins erste Release**; Phase 12 läuft vor Phase 11, und das Sicherheits-Review T11.1 deckt Remote mit ab.
+
+### 7.11 Offene Fragen an den Nutzer
+
+Werden im Lauf der Umsetzung gestellt und hier mit Datum beantwortet.
+
+Beantwortet (2026-12-01):
+- Mehrere Orchestratoren pro Remote-PC? **Nein, genau einer.**
+- Dateibaum, Git, Terminal des Remote-PCs? **Dateibaum und Git ja, alles andere auch; das Terminal entfällt ganz** (auch lokal, siehe T5.3).
+- Plattformen des Runners? **Linux und macOS, kein Windows.**
+- Automatische Suche im LAN (mDNS)? **Nein, nur über Einladung.**
+- pi und Extensions auf dem Remote-PC pflegen? **Ja, wenn wenig Zusatzaufwand; sonst Bash-Skripte zum Kopieren und Ausführen** (7.8).
+- Verbindungsabbruch? **Runner arbeitet die laufende Aufgabe zu Ende, verbindet sich neu und berichtet dann** (7.9).
+- Dialog einer Extension ohne Verbindung? **Unbegrenzt warten** (7.9).
+- Delegierte Aufgabe, Remote-PC getrennt? **Die Orchestrator-Session wartet weiter** (7.9).
+- Arbeitsordner? **Liste, beim Koppeln festgelegt** (7.4).
+- Sichtbarkeit am Remote-PC? **Nur Status-Befehl und Protokoll.**
+- Freigaben und Sandbox trotz voller Rechte? **Pro Remote-PC einschaltbar, ab Werk an.**
+- Runner führt Update-Skripte selbst aus? **Ja, mit fester Version und Prüfsumme** (7.8).
+- Zeitpunkt? **Ins erste Release**, Phase 12 vor Phase 11.
+
+Offen: derzeit nichts. Neue Fragen kommen während der Umsetzung hinzu.
+
+## 8. Entscheidungen mit Sicherheitsprüfung
 
 | Nr. | Entscheidung | Sicherheitsprüfung |
 | --- | --- | --- |

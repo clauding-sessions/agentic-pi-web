@@ -83,17 +83,17 @@ test("a tracked source is returned unchanged and counted through listeners of it
 test("closed sources drop out, oldest first otherwise; a label defaults to null", async () => {
   const { listTrackedEventSources, trackEventSource } = await load();
   const watch = trackEventSource("file-watch", new FakeEventSource());
-  const terminal = trackEventSource("terminal", new FakeEventSource(), "/project");
+  const project = trackEventSource("file-watch", new FakeEventSource(), "/project");
   const agent = trackEventSource("agent", new FakeEventSource(), "s1");
   assert.deepEqual(listTrackedEventSources().map(({ kind, label }) => [kind, label]), [
     ["file-watch", null],
-    ["terminal", "/project"],
+    ["file-watch", "/project"],
     ["agent", "s1"],
   ]);
 
   watch.close();
-  assert.deepEqual(listTrackedEventSources().map(({ kind }) => kind), ["terminal", "agent"], "closed by the page");
-  terminal.error({ closed: true });
+  assert.deepEqual(listTrackedEventSources().map(({ label }) => label), ["/project", "s1"], "closed by the page");
+  project.error({ closed: true });
   assert.deepEqual(listTrackedEventSources().map(({ kind }) => kind), ["agent"], "ended by the server");
 
   agent.close();
@@ -121,11 +121,11 @@ test("a source the page closed and dropped is collectable before the next track 
   if (!gc) return t.skip("needs gc()");
   const { listTrackedEventSources, trackEventSource } = await load();
   const kept = trackEventSource("agent", new FakeEventSource(), "s1");
-  // A closed terminal: its handler holds the scrollback, and nothing here sees close().
+  // A closed file watch: its handler holds the last file, and nothing here sees close().
   const dropped = (() => {
-    const scrollback = new Array(100_000).fill("line");
-    const source = trackEventSource("terminal", new FakeEventSource(), "/project");
-    source.onmessage = () => scrollback.length;
+    const lastFile = new Array(100_000).fill("line");
+    const source = trackEventSource("file-watch", new FakeEventSource(), "/project/a.ts");
+    source.onmessage = () => lastFile.length;
     source.open();
     source.close();
     return new WeakRef(source);
@@ -144,7 +144,7 @@ test("a source the page closed and dropped is collectable before the next track 
 test("a source without addEventListener is still listed, uncounted", async () => {
   const { listTrackedEventSources, trackEventSource } = await load();
   const source = { readyState: OPEN };
-  assert.equal(trackEventSource("terminal", source, "t1"), source);
+  assert.equal(trackEventSource("file-watch", source, "/project/a.ts"), source);
   const [entry] = listTrackedEventSources();
   assert.equal(entry.state, "open");
   assert.equal(entry.opens, 0);

@@ -147,7 +147,7 @@ test("only Shift skips the session deletion confirmation", () => {
 test("on a desktop the files sit below the sessions by default, both in view", () => {
   // The server renders the default placement on a desktop (useFilesPlacement
   // and useIsMobile's server snapshots): the stacked layout.
-  const html = render({ selectedCwd: "/work/alpha", onOpenTerminal: noop });
+  const html = render({ selectedCwd: "/work/alpha" });
   assert.match(html, /^<div class="session-sidebar is-files-below" style="--sidebar-files-height:320px">/);
   // No tabs: the brand (its name says the versions a click shows), then New
   // and the sessions' search. No view options.
@@ -167,7 +167,7 @@ test("on a desktop the files sit below the sessions by default, both in view", (
   // picker's one row and the tree. No row of keys under the picker; nothing
   // changed, so no count after the label.
   const filesPanel = html.slice(html.indexOf(files) + files.length);
-  assert.match(filesPanel, /^<div class="sidebar-files-section"><button type="button" class="sidebar-files-section-toggle" aria-expanded="true" aria-controls="session-sidebar-files-body"><svg width="12" height="12"[^>]*stroke-width="3"[^>]*class="session-tree-chevron is-open"[^>]*>[\s\S]*?<\/svg><span class="sidebar-files-section-label">Files<\/span><\/button><div class="sidebar-files-keys" role="group" aria-label="File actions"><button type="button" title="Open workspace terminal" aria-label="Open workspace terminal" class="sidebar-tool-button">/);
+  assert.match(filesPanel, /^<div class="sidebar-files-section"><button type="button" class="sidebar-files-section-toggle" aria-expanded="true" aria-controls="session-sidebar-files-body"><svg width="12" height="12"[^>]*stroke-width="3"[^>]*class="session-tree-chevron is-open"[^>]*>[\s\S]*?<\/svg><span class="sidebar-files-section-label">Files<\/span><\/button><div class="sidebar-files-keys" role="group" aria-label="File actions"><button type="button" title="Upload to project root" aria-label="Upload to project root"/);
   assert.match(filesPanel, /<div id="session-sidebar-files-body" class="sidebar-files-body"><div class="sidebar-files-head"><div class="project-picker is-row" role="group"/);
   assert.match(filesPanel, /<div class="sidebar-files-scroll scrollbar-subtle">/);
   assert.doesNotMatch(filesPanel, /sidebar-files-toolbar|sidebar-files-title|sidebar-files-actions|sidebar-files-section-search|sidebar-files-changes/);
@@ -237,17 +237,16 @@ function filesInsetRight(scrollbar) {
 }
 
 test("below the sessions the section's header row holds the files' keys in the files tab's order, the search last", () => {
-  const html = render({ selectedCwd: "/work/alpha", onOpenTerminal: noop });
+  const html = render({ selectedCwd: "/work/alpha" });
   const keys = sectionKeys(html);
   // A group of their own (the picker's names only the project and
   // worktree), in the files tab's order: the folder's actions, then the
   // tree's two views (what it lists, its changes), then the file search,
   // which the files tab leaves to the toolbar row. The search is the
   // files' (the toolbar row's is the sessions'), an expandable control,
-  // not a toggle. Seven keys always there, so none ever moves.
+  // not a toggle. Six keys always there, so none ever moves.
   assert.match(keys, /^<div class="sidebar-files-keys" role="group" aria-label="File actions">/);
   assert.deepEqual(keyLabels(keys), [
-    "Open workspace terminal",
     "Upload to project root expanded=false menu",
     "New folder",
     "Refresh file list",
@@ -255,19 +254,17 @@ test("below the sessions the section's header row holds the files' keys in the f
     "0 changed files (disabled) pressed=false",
     "Search files expanded=false",
   ]);
-  assert.equal((keys.match(/<button /g) ?? []).length, 7);
+  assert.equal((keys.match(/<button /g) ?? []).length, 6);
   // Their icons are 13px, a size under the files tab's 14px, in the sidebar
   // icons' one stroke (the files tab's keys keep 14px:
   // SessionSidebar.tabs.test.mjs).
-  assert.deepEqual([...keys.matchAll(/<svg width="(\d+)" height="(\d+)"[^>]*stroke-width="(\d+)"/g)].map((match) => match.slice(1).join(",")), Array(7).fill("13,13,2"));
+  assert.deepEqual([...keys.matchAll(/<svg width="(\d+)" height="(\d+)"[^>]*stroke-width="(\d+)"/g)].map((match) => match.slice(1).join(",")), Array(6).fill("13,13,2"));
   // The head under the row is the picker alone: no second row of keys, no
   // search in the toolbar row's place.
   const head = html.slice(html.indexOf('<div class="sidebar-files-head">'), html.indexOf('<div class="sidebar-files-scroll'));
   assert.doesNotMatch(head, /sidebar-tool-button|sidebar-files-actions/);
-  // Without a folder they wait, disabled, in the same places; so does the
-  // terminal without a handler, where the files tab leaves it out.
+  // Without a folder they wait, disabled, in the same places.
   assert.deepEqual(keyLabels(sectionKeys(render())), [
-    "Open workspace terminal (disabled)",
     "Upload to project root (disabled) expanded=false menu",
     "New folder (disabled)",
     "Refresh file list (disabled)",
@@ -275,16 +272,11 @@ test("below the sessions the section's header row holds the files' keys in the f
     "0 changed files (disabled) pressed=false",
     "Search files (disabled) expanded=false",
   ]);
-  assert.deepEqual(keyLabels(sectionKeys(render({ selectedCwd: "/work/alpha" }))).slice(0, 2), [
-    "Open workspace terminal (disabled)",
-    "Upload to project root expanded=false menu",
-  ]);
-
   // The keys share their group's width alike, 18 to 26px each. The group
-  // never shrinks under its seven keys' minimum nor grows past their
+  // never shrinks under its six keys' minimum nor grows past their
   // maximum, and its grow factor, far above the toggle's (1), gives it the
   // room the toggle's content leaves before the toggle takes any.
-  const KEY_COUNT = 7;
+  const KEY_COUNT = 6;
   const keyRule = sidebarRule(".sidebar-files-keys .sidebar-tool-button");
   assert.match(keyRule, /(?:^|\s)flex: 1 1 0;/);
   const [keyMin] = px(keyRule, "min-width");
@@ -333,7 +325,7 @@ test("below the sessions the section's header row holds the files' keys in the f
 });
 
 test("a key disabled under the focus hands it to the nearest key still enabled, the next one first", () => {
-  const keys = ["terminal", "files", "changes", "search"].map((name) => ({ name, tagName: "BUTTON", disabled: false }));
+  const keys = ["upload", "files", "changes", "search"].map((name) => ({ name, tagName: "BUTTON", disabled: false }));
   keys.forEach((key, index) => {
     key.previousElementSibling = keys[index - 1] ?? null;
     key.nextElementSibling = keys[index + 1] ?? null;
@@ -475,7 +467,7 @@ test("a read or a mark in another tab reaches this one: the storage handler adop
   const marks = (entries) => new Map(entries);
 
   // Another key's write never touches the unread markers.
-  onStorage({ key: "pi-web:terminal-theme", newValue: '{"a":1}' });
+  onStorage({ key: "pi-chat-content-font-size", newValue: "16" });
   assert.equal(updaters.length, 0);
 
   // The other tab read the session: the key (or all of storage) went away.

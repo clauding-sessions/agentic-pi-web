@@ -14,7 +14,7 @@ this folder. Upstream's stylesheets stay untouched; `app/layout.tsx` imports
 | `sidebar.css` | Header, New, session rows, files section, footer |
 | `transcript.css` | Markdown rhythm, user bubble, reply meta, thinking, tool calls, code, tables |
 | `composer.css` | The composer card, Send, popovers |
-| `overlays.css` | Notices, dialogs, terminal header, settings |
+| `overlays.css` | Notices, dialogs, settings |
 
 ## Tokens
 
