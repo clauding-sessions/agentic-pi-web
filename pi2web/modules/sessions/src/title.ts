@@ -81,7 +81,8 @@ export function titleRoutes(app: App, settings: TitleSettingsStore): void {
 export function autoTitle(ctx: ServerContext, catalog: SessionCatalog, settings: TitleSettingsStore): void {
   let active = 0;
 
-  const name = async (proc: SessionProcess, firstMessage: string) => {
+  // The id from when the message came: a fork or clone may move the process to another session meanwhile.
+  const name = async (proc: SessionProcess, sessionId: string, firstMessage: string) => {
     if (active >= MAX_CONCURRENT) return;
     active++;
     try {
@@ -95,12 +96,12 @@ export function autoTitle(ctx: ServerContext, catalog: SessionCatalog, settings:
       const answer = answerText(events);
       const title = answer === undefined ? undefined : parseGeneratedTitle(answer);
       if (!title) {
-        ctx.log.warn(`No title for session ${proc.sessionId}: the model gave no usable answer.`);
+        ctx.log.warn(`No title for session ${sessionId}: the model gave no usable answer.`);
         return;
       }
-      if (await renameSession(ctx, proc.sessionId, title, { automatic: true })) catalog.invalidate();
+      if (await renameSession(ctx, sessionId, title, { automatic: true })) catalog.invalidate();
     } catch (error) {
-      ctx.log.warn(`No title for session ${proc.sessionId}: ${error instanceof Error ? error.message : "failed"}.`);
+      ctx.log.warn(`No title for session ${sessionId}: ${error instanceof Error ? error.message : "failed"}.`);
     } finally {
       active--;
     }
@@ -112,7 +113,7 @@ export function autoTitle(ctx: ServerContext, catalog: SessionCatalog, settings:
       if (event.type !== "message_end" || !isRecord(event.message) || event.message.role !== "user") return;
       off();
       const text = messageText(event.message.content);
-      if (text) void name(proc, text);
+      if (text) void name(proc, proc.sessionId, text);
     });
   });
 }

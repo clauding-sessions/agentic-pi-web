@@ -8,7 +8,9 @@ import { RpcCommandError, type RpcCommand } from "@pi2web/pi-rpc";
 import { ProcessError, fail, readJson, readQuery, sse, type App, type ServerContext, type SessionProcess } from "@pi2web/server";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { cwdMissingBody } from "@pi2web/shared/missing-cwd";
 import { HEARTBEAT_MS, isDroppableEvent } from "./events.ts";
+import { CloneCommandSchema, copySession, ForkCommandSchema } from "./fork.ts";
 import { validateAgentImages } from "./images.ts";
 import { CommandSchema, NewSessionSchema, SessionIdSchema, UNBOUNDED_COMMANDS, UiResponseSchema } from "./schemas.ts";
 import { SessionAdapter } from "./session-adapter.ts";
@@ -47,12 +49,20 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     return adapter;
   };
 
-  /** The session's process, started from its file when pi is not running it. */
-  const sessionProcess = async (id: string): Promise<SessionProcess> => {
+  /**
+   * The session's process, started from its file when pi is not running it.
+   * pi will not open a session whose folder is gone (it offers a fork into
+   * another folder): that is answered with the folder, so the composer offers
+   * the same (POST /api/sessions/:id/fork { cwd }).
+   */
+  const sessionProcess = async (id: string, type = ""): Promise<SessionProcess> => {
     const live = ctx.processes.get(id);
     if (live) return live;
     const file = await findSessionFile(await sessionsDir(ctx.config), id);
     if (!file) fail(404, "Session not found");
+    if (!file.cwd || !(await isDirectory(file.cwd))) {
+      throw new HTTPException(400, { res: Response.json({ ...cwdMissingBody(file.cwd), ...promptRejected(type) }, { status: 400 }) });
+    }
     return ctx.processes.open({ sessionFile: file.path, cwd: file.cwd, sessionId: id });
   };
 
@@ -72,7 +82,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
 
   app.post("/api/agent/:id", async (c) => {
     const id = parseId(c.req.param("id"));
-    const body = await readJson(c, z.union([UiResponseSchema, CommandSchema]));
+    const body = await readJson(c, z.union([UiResponseSchema, ForkCommandSchema, CloneCommandSchema, CommandSchema]));
     if (body.type === "extension_ui_response") {
       const proc = ctx.processes.get(id);
       if (!proc) fail(404, "Session not found");
@@ -82,7 +92,10 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     }
     // Extension argument completions need the bridge (T7.1); until then there are none.
     if (body.type === "get_argument_completions") return c.json({ success: true, data: null });
-    const proc = await sessionProcess(id).catch((error: unknown) => rejectPrompt(error, body.type));
+    const proc = await sessionProcess(id, body.type).catch((error: unknown) => rejectPrompt(error, body.type));
+    if (body.type === "fork" || body.type === "clone") {
+      return c.json({ success: true, data: await copySession(adapterOf(proc), ctx.processes, body) });
+    }
     if (body.type === "reload") {
       await reload(proc);
       return c.json({ success: true, data: null });
@@ -157,13 +170,21 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     const id = parseId(c.req.param("id"));
     let proc: SessionProcess | undefined;
     let startupError: string | undefined;
+    let cwdMissing = false;
     try {
       proc = await sessionProcess(id);
     } catch (error) {
-      if (!(error instanceof ProcessError)) throw error;
-      startupError = error.message;
+      cwdMissing = error instanceof HTTPException && error.status === 400;
+      if (!(error instanceof ProcessError) && !cwdMissing) throw error;
+      startupError = error instanceof Error ? error.message : undefined;
     }
     return sse(c, (sink) => {
+      if (cwdMissing) {
+        // Readable, never running: the composer names the missing folder from its own requests.
+        sink.send({ type: "connected", sessionId: id, isStreaming: false, pendingExtensionUiIds: [] });
+        const heartbeat = setInterval(() => sink.send({ type: "heartbeat" }), HEARTBEAT_MS);
+        return () => clearInterval(heartbeat);
+      }
       if (!proc) {
         sink.send({ type: "startup_error", errorMessage: startupError ?? "pi could not start this session." });
         sink.close();
@@ -205,7 +226,8 @@ async function forward(adapter: SessionAdapter, command: RpcCommand): Promise<un
 
 /** A prompt that never reached pi: the answer says so, and the UI keeps the draft. */
 function rejectPrompt(error: unknown, type: string): never {
-  if (type !== "prompt" || !(error instanceof HTTPException || error instanceof ProcessError)) throw error;
+  // An HTTPException with its own body (a missing folder) says so already.
+  if (type !== "prompt" || (error instanceof HTTPException && error.res) || !(error instanceof HTTPException || error instanceof ProcessError)) throw error;
   const { status, message } = error;
   throw new HTTPException(status, { res: Response.json({ error: message, ...promptRejected(type) }, { status }) });
 }

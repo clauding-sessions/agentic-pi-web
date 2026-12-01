@@ -1,9 +1,10 @@
 import { z } from "zod";
 
 /**
- * pi RPC commands the browser may send (docs/rpc-commands.md). Commands that
- * replace the process's session (new_session, switch_session, fork, clone)
- * and export_html, which writes a file, get their own routes instead.
+ * pi RPC commands the browser may send (docs/rpc-commands.md). fork and clone
+ * switch the process to the copy, so the route follows them (fork.ts);
+ * new_session and switch_session are not sent; export_html, which writes a
+ * file, gets its own route (T4.4).
  */
 export const FORWARDED_COMMANDS = [
   "prompt",
@@ -53,6 +54,8 @@ export const UiResponseSchema = z.union([
 ]);
 
 export const SessionIdSchema = z.string().regex(/^[\w.-]{1,128}$/);
+/** An entry id: pi's 8 hex digits, a UUID, or a migrated legacy id. */
+export const EntryIdSchema = z.string().regex(/^[\w-]{1,128}$/);
 
 export const NewSessionSchema = z.looseObject({
   cwd: z.string().min(1).max(4096),

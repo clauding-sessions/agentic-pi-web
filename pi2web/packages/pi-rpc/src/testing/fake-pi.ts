@@ -8,6 +8,9 @@ const respond = (id: unknown, command: string, data?: unknown) =>
 const waiting = new Map<string, (answer: Record<string, unknown>) => void>();
 let compacting = false;
 const modes = { steeringMode: "one-at-a-time", followUpMode: "one-at-a-time" };
+// `fork` switches the process to a copy, as pi does.
+let sessionId = "fake";
+let copies = 0;
 // `--ask-at-start`: an extension's session_start asks a dialog, and pi reads no command until then.
 let askAtStart = process.argv.includes("--ask-at-start") ? "plain" : process.argv.includes("--ask-at-start-timeout") ? "timeout" : undefined;
 
@@ -23,7 +26,7 @@ function handle(command: Record<string, unknown>): void {
         return;
       }
       respond(id, "get_state", {
-        sessionId: "fake",
+        sessionId,
         isStreaming: false,
         isCompacting: false,
         messageCount: 0,
@@ -121,6 +124,15 @@ function handle(command: Record<string, unknown>): void {
         (command.answer === undefined ? "" : encodeRecord({ type: "response", id, command: "script", success: true, data: command.answer })) +
           (Array.isArray(command.records) ? command.records.map((r) => encodeRecord(r)).join("") : ""),
       );
+      return;
+    case "fork":
+      // entryId "cancel": a session_before_fork handler says no.
+      if (command.entryId === "cancel") {
+        respond(id, "fork", { cancelled: true });
+        return;
+      }
+      sessionId = `fake-fork-${++copies}`;
+      respond(id, "fork", { text: "forked text", cancelled: false });
       return;
     case "get_fork_messages":
       respond(id, "get_fork_messages", { messages: [{ entryId: "e1", text: "first" }, { entryId: "e2", text: "hi" }] });

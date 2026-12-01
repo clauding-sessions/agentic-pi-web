@@ -1,6 +1,7 @@
 import { compress } from "hono/compress";
 import type { P2wModule } from "@pi2web/server";
 import { detailRoutes } from "./detail-routes.ts";
+import { forkRoutes } from "./fork.ts";
 import { manageRoutes } from "./manage-routes.ts";
 import { createCatalog, listRoutes } from "./routes.ts";
 import { autoTitle, titleRoutes, TitleSettingsStore } from "./title.ts";
@@ -23,6 +24,7 @@ export const sessionsModule: P2wModule = {
     // Before the detail routes: `/api/sessions/ui-state` would otherwise read as a session id.
     manageRoutes(app, ctx, catalog, store);
     titleRoutes(app, titles);
+    forkRoutes(app, ctx, catalog);
     detailRoutes(app, ctx, catalog);
   },
 };

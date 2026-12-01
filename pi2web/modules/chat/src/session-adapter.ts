@@ -66,6 +66,8 @@ export class SessionAdapter {
   /** /compact commands waiting for the run to end: true to go, false when withdrawn. */
   private readonly compactWaits = new Set<(go: boolean) => void>();
   private ended = false;
+  /** A fork or clone is under way: pi may switch sessions. */
+  private holding = false;
   private readonly expandReferences: (text: string) => Promise<string>;
   /** Prompts go to pi in the order they came, however long their expansion takes. */
   private admission: Promise<void> = Promise.resolve();
@@ -110,6 +112,7 @@ export class SessionAdapter {
 
   /** Sends a command from a page and keeps the books that need its answer. */
   async send(command: RpcCommand, timeoutMs: number): Promise<unknown> {
+    if (this.holding) throw new RpcCommandError(command.type, "The session is being copied; try again in a moment.");
     switch (command.type) {
       case "compact":
         return this.compact(command);
@@ -246,6 +249,23 @@ export class SessionAdapter {
   async respondUi(id: string, response: UiResponse): Promise<void> {
     await this.processes.respondUi(this.proc, id, response);
     this.emit({ type: "extension_ui_closed", id });
+  }
+
+  /** Runs a fork or clone with page commands held off; dialog answers (`session_before_fork`) still pass. */
+  async exclusive<T>(work: () => Promise<T>): Promise<T> {
+    if (this.holding) throw new RpcCommandError("fork", "The session is being copied already.");
+    this.holding = true;
+    try {
+      return await work();
+    } finally {
+      this.holding = false;
+    }
+  }
+
+  /** pi moved the process to another session: the old session's pages leave and reconnect to their own. */
+  detachPages(): void {
+    for (const sink of this.sinks) sink.close();
+    this.sinks.clear();
   }
 
   /** The process is gone: pages leave a session pi ended itself, and reconnect otherwise. */

@@ -103,7 +103,6 @@ Moved to the task that ports their code:
 | T3.2 | `lib/rpc-manager-compaction-queue.test.mjs`, `-compaction-queue.integration`, `-command-completion.integration` |
 | T3.3 | `lib/rpc-manager-extension-ui.test.mjs`, `-extension-timeout`, `-session-start-dialog`, `-widgets`, `lib/startup-issues.integration.test.mjs` |
 | T4.2 | `lib/rpc-manager-session-name.integration.test.mjs`, `lib/rpc-session-info.test.mjs` |
-| T4.3 | `lib/rpc-manager.test.mjs` (fork, clone, `session_before_fork`) |
 | T6.1 | `lib/rpc-manager-model-config.integration.test.mjs` (a saved models.json edit on reselect), `lib/refreshing-cache.test.mjs` (catalog refresh) |
 | T6.6 | `lib/http-dispatcher.test.mjs` |
 | T7.1 | `lib/session-liveness.test.mjs` (the registry extensions use) |
@@ -138,6 +137,21 @@ commands) to T8.1.
 Not taken over: `lib/extension-ui-theme.test.mjs` tests the theme Pi Web
 handed to `ctx.ui.custom()` components; RPC has no `custom()` (see
 [proposal](proposals/rpc-custom-ui.md)).
+
+### T4.3 (done)
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/session-fork.test.mjs`: naming | `packages/shared/src/session-fork-name.test.ts` (shortening, suffixes, the source's title); `packages/web/lib/session-fork-name.test.mjs` (the title equals the sidebar row's); `modules/sessions/src/fork.test.ts` (`forkName`: no title, blank title, a fork's suffix) |
+| `lib/session-fork.test.mjs`: the copy, refusals, Fork into another folder | `src/fork.integration.test.ts` against the real pi (pi makes every copy now); `modules/sessions/src/fork.test.ts` (refusals and their codes on the fake pi) |
+| `app/api/sessions/fork-route.test.mjs` | `modules/sessions/src/fork.test.ts`, `src/fork.integration.test.ts` (the copy's row, its origin, a source left as it was, `{ cwd }`) |
+| `lib/rpc-manager.test.mjs`: fork, clone, `session_before_fork` | `modules/chat/src/fork.test.ts` (the process follows pi, pages reconnect, refusals) and `src/fork.integration.test.ts` (fork, clone, a handler that cancels) |
+| `hooks/fork-draft.test.mjs` | unchanged, reading `hooks/useSessionFork.ts` |
+| (new) | `src/fork.e2e.test.ts`: Fork, Fork from a message and /clone in the real UI |
+
+Not taken over:
+- An open wrapper's leaf picking the branch (`session-fork.test.mjs`, `fork-route.test.mjs`): the sidebar's Fork copies the whole file now, with pi's `--fork`.
+- A shell-only branch written by Pi Web, a side chat's copy: pi writes every copy; side chats come with T7.3.
 
 ### T4.2 (done)
 
@@ -177,11 +191,6 @@ Taken over as `.test.mjs` next to the ported code, as in T2.3, or rewritten:
 Not taken over:
 - `lib/session-reader-external-write.test.mjs`: Pi Web kept a `SessionManager` per open session that could fall behind the file. Pi2Web holds none; the file is read as it is, and pi adds only what it has not written.
 - `lib/session-reader-latest-entry.test.mjs`: the latest entry id served Pi Web's in-memory manager check above; the history's revision now comes from the file's size and time, the entry count and the leaf.
-
-### T4.3
-
-- `app/api/sessions/fork-route.test.mjs`
-- `lib/session-fork.test.mjs`
 
 ### T4.4
 

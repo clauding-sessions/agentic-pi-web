@@ -12,8 +12,8 @@ const USE_STRICT = /^"use strict";\s*/;
 // switch, so the composer that mounts for it finds the draft; a fork an
 // extension cancelled, or one that failed, writes none.
 
-const hookSource = (await readFile(new URL("./useAgentSession.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
-const hookFile = ts.createSourceFile("useAgentSession.ts", hookSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+const hookSource = (await readFile(new URL("./useSessionFork.ts", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+const hookFile = ts.createSourceFile("useSessionFork.ts", hookSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 
 /** The function a `const <name> = useCallback(fn, deps)` declaration wraps, as JavaScript. */
 function callbackSource(name) {

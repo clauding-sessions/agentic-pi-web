@@ -1,7 +1,7 @@
 {
   "packages/web/components/AgentsConfig.tsx": 733,
   "packages/web/components/AgentSessionPanel.tsx": 608,
-  "packages/web/components/AppShell.tsx": 3166,
+  "packages/web/components/AppShell.tsx": 3044,
   "packages/web/components/BranchNavigator.tsx": 449,
   "packages/web/components/ChatInput.tsx": 3762,
   "packages/web/components/ChatMinimap.tsx": 858,
@@ -32,7 +32,7 @@
   "packages/web/components/workflows/editor/WorkflowEditor.tsx": 1314,
   "packages/web/components/workflows/ndv/NodeDetailsView.tsx": 606,
   "packages/web/components/workflows/parameters/ParameterForm.tsx": 439,
-  "packages/web/hooks/useAgentSession.ts": 3750,
+  "packages/web/hooks/useAgentSession.ts": 3704,
   "packages/web/hooks/useGroupDrag.ts": 522,
   "packages/web/lib/api-types.ts": 913,
   "packages/web/lib/markdown.ts": 904,

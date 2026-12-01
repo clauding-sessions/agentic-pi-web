@@ -64,7 +64,7 @@ workflow endpoints and the web manifest.
 | `/api/mcp/sign-in` | POST |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
 | `/api/mcp/sign-in/:flowId` | GET, POST, DELETE |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
 | `/api/mcp/test` | POST |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
-| `/api/models` | GET | `cwd`, `scope` | chat | RPC `get_available_models`, file `settings.json` | T3.5 | Built with T3.5 (the chat's selectors need it); provider display names, project settings and the load error follow in T6.1 |
+| `/api/models` | GET | `cwd`, `scope` | chat | RPC `get_available_models`, file `settings.json` | T3.5 | Built with T3.5 (the chat's selectors need it); provider display names, project settings and the load error follow in T6.1. A `cwd` that is gone answers 400 `{ reason: "cwd-missing", cwd }` (T4.3), as Pi Web |
 | `/api/models-config` | GET, PUT |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
 | `/api/models-config/catalog` | GET | `q`, `provider`, `baseUrl`, `limit` | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
 | `/api/models-config/discover` | POST |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
@@ -87,7 +87,7 @@ workflow endpoints and the web manifest.
 | `/api/sessions/:id/entries/:entryId/thinking` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/entries/:entryId/tool-result-image` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/export` | GET | `inline` | sessions | RPC `export_html` / `pi --export` | T4.4 | S3: always `Content-Security-Policy: sandbox` |
-| `/api/sessions/:id/fork` | POST |  | sessions | RPC `fork`/`clone`, files | T4.3 |  |
+| `/api/sessions/:id/fork` | POST |  | sessions | CLI `pi --fork <file> --session-id <new>` (the copy's pi), RPC `set_session_name` | T4.3 | Copies the whole file (all branches), not only the current one; `{ side: true }` answers 501 `side-unavailable` until T7.3; a source whose folder is gone answers 409 `cwd-missing` with `reason`/`cwd`. Fork from a message and /clone are `POST /api/agent/:id` commands |
 | `/api/sessions/:id/state` | GET |  | chat | RPC `get_state` | T3.1 |  |
 | `/api/sessions/delete` | POST |  | sessions | Files; pi processes of deleted sessions stop | T4.2 |  |
 | `/api/sessions/search` | GET | `q` | sessions | File (session reader) | T4.1 |  |

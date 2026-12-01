@@ -55,7 +55,7 @@ shape the UI expects since Pi Web stripped it too (finding of T0.3).
 | Command | Over RPC | Task |
 | --- | --- | --- |
 | `prompt`, `steer`, `follow_up`, `abort`, `clear_queue`, `compact`, `bash`, `abort_bash`, `set_model`, `set_thinking_level`, `set_auto_compaction`, `set_session_name`, `get_state`, `get_session_stats`, `get_last_assistant_text`, `get_commands` | the same command | T3.1–T3.5 |
-| `fork`, `clone` | the same command, through the routes of T4.3 (they switch the process's session) | T4.3 |
+| `fork`, `clone` | the same command on the session's own pi, which switches to the copy; the process then serves the copy (see "Fork and clone") | T4.3 |
 | `extension_ui_response` | `extension_ui_response` | T3.3 |
 | `abort_compaction` | withdraws a `/compact` still waiting for the run; otherwise `abort`, which stops a running compaction (pi's `abort()` calls `abortCompaction()`) | T3.2 |
 | `get_argument_completions` | **none**, and the bridge cannot help: `pi.getCommands()` does not expose `getArgumentCompletions`. Answered with `null` (no completions) until pi has it ([proposal](proposals/rpc-argument-completions.md)) | T3.2 |
@@ -206,3 +206,38 @@ Around them:
   `session-timing.ts`), `isPromptRunning`, `isBashRunning`, `queuedMessages`.
   pi's RPC state has no system prompt; the panel that shows it stays empty
   until the bridge (T7.1) can provide it.
+
+## Fork and clone (T4.3)
+
+pi's `fork` and `clone` copy the session into a new one and switch the
+process to it, as `/fork` and `/clone` do in its TUI (`fork.ts`):
+
+- **Refused while the session works** (a run, a compaction, a dialog, a `!`
+  command): pi's fork tears the running session down first, which aborts the
+  run. Pi Web kept a running source's run; that needs two pi processes on one
+  file, so Pi2Web asks the user to wait instead.
+- **While pi copies**, page commands are refused (`exclusive()`); a dialog's
+  answer still passes, because a `session_before_fork` handler may ask one.
+- **After**, `get_state` names the copy; `ProcessManager.replaceSession()`
+  files the process under the copy's id, and the source's pages are closed so
+  they reconnect to a pi of the source's own. The page that asked opens the
+  copy, on the same pi. A fork at the first message gives an empty copy that
+  pi writes with its first message, which is why the process cannot simply be
+  closed and the copy reopened from its file.
+- **Answers**: `{ cancelled, newSessionId, text? }`; a clone a
+  `session_before_fork` handler cancelled is `{ cancelled: true, byExtension:
+  true }`, so the composer says nothing more, as pi's /clone. A clone of a
+  session pi has not written yet is `{ cancelled: true }` (Pi Web's check).
+- **Clone and the branch shown**: RPC clones the branch pi is on. A page that
+  shows another branch (the branch navigator) is refused with 409; moving pi's
+  leaf is `navigate_tree`, which comes with the bridge (T7.2). Fork from a
+  message works on any branch: pi forks from the entry named.
+- **Open:** an extension command can switch sessions itself
+  (`ctx.newSession`, `ctx.fork`, `ctx.switchSession`); pi's RPC mode says
+  nothing when it does. Following those switches the same way belongs with the
+  bridge (T7.1), which can tell the server.
+
+The sidebar's Fork is not this command: `POST /api/sessions/:id/fork` starts
+a new pi with `--fork <file> --session-id <new>` (modules/sessions), which
+never touches the source's pi.
+

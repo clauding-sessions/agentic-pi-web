@@ -197,3 +197,39 @@ test("a dialog asked before pi reads commands fails the start with the reason; o
   const proc = await waits.open({ cwd: "/tmp", sessionId: "b" });
   assert.equal(proc.ready, true);
 });
+
+test("a fork starts pi with --fork and the new session's id", async (t) => {
+  const seen: string[][] = [];
+  const { m } = manager({ createClient: (o) => (seen.push([...o.args]), fakeClient(o)) });
+  t.after(() => m.closeAll());
+  const proc = await m.open({ forkFrom: "/x/source.jsonl", cwd: "/tmp", sessionId: "copy" });
+  assert.deepEqual(seen[0], ["--mode", "rpc", "--fork", "/x/source.jsonl", "--session-id", "copy"]);
+  assert.equal(proc.created, false, "a copy is no new session to name");
+  assert.equal(m.get("copy"), proc);
+});
+
+test("replaceSession moves a process to the session pi switched to", async (t) => {
+  const { m } = manager();
+  t.after(() => m.closeAll());
+  const replaced: [string, string][] = [];
+  m.onReplace((proc, previous) => replaced.push([previous, proc.sessionId]));
+  const proc = await m.open({ cwd: "/tmp", sessionId: "source" });
+  const other = await m.open({ cwd: "/tmp", sessionId: "other" });
+  m.replaceSession(proc, "copy", "/x/copy.jsonl");
+  assert.equal(m.get("source"), undefined);
+  assert.equal(m.get("copy"), proc);
+  assert.equal(proc.sessionFile, "/x/copy.jsonl");
+  assert.deepEqual(replaced, [["source", "copy"]]);
+  assert.throws(() => m.replaceSession(proc, "other", undefined), ProcessError);
+  assert.equal(m.get("other"), other);
+  // The source opens again in a process of its own.
+  const reopened = await m.open({ cwd: "/tmp", sessionId: "source" });
+  assert.notEqual(reopened, proc);
+  // An exit after the move is the copy's.
+  const exits: string[] = [];
+  m.onExit((p) => exits.push(p.sessionId));
+  await m.close("copy");
+  await sleep(50);
+  assert.deepEqual(exits, ["copy"]);
+  assert.equal(m.get("source"), reopened);
+});

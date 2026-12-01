@@ -18,14 +18,15 @@ import { normalizeToolCalls } from "@/lib/normalize";
 import { AgentCommandError, agentStatusUrl, EXTENSION_REPORTED_CODE, isPromptRejectedError, sendAgentCommand } from "@/lib/agent-client";
 import { createSideChat, SIDE_REFUSAL_MESSAGES } from "@/lib/side-chat-client";
 import { missingCwdFromBody } from "@/lib/missing-cwd";
-import { forkFailureMessage } from "@/lib/sidebar-actions";
+import { useSessionFork } from "@/hooks/useSessionFork";
+import { showsOtherBranch, TREE_NAVIGATION } from "@/lib/tree-navigation";
 import {
   deleteSessionViewSnapshot,
   getSessionViewSnapshot,
   setSessionViewSnapshot,
   snapshotCoversLoadedEntries,
 } from "@/lib/session-view-cache";
-import { clearDraft, getDraft, holdStoredDraft, parkedNewSessionDraftKey, rekeyDraft, restoreDraftSubmission, setDraft, type ChatDraft } from "@/lib/draft-store";
+import { clearDraft, getDraft, holdStoredDraft, parkedNewSessionDraftKey, rekeyDraft, restoreDraftSubmission } from "@/lib/draft-store";
 import { getPreferredToolPreset, setPreferredToolPreset } from "@/lib/tool-preset-preference";
 import { CONFIGURED_TOOL_PRESET, getPresetFromToolNames, getToolNamesForPreset, type ToolEntry, type ToolPreset } from "@/lib/tool-presets";
 import type { SessionStatsInfo } from "@/lib/pi-types";
@@ -525,7 +526,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   // is newer, so a failed newer read never discards an older good one.
   const contextUsageAppliedIdRef = useRef(0);
   const [systemPrompt, setSystemPrompt] = useState<string | null>(null);
-  const [forkingEntryId, setForkingEntryId] = useState<string | null>(null);
   const [currentModelOverride, setCurrentModelOverride] = useState<{ provider: string; modelId: string } | null>(null);
   const [liveModel, setLiveModel] = useState<{ provider: string; modelId: string } | null>(null);
   const [pendingModel, setPendingModel] = useState<{ provider: string; modelId: string } | null>(null);
@@ -2337,6 +2337,12 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       restoreSubmission(message, images, composerDraftKey);
       return;
     }
+    // pi continues the branch it is on: another one shown is read only until T7.2.
+    if (!editEntryId && showsOtherBranch(data?.leafId, activeLeafId)) {
+      addNotice({ type: "warning", message: translate("chat.otherBranchReadOnly") });
+      restoreSubmission(message, images, composerDraftKey);
+      return;
+    }
     if (editEntryId) {
       // Navigate and prompt are two RPCs: a prompt rejected after navigating
       // keeps the new leaf until the server can apply both atomically.
@@ -2500,7 +2506,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       setAgentPhase(null);
       dispatch({ type: "end" });
     }
-  }, [isNew, newSessionCwd, newSessionModel, session, ensureNewSession, ensureEventsConnected, promoteNewSession, waitForPromptSettlement, addNotice, releaseUnconfirmedSend, cancelEventStreamGrace, closeEvents, composerDraftKey, dispatch, reconcileAgentState, restoreSubmission, editEntryId, setEdit, translate]);
+  }, [isNew, newSessionCwd, newSessionModel, session, ensureNewSession, ensureEventsConnected, promoteNewSession, waitForPromptSettlement, addNotice, releaseUnconfirmedSend, cancelEventStreamGrace, closeEvents, composerDraftKey, dispatch, reconcileAgentState, restoreSubmission, editEntryId, setEdit, translate, data?.leafId, activeLeafId]);
 
   const executeBash = useCallback(async (command: string, excludeFromContext: boolean) => {
     if (bashRunningRef.current) return;
@@ -2592,59 +2598,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     }
   }, [restoreRecalledPrompts]);
 
-  /** `draft` is what the new session's composer starts with: the forked message, as pi's /fork leaves it in the editor. */
-  const handleFork = useCallback(async (entryId: string, draft?: ChatDraft) => {
-    if (bashRunningRef.current) return;
-    const sid = sessionIdRef.current;
-    if (!sid) return;
-    setForkingEntryId(entryId);
-    try {
-      const result = await sendAgentCommand<{ cancelled?: boolean; newSessionId?: string }>(sid, {
-        type: "fork",
-        entryId,
-      });
-      const { cancelled, newSessionId } = result ?? {};
-      if (!cancelled && newSessionId) {
-        if (draft) setDraft(newSessionId, draft);
-        onSessionForked?.(newSessionId);
-      }
-    } catch (e) {
-      console.error("Fork failed:", e);
-      addNotice({ type: "error", message: e instanceof Error ? e.message : String(e) });
-    } finally {
-      setForkingEntryId(null);
-    }
-  }, [addNotice, onSessionForked]);
-
-  /**
-   * pi's Fork for a session whose folder is gone (pi 1.5.2): the whole session
-   * copied into `cwd`, a folder that exists (POST /api/sessions/[id]/fork
-   * `{ cwd }`), then opened. The draft goes along, as the refused prompt was
-   * given back to it. Resolves to an error to show, or null.
-   */
-  const forkIntoCwd = useCallback(async (cwd: string): Promise<string | null> => {
-    const sid = sessionIdRef.current;
-    if (!sid) return translate("sidebar.forkNotFound");
-    try {
-      const res = await fetch(`/api/sessions/${encodeURIComponent(sid)}/fork`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cwd }),
-      });
-      const data = await res.json().catch(() => ({})) as { sessionId?: string; session?: SessionInfo; code?: string; error?: string };
-      if (!res.ok || !data.sessionId || !data.session) {
-        const { key, params } = forkFailureMessage(data.code, data.error ?? `HTTP ${res.status}`);
-        return translate(key, params);
-      }
-      const input = opts.chatInputRef?.current;
-      if (input) input.rekeyDraft(sid, data.sessionId);
-      else rekeyDraft(sid, data.sessionId);
-      onSessionForked?.(data.sessionId, data.session);
-      return null;
-    } catch (e) {
-      return translate("sidebar.forkFailed", { error: e instanceof Error ? e.message : String(e) });
-    }
-  }, [onSessionForked, opts.chatInputRef, translate]);
+  const { forkingEntryId, setForkingEntryId, handleFork, forkIntoCwd } = useSessionFork({
+    sessionIdRef, bashRunningRef, chatInputRef: opts.chatInputRef, addNotice, translate, onSessionForked,
+  });
   const canForkMissingCwd = Boolean(missingCwd) && !isNew && Boolean(session?.id)
     && session?.relation?.kind !== "subagent" && session?.relation?.kind !== "side";
 
@@ -2676,9 +2632,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     const sid = sessionIdRef.current;
     if (!sid) return;
     await loadContext(sid, leafId);
-    if (leafId) {
-      sendAgentCommand(sid, { type: "navigate_tree", targetId: leafId }).catch(() => {});
-    }
+    if (leafId && TREE_NAVIGATION) sendAgentCommand(sid, { type: "navigate_tree", targetId: leafId }).catch(() => {});
   }, [isCompacting, loadContext]);
 
   const handleModelChange = useCallback(async (provider: string, modelId: string) => {

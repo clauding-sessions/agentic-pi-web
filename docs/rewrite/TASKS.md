@@ -275,10 +275,20 @@ Neue Session starten und schreiben:
     - Abnahme: `src/sidebar.e2e.test.ts` im echten UI (automatische Titel, Anheften, Umbenennen, Archivieren, Löschen, Neuladen); `src/sessions.integration.test.ts` gegen echtes pi (Umbenennen laufend und ruhend, Titel mit eingestelltem Modell, der Name des Nutzers gilt); Routentests auf dem Fake-pi.
     - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T4.2 (done)“).
 
-- [ ] **T4.3 Fork, Clone, Baum**
+- [x] **T4.3 Fork, Clone, Baum**
   - **Umfang:** `/api/sessions/[id]/fork` (inkl. Side-Chat und `cwd`), RPC `fork`/`clone`/`get_tree`, Branch-Navigator.
   - „Edit from here“ folgt erst mit T7.2; bis dahin ist der Button deaktiviert mit Hinweis.
   - **Abnahme:** Fork und Clone wie in Pi Web.
+  - **Ergebnis:** pi macht jede Kopie selbst, Pi2Web schreibt keine (PLAN §8 E15, E16; `pi2web/docs/event-adapter.md`, „Fork and clone“).
+    - Sidebar-Fork (`POST /api/sessions/:id/fork`): ein neuer pi mit `--fork <datei> --session-id <neu>` im Ordner der Quelle; der Name „Titel · 3f9a“ (Regeln aus Pi Web, jetzt in `packages/shared/src/session-fork-name.ts`) geht per `set_session_name` an pi. Die Quelle bleibt unberührt, auch während sie läuft. Der pi der Kopie läuft weiter, die Seite öffnet sie gleich.
+    - Fork in einen anderen Ordner (`{ cwd }`, Session mit gelöschtem Ordner): derselbe Weg mit dem Zielordner, wie pi's eigenes Angebot. Damit ist auch die Abweichung aus T4.2 (Umbenennen ohne Ordner) gelöst: erst forken, dann umbenennen. Eine solche Session startet pi nicht mehr: Befehle bekommen `reason: "cwd-missing"` mit dem Ordner, `/api/models?cwd=` ebenso, der Stream bleibt ruhig offen; der Composer bietet „Fork into another folder…“ an.
+    - Fork ab Nachricht und `/clone`: pi's RPC `fork`/`clone` auf dem pi der Session; danach führt der Prozessmanager diesen Prozess unter der ID der Kopie (`replaceSession`), die Seiten der Quelle verbinden sich neu. Ein Fork an der ersten Nachricht ergibt eine leere Kopie, die pi mit ihrer ersten Nachricht schreibt.
+    - Baum: `/api/sessions/:id` liefert ihn seit T4.1 (Datei plus `get_entries`, gleichwertig zu `get_tree`). Der Branch-Navigator zeigt Zweige und lädt sie zum Lesen; Senden auf einem anderen Zweig als pi's sagt „nur zum Lesen“ und behält den Entwurf, `navigate_tree` wird nicht gesendet. „Edit from here“ ist deaktiviert, der Titel nennt den Grund. Ein Schalter (`packages/web/lib/tree-navigation.ts`) gibt beides mit T7.2 frei.
+    - **Abweichungen, offen zur Bestätigung:** Fork ab Nachricht und `/clone` während eines Laufs abgelehnt (pi's Fork bricht den Lauf ab); der Sidebar-Fork kopiert die ganze Datei mit allen Zweigen; `/clone` nur auf pi's aktuellem Zweig; Side-Chats (`{ side: true }`, 501) erst mit T7.3, weil sie die Bridge brauchen.
+    - Offen für T7.1: Extension-Befehle, die selbst die Session wechseln (`ctx.newSession`, `ctx.fork`), meldet RPC nicht.
+    - Nebenbei: `useAgentSession.ts` gibt Fork-Handler an `hooks/useSessionFork.ts` ab (Zeilenbudget); `processes.ts` gibt Fehler und Umgebung an eigene Dateien ab.
+    - Abnahme: `src/fork.e2e.test.ts` in der echten UI (Sidebar-Fork mit Name und Toast, Fork ab Nachricht mit Entwurf im Composer, `/clone`, „Edit from here“ aus); `src/fork.integration.test.ts` gegen echtes pi (beide Forks, Clone, Fork an der ersten Nachricht, ein ablehnender `session_before_fork`-Handler, Fork in einen anderen Ordner); Routentests auf dem Fake-pi.
+    - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T4.3 (done)“).
 
 - [ ] **T4.4 Export (behebt S3)**
   - **Umfang:** `pi --export` bzw. RPC `export_html`; Auslieferung immer mit `Content-Security-Policy: sandbox allow-scripts allow-popups; frame-ancestors 'none'`.

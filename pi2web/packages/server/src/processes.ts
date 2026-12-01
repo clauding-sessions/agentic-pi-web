@@ -6,7 +6,11 @@
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions, type UiRequest } from "@pi2web/pi-rpc";
+import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
 import { PiOnceError, runPiOnce, type PiOnceOptions, type PiOnceResult, type RunPiOnce } from "./pi-once.ts";
+
+export { ProcessError, piStartError } from "./process-errors.ts";
+export { childEnv } from "./child-env.ts";
 
 export interface ProcessLogger {
   warn(message: string): void;
@@ -32,10 +36,13 @@ export interface ProcessManagerOptions {
 
 export type OpenTarget =
   | { sessionFile: string; cwd: string; sessionId: string }
+  /** A new session `sessionId` in `cwd`, a copy of the whole file `forkFrom` (pi's `--fork`). */
+  | { forkFrom: string; cwd: string; sessionId: string }
   | { cwd: string; sessionId?: string };
 
 export class SessionProcess {
-  readonly sessionId: string;
+  /** Changes when pi switches the process to another session (fork, clone: ProcessManager.replaceSession). */
+  sessionId: string;
   readonly cwd: string;
   readonly client: RpcClient;
   /** Started for a new session (`--session-id`), not to open an existing file. */
@@ -71,14 +78,6 @@ export class SessionProcess {
  */
 export type ExitReason = "stopped" | "exited" | "crashed" | "failed";
 
-export class ProcessError extends Error {
-  override name = "ProcessError";
-  readonly status: 400 | 500 | 503;
-  constructor(message: string, status: 400 | 500 | 503 = 503) {
-    super(message);
-    this.status = status;
-  }
-}
 
 const CONTROL_ID = "control";
 const CRASH_WINDOW_MS = 60_000;
@@ -91,6 +90,7 @@ export class ProcessManager {
   private readonly crashes = new Map<string, number[]>();
   private readonly startListeners = new Set<(proc: SessionProcess) => void>();
   private readonly exitListeners = new Set<(proc: SessionProcess, reason: ExitReason) => void>();
+  private readonly replaceListeners = new Set<(proc: SessionProcess, previousId: string) => void>();
   private stopped = false;
 
   constructor(options: ProcessManagerOptions) {
@@ -108,7 +108,13 @@ export class ProcessManager {
     }
     const pending = this.starting.get(sessionId);
     if (pending) return pending;
-    const args = "sessionFile" in target ? ["--session", target.sessionFile] : ["--session-id", sessionId];
+    // Paths come from pi's session directory, always absolute: never read as an option.
+    const args =
+      "sessionFile" in target
+        ? ["--session", target.sessionFile]
+        : "forkFrom" in target
+          ? ["--fork", target.forkFrom, "--session-id", sessionId]
+          : ["--session-id", sessionId];
     const start = this.start(sessionId, target.cwd, args).finally(() => this.starting.delete(sessionId));
     this.starting.set(sessionId, start);
     return start;
@@ -165,6 +171,30 @@ export class ProcessManager {
   onExit(listener: (proc: SessionProcess, reason: ExitReason) => void): () => void {
     this.exitListeners.add(listener);
     return () => this.exitListeners.delete(listener);
+  }
+
+  onReplace(listener: (proc: SessionProcess, previousId: string) => void): () => void {
+    this.replaceListeners.add(listener);
+    return () => this.replaceListeners.delete(listener);
+  }
+
+  /**
+   * pi switched the process to another session (RPC fork, clone): from now on
+   * it serves `sessionId`, and the session it ran has no process until opened
+   * again. Refused when another process already serves that id.
+   */
+  replaceSession(proc: SessionProcess, sessionId: string, sessionFile: string | undefined): void {
+    const previousId = proc.sessionId;
+    if (previousId === sessionId) return;
+    if (sessionId === CONTROL_ID || this.procs.has(sessionId) || this.starting.has(sessionId)) {
+      throw new ProcessError("pi switched to a session that is open already.", 500);
+    }
+    if (this.procs.get(previousId) === proc) this.procs.delete(previousId);
+    proc.sessionId = sessionId;
+    proc.sessionFile = sessionFile;
+    this.procs.set(sessionId, proc);
+    this.touch(proc);
+    this.notify(this.replaceListeners, (listener) => listener(proc, previousId));
   }
 
   async close(sessionId: string): Promise<void> {
@@ -361,40 +391,4 @@ export class ProcessManager {
     const now = Date.now();
     return (this.crashes.get(sessionId) ?? []).filter((t) => now - t < CRASH_WINDOW_MS).length >= MAX_CRASHES;
   }
-}
-
-/**
- * The environment pi runs with: the server's, minus Pi2Web's own settings and
- * secrets (S6, S13). Provider keys in the environment stay, pi needs them.
- */
-export function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const out: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(env)) {
-    if (key.startsWith("P2W_") || key.startsWith("PI_WEB_")) continue;
-    out[key] = value;
-  }
-  return out;
-}
-
-/**
- * The message pi printed for the user when it would not start (an extension
- * that fails to load ends pi in RPC mode): its `Error:` line and the `Hint:`
- * after it, without terminal colors. Undefined when it printed none.
- */
-export function piStartError(stderr: string): string | undefined {
-  // eslint-disable-next-line no-control-regex
-  const lines = stderr.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, "").split("\n").map((line) => line.trim());
-  const at = lines.findIndex((line) => line.startsWith("Error:"));
-  if (at === -1) return undefined;
-  const message = [lines[at], lines[at + 1]?.startsWith("Hint:") ? lines[at + 1] : undefined].filter(Boolean).join(" ");
-  return message.length > 500 ? `${message.slice(0, 499)}…` : message;
-}
-
-function startupDialogError(request: UiRequest): ProcessError {
-  const title = typeof request.title === "string" ? request.title.replace(/\s+/g, " ").trim().slice(0, 120) : "";
-  return new ProcessError(
-    `An extension asks a question while the session starts${title ? ` ("${title}")` : ""}, ` +
-      "and pi cannot take an answer that early in RPC mode. Run pi in a terminal in this folder to answer it there, or turn the extension off.",
-    500,
-  );
 }
