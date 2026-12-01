@@ -1,4 +1,4 @@
-export { RpcClient, type RpcClientOptions, type RequestOptions } from "./client.ts";
+export { RpcClient, type RpcClientOptions, type RequestOptions, type RpcResponseInfo } from "./client.ts";
 export { RpcCommandError, RpcExitError, RpcTimeoutError, type ExitInfo } from "./errors.ts";
 export {
   DIALOG_METHODS,

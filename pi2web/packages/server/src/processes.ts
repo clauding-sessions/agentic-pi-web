@@ -219,6 +219,13 @@ export class ProcessManager {
       else return;
       this.touch(proc);
     });
+    // pi answers a prompt that starts a run before it emits agent_start; in
+    // between, the session must already count as busy, or makeRoom could stop it.
+    client.onResponse(({ data }) => {
+      if (typeof data !== "object" || data === null || (data as { disposition?: unknown }).disposition !== "started") return;
+      proc.running = true;
+      this.touch(proc);
+    });
     client.onUiRequest((request) => {
       if (!DIALOG_METHODS.has(request.method)) return;
       proc.dialogs.set(request.id, request);

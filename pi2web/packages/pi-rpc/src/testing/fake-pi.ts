@@ -34,6 +34,11 @@ function handle(command: Record<string, unknown>): void {
       respond(id, "hold", { disposition: "started" });
       out({ type: "agent_start" });
       return;
+    case "hold_late":
+      // As "hold", with agent_start well after the answer, as a slow pi sends it.
+      respond(id, "hold_late", { disposition: "started" });
+      setTimeout(() => out({ type: "agent_start" }), 500);
+      return;
     case "release":
       respond(id, "release");
       out({ type: "agent_settled", aborted: false });

@@ -39,6 +39,12 @@ interface Pending {
 
 type Listener<T> = (value: T) => void;
 
+/** A successful answer: the command it answers and its `data`. */
+export interface RpcResponseInfo {
+  command: string;
+  data: unknown;
+}
+
 const STDERR_TAIL_BYTES = 8 * 1024;
 
 export class RpcClient {
@@ -52,6 +58,7 @@ export class RpcClient {
   private readonly pending = new Map<string, Pending>();
   private readonly eventListeners = new Set<Listener<RpcEvent>>();
   private readonly uiListeners = new Set<Listener<UiRequest>>();
+  private readonly responseListeners = new Set<Listener<RpcResponseInfo>>();
   private readonly problemListeners = new Set<Listener<string>>();
   private nextId = 1;
   private writeChain: Promise<void> = Promise.resolve();
@@ -147,6 +154,15 @@ export class RpcClient {
     return subscribe(this.uiListeners, listener);
   }
 
+  /**
+   * Every successful answer to a request, before the caller sees it. pi
+   * answers a prompt that starts a run before it emits `agent_start`, so a
+   * watcher of the session's state learns of the run here first.
+   */
+  onResponse(listener: Listener<RpcResponseInfo>): () => void {
+    return subscribe(this.responseListeners, listener);
+  }
+
   /** Protocol problems: malformed records, unmatched responses, dropped records. */
   onProblem(listener: Listener<string>): () => void {
     return subscribe(this.problemListeners, listener);
@@ -207,7 +223,10 @@ export class RpcClient {
         }
         this.pending.delete(id);
         clearTimeout(pending.timer);
-        if (success) pending.resolve(data);
+        if (success) {
+          emit(this.responseListeners, { command, data }, this.listenerFailed);
+          pending.resolve(data);
+        }
         else pending.reject(new RpcCommandError(command, error ?? `${command} failed`));
         return;
       }

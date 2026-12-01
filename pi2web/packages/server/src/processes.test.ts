@@ -145,3 +145,13 @@ test("pi's environment never contains Pi2Web settings or secrets", () => {
   const env = childEnv({ PATH: "/bin", P2W_PASSWORD: "x", P2W_PORT: "1", PI_WEB_PASSWORD: "y", ANTHROPIC_API_KEY: "k" });
   assert.deepEqual(env, { PATH: "/bin", ANTHROPIC_API_KEY: "k" });
 });
+
+test("a prompt that starts a run counts as busy before agent_start arrives", async (t) => {
+  const { m } = manager({ maxProcesses: 1 });
+  t.after(() => m.closeAll());
+  const a = await m.open({ cwd: "/tmp", sessionId: "a" });
+  // The fake pi answers "started" and emits agent_start only 500 ms later.
+  await a.client.request({ type: "hold_late" });
+  assert.equal(a.busy, true);
+  await assert.rejects(m.open({ cwd: "/tmp", sessionId: "b" }), ProcessError);
+});
