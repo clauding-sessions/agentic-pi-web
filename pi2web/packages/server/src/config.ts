@@ -2,7 +2,7 @@
 // Anything unsafe fails here, before a socket is opened (fail closed).
 import { isIP } from "node:net";
 import { homedir } from "node:os";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
 import { isFrameAncestorSource } from "./headers.ts";
 
@@ -28,6 +28,12 @@ export interface Config {
   devTools: boolean;
   /** The installed web app's name (PWA manifest `name` and `short_name`). */
   appName: string;
+  /** The user's home directory (`HOME`). */
+  home: string;
+  /** pi's config directory, as pi resolves it (`PI_CODING_AGENT_DIR`, else ~/.pi/agent). */
+  piAgentDir: string;
+  /** `PI_CODING_AGENT_SESSION_DIR` when set; otherwise pi's settings decide. */
+  piSessionDir: string | undefined;
 }
 
 export const DEFAULT_PORT = 31415;
@@ -51,6 +57,9 @@ const EnvSchema = z.object({
   P2W_MAX_PROCESSES: z.coerce.number().int().min(1).max(1_000).default(20),
   P2W_DEV: z.enum(["0", "1"]).default("0"),
   P2W_APP_NAME: z.string().max(100).optional(),
+  // pi's own; read so Pi2Web finds pi's files where pi keeps them.
+  PI_CODING_AGENT_DIR: z.string().optional(),
+  PI_CODING_AGENT_SESSION_DIR: z.string().optional(),
 });
 
 export class ConfigError extends Error {
@@ -92,6 +101,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     if (value !== undefined && !isAbsolute(value)) throw new ConfigError(`${name} must be an absolute path.`);
   }
 
+  const home = env.HOME ?? homedir();
   const frameAncestors = list(e.P2W_FRAME_ANCESTORS);
   const badSource = frameAncestors.find((source) => !isFrameAncestorSource(source));
   if (badSource !== undefined) throw new ConfigError(`P2W_FRAME_ANCESTORS: invalid source ${JSON.stringify(badSource)}.`);
@@ -103,11 +113,21 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     password,
     allowedHosts: list(e.P2W_ALLOWED_HOSTS),
     frameAncestors,
-    stateDir: e.P2W_STATE_DIR ?? join(env.HOME ?? homedir(), ".pi", "pi2web"),
+    stateDir: e.P2W_STATE_DIR ?? join(home, ".pi", "pi2web"),
     webDir: e.P2W_WEB_DIR,
     idleTimeoutMs: e.P2W_IDLE_TIMEOUT_MS,
     maxProcesses: e.P2W_MAX_PROCESSES,
     devTools: e.P2W_DEV === "1",
     appName: e.P2W_APP_NAME?.trim() || DEFAULT_APP_NAME,
+    home,
+    piAgentDir: expandHome(e.PI_CODING_AGENT_DIR || join("~", ".pi", "agent"), home),
+    piSessionDir: e.PI_CODING_AGENT_SESSION_DIR ? expandHome(e.PI_CODING_AGENT_SESSION_DIR, home) : undefined,
   };
+}
+
+/** `~` and `~/…` as pi expands them; other relative paths resolve from the server's folder, as in pi. */
+export function expandHome(path: string, home: string): string {
+  if (path === "~") return home;
+  if (path.startsWith("~/")) return join(home, path.slice(2));
+  return resolve(path);
 }

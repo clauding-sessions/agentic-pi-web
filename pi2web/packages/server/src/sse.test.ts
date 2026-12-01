@@ -50,3 +50,44 @@ test("drops a client that stops reading", async () => {
   assert.ok(unsubscribed);
   await res.body?.cancel();
 });
+
+test("drops a client whose backlog outgrows the byte limit", async () => {
+  let unsubscribed = false;
+  const app = new Hono();
+  app.get("/events", (c) =>
+    sse(
+      c,
+      (sink) => {
+        // Few events, but large: an image read's result.
+        for (let i = 0; i < 5; i++) sink.send({ i, pad: "x".repeat(64 * 1024) });
+        return () => {
+          unsubscribed = true;
+        };
+      },
+      { maxQueuedBytes: 128 * 1024, heartbeatMs: 60_000 },
+    ),
+  );
+  const res = await app.request("/events");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.ok(unsubscribed);
+  await res.body?.cancel();
+});
+
+test("skips droppable events while the client is behind, never the others", async () => {
+  const app = new Hono();
+  app.get("/events", (c) =>
+    sse(
+      c,
+      (sink) => {
+        for (let i = 0; i < 20; i++) sink.send({ type: i % 2 ? "delta" : "end", i, pad: "x".repeat(1024) });
+        setTimeout(() => sink.close(), 20);
+        return undefined;
+      },
+      { highWaterBytes: 4 * 1024, heartbeatMs: 60_000, isDroppable: (d) => (d as { type: string }).type === "delta" },
+    ),
+  );
+  const text = await (await app.request("/events")).text();
+  const sent = [...text.matchAll(/"type":"(\w+)","i":(\d+)/g)].map((m) => `${m[1]}${m[2]}`);
+  assert.equal(sent.filter((s) => s.startsWith("end")).length, 10, "every end arrives");
+  assert.ok(sent.filter((s) => s.startsWith("delta")).length < 10, "deltas were dropped");
+});

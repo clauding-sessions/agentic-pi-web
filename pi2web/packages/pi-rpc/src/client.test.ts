@@ -40,6 +40,17 @@ test("delivers events in order, with U+2028 intact", async (t) => {
   assert.deepEqual(events[1]?.assistantMessageEvent, { type: "text_delta", delta: "a b" });
 });
 
+test("onAnswer sees the answer before the events that follow it", async (t) => {
+  const client = start();
+  t.after(() => client.close());
+  const seen: string[] = [];
+  client.onEvent((e) => seen.push(e.type));
+  const settled = new Promise<void>((resolve) => client.onEvent((e) => e.type === "agent_settled" && resolve()));
+  await client.request({ type: "prompt", message: "hi" }, { onAnswer: () => seen.push("answer") });
+  await settled;
+  assert.deepEqual(seen, ["answer", "agent_start", "message_update", "agent_settled"]);
+});
+
 test("rejects a failed command with pi's message", async (t) => {
   const client = start();
   t.after(() => client.close());

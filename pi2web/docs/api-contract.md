@@ -38,7 +38,7 @@ workflow endpoints and the web manifest.
 | --- | --- | --- | --- | --- | --- | --- |
 | `/api/agent/:id` | POST, GET | `systemPrompt` | chat | RPC | T3.1 |  |
 | `/api/agent/:id/bash-output` | GET | `path`, `download` | chat | File (pi's bash output file) | T3.4 |  |
-| `/api/agent/:id/events` | GET | `holder` | chat | RPC | T3.1 | RPC `message_update` is delta-only, as the UI already expects (`lib/agent-event-wire.ts`); T3.1 keeps the tool-call metadata projection |
+| `/api/agent/:id/events` | GET | `holder` | chat | RPC | T3.1 | Built: the session adapter ([event-adapter.md](event-adapter.md)) |
 | `/api/agent/:id/lease` | POST |  | chat | RPC | T3.1 |  |
 | `/api/agent/debug` | GET | `session` | server | Server status | T10.1 |  |
 | `/api/agent/new` | POST |  | chat | RPC (new process) | T3.1 |  |

@@ -78,3 +78,37 @@ shape the UI expects since Pi Web stripped it too (finding of T0.3).
    file: a lookup by id under `~/.pi/agent/sessions/`, the first piece of T4.1.
 5. The old tests that belong here (`docs/tests-takeover.md`, T3.1) are ported
    with these files.
+
+## As built (T3.1)
+
+- `src/events.ts`: the reshaping, `isDroppableEvent`, the heartbeat interval.
+- `src/reply.ts`: the reply so far, rebuilt from the deltas in pi's block
+  shape (`partialJson` while a call's arguments stream). It also names a
+  call on its `toolcall_delta`s, which RPC sends without `id` and `toolName`.
+- `src/session-adapter.ts`: one per process, made by `ProcessManager.onStart`
+  before pi has said anything, ended by `onExit`. It keeps the running tool
+  calls, ended calls whose result message is still to come, and coalesces
+  tool updates (150 ms) for every page at once.
+- `prompt_done` needs the answer to `prompt` before the run's events, which
+  pi may write in the same chunk: `RpcClient.request(…, { onAnswer })` runs
+  synchronously as the answer is read.
+- `session_ended` only when pi ended on its own and cleanly (an extension's
+  `ctx.shutdown()`: `ExitReason` `"exited"`). Stopped while idle, at the
+  process limit, or crashed: the streams close, and the page's reconnect
+  starts pi again from the session's file (`src/session-files.ts`).
+- A slow client: `sse()` skips droppable events past 512 KiB waiting and
+  closes the stream past 16 MiB, as Pi Web's stream did.
+
+Differences from Pi Web, on purpose:
+
+- A tool's `tool_execution_end` always keeps its displayed result. Pi Web
+  sent it only while another call of a parallel batch was still running; over
+  RPC the adapter cannot see pi's execution mode, and the result is small
+  next to the reply (`content`, `details`, `usage`; never `structuredContent`).
+- `user_message_entry` reaches the pages streaming at the user message's
+  `message_end`; it comes a round trip later than in Pi Web.
+
+Left to later tasks: extension statuses and widgets for a page that joins
+(T3.3, RPC's `get_state` has none), parking prompts while `/compact` runs
+and `abort_compaction` (T3.2), `subagentsActive` (T7.3), transcript notices
+on a reply's `message_end` (T3.5).

@@ -24,6 +24,12 @@ function handle(command: Record<string, unknown>): void {
       respond(id, "get_commands", { commands: [{ name: "fake-cmd", source: "extension" }] });
       return;
     case "prompt":
+      if (Array.isArray(command.records)) {
+        // A scripted run: the answer and its events in one chunk, as a fast pi writes them.
+        const answer = { type: "response", id, command: "prompt", success: true, data: command.answer ?? { disposition: "started" } };
+        process.stdout.write([answer, ...command.records].map((r) => encodeRecord(r)).join(""));
+        return;
+      }
       respond(id, "prompt", { disposition: "started" });
       out({ type: "agent_start" });
       out({ type: "message_update", assistantMessageEvent: { type: "text_delta", delta: "a b" } });
@@ -60,6 +66,27 @@ function handle(command: Record<string, unknown>): void {
       return;
     case "big":
       respond(id, "big", { text: "x".repeat(4 * 1024 * 1024) });
+      return;
+    case "script":
+      // Writes `records` as pi would, in one chunk; `answer` goes first when given.
+      process.stdout.write(
+        (command.answer === undefined ? "" : encodeRecord({ type: "response", id, command: "script", success: true, data: command.answer })) +
+          (Array.isArray(command.records) ? command.records.map((r) => encodeRecord(r)).join("") : ""),
+      );
+      return;
+    case "get_fork_messages":
+      respond(id, "get_fork_messages", { messages: [{ entryId: "e1", text: "first" }, { entryId: "e2", text: "hi" }] });
+      return;
+    case "bash":
+      // Output in two chunks, the result a while later.
+      out({ type: "bash_execution_update", id, delta: "a" });
+      out({ type: "bash_execution_update", id, delta: "b" });
+      setTimeout(() => respond(id, "bash", { output: "ab", exitCode: 0, cancelled: false, truncated: false }), 300);
+      return;
+    case "quit":
+      // As pi ends after an extension's ctx.shutdown(): cleanly, unasked.
+      respond(id, "quit");
+      process.exit(0);
       return;
     case "crash":
       process.stderr.write("boom\n");

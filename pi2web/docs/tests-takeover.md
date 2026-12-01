@@ -53,54 +53,42 @@ Next configuration, the old CLI wrapper of pi's SDK, and code Pi2Web already reb
 - `lib/pi-web-options.test.mjs`
 - `lib/process-lifecycle.test.mjs`
 
-### T3.1
+### T3.1 (done)
 
-- `app/api/agent/debug-route.integration.test.mjs`
-- `app/api/agent/lease-route.integration.test.mjs`
-- `app/api/agent/state-route.integration.test.mjs`
-- `app/api/queue-modes/route.test.mjs`
-- `lib/agent-event-stream.test.mjs`
-- `lib/agent-event-wire.test.mjs`
-- `lib/bash-output.test.mjs`
-- `lib/builtin-extensions.integration.test.mjs`
-- `lib/builtin-extensions.test.mjs`
-- `lib/exact-system-prompt.test.mjs`
-- `lib/http-dispatcher.test.mjs`
-- `lib/page-stream-registry.test.mjs`
-- `lib/pi-offline.test.mjs`
-- `lib/refreshing-cache.test.mjs`
-- `lib/rpc-manager-branch-model.integration.test.mjs`
-- `lib/rpc-manager-chat-only.integration.test.mjs`
-- `lib/rpc-manager-command-completion.integration.test.mjs`
-- `lib/rpc-manager-compaction-queue.integration.test.mjs`
-- `lib/rpc-manager-compaction-queue.test.mjs`
-- `lib/rpc-manager-debug.test.mjs`
-- `lib/rpc-manager-deferred-model.integration.test.mjs`
-- `lib/rpc-manager-extension-shutdown.test.mjs`
-- `lib/rpc-manager-extension-timeout.test.mjs`
-- `lib/rpc-manager-extension-ui.test.mjs`
-- `lib/rpc-manager-idle-timeout.test.mjs`
-- `lib/rpc-manager-lifecycle.test.mjs`
-- `lib/rpc-manager-model-config.integration.test.mjs`
-- `lib/rpc-manager-session-name.integration.test.mjs`
-- `lib/rpc-manager-session-reference.test.mjs`
-- `lib/rpc-manager-session-start-dialog.test.mjs`
-- `lib/rpc-manager-shutdown.test.mjs`
-- `lib/rpc-manager-side.integration.test.mjs`
-- `lib/rpc-manager-stop-queue.integration.test.mjs`
-- `lib/rpc-manager-subagent-idle.test.mjs`
-- `lib/rpc-manager-tool-exposure.integration.test.mjs`
-- `lib/rpc-manager-tool-exposure.test.mjs`
-- `lib/rpc-manager-user-message-entry.integration.test.mjs`
-- `lib/rpc-manager-widgets.test.mjs`
-- `lib/rpc-manager.test.mjs`
-- `lib/rpc-session-info.test.mjs`
-- `lib/session-liveness.test.mjs`
-- `lib/session-tool-selection.test.mjs`
-- `lib/startup-issues.integration.test.mjs`
-- `lib/stream-client.test.mjs`
-- `lib/thinking-level-mid-run.integration.test.mjs`
-- `lib/thinking-levels.test.mjs`
+Pi Web's in-process wrapper (`lib/rpc-manager.ts`) does not exist in Pi2Web,
+so its tests are not copied; what they checked is tested again against the
+adapter, the routes and the real pi (`modules/chat/src/*.test.ts`,
+`src/chat-ui.e2e.test.ts`), or moves with the code it tests.
+
+Ported as new tests:
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/agent-event-wire.test.mjs` | `events.test.ts`, `reply.test.ts` (projection, signatures, nested calls, codemode snapshots, system messages) |
+| `lib/agent-event-stream.test.mjs` | `session-adapter.test.ts` (connected, replay, coalescing, no update after an end), `routes.test.ts` (startup_error), `packages/server/src/sse.test.ts` (backlog) |
+| `lib/rpc-manager-user-message-entry.integration.test.mjs` | `session-adapter.test.ts`, `chat.integration.test.ts` |
+| `lib/rpc-manager-lifecycle.test.mjs`, `-idle-timeout`, `-shutdown`, `-extension-shutdown` | `processes.test.ts` (idle, limit, exit reasons), `session-adapter.test.ts` (session_ended) |
+| `app/api/agent/lease-route.integration.test.mjs`, `state-route.integration.test.mjs` | `routes.test.ts` |
+| `lib/rpc-manager-stop-queue.integration.test.mjs` (Stop) | `chat.integration.test.ts`, `chat-ui.e2e.test.ts` |
+
+Moved to the task that ports their code:
+
+| Task | Files |
+| --- | --- |
+| T3.2 | `lib/rpc-manager-compaction-queue.test.mjs`, `-compaction-queue.integration`, `-command-completion.integration` |
+| T3.3 | `lib/rpc-manager-extension-ui.test.mjs`, `-extension-timeout`, `-session-start-dialog`, `-widgets`, `lib/startup-issues.integration.test.mjs` |
+| T3.4 | `lib/bash-output.test.mjs`, `lib/rpc-manager-session-reference.test.mjs`, `app/api/queue-modes/route.test.mjs`, the queue part of `-stop-queue.integration` |
+| T3.5 | `lib/rpc-manager-branch-model.integration.test.mjs`, `-deferred-model.integration`, `-model-config.integration`, `lib/thinking-level-mid-run.integration.test.mjs`, `lib/thinking-levels.test.mjs`, `lib/refreshing-cache.test.mjs` |
+| T4.2 | `lib/rpc-manager-session-name.integration.test.mjs`, `lib/rpc-session-info.test.mjs` |
+| T4.3 | `lib/rpc-manager.test.mjs` (fork, clone, `session_before_fork`) |
+| T6.6 | `lib/http-dispatcher.test.mjs` |
+| T7.1 | `lib/session-liveness.test.mjs` (the registry extensions use) |
+| T7.3 | `lib/rpc-manager-side.integration.test.mjs`, `-subagent-idle` |
+| T7.4 | `lib/builtin-extensions.test.mjs`, `builtin-extensions.integration`, `lib/exact-system-prompt.test.mjs`, `lib/rpc-manager-chat-only.integration.test.mjs`, `-tool-exposure`, `-tool-exposure.integration`, `lib/session-tool-selection.test.mjs` |
+| T10.1 | `app/api/agent/debug-route.integration.test.mjs`, `lib/rpc-manager-debug.test.mjs`, `lib/stream-client.test.mjs`, `lib/page-stream-registry.test.mjs` |
+
+Dropped: `lib/pi-offline.test.mjs` (pi reads `PI_OFFLINE` itself; Pi2Web
+passes the environment through).
 
 ### T3.2
 

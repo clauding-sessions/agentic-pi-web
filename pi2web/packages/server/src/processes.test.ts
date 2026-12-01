@@ -45,8 +45,8 @@ test("a new session without an id gets a fresh UUID", async (t) => {
 test("stops idle processes, but not busy ones, and lease postpones the stop", async (t) => {
   const { m } = manager({ idleTimeoutMs: 300 });
   t.after(() => m.closeAll());
-  const exits: [string, boolean][] = [];
-  m.onExit((id, crashed) => exits.push([id, crashed]));
+  const exits: [string, string][] = [];
+  m.onExit((proc, reason) => exits.push([proc.sessionId, reason]));
   const idle = await m.open({ cwd: "/tmp", sessionId: "idle" });
   const busy = await m.open({ cwd: "/tmp", sessionId: "busy" });
   await busy.client.request({ type: "hold" });
@@ -58,7 +58,7 @@ test("stops idle processes, but not busy ones, and lease postpones the stop", as
   await sleep(400);
   assert.equal(m.get("idle"), undefined);
   assert.ok(m.get("busy"));
-  assert.deepEqual(exits, [["idle", false]]);
+  assert.deepEqual(exits, [["idle", "stopped"]]);
   assert.equal(idle.client.running, false);
   assert.equal(m.lease("idle"), false);
 });
@@ -90,11 +90,27 @@ test("an open dialog counts as busy until answered", async (t) => {
   assert.equal(proc.busy, false);
 });
 
+test("a process that ends on its own, cleanly, is no crash", async (t) => {
+  const { m, warnings } = manager();
+  t.after(() => m.closeAll());
+  const reasons: string[] = [];
+  m.onExit((_proc, reason) => reasons.push(reason));
+  const started: string[] = [];
+  m.onStart((proc) => started.push(proc.sessionId));
+  const proc = await m.open({ cwd: "/tmp", sessionId: "q" });
+  assert.deepEqual(started, ["q"]);
+  await proc.client.request({ type: "quit" }).catch(() => {});
+  await proc.client.exited;
+  await sleep(10);
+  assert.deepEqual(reasons, ["exited"]);
+  assert.deepEqual(warnings, []);
+});
+
 test("a crash is reported, restarts on next use, and a crash loop is refused", async (t) => {
   const { m, warnings } = manager();
   t.after(() => m.closeAll());
   const crashes: string[] = [];
-  m.onExit((id, crashed) => crashed && crashes.push(id));
+  m.onExit((proc, reason) => reason === "crashed" && crashes.push(proc.sessionId));
   for (let i = 0; i < 3; i++) {
     const proc = await m.open({ cwd: "/tmp", sessionId: "c" });
     await proc.client.request({ type: "crash" }).catch(() => {});

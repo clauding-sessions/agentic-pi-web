@@ -59,10 +59,17 @@ export class SessionProcess {
   }
 }
 
+/**
+ * Why a process ended: `stopped` by us (idle, limit, shutdown), `exited` on its
+ * own and cleanly (an extension called `ctx.shutdown()`), `crashed`, or
+ * `failed` before it answered its first command.
+ */
+export type ExitReason = "stopped" | "exited" | "crashed" | "failed";
+
 export class ProcessError extends Error {
   override name = "ProcessError";
-  readonly status: 503 | 500;
-  constructor(message: string, status: 503 | 500 = 503) {
+  readonly status: 400 | 500 | 503;
+  constructor(message: string, status: 400 | 500 | 503 = 503) {
     super(message);
     this.status = status;
   }
@@ -77,7 +84,8 @@ export class ProcessManager {
   private readonly procs = new Map<string, SessionProcess>();
   private readonly starting = new Map<string, Promise<SessionProcess>>();
   private readonly crashes = new Map<string, number[]>();
-  private readonly exitListeners = new Set<(sessionId: string, crashed: boolean) => void>();
+  private readonly startListeners = new Set<(proc: SessionProcess) => void>();
+  private readonly exitListeners = new Set<(proc: SessionProcess, reason: ExitReason) => void>();
   private stopped = false;
 
   constructor(options: ProcessManagerOptions) {
@@ -87,6 +95,7 @@ export class ProcessManager {
   /** Returns the session's process, starting pi if needed. */
   open(target: OpenTarget): Promise<SessionProcess> {
     const sessionId = target.sessionId ?? randomUUID();
+    if (sessionId === CONTROL_ID) return Promise.reject(new ProcessError("Invalid session id.", 400));
     const existing = this.procs.get(sessionId);
     if (existing && existing.client.running && !existing.closing) {
       this.touch(existing);
@@ -116,9 +125,16 @@ export class ProcessManager {
     return start;
   }
 
+  /** The session's live process; never the control process. */
   get(sessionId: string): SessionProcess | undefined {
+    if (sessionId === CONTROL_ID) return undefined;
     const proc = this.procs.get(sessionId);
     return proc?.client.running && !proc.closing ? proc : undefined;
+  }
+
+  /** Every live session process (the control process is none). */
+  sessions(): SessionProcess[] {
+    return [...this.procs.values()].filter((p) => p.sessionId !== CONTROL_ID && p.client.running && !p.closing);
   }
 
   /** A page that shows the session renews it; false when no process runs. */
@@ -128,7 +144,13 @@ export class ProcessManager {
     return proc !== undefined;
   }
 
-  onExit(listener: (sessionId: string, crashed: boolean) => void): () => void {
+  /** Called for every process as it starts, before pi has said anything. */
+  onStart(listener: (proc: SessionProcess) => void): () => void {
+    this.startListeners.add(listener);
+    return () => this.startListeners.delete(listener);
+  }
+
+  onExit(listener: (proc: SessionProcess, reason: ExitReason) => void): () => void {
     this.exitListeners.add(listener);
     return () => this.exitListeners.delete(listener);
   }
@@ -233,24 +255,31 @@ export class ProcessManager {
       const timeout = typeof request.timeout === "number" ? request.timeout : undefined;
       if (timeout) setTimeout(() => proc.dialogs.delete(request.id), timeout).unref();
     });
-    void client.exited.then(() => {
+    void client.exited.then((exit) => {
       clearTimeout(proc.idleTimer);
       // The group may outlive pi when a tool left a command behind.
       client.kill("SIGKILL");
       if (this.procs.get(proc.sessionId) === proc) this.procs.delete(proc.sessionId);
-      const crashed = proc.ready && !proc.closing;
-      if (crashed) {
+      const clean = exit.code === 0 && exit.signal === null;
+      const reason: ExitReason = !proc.ready ? "failed" : proc.closing ? "stopped" : clean ? "exited" : "crashed";
+      if (reason === "crashed") {
         this.recordCrash(proc.sessionId);
         this.options.log.warn(`pi for session ${proc.sessionId} exited unexpectedly`);
       }
-      for (const listener of this.exitListeners) {
-        try {
-          listener(proc.sessionId, crashed);
-        } catch {
-          this.options.log.warn("an exit listener failed");
-        }
-      }
+      this.notify(this.exitListeners, (listener) => listener(proc, reason));
     });
+    // After our own listeners: theirs see the flags already updated.
+    this.notify(this.startListeners, (listener) => listener(proc));
+  }
+
+  private notify<T>(listeners: Set<T>, call: (listener: T) => void): void {
+    for (const listener of listeners) {
+      try {
+        call(listener);
+      } catch {
+        this.options.log.warn("a process listener failed");
+      }
+    }
   }
 
   private touch(proc: SessionProcess): void {

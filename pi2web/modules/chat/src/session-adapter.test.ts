@@ -1,0 +1,170 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
+import { FAKE_PI } from "@pi2web/pi-rpc/testing";
+import { ProcessManager } from "@pi2web/server";
+import type { ClientEvent } from "./events.ts";
+import { BASH_OUTPUT_INTERVAL_MS, SessionAdapter, TOOL_UPDATE_COALESCE_MS } from "./session-adapter.ts";
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function setup(t: { after(fn: () => unknown): void }) {
+  const processes = new ProcessManager({
+    piPath: "/usr/bin/pi",
+    env: { PATH: process.env.PATH },
+    idleTimeoutMs: 0,
+    maxProcesses: 4,
+    log: { warn() {} },
+    shutdownGraceMs: 500,
+    createClient: (o: RpcClientOptions) => new RpcClient({ ...o, command: process.execPath, args: [FAKE_PI, ...o.args] }),
+  });
+  t.after(() => processes.closeAll());
+  const adapters: SessionAdapter[] = [];
+  processes.onStart((proc) => adapters.push(new SessionAdapter(proc, processes)));
+  processes.onExit((proc, reason) => adapters.find((a) => a.proc === proc)?.end(reason));
+  const proc = await processes.open({ cwd: "/tmp", sessionId: "s" });
+  const adapter = adapters[0]!;
+  const join = () => {
+    const events: ClientEvent[] = [];
+    let closed = false;
+    const leave = adapter.connect({ send: (e) => events.push(e), close: () => (closed = true) });
+    return { events, leave, closed: () => closed };
+  };
+  /** Makes the fake pi write these records, as if pi sent them. */
+  const inject = (records: unknown[]) => adapter.send({ type: "script", answer: null, records }, 5_000);
+  return { processes, proc, adapter, join, inject };
+}
+
+const types = (events: ClientEvent[]) => events.map((e) => e.type);
+
+test("a plain prompt ends with prompt_done once its run settles, also when pi writes it all at once", async (t) => {
+  const { adapter, join } = await setup(t);
+  const page = join();
+  assert.deepEqual(page.events, [{ type: "connected", sessionId: "s", isStreaming: false, pendingExtensionUiIds: [] }]);
+  const data = await adapter.send(
+    {
+      type: "prompt",
+      message: "hi",
+      records: [
+        { type: "agent_start" },
+        { type: "message_start", message: { role: "user", content: "hi", timestamp: 7 } },
+        { type: "message_end", message: { role: "user", content: "hi", timestamp: 7 } },
+        { type: "agent_end", messages: [] },
+        { type: "agent_settled", aborted: true },
+      ],
+    },
+    5_000,
+  );
+  assert.deepEqual(data, { disposition: "started" });
+  await sleep(100);
+  assert.deepEqual(types(page.events).slice(1), [
+    "agent_start",
+    "message_start",
+    "message_end",
+    "agent_end",
+    "agent_settled",
+    "prompt_done",
+    "user_message_entry",
+  ]);
+  assert.deepEqual(page.events.at(-2), { type: "prompt_done", aborted: true });
+  assert.deepEqual(page.events.at(-1), { type: "user_message_entry", entryId: "e2", timestamp: 7 });
+});
+
+test("a prompt an extension handled is done at once; a queued one is marked for the UI", async (t) => {
+  const { adapter, join } = await setup(t);
+  const page = join();
+  await adapter.send({ type: "prompt", message: "/cmd", answer: { disposition: "handled" }, records: [] }, 5_000);
+  const queued = await adapter.send({ type: "prompt", message: "x", answer: { disposition: "queued" }, records: [] }, 5_000);
+  assert.deepEqual(queued, { disposition: "queued", queued: true });
+  await sleep(20);
+  assert.deepEqual(types(page.events).slice(1), ["prompt_done"]);
+});
+
+test("a page joining mid-reply gets the reply so far and the running tool calls", async (t) => {
+  const { inject, join } = await setup(t);
+  await inject([
+    { type: "agent_start" },
+    { type: "tool_execution_start", toolCallId: "t1", toolName: "bash", args: { command: "sleep 9" } },
+    { type: "tool_execution_update", toolCallId: "t1", toolName: "bash", args: {}, partialResult: { content: [{ type: "text", text: "…" }] } },
+    { type: "message_start", message: { role: "assistant", content: [] } },
+    { type: "message_update", assistantMessageEvent: { type: "text_start", contentIndex: 0 } },
+    { type: "message_update", assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "Hi" } },
+    { type: "message_update", assistantMessageEvent: { type: "toolcall_start", contentIndex: 1, id: "c2", toolName: "read" } },
+  ]);
+  const page = join();
+  assert.deepEqual(types(page.events), ["connected", "tool_execution_start", "tool_execution_update", "message_start"]);
+  assert.equal(typeof page.events[1]?.elapsedMs, "number");
+  assert.deepEqual(page.events[3], {
+    type: "message_start",
+    message: {
+      role: "assistant",
+      content: [
+        { type: "text", text: "Hi" },
+        { type: "toolCall", id: "c2", name: "read", arguments: {}, partialJson: "" },
+      ],
+    },
+  });
+  // A delta of that call now carries its name.
+  await inject([{ type: "message_update", assistantMessageEvent: { type: "toolcall_delta", contentIndex: 1, delta: "{" } }]);
+  assert.deepEqual(page.events.at(-1), {
+    type: "message_update",
+    assistantMessageEvent: { type: "toolcall_delta", contentIndex: 1, delta: "{", id: "c2", toolName: "read" },
+  });
+});
+
+test("tool updates are coalesced, and none arrives after the call's end", async (t) => {
+  const { inject, join } = await setup(t);
+  const page = join();
+  const update = (text: string) => ({ type: "tool_execution_update", toolCallId: "t", toolName: "bash", partialResult: { text } });
+  await inject([update("1"), update("2"), update("3")]);
+  await sleep(TOOL_UPDATE_COALESCE_MS + 50);
+  assert.deepEqual(page.events.slice(1).map((e) => (e.partialResult as { text: string }).text), ["3"]);
+  await inject([update("4"), { type: "tool_execution_end", toolCallId: "t", toolName: "bash", isError: false }]);
+  await sleep(TOOL_UPDATE_COALESCE_MS + 50);
+  assert.deepEqual(types(page.events).slice(2), ["tool_execution_end"]);
+});
+
+test("a `!` command's output goes out as tail snapshots", async (t) => {
+  const { adapter, join } = await setup(t);
+  const page = join();
+  const result = await adapter.send({ type: "bash", command: "printf ab" }, 5_000);
+  assert.deepEqual(page.events.slice(1), [{ type: "bash_output", command: "printf ab", output: "ab" }]);
+  assert.equal((result as { output: string }).output, "ab");
+  // The command is over, so later output belongs to nothing.
+  await adapter.send({ type: "script", answer: null, records: [{ type: "bash_execution_update", delta: "late" }] }, 5_000);
+  await sleep(BASH_OUTPUT_INTERVAL_MS + 50);
+  assert.equal(page.events.length, 2);
+});
+
+test("dialogs: replayed to a joining page, closed for every page once answered", async (t) => {
+  const { adapter, proc, join } = await setup(t);
+  const first = join();
+  const asked = proc.client.request({ type: "ask" }, { timeoutMs: 5_000 });
+  await sleep(50);
+  const second = join();
+  assert.deepEqual(second.events[0], { type: "connected", sessionId: "s", isStreaming: false, pendingExtensionUiIds: ["ui-1"] });
+  assert.equal(second.events[1]?.method, "select");
+  await adapter.respondUi("ui-1", { value: "A" });
+  assert.deepEqual(await asked, { type: "extension_ui_response", id: "ui-1", value: "A" });
+  for (const page of [first, second]) assert.deepEqual(page.events.at(-1), { type: "extension_ui_closed", id: "ui-1" });
+});
+
+test("pages leave a session pi ended itself, and are closed on any other exit", async (t) => {
+  const { adapter, join } = await setup(t);
+  const page = join();
+  await adapter.send({ type: "quit" }, 5_000).catch(() => undefined);
+  await sleep(100);
+  assert.deepEqual(page.events.at(-1), { type: "session_ended", sessionId: "s" });
+  assert.equal(page.closed(), true);
+  const late = join();
+  assert.equal(late.closed(), true);
+});
+
+test("a stopped process closes the streams without ending the session", async (t) => {
+  const { processes, join } = await setup(t);
+  const page = join();
+  await processes.close("s");
+  await sleep(50);
+  assert.equal(page.closed(), true);
+  assert.deepEqual(types(page.events), ["connected"]);
+});

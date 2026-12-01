@@ -189,11 +189,18 @@ Neue Session starten und schreiben:
 
 ## Phase 3: Chat über RPC
 
-- [ ] **T3.1 Agent-Routen auf RPC**
+- [x] **T3.1 Agent-Routen auf RPC**
   - **Routen:** `/api/agent/new`, `/api/agent/[id]` (GET/POST), `/api/agent/[id]/events`, `/api/agent/[id]/lease`, `/api/agent/running`, `/api/sessions/[id]/state`.
   - **Zuerst:** prüfen, ob die RPC-Events 1:1 zu `hooks/useAgentSession.ts` passen; Abweichungen in einer Adapter-Datei auf dem Server ausgleichen, nicht in der UI.
   - **Abnahme:** Mit der echten UI chatten, inkl. Streaming und Abbruch.
   - **Stand:** Schritt „Zuerst“ erledigt: `pi2web/docs/event-adapter.md`. pi's eigene Events passen 1:1; Pi Webs Server erzeugte aber zehn weitere (`connected`, Antwort-Snapshot, Daten-Heartbeat, `prompt_done`/`prompt_error`, `user_message_entry`, `bash_output`, `extension_ui_closed`, `session_ended`, `startup_error`) und formte einige um. Die Analyse legt fest, woraus der Adapter sie über RPC gewinnt, und welche UI-Befehle RPC nicht kennt (`get_argument_completions`, `reload`, `get_tools`/`set_tools`, `navigate_tree`, `extension_ui_input`) und in welcher Task sie gelöst werden. Umsetzung folgt.
+  - **Ergebnis:** Adapter in `modules/chat` (`events.ts`, `reply.ts`, `session-adapter.ts`), alle sechs Routen auf RPC; Stand in `pi2web/docs/event-adapter.md` („As built“).
+    - Ein Adapter pro pi-Prozess, angelegt über `ProcessManager.onStart`. Er hält die Antwort bis jetzt (Snapshot für spät verbundene Seiten), laufende Tool-Aufrufe und offene Dialoge, und erzeugt `prompt_done`, `user_message_entry`, `bash_output`, `extension_ui_closed`, `session_ended`.
+    - Eine Session, deren pi nicht läuft, startet beim Öffnen des Streams oder beim nächsten Befehl aus ihrer Datei (Suche per ID, erstes Stück von T4.1).
+    - Neu im Fundament: `RpcClient.request(…, { onAnswer })` (Antwort vor den Events desselben Datenblocks), Exit-Grund statt `crashed` (`session_ended` nur, wenn pi sich selbst sauber beendet), SSE begrenzt den Rückstau nach Bytes (Deltas fallen ab 512 KiB weg, Abbruch ab 16 MiB), die Control-Session ist über `/api/agent/control` nicht erreichbar.
+    - Abnahme: `src/chat-ui.e2e.test.ts` chattet in der echten UI mit echtem Server und System-pi (Mock-Modell), inkl. Streaming und Stop. Die Projektprüfung (T5.4) und die Session-Liste (T4.1), die die Seite dafür braucht, beantwortet der Test im Browser; alle Agent-Routen sind echt.
+    - Bewusst anders als Pi Web: `tool_execution_end` trägt immer das angezeigte Ergebnis (RPC zeigt den Ausführungsmodus nicht).
+    - Alte Tests: neu geschrieben oder der Task ihres Codes zugeordnet (`tests-takeover.md`).
 
 - [ ] **T3.2 Slash-Befehle (behebt B9)**
   - **Umfang:**

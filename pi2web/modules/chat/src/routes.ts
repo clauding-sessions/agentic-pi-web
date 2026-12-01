@@ -1,15 +1,47 @@
-// /api/agent/*: start a session's pi, send it commands, stream its events.
-// Paths and JSON shapes follow the API contract (docs/api-contract.md), so the
-// copied UI talks to these routes unchanged.
+// /api/agent/* and /api/sessions/:id/state: start a session's pi, send it
+// commands, stream its events through the session's adapter. Paths and JSON
+// shapes follow the API contract (docs/api-contract.md), so the copied UI
+// talks to these routes unchanged.
 import { stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { RpcCommandError, type RpcCommand } from "@pi2web/pi-rpc";
-import { fail, readJson, readQuery, sse, type App, type ServerContext, type SessionProcess } from "@pi2web/server";
+import { ProcessError, fail, readJson, readQuery, sse, type App, type ServerContext, type SessionProcess } from "@pi2web/server";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
+import { HEARTBEAT_MS, isDroppableEvent } from "./events.ts";
 import { CommandSchema, NewSessionSchema, SessionIdSchema, UNBOUNDED_COMMANDS, UiResponseSchema } from "./schemas.ts";
+import { SessionAdapter } from "./session-adapter.ts";
+import { findSessionFile, sessionsDir } from "./session-files.ts";
 
 export function chatRoutes(app: App, ctx: ServerContext): void {
+  const adapters = new WeakMap<SessionProcess, SessionAdapter>();
+  // Bumped whenever the session list may have changed; the sidebar reloads it then.
+  let sessionListVersion = 0;
+  ctx.processes.onStart((proc) => {
+    adapters.set(proc, new SessionAdapter(proc, ctx.processes));
+    proc.client.onEvent((event) => {
+      if (event.type === "agent_end" || event.type === "session_info_changed") sessionListVersion++;
+    });
+  });
+  ctx.processes.onExit((proc, reason) => {
+    adapters.get(proc)?.end(reason);
+    sessionListVersion++;
+  });
+  const adapterOf = (proc: SessionProcess) => {
+    const adapter = adapters.get(proc);
+    if (!adapter) fail(503, "Session is not ready");
+    return adapter;
+  };
+
+  /** The session's process, started from its file when pi is not running it. */
+  const sessionProcess = async (id: string): Promise<SessionProcess> => {
+    const live = ctx.processes.get(id);
+    if (live) return live;
+    const file = await findSessionFile(await sessionsDir(ctx.config), id);
+    if (!file) fail(404, "Session not found");
+    return ctx.processes.open({ sessionFile: file.path, cwd: file.cwd, sessionId: id });
+  };
+
   app.post("/api/agent/new", async (c) => {
     const body = await readJson(c, NewSessionSchema);
     const { cwd, type, ...rest } = body;
@@ -19,19 +51,37 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     const proc = await ctx.processes.open({ cwd });
     const state = await stateSummary(proc);
     if (type === "ensure_session") return c.json({ success: true, sessionId: proc.sessionId, data: null, ...state });
-    const data = await forward(proc, { ...rest, type });
+    const data = await forward(adapterOf(proc), { ...rest, type });
     return c.json({ success: true, sessionId: proc.sessionId, data, ...state });
   });
 
   app.post("/api/agent/:id", async (c) => {
-    const proc = running(ctx, c.req.param("id"));
+    const id = parseId(c.req.param("id"));
     const body = await readJson(c, z.union([UiResponseSchema, CommandSchema]));
     if (body.type === "extension_ui_response") {
-      const { type: _type, id, ...response } = body;
-      await ctx.processes.respondUi(proc, id, response);
+      const proc = ctx.processes.get(id);
+      if (!proc) fail(404, "Session not found");
+      const { type: _type, id: requestId, ...response } = body;
+      await adapterOf(proc).respondUi(requestId, response);
       return c.json({ success: true, data: null });
     }
-    return c.json({ success: true, data: await forward(proc, body) });
+    const proc = await sessionProcess(id).catch((error: unknown) => rejectPrompt(error, body.type));
+    return c.json({ success: true, data: await forward(adapterOf(proc), body) });
+  });
+
+  app.get("/api/agent/running", (c) => {
+    c.header("Cache-Control", "no-store");
+    const sessions = ctx.processes.sessions();
+    return c.json({
+      sessionListVersion,
+      runningSessionIds: sessions.filter((p) => p.running || p.compacting).map((p) => p.sessionId),
+      awaitingInputSessionIds: sessions.filter((p) => p.dialogs.size > 0).map((p) => p.sessionId),
+      completionNotificationSuppressedSessionIds: [],
+      subagentsActiveSessionIds: [],
+      // Pins and archive arrive with T4.2.
+      sessionUiStateRevision: null,
+      serverNow: Date.now(),
+    });
   });
 
   app.get("/api/agent/:id", async (c) => {
@@ -40,6 +90,14 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     const state = (await proc.client.request({ type: "get_state" })) as Record<string, unknown>;
     if (c.req.query("systemPrompt") === "0") delete state.systemPrompt;
     return c.json({ running: true, state });
+  });
+
+  app.get("/api/sessions/:id/state", async (c) => {
+    const id = parseId(c.req.param("id"));
+    const proc = ctx.processes.get(id);
+    if (proc) return c.json({ running: true, state: await proc.client.request({ type: "get_state" }) });
+    if (!(await findSessionFile(await sessionsDir(ctx.config), id))) fail(404, "Session not found");
+    return c.json({ running: false });
   });
 
   app.post("/api/agent/:id/lease", (c) => {
@@ -55,25 +113,33 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     });
   });
 
-  app.get("/api/agent/:id/events", (c) => {
+  // Opening the stream starts the session's pi when it is not running: that
+  // is how a page resumes a session stopped while idle.
+  app.get("/api/agent/:id/events", async (c) => {
     readQuery(c, z.object({ holder: z.string().max(200).optional() }));
-    const proc = running(ctx, c.req.param("id"));
+    const id = parseId(c.req.param("id"));
+    let proc: SessionProcess | undefined;
+    let startupError: string | undefined;
+    try {
+      proc = await sessionProcess(id);
+    } catch (error) {
+      if (!(error instanceof ProcessError)) throw error;
+      startupError = error.message;
+    }
     return sse(c, (sink) => {
-      // A reconnecting page must see dialogs that are still waiting.
-      for (const request of proc.dialogs.values()) sink.send(request);
-      const offEvent = proc.client.onEvent((event) => sink.send(event));
-      const offUi = proc.client.onUiRequest((request) => sink.send(request));
-      const offExit = ctx.processes.onExit((sessionId, crashed) => {
-        if (sessionId !== proc.sessionId) return;
-        sink.send({ type: "process_exit", crashed });
+      if (!proc) {
+        sink.send({ type: "startup_error", errorMessage: startupError ?? "pi could not start this session." });
         sink.close();
-      });
+        return undefined;
+      }
+      const leave = adapterOf(proc).connect({ send: (event) => sink.send(event), close: () => sink.close() });
+      // As data, not an SSE comment: the page's watchdog counts these.
+      const heartbeat = setInterval(() => sink.send({ type: "heartbeat" }), HEARTBEAT_MS);
       return () => {
-        offEvent();
-        offUi();
-        offExit();
+        clearInterval(heartbeat);
+        leave();
       };
-    });
+    }, { isDroppable: isDroppableEvent });
   });
 }
 
@@ -83,17 +149,10 @@ function parseId(id: string): string {
   return parsed.data;
 }
 
-/** The session's process; T4.1 adds starting one from its file on disk. */
-function running(ctx: ServerContext, id: string): SessionProcess {
-  const proc = ctx.processes.get(parseId(id));
-  if (!proc) fail(404, "Session not found");
-  return proc;
-}
-
-async function forward(proc: SessionProcess, command: RpcCommand): Promise<unknown> {
+async function forward(adapter: SessionAdapter, command: RpcCommand): Promise<unknown> {
   const timeoutMs = UNBOUNDED_COMMANDS.has(command.type) ? 0 : 30_000;
   try {
-    return await proc.client.request(command, { timeoutMs });
+    return await adapter.send(command, timeoutMs);
   } catch (error) {
     // pi's own refusal ("Model not found") is meant for the user; anything else is internal.
     if (error instanceof RpcCommandError) {
@@ -101,6 +160,13 @@ async function forward(proc: SessionProcess, command: RpcCommand): Promise<unkno
     }
     throw error;
   }
+}
+
+/** A prompt that never reached pi: the answer says so, and the UI keeps the draft. */
+function rejectPrompt(error: unknown, type: string): never {
+  if (type !== "prompt" || !(error instanceof HTTPException || error instanceof ProcessError)) throw error;
+  const { status, message } = error;
+  throw new HTTPException(status, { res: Response.json({ error: message, ...promptRejected(type) }, { status }) });
 }
 
 async function stateSummary(proc: SessionProcess) {

@@ -28,10 +28,16 @@ export interface RpcClientOptions {
 export interface RequestOptions {
   /** Overrides the client's default; 0 waits until pi answers or exits. */
   timeoutMs?: number;
+  /**
+   * Called with a successful answer as it is read, before any record after it.
+   * The promise settles a tick later, after events that came in the same chunk.
+   */
+  onAnswer?: (data: unknown) => void;
 }
 
 interface Pending {
   command: string;
+  onAnswer: ((data: unknown) => void) | undefined;
   resolve: (data: unknown) => void;
   reject: (error: Error) => void;
   timer: NodeJS.Timeout | undefined;
@@ -124,7 +130,7 @@ export class RpcClient {
     const id = `p2w-${this.nextId++}`;
     const timeoutMs = options.timeoutMs ?? this.requestTimeoutMs;
     return new Promise((resolve, reject) => {
-      const pending: Pending = { command: command.type, resolve, reject, timer: undefined };
+      const pending: Pending = { command: command.type, onAnswer: options.onAnswer, resolve, reject, timer: undefined };
       if (timeoutMs > 0) {
         pending.timer = setTimeout(() => {
           this.pending.delete(id);
@@ -225,6 +231,7 @@ export class RpcClient {
         clearTimeout(pending.timer);
         if (success) {
           emit(this.responseListeners, { command, data }, this.listenerFailed);
+          if (pending.onAnswer) emit(new Set([pending.onAnswer]), data, this.listenerFailed);
           pending.resolve(data);
         }
         else pending.reject(new RpcCommandError(command, error ?? `${command} failed`));
