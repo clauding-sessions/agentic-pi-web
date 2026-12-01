@@ -249,10 +249,18 @@ Neue Session starten und schreiben:
 
 ## Phase 4: Sessions
 
-- [ ] **T4.1 Session-Dateien ohne SDK lesen**
+- [x] **T4.1 Session-Dateien ohne SDK lesen**
   - **Portieren:** `lib/session-reader.ts`, `lib/session-list-scanner.ts`, `lib/session-tree.ts` (ohne pi-Import), nach pi's `docs/session-format.md`.
   - **Routen:** `/api/sessions` (Liste), `/api/sessions/[id]`, `/api/sessions/[id]/context`, `/api/sessions/search`.
   - **Abnahme:** Tests mit echten pi-Session-Dateien (v3); die Liste ist so schnell wie in Pi Web.
+  - **Ergebnis:** Zwei neue Pakete und das Modul `modules/sessions`; pi's Dateien werden nur gelesen (PLAN §7 E1, E9–E11).
+    - `packages/shared`: reine Anzeige-Regeln für Browser und Server (Thinking-Vorschau, Turn-Anker, Tool-Call-Normalisierung, Signaturen, Session-Referenzen, ANSI). Ein Test hält das Paket frei von `node:`-Importen.
+    - `packages/session-files`: Suche per ID über die geprüfte Kopfzeile (≤ 64 KiB), ganze Datei mit pi's v1/v2-Migration im Speicher, ein Eintrag per ID ohne große Dateien ganz zu lesen, Cache nach Größe/Zeitstempel, History-Seiten, inkrementeller Listen-Scanner mit Index im Datenverzeichnis von Pi2Web, Projekte und Worktrees, Baum, Statistik, Suche.
+    - Routen: `/api/sessions`, `/api/sessions/:id`, `/context`, `/search`, die beiden Eintrags-Routen (Thinking, Tool-Bild) und `/api/agent/running` (zog aus dem Chat-Modul hierher, weil dessen `sessionListVersion` die der Liste sein muss). Liste und Verlauf werden gzip-komprimiert, wenn der Browser es annimmt (in Pi Web tat das Next).
+    - Laufende Sessions: Datei plus das, was pi noch nicht geschrieben hat (`get_entries` seit dem letzten Eintrag der Datei); eine neue Session ohne Datei öffnet aus pi allein.
+    - Abnahme: `src/sessions.integration.test.ts` gegen echtes pi 1.7.0 (v3-Dateien, live und aus der Datei gleich, Suche, ungeschriebene Session). Der Scanner-Test vergleicht mit pi's eigenem `SessionManager.listAll()`. Geschwindigkeit: 500 Sessions mit je 20 Nachrichten kalt 277 ms, warm 17 ms (`pi2web/docs/measurements.md`); Pi Webs warmer Scan las ebenso nur geänderte Dateien.
+    - Die Browser-Tests (`chat-ui`, `chat-input`) laufen jetzt ohne Platzhalter für `/api/sessions`; nach einem Neuladen sind Verlauf, Status und Widget der Extension wieder da.
+    - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T4.1 (done)“).
 
 - [ ] **T4.2 Sidebar-Zustand und Verwaltung**
   - **Routen:** `ui-state` (Pins, Archiv, Projektreihenfolge, Namen, Gelesen), Umbenennen, Löschen, `delete` (mehrere), `stats`, `auto-name`.

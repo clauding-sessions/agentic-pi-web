@@ -1,5 +1,8 @@
 // Every feature module, registered with one line each.
 import { chatModule } from "@pi2web/module-chat";
+import { sessionsModule } from "@pi2web/module-sessions";
 import type { P2wModule } from "@pi2web/server";
 
-export const MODULES: readonly P2wModule[] = [chatModule];
+// Order matters where paths overlap: the sessions module's `/api/agent/running`
+// comes before the chat module's `/api/agent/:id`.
+export const MODULES: readonly P2wModule[] = [sessionsModule, chatModule];

@@ -84,3 +84,17 @@ every RPC client of pi has it.
 2026-12-01: option 1. Pi2Web keeps one `pi --mode rpc` process per session.
 The upstream proposal for `custom()` is drafted in
 [proposals/rpc-custom-ui.md](proposals/rpc-custom-ui.md).
+
+## Session list (T4.1)
+
+`src/sessions.integration.test.ts` writes 500 sessions of 20 messages each
+and asks the real app for `/api/sessions`. Same machine as above:
+
+| List | Time |
+| --- | --- |
+| Cold (no index; every header and file read) | 277 ms |
+| Warm (`force=1`; only changed files are read) | 17 ms |
+
+The test fails above 500 ms warm. Like Pi Web's scanner, a warm list reads
+only files whose size or time changed; the index lives in Pi2Web's state
+directory.

@@ -42,7 +42,7 @@ workflow endpoints and the web manifest.
 | `/api/agent/:id/lease` | POST |  | chat | RPC | T3.1 |  |
 | `/api/agent/debug` | GET | `session` | server | Server status | T10.1 |  |
 | `/api/agent/new` | POST |  | chat | RPC (new process) | T3.1 |  |
-| `/api/agent/running` | GET |  | chat | RPC | T3.1 |  |
+| `/api/agent/running` | GET |  | sessions | Process manager, session list | T3.1, T4.1 | Owned by the sessions module since T4.1: its `sessionListVersion` is the list's own |
 | `/api/app-update` | GET |  | settings | File `settings.json` / npm registry | T6.6 | B4: check Pi2Web's own package, not `@agegr/pi-web` |
 | `/api/auth/api-key/:provider` | POST, DELETE |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
 | `/api/auth/login/:provider` | POST, GET |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
@@ -79,7 +79,7 @@ workflow endpoints and the web manifest.
 | `/api/push/subscribe` | POST |  | notify | web-push | T10.1 | S12: limit endpoints |
 | `/api/queue-modes` | GET, PUT |  | chat | File `settings.json` (read), RPC `set_steering_mode`/`set_follow_up_mode` (write) | T3.4 | Built with T3.4, where TASKS.md lists queue modes |
 | `/api/sessions` | GET | `force`, `summary` | sessions | File (session reader) | T4.1 |  |
-| `/api/sessions/:id` | GET, PATCH, DELETE | `force`, `tree`, `tail` | sessions | File (session reader) | T4.1 |  |
+| `/api/sessions/:id` | GET, PATCH, DELETE | `force`, `tree`, `tail` | sessions | File (session reader), RPC `get_entries` while pi runs it | T4.1 (GET), T4.2 | |
 | `/api/sessions/:id/auto-name` | POST |  | sessions | RPC (control process) | T4.2 |  |
 | `/api/sessions/:id/context` | GET | `leafId`, `tail`, `before` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/entries/:entryId/thinking` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |

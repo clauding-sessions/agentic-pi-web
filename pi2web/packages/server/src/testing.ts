@@ -1,0 +1,59 @@
+// For module tests: the app with given modules on a process manager that runs
+// the fake pi (`@pi2web/pi-rpc/testing`) or the real system pi. Not part of the
+// running server.
+import { randomBytes } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
+import { FAKE_PI } from "@pi2web/pi-rpc/testing";
+import { createApp, type P2wModule } from "./app.ts";
+import { AuthThrottle, Authenticator } from "./auth.ts";
+import { loadConfig } from "./config.ts";
+import { resolvePiPath } from "./pi-binary.ts";
+import { ProcessManager } from "./processes.ts";
+
+export const systemPi = resolvePiPath(process.env);
+export const skipWithoutPi = systemPi === undefined || spawnSync(systemPi, ["--version"]).status !== 0 ? "pi not installed" : false;
+
+export type Call = (path: string, body?: unknown, method?: string, headers?: Record<string, string>) => Response | Promise<Response>;
+const log = { info() {}, warn() {}, error() {} };
+
+/** The modules on the fake pi; `piPath` "" makes pi unavailable. */
+export function fakePiTestApp(modules: P2wModule[], env: Record<string, string> = {}, piPath = "/usr/bin/pi") {
+  const processes = new ProcessManager({
+    piPath,
+    env: { PATH: process.env.PATH },
+    idleTimeoutMs: 0,
+    maxProcesses: 4,
+    log,
+    shutdownGraceMs: 500,
+    createClient: (o: RpcClientOptions) => new RpcClient({ ...o, command: process.execPath, args: [FAKE_PI, ...o.args] }),
+  });
+  return testApp(modules, { HOME: "/home/u", P2W_AUTH: "none", ...env }, processes);
+}
+
+/** The modules on the system pi with its own agent dir; every pi stops after the test. */
+export function realPiTestApp(t: { after(fn: () => unknown): void }, modules: P2wModule[], home: string, agentDir: string) {
+  const processes = new ProcessManager({
+    piPath: systemPi,
+    env: { PATH: process.env.PATH, HOME: home, PI_CODING_AGENT_DIR: agentDir, PI_OFFLINE: "1" },
+    idleTimeoutMs: 0,
+    maxProcesses: 4,
+    log,
+  });
+  t.after(() => processes.closeAll());
+  return testApp(modules, { HOME: home, PI_CODING_AGENT_DIR: agentDir, P2W_AUTH: "none", P2W_STATE_DIR: `${home}/.p2w-state` }, processes);
+}
+
+function testApp(modules: P2wModule[], env: Record<string, string>, processes: ProcessManager): { call: Call; processes: ProcessManager } {
+  const server = createApp(
+    { config: loadConfig(env), auth: new Authenticator(undefined, randomBytes(32)), throttle: new AuthThrottle(), log, pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" }, processes, version: "test" },
+    modules,
+  );
+  const call: Call = (path, body, method, headers) =>
+    server.request(`http://127.0.0.1${path}`, {
+      method: method ?? (body === undefined ? "GET" : "POST"),
+      headers: { host: "127.0.0.1", ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  return { call, processes };
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@pi2web/module-sessions",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Session routes: the list, search, a session's history and tree, read from pi's files",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pi2web/server": "0.0.0",
+    "@pi2web/session-files": "0.0.0",
+    "hono": "4.13.18",
+    "zod": "4.6.7"
+  }
+}

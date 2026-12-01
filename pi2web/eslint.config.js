@@ -15,6 +15,13 @@ export default tseslint.config(
     },
   },
   {
+    // Tests taken over from Pi Web stay JavaScript (as in packages/web); Node's globals.
+    files: ["**/*.test.mjs"],
+    languageOptions: {
+      globals: { AbortSignal: "readonly", Buffer: "readonly", URL: "readonly", process: "readonly", setTimeout: "readonly", clearTimeout: "readonly", TextDecoder: "readonly", TextEncoder: "readonly" },
+    },
+  },
+  {
     files: ["**/*.test.ts"],
     rules: { "@typescript-eslint/no-non-null-assertion": "off" },
   },

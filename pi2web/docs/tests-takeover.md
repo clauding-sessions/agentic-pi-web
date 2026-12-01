@@ -133,31 +133,40 @@ Not taken over: `lib/extension-ui-theme.test.mjs` tests the theme Pi Web
 handed to `ctx.ui.custom()` components; RPC has no `custom()` (see
 [proposal](proposals/rpc-custom-ui.md)).
 
-### T4.1/T4.2
+### T4.2
 
 - `app/api/sessions/delete-route.test.mjs`
-- `app/api/sessions/export-route.test.mjs`
-- `app/api/sessions/fork-route.test.mjs`
+- `app/api/sessions/export-route.test.mjs` (T4.4)
+- `app/api/sessions/fork-route.test.mjs` (T4.3)
 - `app/api/sessions/rename-route.test.mjs`
-- `app/api/sessions/runtime-route.test.mjs`
+- `app/api/sessions/runtime-route.test.mjs`: the deletion cases (an unsaved session's runtime, subagent descendants)
 - `app/api/sessions/stats-route.test.mjs`
-- `app/api/sessions/tool-result-image-route.test.mjs`
 - `app/api/sessions/ui-state/route.test.mjs`
-- `lib/message-keys.test.mjs`
-- `lib/session-entry-read.test.mjs`
-- `lib/session-list-scanner.test.mjs`
-- `lib/session-membership.integration.test.mjs`
-- `lib/session-membership.test.mjs`
-- `lib/session-reader-entry.test.mjs`
-- `lib/session-reader-external-write.test.mjs`
-- `lib/session-reader-latest-entry.test.mjs`
-- `lib/session-reader.pagination.test.mjs`
-- `lib/session-reader.test.mjs`
-- `lib/session-search.test.mjs`
-- `lib/session-timing.test.mjs`
 - `lib/session-title.test.mjs`
 - `lib/session-ui-state-shared.test.mjs`
 - `lib/session-ui-state.test.mjs`
+
+### T4.1 (done)
+
+Taken over as `.test.mjs` next to the ported code, as in T2.3, or rewritten:
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/session-list-scanner.test.mjs` | `packages/session-files/src/scanner.test.mjs` (still compares with pi's own `SessionManager.listAll()`, loaded from the system pi) |
+| `lib/session-search.test.mjs` | `packages/session-files/src/search.test.mjs` |
+| `lib/session-reader.test.mjs` | `packages/session-files/src/context.test.mjs` (the history builder); `catalog.test.ts` (the list's reuse, stale answers, a change during a scan, membership, the cache's count and byte bounds); `files.test.ts` (bounded header, lookup by the checked header); `routes.test.ts` (relations, a parent only from the list) |
+| `lib/session-reader.pagination.test.mjs` | `packages/session-files/src/context.pagination.test.mjs` |
+| `lib/project-tree.test.mjs` | `packages/session-files/src/tree.test.mjs` |
+| `lib/message-keys.test.mjs` | `packages/web/lib/message-keys.test.mjs`, against the new reader (`@pi2web/session-files/context`) |
+| `lib/session-reader-entry.test.mjs`, `lib/session-entry-read.test.mjs` | `files.test.ts` (one entry by id, a line across reads, an id only mentioned elsewhere); `routes.test.ts` (deferred bodies); a running session's unwritten entry comes from pi (`live.ts`) |
+| `lib/session-membership*.test.mjs` | `routes.test.ts` (a version that follows the files) and the scanner's own tests |
+| `app/api/sessions/tool-result-image-route.test.mjs` | `routes.test.ts` (served, cached for good, no SVG) |
+| `app/api/sessions/runtime-route.test.mjs`: list versions, gzip, live detail without a file | `routes.test.ts`, `sessions.integration.test.ts` |
+| `lib/session-timing.test.mjs` | `packages/session-files/src/timing.test.ts` (T3.5) |
+
+Not taken over:
+- `lib/session-reader-external-write.test.mjs`: Pi Web kept a `SessionManager` per open session that could fall behind the file. Pi2Web holds none; the file is read as it is, and pi adds only what it has not written.
+- `lib/session-reader-latest-entry.test.mjs`: the latest entry id served Pi Web's in-memory manager check above; the history's revision now comes from the file's size and time, the entry count and the leaf.
 
 ### T4.3
 
