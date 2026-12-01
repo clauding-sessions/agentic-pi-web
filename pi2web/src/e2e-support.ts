@@ -18,6 +18,7 @@ export interface Locator {
   hover(): Promise<void>;
   count(): Promise<number>;
   first(): Locator;
+  last(): Locator;
   inputValue(): Promise<string>;
   locator(selector: string): Locator;
   setInputFiles(files: { name: string; mimeType: string; buffer: Buffer }[]): Promise<void>;

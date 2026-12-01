@@ -106,7 +106,7 @@ test("worktrees: list, add (allowed for the explorer at once), in use, remove wi
   assert.equal((await f.call(`/api/files${added.path}?type=list`)).status, 200, "the new worktree is browsable");
   const again = await f.call("/api/worktrees", { cwd: f.project, branch: "topic" });
   assert.equal(again.status, 409);
-  assert.deepEqual(await again.json(), {
+  assert.deepEqual(await json(again), {
     error: `Branch 'topic' is already checked out at ${added.path}`,
     code: "branch_in_use",
     branch: "topic",
@@ -117,7 +117,7 @@ test("worktrees: list, add (allowed for the explorer at once), in use, remove wi
   writeFileSync(join(added.path, "dirty.txt"), "x");
   const dirty = await f.call("/api/worktrees", { cwd: f.project, path: added.path }, "DELETE");
   assert.equal(dirty.status, 409);
-  assert.equal((await dirty.json()).dirty, true);
+  assert.equal((await json(dirty)).dirty, true);
   assert.deepEqual(await json(f.call("/api/worktrees", { cwd: f.project, path: added.path, force: true }, "DELETE")), { success: true });
   assert.equal(existsSync(added.path), false);
   assert.equal((await f.call("/api/worktrees", { cwd: f.project, path: f.project, force: true }, "DELETE")).status, 400);
