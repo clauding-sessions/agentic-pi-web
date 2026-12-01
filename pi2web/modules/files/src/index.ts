@@ -2,6 +2,8 @@ import { ChosenFolders, FileIndex } from "@pi2web/files";
 import { gitHiddenReasons, gitListFiles } from "@pi2web/git";
 import type { P2wModule } from "@pi2web/server";
 import { fileIndexRoutes } from "./file-index-routes.ts";
+import { fileManagerRoutes } from "./file-manager.ts";
+import { folderRoutes } from "./folder-routes.ts";
 import { readRoutes } from "./read-routes.ts";
 import { localScope } from "./scope.ts";
 import { MAX_UPLOAD_REQUEST_BYTES, writeRoutes } from "./write-routes.ts";
@@ -19,5 +21,7 @@ export const filesModule: P2wModule = {
     readRoutes(app, scope, gitHiddenReasons, ctx.config.frameAncestors);
     writeRoutes(app, scope, chosen);
     fileIndexRoutes(app, scope, new FileIndex(gitListFiles));
+    folderRoutes(app, ctx, chosen);
+    fileManagerRoutes(app, ctx, scope);
   },
 };

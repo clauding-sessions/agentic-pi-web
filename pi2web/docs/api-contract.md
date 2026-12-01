@@ -34,6 +34,8 @@ workflow endpoints and the web manifest.
 | The sidebar state lives in Pi2Web's state directory (`session-ui-state.json`), not beside pi's files | PLAN §8 E14 |
 | `/api/files`: folders chosen to work in (a new session's folder, a worktree, an allowed link target) last across restarts (`file-roots.json`); a single file outside them is readable by path for any request, not only one whose session's transcript names it; `sessionId` is ignored | S7, decided with the user 2026-12-01; PLAN §8 E18 |
 | Git never runs what a repository's config names: no fsmonitor, hooks, repository filter drivers, diff drivers or textconv; submodules are not entered by the changes view | S5; PLAN §8 E19 |
+| `/api/cwd/validate`: a relative path is refused instead of resolved against the server's folder | It meant nothing to the user |
+| `/api/project-trust`: the MCP listing gives names, transport and what a value runs or reads, no command, arguments or URL, and `validated: false` until T6.5 | Decided with the user, 2026-12-01; PLAN §8 E20 |
 | `/api/worktrees`: errors are short words with a `code`, not git's message (which named server paths) | S11 |
 | `/api/files`: a file body (media, PDF, download) may be framed by the app only (`frame-ancestors 'self'` and P2W_FRAME_ANCESTORS); SVG and the DOCX preview may also run and load nothing | Every other API answer may not be framed at all |
 
@@ -55,14 +57,14 @@ workflow endpoints and the web manifest.
 | `/api/auth/login/:provider` | POST, GET |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
 | `/api/auth/logout/:provider` | POST |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
 | `/api/auth/providers` | GET |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
-| `/api/cwd/browse` | GET, POST | `path` | files | File / OS | T5.4 |  |
-| `/api/cwd/validate` | POST |  | files | File / OS | T5.4 |  |
-| `/api/default-cwd` | POST |  | files | File / OS | T5.4 |  |
+| `/api/cwd/browse` | GET, POST | `path` | files | File / OS | T5.4 | Built: any folder the server's user can read (the picker); `~` expands |
+| `/api/cwd/validate` | POST |  | files | File / OS | T5.4 | Built: the folder becomes a file root (PLAN §8 E18); a relative path is refused |
+| `/api/default-cwd` | POST |  | files | File / OS | T5.4 | Built |
 | `/api/file-index` | GET | `cwd`, `q` | files | File | T5.1 | Built: the folder must be in the file scope; outside Git a walk (T5.2: `git ls-files` inside a work tree) |
 | `/api/files/:path*` | POST, GET | `type`, `conflict`, `sessionId`, `offset`, `hidden` | files | File | T5.1 | Built (PLAN §8 E18): listing and writes in the file scope, single files readable by path; T5.2 adds the Git view of hidden entries |
 | `/api/git/diff` | GET | `cwd`, `path` | git | git CLI (hardened) | T5.2 | Built (PLAN §8 E19) |
 | `/api/git/status` | GET | `cwd` | git | git CLI (hardened) | T5.2 | Built (PLAN §8 E19); submodules are not entered |
-| `/api/home` | GET |  | files | File / OS | T5.4 |  |
+| `/api/home` | GET |  | files | File / OS | T5.4 | Built |
 | `/api/http-proxy` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
 | `/api/mcp` | GET, POST | `cwd` | settings | `mcp.json`, `pi mcp` | T6.5 |  |
 | `/api/mcp/sign-in` | POST |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
@@ -77,10 +79,10 @@ workflow endpoints and the web manifest.
 | `/api/models/enabled` | GET, PUT | `cwd` | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
 | `/api/models/refresh` | POST |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
 | `/api/notices` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
-| `/api/open-in-explorer` | GET, POST |  | files | File / OS | T5.4 | loopback clients only |
+| `/api/open-in-explorer` | GET, POST |  | files | File / OS | T5.4 | Built: only while the server listens on loopback and the request names a loopback host; only folders in the file scope |
 | `/api/plugins` | GET, POST | `cwd` | settings | `pi install/update/remove` | T6.4 |  |
 | `/api/plugins/check` | POST |  | settings | `pi install/update/remove` | T6.4 |  |
-| `/api/project-trust` | GET, POST | `cwd` | settings | pi trust files | T5.4 |  |
+| `/api/project-trust` | GET, POST | `cwd` | settings | pi trust files | T5.4 | Built (PLAN §8 E20): pi's `trust.json` with pi's lock; the MCP listing names servers only (T6.5 brings pi's full reading) |
 | `/api/provider-usage/query` | POST |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
 | `/api/push/config` | GET |  | notify | web-push | T10.1 |  |
 | `/api/push/subscribe` | POST |  | notify | web-push | T10.1 | S12: limit endpoints |

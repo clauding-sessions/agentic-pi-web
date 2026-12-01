@@ -339,9 +339,19 @@ Neue Session starten und schreiben:
 - [x] **T5.3 Terminal: entfällt** (Entscheidung des Nutzers, 2026-12-01)
   - **Erledigt:** Terminal-UI, ihre Tests und die Abhängigkeiten `@xterm/xterm` und `@xterm/addon-fit` aus `pi2web/` entfernt; die Routen `/api/terminal*` stehen in `pi2web/docs/api-contract.md` als entfallen. node-pty kommt nicht hinzu.
 
-- [ ] **T5.4 Projektwahl und Kleinteile**
+- [x] **T5.4 Projektwahl und Kleinteile**
   - **Routen:** `cwd/validate`, `cwd/browse`, `default-cwd`, `home`, `open-in-explorer` (nur Loopback), `file-index`, `project-trust` (über pi's Trust-Mechanismus).
   - **Abnahme:** neue Session in einem neuen Ordner anlegen.
+  - **Ergebnis:** Ordner-Routen im Modul `modules/files` (`folder-routes.ts`, `file-manager.ts`). `file-index` kam schon mit T5.1. `project-trust` liegt im neuen Modul `modules/settings`, das Phase 6 ausbaut (PLAN §8 E20).
+    - Ein gewählter Ordner (`cwd/validate`) wird gewählter Ordner im Sinn von T5.1, also Datei-Wurzel. Der Ordner-Dialog zeigt jeden Ordner, den der Server-Benutzer lesen kann (Anmeldung = dessen Rechte).
+    - **Abweichung:** `cwd/validate` lehnt relative Pfade ab, statt sie gegen den Serverordner aufzulösen; `~` geht weiter.
+    - „Im Dateimanager öffnen“ nur, wenn der Server auf Loopback lauscht und die Anfrage einen Loopback-Host nennt; nur Ordner im Datei-Scope. WSL bleibt (Explorer über Interop).
+    - **Trust, entschieden mit dem Nutzer (2026-12-01):** Pi2Web liest und schreibt pi's `trust.json` selbst, mit pi's Format und Lock. pi-CLI und Web teilen sich die Entscheidungen. Ein Test liest mit pi's eigener `ProjectTrustStore` gegen; der Integrationstest zeigt, dass pi eine Projekt-Extension erst nach dem Vertrauen über Pi2Web lädt. Nach dem Vertrauen werden die pi-Prozesse im Ordner beendet; ist einer beschäftigt, gibt es 409 `session-busy`.
+    - **MCP-Liste im Trust-Dialog, entschieden mit dem Nutzer:** vorerst einfach aus `.pi/mcp.json`, nur Namen, Transport und was ein Wert ausführt oder liest; T6.5 ersetzt sie durch die volle Auswertung.
+    - Die Browser-Tests beantworten `cwd/validate` und `file-index` nicht mehr selbst, alles läuft über die echten Routen.
+    - Nebenbei: Die Prüfung „Verlauf nach dem Neuladen“ in `src/chat-ui.e2e.test.ts` war leer. Sie traf nur, weil der Temp-Pfad `/tmp/p2w-ui-…` im Explorer „/p2w-ui“ enthielt; mit der echten `/api/home` steht dort `~/project`. Ein reiner Extension-Befehl schreibt nichts in pi's Verlauf. Der Test prüft jetzt, was wirklich bleibt: dieselbe Session, Status und Widget.
+    - Abnahme: `src/project-folder.e2e.test.ts` im echten UI (Ordner-Dialog, neuer Ordner, auswählen, erste Nachricht, die Session läuft in dem Ordner); `src/project-trust.integration.test.ts` gegen echtes pi; Routentests `modules/files/src/folder-routes.test.ts`, `modules/settings/src/project-trust.test.ts`.
+    - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T5.4 (done)“).
 
 ## Phase 6: Einstellungen
 

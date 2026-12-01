@@ -139,6 +139,28 @@ Not taken over: `lib/extension-ui-theme.test.mjs` tests the theme Pi Web
 handed to `ctx.ui.custom()` components; RPC has no `custom()` (see
 [proposal](proposals/rpc-custom-ui.md)).
 
+### T5.4 (done)
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `app/api/cwd/validate/route.test.mjs` | `modules/files/src/folder-routes.test.ts` (the project's identity; the folder becomes a file root) |
+| `lib/directory-browser.test.mjs` | `folder-routes.test.ts` (folders and links to folders, home, parent, a new folder, names that cannot escape). Windows drives are dropped |
+| `lib/default-cwd.test.mjs` | `folder-routes.test.ts` (`defaultFolder`: local date under `~/pi-cwd`) |
+| `app/api/open-in-explorer/route.test.mjs`, `lib/open-in-file-manager.test.mjs` | `folder-routes.test.ts` (only this machine, only the scope, open and reveal commands, WSL) |
+| `lib/project-trust.test.mjs`: status, trusting, links | `modules/settings/src/project-trust.test.ts` (exact, inherited, refused and missing decisions; `.agents/skills`; an unreadable or locked store; a link keyed by its real path; pi's own `ProjectTrustStore` reads ours and we read its) |
+| `lib/project-trust.test.mjs`: project extensions run only once trusted | `src/project-trust.integration.test.ts` against the real pi |
+| `app/api/project-trust/route.test.mjs` | `project-trust.test.ts` (the listing from the file, refusals with reasons, a busy session, the store unreadable) |
+| (new) | `src/project-folder.e2e.test.ts`: a new session in a new folder in the real UI |
+
+Moved:
+- `lib/project-trust.test.mjs`: trusting a fresh folder in the same step as adding an MCP server, and the SDK loaders' trust gate, to T6.5 (Settings › MCP); pi gates its own loaders now.
+- `lib/subagent-project-trust.integration.test.mjs` to T7.3.
+
+Not taken over:
+- `lib/project-groups.test.mjs`, `lib/project-identity.test.mjs`: their cases are Windows path variants (Linux and macOS only); the POSIX key is `packages/session-files/src/project.test.ts`.
+- `lib/project-tree*.test.mjs`: the session tree's projection is `packages/session-files/src/tree.ts` (T4.1).
+- `lib/key-serializer.test.mjs`: Pi Web's per-key queue for writes in-process; each Pi2Web store keeps its own queue (`ChosenFolders`, the trust lock).
+
 ### T5.2 (done)
 
 | Pi Web | Pi2Web |
@@ -245,22 +267,6 @@ Not taken over:
 - `lib/session-reader-external-write.test.mjs`: Pi Web kept a `SessionManager` per open session that could fall behind the file. Pi2Web holds none; the file is read as it is, and pi adds only what it has not written.
 - `lib/session-reader-latest-entry.test.mjs`: the latest entry id served Pi Web's in-memory manager check above; the history's revision now comes from the file's size and time, the entry count and the leaf.
 
-### T5.4
-
-- `lib/open-in-file-manager.test.mjs` (moved from T5.1)
-- `app/api/cwd/validate/route.test.mjs`
-- `app/api/open-in-explorer/route.test.mjs`
-- `app/api/project-trust/route.test.mjs`
-- `lib/default-cwd.test.mjs`
-- `lib/directory-browser.test.mjs`
-- `lib/key-serializer.test.mjs`
-- `lib/project-groups.test.mjs`
-- `lib/project-identity.test.mjs`
-- `lib/project-tree.summary.test.mjs`
-- `lib/project-tree.test.mjs`
-- `lib/project-trust.test.mjs`
-- `lib/subagent-project-trust.integration.test.mjs`
-
 ### T6.1/T6.2
 
 - `app/api/models-config/route.test.mjs`
@@ -312,6 +318,7 @@ Not taken over:
 
 ### T6.5
 
+- `lib/project-trust.test.mjs`: the fresh-folder step of adding a project MCP server (moved from T5.4)
 - `lib/mcp-config-file.test.mjs` (moved from T5.1)
 - `lib/regular-file.test.mjs` (moved from T5.1: reading the MCP files)
 - `app/api/mcp/route-add.test.mjs`
@@ -353,6 +360,7 @@ Not taken over:
 
 ### T7.3
 
+- `lib/subagent-project-trust.integration.test.mjs` (moved from T5.4)
 - `app/api/subagents/profiles/route.test.mjs` (moved from T5.1)
 - `app/api/subagents/runtime-route.test.mjs`
 - `lib/side-session.test.mjs`

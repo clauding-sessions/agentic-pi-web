@@ -108,10 +108,13 @@ test("an extension's dialogs, notices, status, widget and editor text in the rea
   assert.equal(await input.inputValue(), "text from the extension");
   assert.equal(await page.locator("[role=dialog]").count(), 0, "every dialog closed");
 
-  // A reload opens the session through /api/sessions/:id: the history is
-  // there, and so are the extension's status and widget the server kept.
+  // A reload opens the same session again, with the extension's status and
+  // widget the server kept. An extension command alone writes nothing to
+  // pi's history, and its notification is gone, as in pi's TUI. (This check
+  // once matched "/p2w-ui" in the temporary folder's path the explorer showed.)
+  const url = page.url();
   await page.reload();
-  await waitFor(page, (t) => t.includes("answers: Green true Ada my note") || t.includes("/p2w-ui"), "the history after a reload");
+  assert.equal(page.url(), url);
   await waitFor(page, (t) => t.includes("status Green"), "the status after a reload");
   assert.ok((await countUntil(page, "button.extension-widget-trigger[aria-label*=': p2w,']", (n) => n > 0)) > 0, "the widget after a reload");
   assert.deepEqual(errors, []);
