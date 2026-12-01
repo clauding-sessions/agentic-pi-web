@@ -146,7 +146,7 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 
 ## 7. Remote-Runner: pi auf anderen PCs an einen Pi2Web-Orchestrator anschließen
 
-Stand 2026-12-01. Entwurf, wird mit den Antworten des Nutzers fortgeschrieben (offene Fragen in 7.9).
+Stand 2026-12-01. Entwurf, wird mit den Antworten des Nutzers fortgeschrieben (offene Fragen in 7.11).
 
 ### 7.1 Ziel
 
@@ -168,7 +168,9 @@ Entschieden mit dem Nutzer (2026-12-01):
 | Startmodell | **Nur Runner/Daemon.** Auf dem Remote-PC läuft ein Dienst; der Orchestrator startet und beendet dort Sessions. Niemand muss am Remote-PC sitzen. |
 | Basis | **Eigenbau**, Ideen aus bestehenden Paketen übernehmen (7.2). Passt zu den Regeln aus Abschnitt 3 (wenige Abhängigkeiten, Zod, alles in `pi2web/`). |
 | Verbindung | **Höchste Sicherheit.** Der Remote-PC baut ohne Freigabe des Orchestrators keine Verbindung auf. **LAN zuerst**, WireGuard als Option für Rechner außerhalb des LANs. |
-| Kopplung | **Einladung vom Orchestrator** mit Prüfcode, danach mTLS mit Gerätezertifikat (7.4). |
+| Kopplung | **Einladung vom Orchestrator** mit Prüfcode, danach mTLS mit Gerätezertifikat (7.4). **Keine automatische Suche im LAN** (kein mDNS): ein Remote-PC kommt nur über eine Einladung hinzu. |
+| pi auf dem Remote-PC pflegen | **Ja, über pi's CLI** (7.8). Was pi's CLI nicht abdeckt (pi selbst, Node, der Runner), erzeugt der Orchestrator als Bash-Skript zum Kopieren und Ausführen auf dem Remote-PC. |
+| Verbindungsabbruch | **Kein Problem:** Der Runner arbeitet die laufende Aufgabe zu Ende, verbindet sich neu und berichtet dann an den Orchestrator (7.9). |
 | Rechte | **Volle Rechte:** Der Orchestrator darf auf dem Remote-PC alles, was der Benutzer des Runners darf. |
 | LLM-Zugangsdaten | **Pro Remote-PC wählbar:** eigene pi-Logins des Remote-PCs oder Modelle des Orchestrators (7.6). |
 | WireGuard | **Vorhandenes WireGuard nutzen:** Pi2Web erzeugt Schlüssel und Konfiguration, den Tunnel baut System-WireGuard. Pi2Web braucht kein root. |
@@ -214,7 +216,7 @@ Remote-PC: pi2web-runner (Dienst, systemd/launchd, normaler Benutzer)
 - Das Paket bringt die Bridge als pi-Extension mit und lässt sich mit `pi install npm:<paket>` installieren, damit `pi` auf dem Remote-PC auch ohne Runner einen Befehl `/p2w` (Status, Kopplung anzeigen) hat.
 - `modules/remote/`: Server-Seite im Orchestrator: Listener, Geräteliste, Einladungen, Weiterleitung in den Session-Adapter, Tool `remote_task` (über die Bridge der Orchestrator-Sessions), Workflow-Node.
 
-**Transport:** WebSocket über TLS 1.3 (Node `tls`/`https` und die WebSocket-Implementierung von Node 22, falls ausreichend; sonst eine Abhängigkeit mit Begründung in `docs/dependencies.md`). Der Runner verbindet sich immer ausgehend, damit der Remote-PC keinen offenen Port braucht. Heartbeat, Wiederverbinden mit Backoff, Sessions laufen bei Verbindungsabbruch auf dem Remote-PC weiter und werden beim Wiederverbinden nachgeladen (Event-Puffer mit Sequenznummern).
+**Transport:** WebSocket über TLS 1.3 (Node `tls`/`https` und die WebSocket-Implementierung von Node 22, falls ausreichend; sonst eine Abhängigkeit mit Begründung in `docs/dependencies.md`). Der Runner verbindet sich immer ausgehend, damit der Remote-PC keinen offenen Port braucht. Heartbeat, Wiederverbinden mit Backoff; Verhalten bei Verbindungsabbruch in 7.9.
 
 ### 7.4 Sicherheit und Kopplung
 
@@ -247,22 +249,42 @@ Pro Remote-PC in den Settings wählbar:
 
 Bereich **Settings › Remote**:
 - Schalter „Orchestrator-Modus“, Adresse und Port des Remote-Listeners.
-- Einladungen erzeugen, offene Einladungen widerrufen.
+- Einladungen erzeugen, offene Einladungen widerrufen. Remote-PCs kommen nur so hinzu; es gibt keine Suche im LAN.
 - Geräteliste: Name, Status, letzte Verbindung, Zertifikatslaufzeit, Pi- und Runner-Version, Wahl der LLM-Zugangsdaten, Sperren.
+- Pro Gerät: Pakete und Extensions (Liste, Installieren, Aktualisieren, Entfernen) und die Skripte aus 7.8 zum Herunterladen.
 - WireGuard-Konfiguration pro Gerät erzeugen und anzeigen.
 
-### 7.8 Grobe Schritte (werden nach Klärung von 7.9 zu Tasks in TASKS.md)
+### 7.8 pi und Extensions auf dem Remote-PC pflegen
+
+Entschieden 2026-12-01: ja, solange es wenig Zusatzaufwand ist; sonst Skripte.
+
+- **Über pi's CLI (geringer Aufwand):** Pi2Web verwaltet Pakete lokal ohnehin mit `pi install`, `pi update`, `pi remove` und `pi list` (T6.3, T6.4). Der Runner führt genau diese Befehle auf Anweisung des Orchestrators aus, als sein Benutzer, und schickt Ausgabe und Ergebnis zurück. Nur diese festgelegten Befehle mit per Zod geprüften Argumenten, keine freie Shell über diesen Weg. Laufende Sessions bekommen neue Extensions erst beim nächsten Start (wie lokal).
+- **Über Bash-Skripte (was pi's CLI nicht abdeckt):** pi selbst, Node.js und der Runner. Der Orchestrator erzeugt pro Gerät ein Skript (`install-runner.sh`, `update-pi.sh`, `update-runner.sh`) mit festen Versionen und Prüfsummen. Der Benutzer kopiert es auf den Remote-PC und führt es dort aus; das Installationsskript übernimmt auch die Einladung und richtet den Dienst (systemd/launchd) ein. Kein `curl | bash` aus dem Netz.
+- Ob der Runner diese Skripte später auf Anweisung selbst ausführen darf, ist eine Folgefrage (siehe 7.11).
+
+### 7.9 Verbindungsabbruch
+
+Entschieden 2026-12-01: Ein Abbruch ist kein Fehlerfall.
+
+- Der Runner arbeitet die **laufende Aufgabe zu Ende** (der pi-Prozess läuft weiter; seine Session-Datei hält alles fest). Neue Aufgaben nimmt er erst nach dem Wiederverbinden an.
+- Er **versucht ständig neu zu verbinden** (Backoff, gedeckelt z. B. bei 60 s), nur zur gepinnten Orchestrator-Adresse.
+- Nach dem Wiederverbinden **berichtet er**: Status jeder Session, Ergebnis delegierter Aufgaben, die Events seit der letzten bestätigten Sequenznummer (aus einem Puffer auf der Festplatte, sonst aus der Session-Datei nachgeladen). Der Orchestrator bestätigt, was er übernommen hat.
+- Im Orchestrator-UI ist eine getrennte Session als „getrennt, läuft weiter“ markiert; Benachrichtigung, wenn sich der PC mit einem Ergebnis zurückmeldet.
+- Offen (7.11): was mit Rückfragen der Extension (Dialoge) und mit Werkzeug-Freigaben geschieht, während keine Verbindung besteht, und wie eine delegierende Session auf ein Ergebnis wartet.
+
+### 7.10 Grobe Schritte (werden nach Klärung von 7.11 zu Tasks in TASKS.md)
 
 - **R0:** Quellen von pi-tower und bkiu/pi-config lesen; prüfen, ob Node 22 ohne zusätzliche Abhängigkeit für WebSocket-Server über mTLS reicht; Bedrohungsmodell Remote entwerfen. ⛳ Dem Nutzer berichten.
 - **R1:** `packages/remote-protocol`: Nachrichten, Versionen, Tests.
 - **R2:** Orchestrator-CA, Einladung, Kopplung mit Prüfcode, mTLS, Widerruf. Abnahme: Ein nicht eingeladener oder gesperrter Runner kommt nicht über den TLS-Handshake hinaus (Test).
-- **R3:** `packages/runner`: Dienst, Session-Start/-Ende per Kontrollkanal, RPC-Durchleitung, Wiederverbinden mit Event-Puffer, `pause`/`unpair`, systemd- und launchd-Vorlagen.
+- **R3:** `packages/runner`: Dienst, Session-Start/-Ende per Kontrollkanal, RPC-Durchleitung, Weiterarbeiten und Nachberichten nach Verbindungsabbruch (7.9), `pause`/`unpair`, systemd- und launchd-Vorlagen.
 - **R4:** `modules/remote`: Remote-Sessions im Session-Adapter und in der Sidebar, Session-Liste und Transkripte des Remote-PCs (nur lesend), Benachrichtigungen, Dateibaum und Git des Remote-PCs (über dieselben Routen wie lokal, mit dem Gerät als Ziel).
 - **R5:** Delegation: Tool `remote_task` und Workflow-Node „Remote agent“.
 - **R6:** Modell-Proxy (7.6) und WireGuard-Konfiguration (7.5).
+- **R6b:** pi auf dem Remote-PC pflegen (7.8): `pi install`/`update`/`remove` über den Kontrollkanal, Bash-Skripte für Installation und Aktualisierung von pi und Runner.
 - **R7:** ⛳ Sicherheits-Review Remote als Teil von T11.1; E2E mit zwei Maschinen (oder zwei Containern in getrennten Netzen).
 
-### 7.9 Offene Fragen an den Nutzer
+### 7.11 Offene Fragen an den Nutzer
 
 Werden im Lauf der Umsetzung gestellt und hier mit Datum beantwortet.
 
@@ -271,11 +293,15 @@ Beantwortet (2026-12-01):
 - Dateibaum, Git, Terminal des Remote-PCs? **Dateibaum und Git ja, alles andere auch; das Terminal entfällt ganz** (auch lokal, siehe T5.3).
 - Plattformen des Runners? **Linux und macOS, kein Windows.**
 
+- Automatische Suche im LAN (mDNS)? **Nein, nur über Einladung.**
+- pi und Extensions auf dem Remote-PC pflegen? **Ja, wenn wenig Zusatzaufwand; sonst Bash-Skripte zum Kopieren und Ausführen** (7.8).
+- Verbindungsabbruch? **Runner arbeitet die laufende Aufgabe zu Ende, verbindet sich neu und berichtet dann** (7.9).
+
 Offen:
 
-1. Soll der Orchestrator Remote-PCs im LAN automatisch finden (mDNS), oder nur über die Einladung? (mDNS verrät, dass Pi2Web läuft.)
-2. Darf der Orchestrator pi und Extensions auf dem Remote-PC installieren und aktualisieren (`pi install`, `pi update`)?
-3. Soll eine Remote-Session auf dem Remote-PC selbst sichtbar sein (z. B. Benachrichtigung „Orchestrator arbeitet“), oder läuft alles still im Hintergrund?
-4. Auch bei vollen Rechten: sollen Werkzeug-Freigaben (T7.4) und Sandbox (T8.1) für Remote-Sessions optional einschaltbar sein?
-5. Wie lange laufen Remote-Sessions ohne Verbindung zum Orchestrator weiter (bis zum Ende des Laufs, mit Zeitlimit, sofort abbrechen)?
-6. Welche Arbeitsordner darf der Orchestrator auf dem Remote-PC wählen: frei, oder eine Liste, die beim Koppeln festgelegt wird?
+1. Soll eine Remote-Session auf dem Remote-PC selbst sichtbar sein (z. B. Benachrichtigung „Orchestrator arbeitet“), oder läuft alles still im Hintergrund?
+2. Auch bei vollen Rechten: sollen Werkzeug-Freigaben (T7.4) und Sandbox (T8.1) für Remote-Sessions optional einschaltbar sein?
+3. Welche Arbeitsordner darf der Orchestrator auf dem Remote-PC wählen: frei, oder eine Liste, die beim Koppeln festgelegt wird?
+4. Rückfrage einer Extension (Dialog) während keiner Verbindung: warten, bis die Verbindung zurück ist, oder nach einer Frist abbrechen?
+5. Eine Orchestrator-Session wartet auf eine delegierte Aufgabe, und der Remote-PC ist getrennt: weiter warten oder das Tool mit „getrennt“ zurückkehren lassen und das Ergebnis später nachreichen?
+6. Darf der Runner die Skripte aus 7.8 (pi oder sich selbst aktualisieren) später auf Anweisung selbst ausführen?
