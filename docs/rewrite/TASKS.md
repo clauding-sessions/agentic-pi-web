@@ -264,9 +264,8 @@ Neue Session starten und schreiben:
   - **Portieren:** `lib/git-*.ts`, `lib/worktree.ts`, `lib/file-tree-visibility.ts`; jeder git-Aufruf über eine gehärtete Funktion.
   - **Abnahme:** Test mit präparierter `.git/config` (`core.fsmonitor`) beweist: Es wird nichts ausgeführt.
 
-- [ ] **T5.3 Terminal**
-  - **Umfang:** `lib/terminal-manager.ts`, Routen `/api/terminal*`, node-pty.
-  - **Abnahme:** Terminal im Browser; die bereinigte Umgebung enthält keine Server-Geheimnisse.
+- [x] **T5.3 Terminal: entfällt** (Entscheidung des Nutzers, 2026-12-01)
+  - **Erledigt:** Terminal-UI, ihre Tests und die Abhängigkeiten `@xterm/xterm` und `@xterm/addon-fit` aus `pi2web/` entfernt; die Routen `/api/terminal*` stehen in `pi2web/docs/api-contract.md` als entfallen. node-pty kommt nicht hinzu.
 
 - [ ] **T5.4 Projektwahl und Kleinteile**
   - **Routen:** `cwd/validate`, `cwd/browse`, `default-cwd`, `home`, `open-in-explorer` (nur Loopback), `file-index`, `project-trust` (über pi's Trust-Mechanismus).

@@ -60,7 +60,7 @@ pi2web/
     web/          Vite-SPA: übernommene Komponenten, Hooks, CSS, Design, i18n
     bridge/       pi-Extension: Tree-Navigation, Subagents, Side-Chats, Tool-Freigabe, Workflow-Tools
   modules/        Server-Seite je Bereich, jedes mit routes.ts, service.ts, schemas.ts, Tests
-    chat/  sessions/  files/  git/  terminal/  settings/  notify/  workflows/
+    chat/  sessions/  files/  git/  settings/  notify/  workflows/
 ```
 
 **Laufzeitbild:**
@@ -69,8 +69,7 @@ pi2web/
 Browser ──HTTPS/HTTP──> Hono (127.0.0.1:30141, Token/Passwort)
                           ├─ pro Session: pi --mode rpc --session <datei> [--extension bridge] [Sandbox]
                           ├─ Kontrollprozess: pi --mode rpc --no-session (Modell-Liste, Befehle)
-                          ├─ Bridge-Kanal: Unix-Socket + Geheimnis pro Prozess (Extension ↔ Server)
-                          └─ node-pty Terminals
+                          └─ Bridge-Kanal: Unix-Socket + Geheimnis pro Prozess (Extension ↔ Server)
 Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit Webhook/Form/Chat aktiv)
 ```
 
@@ -132,7 +131,7 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 | Export | T4.4 |
 | Dateibaum, Vorschauen, Upload (auch Ordner), Neu/Umbenennen/Verschieben/Löschen, Live-Refresh | T5.1 |
 | Git-Status/-Diff, Worktrees | T5.2 |
-| Terminal | T5.3 |
+| Terminal | entfällt (Entscheidung 2026-12-01) |
 | Projektwahl, Projekt-Trust, Im Dateimanager öffnen | T5.4 |
 | Modelle, models.json-Editor, Kataloge, Modell-Test | T6.1 |
 | API-Keys, OAuth-Login, Provider-Nutzung | T6.2 |
@@ -157,11 +156,15 @@ Der Orchestrator kann mit einem angeschlossenen Remote-PC:
 1. **Sessions im UI steuern:** Remote-Sessions erscheinen in der Sidebar unter dem Namen des PCs und verhalten sich wie lokale: Chat, Streaming, Abbruch, Steer/Follow-up, Extension-Dialoge, Modellwahl.
 2. **Aufgaben delegieren:** Eine Session oder ein Workflow auf dem Orchestrator gibt eine Aufgabe an einen benannten Remote-PC (Tool `remote_task`, Workflow-Node „Remote agent“).
 3. **Überwachen und Chats lesen:** laufende und vergangene Sessions des Remote-PCs sehen, durchsuchen und Benachrichtigungen bekommen.
+4. **Dateien und Git:** Dateibaum, Vorschauen, Upload, Git-Status/-Diff und Worktrees des Remote-PCs wie bei einem lokalen Projekt. Ein Terminal gibt es nicht (Pi2Web hat keins mehr).
 
 Entschieden mit dem Nutzer (2026-12-01):
 
 | Frage | Entscheidung |
 | --- | --- |
+| Kopplung pro Remote-PC | **Genau ein Orchestrator.** Keine Mehrfachkopplung; ein neuer Orchestrator erst nach `unpair`. |
+| Umfang | **Alles wie lokal** (Sessions, Delegation, Überwachung, Dateibaum, Git), **ohne Terminal.** |
+| Plattformen | **Linux und macOS**, kein Windows (wie Pi2Web selbst). |
 | Startmodell | **Nur Runner/Daemon.** Auf dem Remote-PC läuft ein Dienst; der Orchestrator startet und beendet dort Sessions. Niemand muss am Remote-PC sitzen. |
 | Basis | **Eigenbau**, Ideen aus bestehenden Paketen übernehmen (7.2). Passt zu den Regeln aus Abschnitt 3 (wenige Abhängigkeiten, Zod, alles in `pi2web/`). |
 | Verbindung | **Höchste Sicherheit.** Der Remote-PC baut ohne Freigabe des Orchestrators keine Verbindung auf. **LAN zuerst**, WireGuard als Option für Rechner außerhalb des LANs. |
@@ -201,6 +204,7 @@ Orchestrator (Pi2Web, Settings: Orchestrator-Modus an)
 Remote-PC: pi2web-runner (Dienst, systemd/launchd, normaler Benutzer)
   ├─ pi --mode rpc --session <datei> --extension <bridge>   × N
   ├─ Session-Leser (~/.pi/agent/sessions, nur lesend)
+  ├─ Datei- und Git-Dienst (dieselben Funktionen wie `modules/files` und `modules/git`, Git gehärtet wie S5)
   └─ lokale Konfiguration: Orchestrator-Pin, Gerätezertifikat, Pausenschalter
 ```
 
@@ -253,21 +257,25 @@ Bereich **Settings › Remote**:
 - **R1:** `packages/remote-protocol`: Nachrichten, Versionen, Tests.
 - **R2:** Orchestrator-CA, Einladung, Kopplung mit Prüfcode, mTLS, Widerruf. Abnahme: Ein nicht eingeladener oder gesperrter Runner kommt nicht über den TLS-Handshake hinaus (Test).
 - **R3:** `packages/runner`: Dienst, Session-Start/-Ende per Kontrollkanal, RPC-Durchleitung, Wiederverbinden mit Event-Puffer, `pause`/`unpair`, systemd- und launchd-Vorlagen.
-- **R4:** `modules/remote`: Remote-Sessions im Session-Adapter und in der Sidebar, Session-Liste und Transkripte des Remote-PCs (nur lesend), Benachrichtigungen.
+- **R4:** `modules/remote`: Remote-Sessions im Session-Adapter und in der Sidebar, Session-Liste und Transkripte des Remote-PCs (nur lesend), Benachrichtigungen, Dateibaum und Git des Remote-PCs (über dieselben Routen wie lokal, mit dem Gerät als Ziel).
 - **R5:** Delegation: Tool `remote_task` und Workflow-Node „Remote agent“.
 - **R6:** Modell-Proxy (7.6) und WireGuard-Konfiguration (7.5).
 - **R7:** ⛳ Sicherheits-Review Remote als Teil von T11.1; E2E mit zwei Maschinen (oder zwei Containern in getrennten Netzen).
 
 ### 7.9 Offene Fragen an den Nutzer
 
-Werden im Lauf der Umsetzung gestellt und hier mit Datum beantwortet:
+Werden im Lauf der Umsetzung gestellt und hier mit Datum beantwortet.
 
-1. Soll ein Remote-PC sich mehreren Orchestratoren anschließen können, oder genau einem?
-2. Soll der Orchestrator Remote-PCs im LAN automatisch finden (mDNS), oder nur über die Einladung? (mDNS verrät, dass Pi2Web läuft.)
-3. Dateibaum, Git und Terminal des Remote-PCs im Orchestrator-UI: gewünscht, später oder nicht?
-4. Welche Plattformen für den Runner: Linux und macOS wie Pi2Web, oder auch Windows?
-5. Darf der Orchestrator pi und Extensions auf dem Remote-PC installieren und aktualisieren (`pi install`, `pi update`)?
-6. Soll eine Remote-Session auf dem Remote-PC selbst sichtbar sein (z. B. Benachrichtigung „Orchestrator arbeitet“), oder läuft alles still im Hintergrund?
-7. Auch bei vollen Rechten: sollen Werkzeug-Freigaben (T7.4) und Sandbox (T8.1) für Remote-Sessions optional einschaltbar sein?
-8. Wie lange laufen Remote-Sessions ohne Verbindung zum Orchestrator weiter (bis zum Ende des Laufs, mit Zeitlimit, sofort abbrechen)?
-9. Welche Arbeitsordner darf der Orchestrator auf dem Remote-PC wählen: frei, oder eine Liste, die beim Koppeln festgelegt wird?
+Beantwortet (2026-12-01):
+- Mehrere Orchestratoren pro Remote-PC? **Nein, genau einer.**
+- Dateibaum, Git, Terminal des Remote-PCs? **Dateibaum und Git ja, alles andere auch; das Terminal entfällt ganz** (auch lokal, siehe T5.3).
+- Plattformen des Runners? **Linux und macOS, kein Windows.**
+
+Offen:
+
+1. Soll der Orchestrator Remote-PCs im LAN automatisch finden (mDNS), oder nur über die Einladung? (mDNS verrät, dass Pi2Web läuft.)
+2. Darf der Orchestrator pi und Extensions auf dem Remote-PC installieren und aktualisieren (`pi install`, `pi update`)?
+3. Soll eine Remote-Session auf dem Remote-PC selbst sichtbar sein (z. B. Benachrichtigung „Orchestrator arbeitet“), oder läuft alles still im Hintergrund?
+4. Auch bei vollen Rechten: sollen Werkzeug-Freigaben (T7.4) und Sandbox (T8.1) für Remote-Sessions optional einschaltbar sein?
+5. Wie lange laufen Remote-Sessions ohne Verbindung zum Orchestrator weiter (bis zum Ende des Laufs, mit Zeitlimit, sofort abbrechen)?
+6. Welche Arbeitsordner darf der Orchestrator auf dem Remote-PC wählen: frei, oder eine Liste, die beim Koppeln festgelegt wird?
