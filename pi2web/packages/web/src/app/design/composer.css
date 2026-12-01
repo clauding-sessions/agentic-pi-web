@@ -1,0 +1,187 @@
+/*
+ * Design layer: composer. The text field and its controls read as one large,
+ * calm card with a soft shadow; Send is a round accent button.
+ */
+
+.chat-input-shell {
+  padding-bottom: var(--space-3) !important;
+}
+
+/* The field: the card's top half. */
+.pw-composer .chat-composer-row {
+  padding: var(--space-4) var(--space-4) var(--space-1) !important;
+  border: var(--border-w) solid var(--border) !important;
+  border-bottom: 0 !important;
+  border-radius: var(--radius-bubble) var(--radius-bubble) 0 0 !important;
+  background: var(--bg-card) !important;
+  box-shadow: none !important;
+}
+
+.pw-composer .chat-input-textarea {
+  font-size: calc(var(--chat-content-font-size, 14px) + 1px) !important;
+  line-height: 1.55 !important;
+}
+
+.pw-composer .chat-input-textarea::placeholder {
+  color: var(--text-dim);
+  opacity: 1;
+}
+
+/* An empty composer is one line: a placeholder wider than the field ends in
+   an ellipsis instead of being cut mid-word at the field's edge. */
+.pw-composer .chat-input-textarea:placeholder-shown {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pw-composer .chat-input-textarea::placeholder {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The controls: the card's bottom half. */
+.pw-composer .chat-input-controls {
+  margin-top: 0 !important;
+  padding: 0 var(--space-3) var(--space-3) var(--space-2);
+  border: var(--border-w) solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-bubble) var(--radius-bubble);
+  background: var(--bg-card);
+  box-shadow: var(--shadow-raised);
+}
+
+/* The shell-mode line, when shown, sits inside the card between the halves. */
+.pw-composer[data-bash] > .text-xs {
+  margin: 0 !important;
+  padding: 0 var(--space-4) var(--space-1) !important;
+  border-left: var(--border-w) solid var(--border);
+  border-right: var(--border-w) solid var(--border);
+  background: var(--bg-card);
+}
+
+/* Focus and a running turn tint the card's edge, never a glow. */
+.pw-composer:focus-within .chat-composer-row,
+.pw-composer:focus-within .chat-input-controls,
+.pw-composer:focus-within[data-bash] > .text-xs {
+  border-color: var(--border-strong) !important;
+}
+
+.pw-composer[data-streaming]:not([data-bash]) .chat-composer-row,
+.pw-composer[data-streaming]:not([data-bash]) .chat-input-controls {
+  border-color: color-mix(in srgb, var(--warning) 40%, var(--border)) !important;
+}
+
+/* Controls: soft ghost buttons and pills. */
+.pw-composer .chat-input-controls button {
+  border-radius: var(--radius-row) !important;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease) !important;
+}
+
+@media (hover: hover) {
+  .pw-composer .chat-input-controls button:not(:disabled):hover {
+    background: var(--bg-hover) !important;
+    color: var(--text) !important;
+  }
+}
+
+/* Send: a round accent button with an up arrow; disabled it steps back. */
+.pw-send {
+  width: var(--control-md) !important;
+  height: var(--control-md) !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  border-radius: 50% !important;
+  font-size: 0 !important;
+  box-shadow: none !important;
+  transition: background var(--t) var(--ease), transform var(--t-fast) var(--ease) !important;
+}
+
+.pw-send > svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  transform: rotate(-90deg);
+}
+
+@media (hover: hover) {
+  .pw-send:not(:disabled):hover {
+    background: var(--accent-hover) !important;
+  }
+}
+
+.pw-send:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+.pw-send:disabled {
+  background: var(--bg-hover) !important;
+  color: var(--text-dim) !important;
+}
+
+/* Steer and follow-up while a turn runs: calm outlined pills. */
+.pw-composer .chat-composer-row button:not(.pw-send) {
+  border-radius: var(--r-pill) !important;
+}
+
+/* The jump-to-latest button floats as a small round card. */
+.chat-scroll-to-bottom {
+  border: var(--border-w) solid var(--border) !important;
+  background: var(--bg-card) !important;
+  box-shadow: var(--shadow-pop) !important;
+}
+
+/* Model picker and other popovers from the composer. */
+.model-selector [role="listbox"],
+.model-selector [role="dialog"] {
+  border: var(--border-w) solid var(--border) !important;
+  border-radius: var(--radius-card) !important;
+  background: var(--bg-card) !important;
+  box-shadow: var(--shadow-pop) !important;
+}
+
+.model-selector [role="option"] {
+  border-radius: var(--radius-row);
+}
+
+/* A composer narrower than its controls (a tablet with the sidebar open):
+   the right-hand group wraps to a second line, right-aligned, instead of
+   running past the card. The phone's grid layout is not affected. */
+.pw-composer .chat-input-controls {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+.pw-composer .chat-input-controls > div:last-child {
+  margin-left: auto;
+}
+
+/* ---- Touch ------------------------------------------------------------------ */
+
+@media (max-width: 640px), (pointer: coarse) {
+  .chat-scroll-to-bottom {
+    width: var(--tap-min) !important;
+    height: var(--tap-min) !important;
+  }
+
+  /* The project and worktree above a fresh composer. */
+  .new-session-context .project-picker.is-inline .project-picker-button {
+    min-height: var(--tap-min);
+  }
+}
+
+/* 16px and up in the field, or iOS zooms in on focus; the controls under it
+   (model, reasoning, tools, sound) are a finger's height. */
+@media (max-width: 640px), (pointer: coarse) {
+  .pw-composer .chat-input-textarea {
+    font-size: max(var(--fs-input-touch), calc(var(--chat-content-font-size, 14px) + 1px)) !important;
+  }
+
+  .pw-composer .chat-input-controls button {
+    min-height: var(--control-md) !important;
+  }
+
+  .pw-composer .chat-input-controls button:not(:has(> span, > div)) {
+    min-width: var(--control-md) !important;
+  }
+}

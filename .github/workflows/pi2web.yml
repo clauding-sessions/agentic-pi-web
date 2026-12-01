@@ -37,3 +37,5 @@ jobs:
       # Integration tests drive the real pi against a mock model.
       - run: npm install --global --no-audit --no-fund @earendil-works/pi-coding-agent@1.7.0
       - run: npm run check
+      # The web app: Vite build, then the iOS Safari 16.2 syntax check.
+      - run: npm run build

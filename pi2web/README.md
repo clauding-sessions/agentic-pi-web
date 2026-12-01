@@ -17,7 +17,8 @@ A secure, auditable web UI for the [pi coding agent](https://github.com/earendil
 - **Tool approval** (planned): allow, ask or deny per tool and command pattern.
 - **Optional OS sandbox** (planned): bubblewrap on Linux, `sandbox-exec` on macOS.
 - **Workflows** (planned): a visual workflow editor with pi as an agent node.
-- **Small code.** Every source file stays under 400 lines; CI enforces it.
+- **Small code.** Every new source file stays under 400 lines; CI enforces it. Files taken over
+  from Pi Web's UI are listed in `tools/loc-baseline.json` and may only shrink.
 
 ## Requirements
 
@@ -31,7 +32,12 @@ A secure, auditable web UI for the [pi coding agent](https://github.com/earendil
 cd pi2web
 npm install
 npm run check   # typecheck, lint, line budget, tests
+npm run build   # the web app, into packages/web/dist
 ```
+
+To work on the UI, run `pi2web` with `P2W_WEB_DIR=packages/web/dist`, or run
+`npm run dev -w @pi2web/web` (Vite on port 5173, forwarding `/api` to `P2W_DEV_API`,
+default `http://127.0.0.1:31415`).
 
 Node runs the TypeScript sources directly (type stripping), so there is no build
 step during development.
@@ -43,7 +49,7 @@ src/         The `pi2web` command: configuration, startup, the list of modules
 packages/
   pi-rpc/    JSONL client for `pi --mode rpc`, plus test helpers (fake pi, mock model)
   server/    Hono server: auth, request guard, security headers, SSE, pi processes
-  web/       Vite + React single-page app
+  web/       Vite + React single-page app: Pi Web's components, hooks and design layer
   bridge/    pi extension for features RPC lacks (tree navigation, subagents, approvals)
 modules/     One package per feature area (chat, sessions, files, …): routes, schemas, tests
 ```
@@ -62,6 +68,7 @@ modules/     One package per feature area (chat, sessions, files, …): routes, 
 | `P2W_IDLE_TIMEOUT_MS` | `600000` | Stop an idle session's pi after this long; `0` never |
 | `P2W_MAX_PROCESSES` | `20` | Most pi session processes at once |
 | `P2W_PI_BIN` | `pi` on `PATH` | The pi executable |
+| `P2W_WEB_DIR` | unset | The built web app (`packages/web/dist`); unset shows a placeholder page |
 | `P2W_DEV` | `0` | `1` adds a bare chat page at `/dev/chat` |
 
 `pi2web rotate-secrets` replaces the server key and access token, which logs every browser out.

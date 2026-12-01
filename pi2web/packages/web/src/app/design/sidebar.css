@@ -1,0 +1,371 @@
+/*
+ * Design layer: sidebar. Sentence-case labels, soft rounded rows, no cell
+ * lines in the header, the selected session as a quiet fill.
+ */
+
+/* ---- Header: brand, New, search ------------------------------------------- */
+
+.sidebar-header {
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--top-bar-height);
+  padding: 0 var(--space-2);
+  border-bottom: 0;
+}
+
+.sidebar-brand {
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* A small pi mark before the name. */
+.sidebar-brand:not(.is-version)::before {
+  content: "π";
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-right: var(--space-2);
+  border-radius: var(--radius-row);
+  background: var(--text);
+  color: var(--bg-panel);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: var(--fs-body);
+  font-style: italic;
+  font-weight: 600;
+  line-height: 1;
+  vertical-align: -3px;
+}
+
+.sidebar-tab,
+.sidebar-new-button,
+.sidebar-search-toggle {
+  height: var(--control-md);
+  margin: 0;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-row);
+  color: var(--text-muted);
+  font-size: var(--fs-control);
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.sidebar-new-button {
+  margin-left: 0;
+  border-left: 0;
+  border-right: 0;
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* New: an accent disc with a plus, as the one primary action of the panel. */
+.sidebar-new-button > svg {
+  box-sizing: content-box;
+  padding: var(--space-1);
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.sidebar-tab {
+  border-right: 0;
+}
+
+@media (hover: hover) {
+  .sidebar-tab:hover,
+  .sidebar-new-button:not(:disabled):hover,
+  .sidebar-search-toggle:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}
+
+.sidebar-tab.is-selected,
+.sidebar-search-toggle.is-active {
+  border-top-color: transparent;
+  background: var(--bg-selected);
+}
+
+/* ---- Touch: Sessions | Files as a segmented control ------------------------ */
+
+/* On touch the two tabs are one control: a quiet track with the chosen
+   segment lifted onto it as a small card (as iOS and Claude's own apps draw
+   a two-way choice), instead of two loose 44px boxes. The track keeps the
+   44px target; the segments inside it are drawn smaller. */
+@media (max-width: 640px), (pointer: coarse) {
+  .sidebar-tabs-list {
+    flex: 1 1 auto;
+    align-self: center;
+    min-width: 0;
+    height: var(--tap-min);
+    box-sizing: border-box;
+    padding: 3px;
+    border-radius: var(--r-lg);
+    background: var(--bg-hover);
+    box-shadow: inset 0 0 0 var(--border-w) color-mix(in srgb, var(--border) 60%, transparent);
+    gap: 2px;
+  }
+
+  .sidebar-tabs-list .sidebar-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+    padding: 0 var(--space-2);
+    border-radius: calc(var(--r-lg) - 3px);
+    background: transparent;
+    color: var(--text-muted);
+    font-weight: 500;
+    transition: background var(--t) var(--ease), color var(--t) var(--ease), box-shadow var(--t) var(--ease);
+  }
+
+  .sidebar-tabs-list .sidebar-tab.is-selected {
+    background: var(--bg-card);
+    color: var(--text);
+    box-shadow: 0 0 0 var(--border-w) var(--border), 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+
+  .sidebar-tabs-list .sidebar-tab:active:not(.is-selected) {
+    color: var(--text);
+  }
+
+  .sidebar-tab-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sidebar-tab.is-selected .sidebar-tab-icon {
+    color: var(--text);
+  }
+
+  .sidebar-tab-count {
+    min-width: 16px;
+    padding: 0 5px;
+    border-radius: var(--r-pill);
+    background: var(--bg-selected);
+    color: var(--text-muted);
+    line-height: 16px;
+    text-align: center;
+  }
+
+  /* The control takes a row of its own under New, search and Sort by date,
+     the full width of the panel, so both names always fit beside their
+     icons: no fit level has to drop them, nothing is cut. */
+  .sidebar-header:has(.sidebar-tabs-list) {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+    height: auto;
+    padding: var(--space-1) var(--space-3) var(--space-2);
+  }
+
+  .sidebar-header:has(.sidebar-tabs-list) .sidebar-tabs-list {
+    order: 2;
+    flex: 1 0 100%;
+  }
+
+  .sidebar-header:has(.sidebar-tabs-list) .sidebar-new-button {
+    order: -1;
+    width: auto;
+    padding: 0 var(--space-2) 0 var(--space-1);
+  }
+
+  .sidebar-header:has(.sidebar-tabs-list) .sidebar-new-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip: auto;
+  }
+
+  .sidebar-header:has(.sidebar-tabs-list) .sidebar-tab-label {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+  }
+
+  /* New at the start, search and Sort by date together at the end. */
+  .sidebar-header:has(.sidebar-tabs-list) .sidebar-new-button + .sidebar-search-toggle {
+    margin-left: auto;
+  }
+
+  .sidebar-tabs-list ~ .sidebar-search-toggle {
+    width: var(--tap-min);
+    height: var(--tap-min);
+    padding: 0;
+    border-radius: 50%;
+  }
+}
+
+/* ---- Session tree ----------------------------------------------------------- */
+
+.session-tree-session {
+  border-radius: var(--radius-row);
+  transition: background var(--t-fast) var(--ease);
+}
+
+.session-tree-title {
+  color: var(--text-muted);
+}
+
+@media (hover: hover) {
+  .session-tree-session:hover .session-tree-title {
+    color: var(--text);
+  }
+}
+
+.session-tree-session.is-selected {
+  background: var(--bg-selected);
+}
+
+.session-tree-session.is-selected .session-tree-title {
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* The selected session lifts off the panel as a small white card (light) or a
+   soft fill (dark): no bar, no dot. */
+html:not(.dark) .session-tree-session.is-selected {
+  background: var(--bg-card);
+  box-shadow: var(--shadow-lifted);
+}
+
+.session-tree-session.is-selected:not(.is-confirming)::before {
+  display: none;
+}
+
+/* Times and counts only where they help: on the hovered and the selected row. */
+.session-tree-session:not(.is-selected):not(:hover):not(.is-running) .session-tree-meta {
+  opacity: 0;
+}
+
+.session-tree-meta {
+  font-size: var(--fs-caption);
+  transition: opacity var(--t-fast) var(--ease);
+}
+
+.session-tree-group {
+  border-radius: var(--radius-row);
+}
+
+.session-tree-group-name {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: var(--fs-small);
+}
+
+/* ---- Files section ---------------------------------------------------------- */
+
+/* Sentence case, as every other label in the app. */
+.sidebar-files-section-label {
+  font-size: var(--fs-small);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.sidebar-files-section-toggle {
+  border-radius: var(--radius-row);
+}
+
+.sidebar-tool-button {
+  border-radius: var(--radius-row);
+}
+
+@media (hover: hover) {
+  .sidebar-tool-button:not(:disabled):hover {
+    background: var(--bg-hover);
+  }
+}
+
+.sidebar-files-head .project-picker-button {
+  border-color: transparent;
+  border-radius: var(--radius-row);
+  background: var(--bg-hover);
+}
+
+@media (hover: hover) {
+  .sidebar-files-head .project-picker-button:hover {
+    background: var(--bg-selected);
+    color: var(--text);
+  }
+}
+
+.file-tree-row {
+  border-radius: var(--radius-row);
+}
+
+/* ---- Footer: Models, Skills, Settings --------------------------------------- */
+
+.pw-sidebar-footer {
+  /* Its buttons' labels must not set its width: as a flex item it would
+     otherwise be at least their sum and run past the panel's edge. */
+  align-self: stretch;
+  width: auto;
+  min-width: 0;
+  margin: 0 var(--space-2);
+  padding: var(--space-2) 0 !important;
+  border-top: var(--border-w) solid var(--border);
+}
+
+.pw-sidebar-footer > button {
+  height: var(--control-md) !important;
+  border: 0 !important;
+  border-radius: var(--radius-row) !important;
+  background: transparent !important;
+  color: var(--text-muted) !important;
+  font-size: var(--fs-control) !important;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease) !important;
+  /* Three equal cells: a long label (a narrow sidebar, a longer language)
+     ends in an ellipsis inside its cell instead of pushing past the edge. */
+  min-width: 0;
+  padding: 0 var(--space-1) !important;
+}
+
+.pw-sidebar-footer > button > svg {
+  flex: none;
+}
+
+.pw-sidebar-footer > button > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .pw-sidebar-footer > button:hover {
+    background: var(--bg-hover) !important;
+    color: var(--text) !important;
+  }
+}
+
+/* ---- Menus opened from the sidebar ----------------------------------------- */
+
+.sidebar-menu,
+.session-tree-menu,
+[role="menu"] {
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-pop);
+}
+
+/* ---- Touch ------------------------------------------------------------------ */
+
+/* Touch rows and their buttons are 44px in globals.css (--row-height*,
+   --row-button*); the files' keys and picker boxes become a finger too. */
+@media (max-width: 640px), (pointer: coarse) {
+  .sidebar-brand {
+    min-height: var(--tap-min);
+  }
+
+  .sidebar-tool-button,
+  .sidebar-files-keys .sidebar-tool-button {
+    flex-basis: var(--tap-min);
+    height: var(--tap-min);
+  }
+
+  .sidebar-files-head .project-picker-button {
+    min-height: var(--tap-min);
+  }
+}

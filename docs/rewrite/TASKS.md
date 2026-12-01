@@ -142,13 +142,22 @@ Neue Session starten und schreiben:
 
 ## Phase 2: UI übernehmen
 
-- [ ] **T2.1 `packages/web`: Vite-Gerüst und Übernahme**
+- [x] **T2.1 `packages/web`: Vite-Gerüst und Übernahme**
   - **Kopieren** (aus der Wurzel nach `pi2web/packages/web/`, die Originale bleiben unverändert): `components/`, `hooks/`, die Client-Teile von `lib/` (Markdown, i18n, Typen, Helfer), `app/*.css`, `app/design/`, `components/workflows/`, `lib/workflows/client/`, `public/`.
   - **Ersetzen:**
     - `next/link`, `next/navigation`, `next/dynamic`, `next/image`, `next/font` (9 Dateien) durch Router, `React.lazy`, `<img>` und lokale Schriften.
     - pi-Typimporte durch lokale Typen; `parseStreamingJson` als kleine eigene Funktion.
   - **Bauen:** Die Safari-16.2-Regeln aus AGENTS.md (keine Lookbehinds, `browserslist`) und der GFM-Loader (`lib/gfm-autolink-email-loader.cjs`) werden in Vite umgesetzt.
   - **Abnahme:** `vite build` grün, die App lädt (API-Fehler sind hier noch erwartet).
+  - **Ergebnis:** `pi2web/packages/web/` (Übersicht in dessen README).
+    - Kopiert wurde der Import-Graph der Seiten `/`, `/login` und `/workflows/**`: 317 Dateien, Pfade gleich, damit die `@/`-Importe bleiben. Server-Dateien, die die UI nur für Typen importiert (11), liegen am selben Pfad als reine Typdateien.
+    - `next/*` ersetzt: eigener kleiner Router auf der History API (`useRouter`, `useSearchParams`, `useParams`, `Link`), `lazyComponent` statt `next/dynamic`, `<img>`, Fontsource statt `next/font`. Keine neue Router-Abhängigkeit.
+    - pi-Typen lokal in `lib/pi-sdk-types.ts`, inkl. der genauen `message_update`-Events des RPC-Modus; `parseStreamingJson` als eigene Funktion (mit `partial-json`, wie pi-ai).
+    - Versionen: Pi2Web aus `package.json` beim Build, pi zur Laufzeit aus `/api/status` (das System-pi kann sich ändern).
+    - Safari 16.2: Build-Ziel `safari16.2`; `build/check-legacy-syntax.ts` lässt den Build bei Lookbehind-Literalen oder `static {}` scheitern. `mdast-util-gfm-autolink-literal` 2.1.x bringt neue Lookbehinds mit, daher per `overrides` auf 2.0.1 gepinnt wie in Pi Web; der GFM-Loader ist ein Vite-Plugin.
+    - Zeilenbudget: Die 53 übernommenen Dateien über 400 Zeilen stehen in `tools/loc-baseline.json` und dürfen nur schrumpfen (`node tools/loc-budget.ts --update` senkt die Einträge). Neue Dateien: 400. **Abweichung vom Plan, Bestätigung durch den Nutzer offen.**
+    - Geprüft: `vite build` grün, Typecheck grün, die Seiten `/`, `/workflows` und `/login` rendern im Browser über den Pi2Web-Server (`P2W_WEB_DIR`). Offen für T2.2: das Theme-Skript braucht einen CSP-Hash, ein Standard für `P2W_WEB_DIR`.
+    - Nebenbei behoben (eigener Commit): Die Prozessverwaltung (T1.4) sah eine Session zwischen der Antwort `disposition: "started"` und `agent_start` als untätig und hätte sie verdrängen können.
 
 - [ ] **T2.2 Einstieg, Login, PWA**
   - **Umfang:**

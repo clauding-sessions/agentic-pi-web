@@ -1,0 +1,14 @@
+/*
+ * The fork's design layer ("warm & calm": pi-web × Filament × Claude Desktop).
+ * Imported once, last, by app/layout.tsx. Everything visual the fork changes
+ * lives in this folder; components only carry `pw-*` class hooks.
+ */
+@import "./tokens.css";
+@import "./typography.css";
+@import "./base.css";
+@import "./controls.css";
+@import "./shell.css";
+@import "./sidebar.css";
+@import "./transcript.css";
+@import "./composer.css";
+@import "./overlays.css";

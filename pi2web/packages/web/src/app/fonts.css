@@ -1,0 +1,11 @@
+/* Self-hosted fonts (SIL OFL), in place of Pi Web's next/font/google. They only
+   fill the variables app/design/typography.css and globals.css read. */
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/source-serif-4";
+@import "@fontsource-variable/noto-sans-mono";
+
+:root {
+  --font-inter: "Inter Variable";
+  --font-source-serif: "Source Serif 4 Variable";
+  --font-noto-mono: "Noto Sans Mono Variable";
+}

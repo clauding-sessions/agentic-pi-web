@@ -1,0 +1,67 @@
+/*
+ * Design layer: base. Type, focus, selection, scrollbars and motion that every
+ * surface shares. Rules here only restyle; behavior stays upstream's.
+ */
+
+html,
+body {
+  background: var(--bg);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-feature-settings: "cv11", "ss01";
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+/* One focus ring for keyboard users: a halo in the accent, off the element. */
+:where(button, a, [role="button"], [role="tab"], [role="option"], input, select, textarea):focus-visible {
+  outline: var(--focus-w) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+/* Quiet scrollbars: a thin thumb in the dim text color, no track. */
+* {
+  scrollbar-color: color-mix(in srgb, var(--text-dim) 32%, transparent) transparent;
+}
+
+/* Upstream draws its icon strokes at 2px; 1.5–1.75 reads lighter and calmer. */
+.pw-topbar svg[stroke="currentColor"],
+.pw-sidebar-footer svg[stroke="currentColor"],
+.sidebar-header svg[stroke="currentColor"],
+.sidebar-files-keys svg[stroke="currentColor"],
+.chat-input-controls svg[stroke="currentColor"] {
+  stroke-width: 1.75;
+}
+
+/* Reduced motion: transitions and animations end at once, everywhere. They
+   still run for an instant, so code waiting for transitionend or
+   animationend keeps working; spinners stand still. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* "Working" shimmer: a soft band of light passes over the words of a running step. */
+@keyframes pw-shimmer {
+  0% { background-position: 120% 0; }
+  100% { background-position: -20% 0; }
+}
+
+/* Text fields at 16px on any touch screen, or iOS and iPadOS zoom in on focus.
+   Upstream does this for phones (globals.css); a tablet is a touch screen too. */
+@media (pointer: coarse) {
+  textarea,
+  input,
+  select {
+    font-size: var(--fs-input-touch) !important;
+  }
+}

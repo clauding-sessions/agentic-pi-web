@@ -26,4 +26,6 @@ those copied with the UI are listed here as they arrive:
 
 | Component | License | Source |
 | --- | --- | --- |
-| _none yet_ | | |
+| Catppuccin file icons (`packages/web/public/icons/catppuccin/`) | MIT, its `LICENSE` beside them | [catppuccin/vscode-icons](https://github.com/catppuccin/vscode-icons) |
+| Provider icons (`packages/web/public/provider-icons.svg`) | MIT, notice in the file | [@lobehub/icons](https://github.com/lobehub/lobe-icons) |
+| Inter, Source Serif 4, Noto Sans Mono (npm, `@fontsource-variable/*`) | SIL OFL 1.1 | [Fontsource](https://fontsource.org) |

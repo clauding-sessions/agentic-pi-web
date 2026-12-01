@@ -1,0 +1,377 @@
+/*
+ * Design layer: controls. One button system and one field system for every
+ * place upstream draws its own: Settings' ConfigButton (components/SettingsUi.tsx),
+ * the trust dialog, the login page, the sidebar's menu forms and questions.
+ *
+ *   size     sm 28 · md 32 · lg 40 (44 / 44 / 48 on touch: tokens.css)
+ *   variant  primary · secondary · ghost (tertiary) · danger (soft) · danger solid
+ *   state    hover (pointer devices only) · active · focus-visible · disabled · busy
+ *
+ * Only sizes, spacing, color and state change here; markup and behavior stay
+ * upstream's.
+ */
+
+/* ---- Buttons: the shared box ------------------------------------------------ */
+
+.config-button,
+.project-trust-button,
+.web-login-form button,
+.sidebar-worktree-create,
+.sidebar-worktree-force,
+.sidebar-worktree-cancel,
+.sidebar-menu-question-confirm,
+.sidebar-menu-question-cancel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--control-gap);
+  border: var(--border-w) solid transparent;
+  border-radius: var(--radius-control);
+  font-family: inherit;
+  font-weight: 500;
+  letter-spacing: 0;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--t-fast) var(--ease),
+    border-color var(--t-fast) var(--ease),
+    color var(--t-fast) var(--ease),
+    box-shadow var(--t-fast) var(--ease),
+    opacity var(--t-fast) var(--ease),
+    transform var(--t-fast) var(--ease);
+}
+
+.config-button > svg,
+.project-trust-button > svg,
+.web-login-form button > svg {
+  flex-shrink: 0;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+/* ---- Sizes ------------------------------------------------------------------- */
+
+.config-button-small,
+.sidebar-worktree-create,
+.sidebar-worktree-force,
+.sidebar-worktree-cancel,
+.sidebar-menu-question-confirm,
+.sidebar-menu-question-cancel {
+  height: var(--control-sm);
+  min-height: var(--control-sm);
+  padding: 0 var(--control-pad-sm);
+  font-size: var(--control-fs-sm);
+}
+
+/* Two equal halves of a menu's form: the padding would only push the text out. */
+.sidebar-worktree-create,
+.sidebar-worktree-force,
+.sidebar-worktree-cancel,
+.sidebar-menu-question-confirm,
+.sidebar-menu-question-cancel {
+  padding: 0 var(--space-2);
+}
+
+.config-button-default,
+.project-trust-button {
+  height: var(--control-md);
+  min-height: var(--control-md);
+  padding: 0 var(--control-pad-md);
+  font-size: var(--control-fs-md);
+}
+
+.config-button-large,
+.web-login-form button {
+  height: var(--control-lg);
+  min-height: var(--control-lg);
+  padding: 0 var(--control-pad-lg);
+  font-size: var(--control-fs-lg);
+}
+
+.config-button-large > svg,
+.web-login-form button > svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+
+/* A footer's default action keeps a steady width, whatever its label. */
+.config-footer-actions .config-button-default {
+  min-width: 96px;
+}
+
+/* Square icon buttons inside the system: as wide as they are tall. */
+.settings-chat-reset {
+  width: var(--control-sm);
+  padding: 0;
+}
+
+/* ---- Variants ------------------------------------------------------------------ */
+
+/* Primary: the one action of a surface. */
+.config-button-primary,
+.project-trust-button.is-primary,
+.web-login-form button,
+.sidebar-worktree-create {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 600;
+}
+
+/* Secondary: outlined, for the alternatives beside it. */
+.config-button-secondary,
+.project-trust-button:not(.is-primary),
+.sidebar-worktree-cancel,
+.sidebar-menu-question-cancel {
+  border-color: var(--border-strong);
+  background: transparent;
+  color: var(--text);
+}
+
+/* Ghost (tertiary): text only until reached. */
+.config-button-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+/* Danger, soft: a destructive choice among others. */
+.config-button-danger {
+  border-color: color-mix(in srgb, var(--danger) 40%, transparent);
+  background: color-mix(in srgb, var(--danger) 7%, transparent);
+  color: var(--danger);
+}
+
+/* Danger, solid: the confirmation of something that cannot be undone. */
+.sidebar-menu-question-confirm,
+.sidebar-worktree-force {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--danger-contrast);
+  font-weight: 600;
+}
+
+/* Saved: the primary turns green for a moment. */
+.config-button-primary.is-success {
+  border-color: var(--success);
+  background: var(--success);
+  color: var(--success-contrast);
+}
+
+/* ---- States ------------------------------------------------------------------- */
+
+@media (hover: hover) {
+  .config-button-primary:not(:disabled):hover,
+  .project-trust-button.is-primary:not(:disabled):hover,
+  .web-login-form button:not(:disabled):hover,
+  .sidebar-worktree-create:not(:disabled):hover {
+    border-color: var(--accent-hover);
+    background: var(--accent-hover);
+  }
+
+  .config-button-secondary:not(:disabled):hover,
+  .project-trust-button:not(.is-primary):not(:disabled):hover,
+  .sidebar-worktree-cancel:not(:disabled):hover,
+  .sidebar-menu-question-cancel:not(:disabled):hover {
+    border-color: var(--border-strong);
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+
+  .config-button-ghost:not(:disabled):hover {
+    border-color: transparent;
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+
+  .config-button-danger:not(:disabled):hover {
+    border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+    background: color-mix(in srgb, var(--danger) 13%, transparent);
+  }
+
+  .sidebar-menu-question-confirm:not(:disabled):hover,
+  .sidebar-worktree-force:not(:disabled):hover {
+    background: color-mix(in srgb, var(--danger) 88%, var(--text));
+  }
+}
+
+/* Pressed: a small give, no layout change (transform only). */
+.config-button:not(:disabled):active,
+.project-trust-button:not(:disabled):active,
+.web-login-form button:not(:disabled):active,
+.sidebar-worktree-create:not(:disabled):active,
+.sidebar-worktree-force:not(:disabled):active,
+.sidebar-worktree-cancel:not(:disabled):active,
+.sidebar-menu-question-confirm:not(:disabled):active,
+.sidebar-menu-question-cancel:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+.config-button:focus-visible,
+.project-trust-button:focus-visible,
+.web-login-form button:focus-visible,
+.sidebar-worktree-create:focus-visible,
+.sidebar-worktree-force:focus-visible,
+.sidebar-worktree-cancel:focus-visible,
+.sidebar-menu-question-confirm:focus-visible,
+.sidebar-menu-question-cancel:focus-visible {
+  outline: var(--focus-w) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+/* Disabled: one look everywhere (the login page used to grey its own). */
+.config-button:disabled,
+.project-trust-button:disabled,
+.web-login-form button:disabled,
+.sidebar-worktree-create:disabled,
+.sidebar-worktree-force:disabled,
+.sidebar-worktree-cancel:disabled,
+.sidebar-menu-question-confirm:disabled,
+.sidebar-menu-question-cancel:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Busy (aria-busy, set while a request runs): the button stays where it is,
+   only the cursor and a slow pulse say so. */
+.config-button[aria-busy="true"],
+.project-trust-button[aria-busy="true"] {
+  cursor: progress;
+  animation: pw-busy 1.2s var(--ease) infinite alternate;
+}
+
+@keyframes pw-busy {
+  from { opacity: 1; }
+  to { opacity: 0.6; }
+}
+
+/* ---- Switches ---------------------------------------------------------------- */
+
+.config-switch:not([aria-checked="true"]) {
+  border-color: var(--border-field);
+}
+
+.config-switch {
+  transition: background-color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+
+.config-switch-knob {
+  transition: transform var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease);
+}
+
+.config-switch:focus-visible {
+  outline: var(--focus-w) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+/* Upstream already extends the switch's hit box; on touch it reaches 44px. */
+@media (max-width: 640px), (pointer: coarse) {
+  .config-switch::before {
+    inset: calc((var(--tap-min) - 100%) / -2) calc(var(--space-2) * -1);
+  }
+}
+
+/* ---- Fields ------------------------------------------------------------------ */
+
+.config-add-source-input,
+.mcp-add-input,
+.oauth-paste-input,
+.sidebar-search-input {
+  min-height: var(--control-md);
+  padding-left: var(--space-3);
+  padding-right: var(--space-3);
+  border: var(--border-w) solid var(--border-field);
+  border-radius: var(--radius-control);
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: var(--control-fs-md);
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+
+.config-add-source-input:not(.is-multiline),
+.mcp-add-input,
+.sidebar-search-input {
+  height: var(--control-md);
+}
+
+/* Fields inside menus and tables: the small size. */
+.sidebar-menu-filter-input,
+.sidebar-worktree-input,
+.model-context-input,
+.settings-chat-range-option .settings-font-input {
+  height: var(--control-sm);
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+  border-width: var(--border-w);
+  border-style: solid;
+  border-color: var(--border-field);
+  border-radius: var(--radius-row);
+  font-size: var(--control-fs-sm);
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+
+:is(
+  .config-add-source-input,
+  .mcp-add-input,
+  .oauth-paste-input,
+  .sidebar-search-input,
+  .sidebar-menu-filter-input,
+  .sidebar-worktree-input,
+  .model-context-input,
+  .settings-font-input
+)::placeholder {
+  color: var(--text-dim);
+  opacity: 1;
+}
+
+:is(
+  .config-add-source-input,
+  .mcp-add-input,
+  .oauth-paste-input,
+  .sidebar-search-input,
+  .sidebar-menu-filter-input,
+  .sidebar-worktree-input,
+  .model-context-input,
+  .settings-font-input
+):focus-visible {
+  border-color: var(--accent);
+  outline: none;
+  box-shadow: var(--field-ring);
+}
+
+:is(.model-context-input, .mcp-add-input)[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+/* ---- Icon buttons ------------------------------------------------------------- */
+
+/* Close in a panel's or dialog's header. */
+.config-close-button {
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius-row);
+  transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
+}
+
+.config-close-button:focus-visible {
+  outline: var(--focus-w) solid var(--focus-color);
+  outline-offset: var(--focus-offset);
+}
+
+/* Code block actions (Copy, Wrap): a small text button. */
+.markdown-code-action {
+  min-height: var(--target-min);
+  padding: 0 var(--space-2);
+  font-size: var(--fs-caption);
+}
+
+/* The toast's action: a text button at the small size. */
+.sidebar-toast-action {
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-row);
+  font-size: var(--control-fs-sm);
+  transition: background-color var(--t-fast) var(--ease);
+}

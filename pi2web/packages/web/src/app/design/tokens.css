@@ -1,0 +1,208 @@
+/*
+ * Design layer: tokens.
+ *
+ * The fork's look lives in app/design/*.css, imported last by app/layout.tsx,
+ * so upstream's own sheets stay untouched and merge cleanly. This file
+ * restates the Light and Dark palettes (warm "paper" and "graphite") and adds
+ * the shape tokens every theme shares. The other themes keep their colors;
+ * the new tokens are derived from each theme's own variables below.
+ *
+ * Contrast (WCAG 2.1): --text >= 11:1, --text-muted >= 5.7:1, --text-dim
+ * >= 4.5:1 on --bg, --bg-panel, --bg-card and --user-bg in both palettes.
+ */
+
+/*
+ * Breakpoints. Custom properties cannot drive a media query, so these are the
+ * only queries the design layer writes (mobile-first; upstream uses the same):
+ *
+ *   xs     (max-width: 380px)                       narrow phones
+ *   phone  (max-width: 640px)                       the app's one layout switch
+ *   wide   (min-width: 960px)                       desktop with a side panel
+ *   touch  (max-width: 640px), (pointer: coarse)    finger-sized controls
+ *   hover  (hover: hover)                           every :hover rule lives here
+ *
+ * "touch" is upstream's own query for its row sizes (app/globals.css) and for
+ * useTouchRows() (hooks/useIsMobile.ts), so a tablet gets a finger's controls.
+ */
+:root {
+  /* Spacing: one 4/8 pt scale. Every gap, padding and margin in the design
+     layer is one of these (hairline borders and focus offsets are not spacing). */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  /* Type: a 1.125 modular scale around the 14px body. */
+  --fs-caption: 11px;  /* meta: times, counts, token stats */
+  --fs-small: 12px;    /* labels, secondary text, small controls */
+  --fs-control: 13px;  /* buttons, inputs, tool and nav labels */
+  --fs-body: 14px;     /* interface body */
+  --fs-h4: 15px;
+  --fs-h3: 17px;
+  --fs-h2: 20px;
+  --fs-h1: clamp(22px, 1.25rem + 0.5vw, 26px);
+  --fs-display: clamp(24px, 1.2rem + 2vw, 34px);
+  --fs-input-touch: 16px; /* below this iOS zooms into a focused field */
+  --lh-tight: 1.2;
+  --lh-snug: 1.35;
+  --lh-body: 1.55;
+  --lh-prose: 1.68;
+  --measure: 70ch;     /* longest comfortable line for running text */
+
+  /* Controls: three sizes, each one height, one padding, one type size.
+     Icon and label sit --control-gap apart in every size. */
+  --control-sm: 28px;
+  --control-md: 32px;
+  --control-lg: 40px;
+  --control-pad-sm: var(--space-3);
+  --control-pad-md: var(--space-4);
+  --control-pad-lg: var(--space-5);
+  --control-fs-sm: var(--fs-small);
+  --control-fs-md: var(--fs-control);
+  --control-fs-lg: var(--fs-body);
+  --control-gap: var(--space-2);
+  --icon-sm: 14px;
+  --icon-md: 16px;
+  --tap-min: 44px;     /* smallest touch target (WCAG 2.5.5, Apple HIG) */
+  --target-min: 24px;  /* smallest pointer target (WCAG 2.5.8) */
+  /* Inline controls in content (message actions, file chips, Copy) stay
+     small on touch, where an invisible hit area takes them to --tap-min:
+     drawn --control-inline-touch, set --hit-gap apart, each reaches half the
+     gap past its edge, so neighbours' areas meet without overlapping. */
+  --control-inline: 28px;
+  --hit-gap: var(--space-3);
+  --control-inline-touch: calc(var(--tap-min) - var(--hit-gap));
+
+  /* Shape: one radius scale, plus what each kind of surface uses. */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+  --r-2xl: 20px;
+  --r-pill: 999px;
+  --radius-control: var(--r-md);   /* buttons, inputs */
+  --radius-row: var(--r-sm);       /* list rows, small and icon buttons */
+  --radius-card: var(--r-lg);      /* code blocks, tool cards, popovers, notices */
+  --radius-dialog: var(--r-xl);    /* dialogs and sheets */
+  --radius-bubble: var(--r-2xl);   /* the composer, the user's message */
+
+  /* Lines */
+  --border-w: 1px;
+  /* A field's edge (inputs, selects, switches): 3:1 against every surface in
+     every theme (WCAG 1.4.11; measured >= 3.37:1). Cards and dividers keep
+     the quiet --border. */
+  --border-field: color-mix(in srgb, var(--text-dim) 80%, var(--bg));
+  --border-w-mark: 2px;            /* quote bars, tab underline, alert edge */
+  --focus-w: 2px;
+  --focus-offset: 2px;
+  --focus-color: color-mix(in srgb, var(--accent) 80%, transparent);
+
+  /* Motion: 150–250 ms, one easing. */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --t-fast: 150ms;
+  --t: 200ms;
+  --t-slow: 250ms;
+
+  /* Derived surfaces for every theme; Light and Dark restate them below. */
+  --bg-card: color-mix(in srgb, var(--bg) 70%, var(--bg-panel));
+  --border-strong: color-mix(in srgb, var(--text-dim) 45%, var(--border));
+  --success: #2e7d4f;
+  --warning: #b4541f;
+  --danger: #c2362f;
+  --danger-contrast: #ffffff;
+  --success-contrast: #ffffff;
+  /* Elevation: three steps. Lifted (a selected row), raised (the composer),
+     pop (menus, popovers, dialogs, notices). */
+  --shadow-lifted: 0 0 0 1px var(--border), 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 24px -8px rgba(0, 0, 0, 0.1);
+  --shadow-pop: 0 12px 32px -8px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px color-mix(in srgb, var(--accent) 70%, transparent);
+  --field-ring: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+  --scrim: rgba(20, 18, 15, 0.32);
+}
+
+html.dark {
+  --success: #6cc28e;
+  --warning: #e39a5b;
+  --danger: #ee7b72;
+  --danger-contrast: #1d1c1a;
+  --success-contrast: #1d1c1a;
+  --shadow-lifted: 0 0 0 1px var(--border);
+  --shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 28px -10px rgba(0, 0, 0, 0.55);
+  --shadow-pop: 0 16px 40px -10px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --scrim: rgba(0, 0, 0, 0.5);
+}
+
+/* Touch: every control is at least a finger's 44px; the type stays. */
+@media (max-width: 640px), (pointer: coarse) {
+  :root {
+    --control-sm: var(--tap-min);
+    --control-md: var(--tap-min);
+    --control-lg: 48px;
+  }
+}
+
+/* Light: warm paper. Not ":root": this sheet loads after globals.css, and
+   :root would win over every other theme's block there. */
+html:not([data-theme]),
+[data-theme="light"] {
+  --bg: #faf9f7;
+  --bg-panel: #f2f0eb;
+  --bg-card: #ffffff;
+  --bg-hover: rgba(31, 27, 20, 0.05);
+  --bg-selected: rgba(31, 27, 20, 0.08);
+  --bg-subtle: rgba(31, 27, 20, 0.03);
+  --border: rgba(31, 27, 20, 0.09);
+  --border-strong: rgba(31, 27, 20, 0.18);
+  --text: #1f1e1c;
+  --text-muted: #5f5b54;
+  --text-dim: #68645d;
+  --accent: #2f5bc4;
+  --accent-hover: #264ead;
+  --accent-contrast: #ffffff;
+  --user-bg: #efede8;
+  --assistant-bg: #faf9f7;
+  --tool-bg: rgba(31, 27, 20, 0.035);
+}
+
+/* Dark: warm graphite */
+html[data-theme="dark"],
+[data-theme="dark"] {
+  --bg: #1d1c1a;
+  --bg-panel: #171615;
+  --bg-card: #262523;
+  --bg-hover: rgba(255, 250, 240, 0.05);
+  --bg-selected: rgba(255, 250, 240, 0.08);
+  --bg-subtle: rgba(255, 250, 240, 0.03);
+  --border: rgba(255, 250, 240, 0.09);
+  --border-strong: rgba(255, 250, 240, 0.16);
+  --text: #eceae5;
+  --text-muted: #b3aea5;
+  --text-dim: #98938a;
+  --accent: #9db4f2;
+  --accent-hover: #b8c9f6;
+  --accent-contrast: #1d1c1a;
+  --user-bg: #2e2d2a;
+  --assistant-bg: #1d1c1a;
+  --tool-bg: rgba(255, 250, 240, 0.035);
+}
+
+/* High-contrast themes keep strong lines: the one exception to "type and space, not borders". */
+[data-theme="contrast-light"],
+[data-theme="contrast-dark"] {
+  --border-strong: var(--border);
+  --bg-card: var(--bg);
+}
+
+/* A calmer, slightly taller top bar on desktop (phones keep upstream's 44px). */
+@media not ((max-width: 640px) or (pointer: coarse)) {
+  :root {
+    --top-bar-height: 40px;
+  }
+}
