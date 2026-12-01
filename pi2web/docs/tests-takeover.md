@@ -1,0 +1,340 @@
+# Pi Web's tests in Pi2Web
+
+Task T2.3 took over the tests of the browser code: the `*.test.mjs` files
+next to the files in `packages/web` (226 files, about 1,930 tests). They run
+with `npm run test:web`, from `packages/web`, as they ran in Pi Web.
+
+Changes to them:
+
+- `packages/web` uses TypeScript 5.9 like Pi Web; 20 tests compile source
+  excerpts with `ts.transpileModule`, whose output TypeScript 6 prefixes with
+  `"use strict"`.
+- Tests that compared Pi Web's code with pi's (`jsonc`, `session-stats`,
+  `terminal-input`, `terminal-control-keys`) import the system pi through
+  `test-support/system-pi.mjs` and skip without one.
+- The brand tests expect `Pi2Web`; pi's version comes from `/api/status`, so
+  the brand test assumes none at first render.
+- `sw.test.mjs`: static assets live under `/assets/` (Vite), not `/_next/static/`.
+- `ChatWindow.quote-caret.test.mjs` no longer reads Pi Web's `demo/` copy.
+
+## Not taken over yet
+
+These tests cover server code. Each moves with the code it tests, in the task
+named, and is adapted there (Hono instead of Next routes, RPC instead of the
+in-process SDK). 253 files.
+
+### Dropped: replaced or obsolete
+
+Next configuration, the old CLI wrapper of pi's SDK, and code Pi2Web already rebuilt: the GFM loader (`packages/web/build/gfm-autolink-email.test.ts`), request security and frame ancestors (`packages/server`, T1.3), the manifest route (`packages/server/src/app.test.ts`).
+
+- `app/manifest.test.mjs`
+- `lib/frame-ancestors.test.mjs`
+- `lib/gfm-autolink-email-loader.test.mjs`
+- `lib/next-config-esm.test.mjs`
+- `lib/next-config.test.mjs`
+- `lib/pi-packages.test.mjs`
+- `lib/pi-sdk-internals.test.mjs`
+- `lib/request-security.test.mjs`
+
+### T10.1
+
+- `lib/app-update.test.mjs`
+- `lib/debug-snapshot.test.mjs`
+- `lib/web-push.test.mjs`
+
+### T11.2
+
+- `lib/browser-opener.test.mjs`
+- `lib/network-addresses.test.mjs`
+- `lib/node-cli.test.mjs`
+- `lib/node-version.test.mjs`
+- `lib/npx.test.mjs`
+- `lib/pi-web-node-args.test.mjs`
+- `lib/pi-web-options.test.mjs`
+- `lib/process-lifecycle.test.mjs`
+
+### T3.1
+
+- `app/api/agent/debug-route.integration.test.mjs`
+- `app/api/agent/lease-route.integration.test.mjs`
+- `app/api/agent/state-route.integration.test.mjs`
+- `app/api/queue-modes/route.test.mjs`
+- `lib/agent-event-stream.test.mjs`
+- `lib/agent-event-wire.test.mjs`
+- `lib/bash-output.test.mjs`
+- `lib/builtin-extensions.integration.test.mjs`
+- `lib/builtin-extensions.test.mjs`
+- `lib/exact-system-prompt.test.mjs`
+- `lib/http-dispatcher.test.mjs`
+- `lib/page-stream-registry.test.mjs`
+- `lib/pi-offline.test.mjs`
+- `lib/refreshing-cache.test.mjs`
+- `lib/rpc-manager-branch-model.integration.test.mjs`
+- `lib/rpc-manager-chat-only.integration.test.mjs`
+- `lib/rpc-manager-command-completion.integration.test.mjs`
+- `lib/rpc-manager-compaction-queue.integration.test.mjs`
+- `lib/rpc-manager-compaction-queue.test.mjs`
+- `lib/rpc-manager-debug.test.mjs`
+- `lib/rpc-manager-deferred-model.integration.test.mjs`
+- `lib/rpc-manager-extension-shutdown.test.mjs`
+- `lib/rpc-manager-extension-timeout.test.mjs`
+- `lib/rpc-manager-extension-ui.test.mjs`
+- `lib/rpc-manager-idle-timeout.test.mjs`
+- `lib/rpc-manager-lifecycle.test.mjs`
+- `lib/rpc-manager-model-config.integration.test.mjs`
+- `lib/rpc-manager-session-name.integration.test.mjs`
+- `lib/rpc-manager-session-reference.test.mjs`
+- `lib/rpc-manager-session-start-dialog.test.mjs`
+- `lib/rpc-manager-shutdown.test.mjs`
+- `lib/rpc-manager-side.integration.test.mjs`
+- `lib/rpc-manager-stop-queue.integration.test.mjs`
+- `lib/rpc-manager-subagent-idle.test.mjs`
+- `lib/rpc-manager-tool-exposure.integration.test.mjs`
+- `lib/rpc-manager-tool-exposure.test.mjs`
+- `lib/rpc-manager-user-message-entry.integration.test.mjs`
+- `lib/rpc-manager-widgets.test.mjs`
+- `lib/rpc-manager.test.mjs`
+- `lib/rpc-session-info.test.mjs`
+- `lib/session-liveness.test.mjs`
+- `lib/session-tool-selection.test.mjs`
+- `lib/startup-issues.integration.test.mjs`
+- `lib/stream-client.test.mjs`
+- `lib/thinking-level-mid-run.integration.test.mjs`
+- `lib/thinking-levels.test.mjs`
+
+### T3.2
+
+- `lib/pi-web-cli-commands.test.mjs`
+- `lib/project-command-env.test.mjs`
+
+### T3.3
+
+- `lib/extension-ui-theme.test.mjs`
+
+### T4.1/T4.2
+
+- `app/api/sessions/delete-route.test.mjs`
+- `app/api/sessions/export-route.test.mjs`
+- `app/api/sessions/fork-route.test.mjs`
+- `app/api/sessions/rename-route.test.mjs`
+- `app/api/sessions/runtime-route.test.mjs`
+- `app/api/sessions/stats-route.test.mjs`
+- `app/api/sessions/tool-result-image-route.test.mjs`
+- `app/api/sessions/ui-state/route.test.mjs`
+- `lib/message-keys.test.mjs`
+- `lib/session-entry-read.test.mjs`
+- `lib/session-list-scanner.test.mjs`
+- `lib/session-membership.integration.test.mjs`
+- `lib/session-membership.test.mjs`
+- `lib/session-reader-entry.test.mjs`
+- `lib/session-reader-external-write.test.mjs`
+- `lib/session-reader-latest-entry.test.mjs`
+- `lib/session-reader.pagination.test.mjs`
+- `lib/session-reader.test.mjs`
+- `lib/session-search.test.mjs`
+- `lib/session-timing.test.mjs`
+- `lib/session-title.test.mjs`
+- `lib/session-ui-state-shared.test.mjs`
+- `lib/session-ui-state.test.mjs`
+
+### T4.3
+
+- `lib/session-fork.test.mjs`
+
+### T5.1
+
+- `app/api/file-index/route.test.mjs`
+- `app/api/files/backpressure-route.test.mjs`
+- `app/api/files/language-route.test.mjs`
+- `app/api/files/linked-directory-route.test.mjs`
+- `app/api/files/list-route.test.mjs`
+- `app/api/files/manage-route.test.mjs`
+- `app/api/files/range-route.test.mjs`
+- `app/api/files/stream-route.test.mjs`
+- `app/api/files/upload-route.test.mjs`
+- `app/api/files/watch-route.test.mjs`
+- `app/api/subagents/profiles/route.test.mjs`
+- `lib/atomic-file.test.mjs`
+- `lib/bounded-form-data.test.mjs`
+- `lib/content-disposition.test.mjs`
+- `lib/file-access.test.mjs`
+- `lib/file-dirent.test.mjs`
+- `lib/file-tree-visibility.test.mjs`
+- `lib/file-upload-mode.test.mjs`
+- `lib/file-upload.test.mjs`
+- `lib/file-watch-registry.test.mjs`
+- `lib/git-literal-paths.test.mjs`
+- `lib/global-settings-file.test.mjs`
+- `lib/linked-directory.test.mjs`
+- `lib/mcp-config-file.test.mjs`
+- `lib/open-in-file-manager.test.mjs`
+- `lib/paths.test.mjs`
+- `lib/regular-file.test.mjs`
+- `lib/rotate-preview-secrets.test.mjs`
+- `lib/search-tree.test.mjs`
+- `lib/session-file-references.test.mjs`
+- `lib/session-path.test.mjs`
+- `lib/text-preview-utf16.test.mjs`
+- `lib/text-preview.test.mjs`
+
+### T5.2
+
+- `app/api/git/diff/route.test.mjs`
+- `lib/git-changes.test.mjs`
+- `lib/worktree.test.mjs`
+
+### T5.3
+
+- `app/api/terminal/route.test.mjs`
+- `lib/custom-ui-terminal.test.mjs`
+- `lib/terminal-manager.test.mjs`
+
+### T5.4
+
+- `app/api/cwd/validate/route.test.mjs`
+- `app/api/open-in-explorer/route.test.mjs`
+- `app/api/project-trust/route.test.mjs`
+- `lib/default-cwd.test.mjs`
+- `lib/directory-browser.test.mjs`
+- `lib/key-serializer.test.mjs`
+- `lib/project-groups.test.mjs`
+- `lib/project-identity.test.mjs`
+- `lib/project-tree.summary.test.mjs`
+- `lib/project-tree.test.mjs`
+- `lib/project-trust.test.mjs`
+- `lib/subagent-project-trust.integration.test.mjs`
+
+### T6.1/T6.2
+
+- `app/api/models-config/route.test.mjs`
+- `app/api/models-config/test/route.test.mjs`
+- `app/api/models/route.test.mjs`
+- `lib/default-preferences.test.mjs`
+- `lib/deferred-provider-models.integration.test.mjs`
+- `lib/deferred-provider-models.test.mjs`
+- `lib/enabled-models-runtime.test.mjs`
+- `lib/enabled-models.test.mjs`
+- `lib/llama-cpp.integration.test.mjs`
+- `lib/model-catalog-refresh.integration.test.mjs`
+- `lib/model-catalog-refresh.test.mjs`
+- `lib/model-catalog.test.mjs`
+- `lib/model-discovery.test.mjs`
+- `lib/model-mid-run.integration.test.mjs`
+- `lib/model-provider-check.test.mjs`
+- `lib/model-runtime.integration.test.mjs`
+- `lib/model-scope.test.mjs`
+- `lib/models-cache.test.mjs`
+- `lib/models-config-store.test.mjs`
+- `lib/provider-credential-store.test.mjs`
+- `lib/provider-listing-runtime.integration.test.mjs`
+- `lib/provider-usage.test.mjs`
+- `lib/subagent-model.test.mjs`
+
+### T6.2
+
+- `app/api/web-auth/route.test.mjs`
+- `lib/auth-throttle.test.mjs`
+- `lib/web-auth-proxy.test.mjs`
+- `lib/web-auth.test.mjs`
+
+### T6.3
+
+- `app/api/skills/content/route.test.mjs`
+- `app/api/skills/route.test.mjs`
+- `lib/skill-frontmatter.test.mjs`
+- `lib/skill-lock.test.mjs`
+- `lib/skill-updates.test.mjs`
+- `lib/skills-service.integration.test.mjs`
+- `lib/subagent-skills.integration.test.mjs`
+- `lib/subagent-skills.test.mjs`
+
+### T6.4
+
+- `app/api/plugins/route.test.mjs`
+- `lib/plugin-updates.test.mjs`
+
+### T6.5
+
+- `app/api/mcp/route-add.test.mjs`
+- `app/api/mcp/route-write.test.mjs`
+- `app/api/mcp/route.test.mjs`
+- `app/api/mcp/sign-in/route.test.mjs`
+- `app/api/mcp/test/route.test.mjs`
+- `lib/mcp-add.test.mjs`
+- `lib/mcp-config-key.test.mjs`
+- `lib/mcp-config-read.test.mjs`
+- `lib/mcp-config-values.test.mjs`
+- `lib/mcp-host.integration.test.mjs`
+- `lib/mcp-host.test.mjs`
+- `lib/mcp-import.integration.test.mjs`
+- `lib/mcp-read-only-policy.integration.test.mjs`
+- `lib/mcp-read-only-policy.test.mjs`
+- `lib/mcp-sign-in.integration.test.mjs`
+- `lib/mcp-sign-in.test.mjs`
+- `lib/mcp-status.test.mjs`
+- `lib/mcp-test.test.mjs`
+- `lib/mcp-transport.test.mjs`
+- `lib/mcp-undo.test.mjs`
+- `lib/subagent-mcp.integration.test.mjs`
+
+### T6.6
+
+- `app/api/http-proxy/route.test.mjs`
+- `app/api/notices/route.test.mjs`
+- `app/api/subagents/settings/route.test.mjs`
+- `app/api/tools/settings/route.test.mjs`
+- `lib/chat-only.test.mjs`
+- `lib/codemode-settings.test.mjs`
+- `lib/codemode-workers.test.mjs`
+- `lib/powershell-settings.test.mjs`
+- `lib/subagent-codemode-scope.integration.test.mjs`
+- `lib/subagent-settings.test.mjs`
+- `lib/transcript-notices.test.mjs`
+
+### T7.3
+
+- `app/api/subagents/runtime-route.test.mjs`
+- `lib/side-session.test.mjs`
+- `lib/subagent-extension-scope.integration.test.mjs`
+- `lib/subagent-extension.integration.test.mjs`
+- `lib/subagent-extension.test.mjs`
+- `lib/subagent-input.test.mjs`
+- `lib/subagent-isolation.test.mjs`
+- `lib/subagent-late-tools.integration.test.mjs`
+- `lib/subagent-manual-compaction.integration.test.mjs`
+- `lib/subagent-package-scope.integration.test.mjs`
+- `lib/subagent-parent-completion.integration.test.mjs`
+- `lib/subagent-prompt.test.mjs`
+- `lib/subagent-queue.test.mjs`
+- `lib/subagent-runtime.integration.test.mjs`
+- `lib/subagent-runtime.test.mjs`
+- `lib/subagent-wait.test.mjs`
+- `lib/subagents.test.mjs`
+
+### T9.1–T9.6
+
+- `lib/workflows/agent-profiles.integration.test.mjs`
+- `lib/workflows/agent.integration.test.mjs`
+- `lib/workflows/agent/plan.test.mjs`
+- `lib/workflows/agent/run.test.mjs`
+- `lib/workflows/backup.test.mjs`
+- `lib/workflows/builder.integration.test.mjs`
+- `lib/workflows/builder/builder.test.mjs`
+- `lib/workflows/client/editor.test.mjs`
+- `lib/workflows/client/safari.test.mjs`
+- `lib/workflows/engine/flow.test.mjs`
+- `lib/workflows/engine/hardening.test.mjs`
+- `lib/workflows/engine/runner.test.mjs`
+- `lib/workflows/evaluations.test.mjs`
+- `lib/workflows/expressions/sandbox.test.mjs`
+- `lib/workflows/hosted/hosted.test.mjs`
+- `lib/workflows/http/http.test.mjs`
+- `lib/workflows/import/n8n.test.mjs`
+- `lib/workflows/nodes/code-actions.test.mjs`
+- `lib/workflows/nodes/data.test.mjs`
+- `lib/workflows/plugins/bundled.integration.test.mjs`
+- `lib/workflows/plugins/loader.test.mjs`
+- `lib/workflows/proxy.test.mjs`
+- `lib/workflows/store.test.mjs`
+- `lib/workflows/triggers/cli-sessions.test.mjs`
+- `lib/workflows/triggers/triggers.test.mjs`

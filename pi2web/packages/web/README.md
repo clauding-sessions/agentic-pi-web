@@ -5,23 +5,33 @@ design layer, workflow editor) on Vite and React instead of Next.js.
 
 ## Taken over from Pi Web
 
-`src/components`, `src/hooks`, `src/lib` and `src/app` (stylesheets) are copies
+`components`, `hooks`, `lib`, `app` (stylesheets) and `public` are copies
 of the files Pi Web's pages import, at the commit in
 [`../../docs/PROVENANCE.md`](../../docs/PROVENANCE.md), with the same paths so the
 `@/` imports stay as they were. Only these changes were made:
 
 | Pi Web | Here |
 | --- | --- |
-| `next/navigation`, `next/link` | `src/lib/router.tsx`: the History API, same calls |
-| `next/dynamic` | `src/lib/lazy-component.tsx` (`React.lazy` in `Suspense`) |
+| `next/navigation`, `next/link` | `lib/router.tsx`: the History API, same calls |
+| `next/dynamic` | `lib/lazy-component.tsx` (`React.lazy` in `Suspense`) |
 | `next/image` | `<img>` |
-| `next/font/google` | `src/app/fonts.css` (Fontsource, self-hosted) |
-| `app/layout.tsx`, `app/page.tsx`, `app/login`, `app/workflows` | `index.html`, `src/main.tsx`, `src/pages/` |
-| `process.env.NEXT_PUBLIC_*` | `src/lib/versions.ts`; pi's version comes from `/api/status` |
-| Type imports from pi packages | `src/lib/pi-sdk-types.ts` |
-| `parseStreamingJson` from pi-ai | `src/lib/streaming-json.ts` |
+| `next/font/google` | `app/fonts.css` (Fontsource, self-hosted) |
+| `app/layout.tsx`, `app/page.tsx`, `app/login`, `app/workflows` | `index.html`, `app/main.tsx`, `app/pages/` |
+| `process.env.NEXT_PUBLIC_*` | `lib/versions.ts`; pi's version comes from `/api/status` |
+| Type imports from pi packages | `lib/pi-sdk-types.ts` |
+| `parseStreamingJson` from pi-ai | `lib/streaming-json.ts` |
 | Server files imported only for types | the same paths, holding just those types |
 | `lib/gfm-autolink-email-loader.cjs` | `build/gfm-autolink-email.ts` (Vite plugin) |
+
+## Tests
+
+```bash
+npm test           # Pi Web's browser-side tests, run as in Pi Web (node:test, jiti)
+```
+
+Which of Pi Web's tests are here, what changed in them, and where the others
+go: [`../../docs/tests-takeover.md`](../../docs/tests-takeover.md). This package
+uses TypeScript 5.9, as Pi Web does; the server packages use 6.0.
 
 ## Build
 

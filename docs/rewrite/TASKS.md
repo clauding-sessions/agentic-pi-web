@@ -176,9 +176,15 @@ Neue Session starten und schreiben:
     - Zeilenbudget: Übersetzungskataloge (`messages/`) sind Daten und zählen nicht.
     - Tests: Server (CSP-Hash, Manifest), Browser-E2E `src/web.e2e.test.ts` (Start-Link, Login-Seite mit falschem und richtigem Token, keine Konsolenfehler oder -warnungen außer erwarteten 404 noch fehlender API-Routen). Die CI baut die App jetzt vor den Tests.
 
-- [ ] **T2.3 Client-Tests übernehmen**
+- [x] **T2.3 Client-Tests übernehmen**
   - **Umfang:** Die `*.test.mjs` aus `components/`, `hooks/`, `lib/` (Client-Teil) und `lib/workflows/client/` laufen in `pi2web/`.
   - **Abnahme:** Alle laufen. Tests, die nur Next betreffen, sind gelöscht und mit Begründung notiert.
+  - **Ergebnis:** 226 Testdateien mit 1932 Tests laufen grün (`npm run test:web`, Teil von `npm run check`). Übersicht: `pi2web/docs/tests-takeover.md`.
+    - Das Web-Paket liegt jetzt im Layout von Pi Web (`app/`, `components/`, `hooks/`, `lib/`, `public/` direkt im Paket statt unter `src/`). So lösen die Tests `@/` (jiti mit `tsconfigPaths` bzw. `alias: {"@": cwd}`) unverändert auf, und spätere Übernahmen aus Pi Web bleiben einfach.
+    - TypeScript 5.9.3 im Web-Paket wie in Pi Web: 20 Tests kompilieren Quelltextausschnitte mit `ts.transpileModule`, und TypeScript 6 stellt dort `"use strict"` voran. Die Server-Pakete bleiben bei 6.0.
+    - Vergleichstests gegen pi (`jsonc`, `session-stats`, `terminal-input`, `terminal-control-keys`) laden das **System-pi** über `test-support/system-pi.mjs` und werden ohne pi übersprungen.
+    - Angepasst: Marke `Pi2Web`, pi-Version erst zur Laufzeit, `/assets/` statt `/_next/static/`, kein `demo/`. Im Code dafür: Version als `__P2W_VERSION__`, `import.meta.env?.PROD`, damit die Module auch unter Node laufen.
+    - Nicht übernommen: 253 Server-Tests. Jeder ist in `tests-takeover.md` der Task zugeordnet, die seinen Code portiert; 8 entfallen (Next-Konfiguration, SDK-Interna, schon neu gebaut: GFM-Loader, Request-Sicherheit, Manifest).
 
 ## Phase 3: Chat über RPC
 

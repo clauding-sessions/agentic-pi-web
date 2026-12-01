@@ -16,7 +16,8 @@
     "allowImportingTsExtensions": true,
     "noEmit": true,
     "types": ["vite/client"],
-    "paths": { "@/*": ["./src/*"] }
+    "paths": { "@/*": ["./*"] }
   },
-  "include": ["src"]
+  "include": ["app", "components", "hooks", "lib", "vite-env.d.ts"],
+  "exclude": ["**/*.test.mjs", "**/__fixtures__"]
 }

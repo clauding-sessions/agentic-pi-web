@@ -6,7 +6,7 @@ import { defineConfig } from "vite";
 import { gfmAutolinkEmail } from "./build/gfm-autolink-email.ts";
 import { themeInit } from "./build/theme-init.ts";
 
-const src = fileURLToPath(new URL("./src", import.meta.url));
+const root = fileURLToPath(new URL(".", import.meta.url));
 const { version } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8")) as { version: string };
 
 // The API server (`pi2web`) serves the built files from dist/. In development,
@@ -15,8 +15,8 @@ const api = process.env.P2W_DEV_API ?? "http://127.0.0.1:31415";
 
 export default defineConfig({
   plugins: [gfmAutolinkEmail(), themeInit(), react(), tailwindcss()],
-  define: { "import.meta.env.VITE_P2W_VERSION": JSON.stringify(version) },
-  resolve: { alias: { "@": src } },
+  define: { __P2W_VERSION__: JSON.stringify(version) },
+  resolve: { alias: { "@": root.replace(/\/$/, "") } },
   build: {
     // As Pi Web's browserslist: old iOS Safari (16.2) must parse every chunk,
     // so class static blocks are lowered. Lookbehinds cannot be; see AGENTS.md.
