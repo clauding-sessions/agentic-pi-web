@@ -6,9 +6,9 @@ with `npm run test:web`, from `packages/web`, as they ran in Pi Web.
 
 Changes to them:
 
-- `packages/web` uses TypeScript 5.9 like Pi Web; 20 tests compile source
-  excerpts with `ts.transpileModule`, whose output TypeScript 6 prefixes with
-  `"use strict"`.
+- Six tests compile source excerpts with `ts.transpileModule` and evaluate
+  them as expressions; TypeScript 6 prefixes its output with `"use strict"`,
+  which they now drop.
 - Tests that compared Pi Web's code with pi's (`jsonc`, `session-stats`,
   `terminal-input`, `terminal-control-keys`) import the system pi through
   `test-support/system-pi.mjs` and skip without one.

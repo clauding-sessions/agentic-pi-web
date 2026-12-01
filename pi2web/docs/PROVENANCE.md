@@ -28,4 +28,4 @@ those copied with the UI are listed here as they arrive:
 | --- | --- | --- |
 | Catppuccin file icons (`packages/web/public/icons/catppuccin/`) | MIT, its `LICENSE` beside them | [catppuccin/vscode-icons](https://github.com/catppuccin/vscode-icons) |
 | Provider icons (`packages/web/public/provider-icons.svg`) | MIT, notice in the file | [@lobehub/icons](https://github.com/lobehub/lobe-icons) |
-| Inter, Source Serif 4, Noto Sans Mono (npm, `@fontsource-variable/*`) | SIL OFL 1.1 | [Fontsource](https://fontsource.org) |
+| Inter, Source Serif 4, Noto Sans Mono (`packages/web/app/fonts/`) | SIL OFL 1.1, `LICENSE-*.txt` beside them | the font projects, files as [Fontsource](https://fontsource.org) packages them |

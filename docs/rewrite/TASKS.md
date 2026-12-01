@@ -151,12 +151,13 @@ Neue Session starten und schreiben:
   - **Abnahme:** `vite build` grün, die App lädt (API-Fehler sind hier noch erwartet).
   - **Ergebnis:** `pi2web/packages/web/` (Übersicht in dessen README).
     - Kopiert wurde der Import-Graph der Seiten `/`, `/login` und `/workflows/**`: 317 Dateien, Pfade gleich, damit die `@/`-Importe bleiben. Server-Dateien, die die UI nur für Typen importiert (11), liegen am selben Pfad als reine Typdateien.
-    - `next/*` ersetzt: eigener kleiner Router auf der History API (`useRouter`, `useSearchParams`, `useParams`, `Link`), `lazyComponent` statt `next/dynamic`, `<img>`, Fontsource statt `next/font`. Keine neue Router-Abhängigkeit.
-    - pi-Typen lokal in `lib/pi-sdk-types.ts`, inkl. der genauen `message_update`-Events des RPC-Modus; `parseStreamingJson` als eigene Funktion (mit `partial-json`, wie pi-ai).
+    - `next/*` ersetzt: eigener kleiner Router auf der History API (`useRouter`, `useSearchParams`, `useParams`, `Link`), `lazyComponent` statt `next/dynamic`, `<img>`, Schriftdateien im Ordner statt `next/font`. Keine neue Router-Abhängigkeit.
+    - pi-Typen lokal in `lib/pi-sdk-types.ts`, inkl. der genauen `message_update`-Events des RPC-Modus; `parseStreamingJson` als eigene Funktion ohne Abhängigkeit.
     - Versionen: Pi2Web aus `package.json` beim Build, pi zur Laufzeit aus `/api/status` (das System-pi kann sich ändern).
     - Safari 16.2: Build-Ziel `safari16.2`; `build/check-legacy-syntax.ts` lässt den Build bei Lookbehind-Literalen oder `static {}` scheitern. `mdast-util-gfm-autolink-literal` 2.1.x bringt neue Lookbehinds mit, daher per `overrides` auf 2.0.1 gepinnt wie in Pi Web; der GFM-Loader ist ein Vite-Plugin.
     - Zeilenbudget: Die 53 übernommenen Dateien über 400 Zeilen stehen in `tools/loc-baseline.json` und dürfen nur schrumpfen (`node tools/loc-budget.ts --update` senkt die Einträge). Neue Dateien: 400. **Abweichung vom Plan, Bestätigung durch den Nutzer offen.**
     - Geprüft: `vite build` grün, Typecheck grün, die Seiten `/`, `/workflows` und `/login` rendern im Browser über den Pi2Web-Server (`P2W_WEB_DIR`). Offen für T2.2: das Theme-Skript braucht einen CSP-Hash, ein Standard für `P2W_WEB_DIR`.
+    - Nachtrag nach Rückmeldung des Nutzers: `partial-json` durch eigenen Code ersetzt (deckungsgleich mit pi über alle Präfixe typischer Argumente, als Test gegen das System-pi), die drei Fontsource-Pakete durch die fünf Schriftdateien im Ordner. Übersicht aller Abhängigkeiten: `pi2web/docs/dependencies.md`.
     - Nebenbei behoben (eigener Commit): Die Prozessverwaltung (T1.4) sah eine Session zwischen der Antwort `disposition: "started"` und `agent_start` als untätig und hätte sie verdrängen können.
 
 - [x] **T2.2 Einstieg, Login, PWA**
@@ -181,7 +182,7 @@ Neue Session starten und schreiben:
   - **Abnahme:** Alle laufen. Tests, die nur Next betreffen, sind gelöscht und mit Begründung notiert.
   - **Ergebnis:** 226 Testdateien mit 1932 Tests laufen grün (`npm run test:web`, Teil von `npm run check`). Übersicht: `pi2web/docs/tests-takeover.md`.
     - Das Web-Paket liegt jetzt im Layout von Pi Web (`app/`, `components/`, `hooks/`, `lib/`, `public/` direkt im Paket statt unter `src/`). So lösen die Tests `@/` (jiti mit `tsconfigPaths` bzw. `alias: {"@": cwd}`) unverändert auf, und spätere Übernahmen aus Pi Web bleiben einfach.
-    - TypeScript 5.9.3 im Web-Paket wie in Pi Web: 20 Tests kompilieren Quelltextausschnitte mit `ts.transpileModule`, und TypeScript 6 stellt dort `"use strict"` voran. Die Server-Pakete bleiben bei 6.0.
+    - Eine TypeScript-Version für alles (6.0.3, Vorgabe des Nutzers): 6 Tests, die Quelltextausschnitte mit `ts.transpileModule` als Ausdruck auswerten, entfernen das `"use strict"`, das TypeScript 6 voranstellt.
     - Vergleichstests gegen pi (`jsonc`, `session-stats`, `terminal-input`, `terminal-control-keys`) laden das **System-pi** über `test-support/system-pi.mjs` und werden ohne pi übersprungen.
     - Angepasst: Marke `Pi2Web`, pi-Version erst zur Laufzeit, `/assets/` statt `/_next/static/`, kein `demo/`. Im Code dafür: Version als `__P2W_VERSION__`, `import.meta.env?.PROD`, damit die Module auch unter Node laufen.
     - Nicht übernommen: 253 Server-Tests. Jeder ist in `tests-takeover.md` der Task zugeordnet, die seinen Code portiert; 8 entfallen (Next-Konfiguration, SDK-Interna, schon neu gebaut: GFM-Loader, Request-Sicherheit, Manifest).

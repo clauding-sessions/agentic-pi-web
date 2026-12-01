@@ -20,7 +20,8 @@ visit(source);
 function compile(node) {
   const js = ts.transpileModule(`(${node.getText(source)})`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
-  }).outputText;
+  // TypeScript 6 prefixes its output with "use strict"; the excerpt must stay an expression.
+  }).outputText.replace(/^"use strict";\s*/, "");
   return new Function("scope", `with (scope) { return ${js} }`);
 }
 const makeCommand = compile(command);

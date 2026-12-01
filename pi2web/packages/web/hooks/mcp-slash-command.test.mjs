@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
+
+// TypeScript 6 prefixes its output with "use strict"; the excerpt must stay an expression.
+const USE_STRICT = /^"use strict";\s*/;
 import { bareMcpOpensSettings } from "../lib/mcp-command.ts";
 
 // A bare /mcp opens Settings › MCP when pi's built-in MCP extension owns it, or
@@ -33,7 +36,7 @@ function callbackSource(name) {
   assert.ok(found, `useCallback ${name} not found`);
   return ts.transpileModule(`(${found.getText(hookFile)})`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-  }).outputText.trim().replace(/;$/, "");
+  }).outputText.replace(USE_STRICT, "").trim().replace(/;$/, "");
 }
 
 const CALLBACKS = ["replaceSlashCommands", "clearSlashCommands", "requestSlashCommands", "slashCommandsForMcp", "handleBuiltinSlashCommand"];

@@ -3,6 +3,9 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
+// TypeScript 6 prefixes its output with "use strict"; the excerpt must stay an expression.
+const USE_STRICT = /^"use strict";\s*/;
+
 // `/compact` must not hold the composer hostage. runBuiltinCommand keeps the
 // composer's <fieldset> disabled until the builtin command resolves, and a
 // manual compaction is a blocking POST for the whole compaction, so awaiting it
@@ -36,7 +39,7 @@ function callbackSource(name) {
   assert.ok(found, `useCallback ${name} not found`);
   return ts.transpileModule(`(${found.getText(hookFile)})`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-  }).outputText.trim().replace(/;$/, "");
+  }).outputText.replace(USE_STRICT, "").trim().replace(/;$/, "");
 }
 
 const CALLBACKS = ["handleCompact", "handleBuiltinSlashCommand"];

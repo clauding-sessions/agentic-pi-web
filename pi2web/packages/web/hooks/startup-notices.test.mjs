@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
+
+// TypeScript 6 prefixes its output with "use strict"; the excerpt must stay an expression.
+const USE_STRICT = /^"use strict";\s*/;
 import { createShownNotices, extensionErrorMessage } from "../lib/startup-issues.ts";
 
 // A session's wrapper tells its startup issues to every stream it opens, under the same ids
@@ -15,7 +18,7 @@ const nodes = [];
 
 const transpile = (code) => ts.transpileModule(code, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-}).outputText.trim().replace(/;$/, "");
+}).outputText.replace(USE_STRICT, "").trim().replace(/;$/, "");
 
 const handleExtensionUiRequest = nodes.find((node) => ts.isVariableDeclaration(node)
   && node.name.getText(hookFile) === "handleExtensionUiRequest"

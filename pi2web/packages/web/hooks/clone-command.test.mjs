@@ -3,6 +3,9 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
+// TypeScript 6 prefixes its output with "use strict"; the excerpt must stay an expression.
+const USE_STRICT = /^"use strict";\s*/;
+
 // `/clone` asks pi's `session_before_fork` handlers, as pi's /clone does. A handler's
 // cancel (`byExtension`) says nothing more, as in pi; only the server's own refusal of
 // an empty or unsaved session is reported. These tests run the hook's own callback,
@@ -33,7 +36,7 @@ function callbackSource(name) {
   assert.ok(found, `useCallback ${name} not found`);
   return ts.transpileModule(`(${found.getText(hookFile)})`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-  }).outputText.trim().replace(/;$/, "");
+  }).outputText.replace(USE_STRICT, "").trim().replace(/;$/, "");
 }
 
 // The callback reads hook state as free variables; `with` resolves them from the scope.

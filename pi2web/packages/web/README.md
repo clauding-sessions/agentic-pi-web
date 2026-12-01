@@ -15,11 +15,11 @@ of the files Pi Web's pages import, at the commit in
 | `next/navigation`, `next/link` | `lib/router.tsx`: the History API, same calls |
 | `next/dynamic` | `lib/lazy-component.tsx` (`React.lazy` in `Suspense`) |
 | `next/image` | `<img>` |
-| `next/font/google` | `app/fonts.css` (Fontsource, self-hosted) |
+| `next/font/google` | `app/fonts.css` and the font files in `app/fonts/` (SIL OFL) |
 | `app/layout.tsx`, `app/page.tsx`, `app/login`, `app/workflows` | `index.html`, `app/main.tsx`, `app/pages/` |
 | `process.env.NEXT_PUBLIC_*` | `lib/versions.ts`; pi's version comes from `/api/status` |
 | Type imports from pi packages | `lib/pi-sdk-types.ts` |
-| `parseStreamingJson` from pi-ai | `lib/streaming-json.ts` |
+| `parseStreamingJson` from pi-ai | `lib/streaming-json.ts`, own code |
 | Server files imported only for types | the same paths, holding just those types |
 | `lib/gfm-autolink-email-loader.cjs` | `build/gfm-autolink-email.ts` (Vite plugin) |
 
@@ -30,8 +30,8 @@ npm test           # Pi Web's browser-side tests, run as in Pi Web (node:test, j
 ```
 
 Which of Pi Web's tests are here, what changed in them, and where the others
-go: [`../../docs/tests-takeover.md`](../../docs/tests-takeover.md). This package
-uses TypeScript 5.9, as Pi Web does; the server packages use 6.0.
+go: [`../../docs/tests-takeover.md`](../../docs/tests-takeover.md). Six tests compile source excerpts with TypeScript 6, which prefixes `"use strict"`;
+they drop it. Pi2Web has one TypeScript version for all packages.
 
 ## Build
 

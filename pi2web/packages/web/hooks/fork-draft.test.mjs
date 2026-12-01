@@ -3,6 +3,9 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
+// TypeScript 6 prefixes its output with "use strict"; the excerpt must stay an expression.
+const USE_STRICT = /^"use strict";\s*/;
+
 // A message's "New session" copies the branch up to that message, and the new
 // session's composer starts with the message, as pi's /fork leaves it in the
 // editor. handleFork writes that draft under the new session's id before the
@@ -33,7 +36,7 @@ function callbackSource(name) {
   assert.ok(found, `useCallback ${name} not found`);
   return ts.transpileModule(`(${found.getText(hookFile)})`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-  }).outputText.trim().replace(/;$/, "");
+  }).outputText.replace(USE_STRICT, "").trim().replace(/;$/, "");
 }
 
 // The callback reads hook state as free variables; `with` resolves them from the scope.

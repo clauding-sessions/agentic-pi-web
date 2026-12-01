@@ -80,7 +80,10 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 - Werkzeuge: TypeScript 6.0 (typescript-eslint unterstützt 7.x noch nicht), ESLint 10 mit typescript-eslint `strict`.
 
 **Regeln für jeden Code:**
-- Dateien höchstens ~400 Zeilen.
+- **Alles liegt in `pi2web/`** (Vorgabe des Nutzers, 2026-12-01). Aus dem alten Code wird nur kopiert; nichts außerhalb von `pi2web/` wird zur Laufzeit, beim Bauen oder in Tests verwendet. Geprüft, indem `pi2web/` allein an einen anderen Ort kopiert, installiert, gebaut und getestet wird. Außerhalb liegen nur der CI-Workflow (GitHub liest ihn nur aus der Repo-Wurzel) und diese Planungsdokumente.
+- **Eine TypeScript-Version für alle Pakete, die neueste** (derzeit 6.0.3). Übernommene Tests werden angepasst, nicht der Compiler.
+- **So wenige Abhängigkeiten wie möglich.** Jede steht mit Begründung in `pi2web/docs/dependencies.md`; was wenige Zeilen eigener Code leisten, bekommt kein Paket.
+- Dateien höchstens ~400 Zeilen. Übernommene längere UI-Dateien stehen in `tools/loc-baseline.json` und dürfen nur schrumpfen (bestätigt 2026-12-01).
 - Module importieren einander nicht, nur `packages/*`.
 - Jede Route mit Zod-Schema.
 - Kein `String(error)` an den Client.
