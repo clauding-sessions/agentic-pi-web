@@ -12,6 +12,7 @@ import { HEARTBEAT_MS, isDroppableEvent } from "./events.ts";
 import { validateAgentImages } from "./images.ts";
 import { CommandSchema, NewSessionSchema, SessionIdSchema, UNBOUNDED_COMMANDS, UiResponseSchema } from "./schemas.ts";
 import { SessionAdapter } from "./session-adapter.ts";
+import { sessionTotalActiveMs } from "./session-timing.ts";
 import { findSessionFile, readSessionFile, sessionsDir } from "./session-files.ts";
 import { expandSessionReferences, resolveSessionReferenceForSend } from "./session-reference.ts";
 
@@ -57,11 +58,12 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
 
   app.post("/api/agent/new", async (c) => {
     const body = await readJson(c, NewSessionSchema);
-    const { cwd, type, ...rest } = body;
+    const { cwd, type, provider, modelId, thinkingLevel, toolNames: _toolNames, ...rest } = body;
     if (!isAbsolute(cwd) || !(await isDirectory(cwd))) {
       return c.json({ error: "Folder not found", cwdMissing: true, ...promptRejected(type) }, 400);
     }
     const proc = await ctx.processes.open({ cwd });
+    await applyModelChoice(proc, { provider, modelId, thinkingLevel }, type);
     const state = await stateSummary(proc);
     if (type === "ensure_session") return c.json({ success: true, sessionId: proc.sessionId, data: null, ...state });
     const data = await forward(adapterOf(proc), { ...rest, type });
@@ -85,6 +87,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       await reload(proc);
       return c.json({ success: true, data: null });
     }
+    if (body.type === "get_state") return c.json({ success: true, data: await liveState(proc) });
     return c.json({ success: true, data: await forward(adapterOf(proc), body) });
   });
 
@@ -116,10 +119,21 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     });
   });
 
-  /** pi's state plus what Pi Web's state also carried (extension statuses and widgets). */
+  /** pi's state plus what Pi Web's state also carried: context use, active time, queue, extension statuses and widgets. */
   const liveState = async (proc: SessionProcess): Promise<Record<string, unknown>> => {
-    const state = (await proc.client.request({ type: "get_state" })) as Record<string, unknown>;
-    return { ...state, ...adapterOf(proc).display.state() };
+    const [state, stats] = await Promise.all([
+      proc.client.request({ type: "get_state" }) as Promise<Record<string, unknown>>,
+      proc.client.request({ type: "get_session_stats" }).catch(() => null) as Promise<{ contextUsage?: unknown } | null>,
+    ]);
+    const adapter = adapterOf(proc);
+    const file = typeof state.sessionFile === "string" ? state.sessionFile : proc.sessionFile;
+    return {
+      ...state,
+      contextUsage: stats?.contextUsage ?? null,
+      totalActiveMs: (await sessionTotalActiveMs(file)) ?? 0,
+      ...adapter.liveState(),
+      ...adapter.display.state(),
+    };
   };
 
   app.get("/api/agent/:id", async (c) => {
@@ -209,6 +223,21 @@ function rejectPrompt(error: unknown, type: string): never {
   if (type !== "prompt" || !(error instanceof HTTPException || error instanceof ProcessError)) throw error;
   const { status, message } = error;
   throw new HTTPException(status, { res: Response.json({ error: message, ...promptRejected(type) }, { status }) });
+}
+
+/** The model and reasoning level the new-session bar chose; pi's own refusal reaches the user. */
+async function applyModelChoice(
+  proc: SessionProcess,
+  choice: { provider?: string; modelId?: string; thinkingLevel?: string },
+  type: string,
+): Promise<void> {
+  try {
+    if (choice.provider && choice.modelId) await proc.client.request({ type: "set_model", provider: choice.provider, modelId: choice.modelId });
+    if (choice.thinkingLevel) await proc.client.request({ type: "set_thinking_level", level: choice.thinkingLevel });
+  } catch (error) {
+    if (!(error instanceof RpcCommandError)) throw error;
+    throw new HTTPException(400, { res: Response.json({ error: error.message, ...promptRejected(type) }, { status: 400 }) });
+  }
 }
 
 async function stateSummary(proc: SessionProcess) {

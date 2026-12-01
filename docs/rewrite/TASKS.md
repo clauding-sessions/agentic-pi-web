@@ -237,9 +237,15 @@ Neue Session starten und schreiben:
     - Abnahme: `src/chat-input.e2e.test.ts` bedient in der echten UI Steer + Follow-up, Settings › Steering mode, `!`-Befehl, Bild, `@`-Datei, `#`-Referenz und `/auto-compact`; was beim Modell ankommt, prüft der Mock. Abbruch: `chat-ui.e2e.test.ts`. Die Dateiliste (`/api/file-index`, T5.1) und die Session-Liste (T4.1) beantwortet der Test im Browser. Dazu `input.integration.test.ts` gegen echtes pi (u. a. Retry nach einem 503 und abgeschaltet ohne Retry).
     - Testhilfen: `modules/chat/src/test-support.ts`, `src/e2e-support.ts`; Mock-Modell kann Bilder und Fehler, Retry wartet 50 ms.
 
-- [ ] **T3.5 Modelle, Reasoning, Statistik im Chat**
+- [x] **T3.5 Modelle, Reasoning, Statistik im Chat**
   - **Umfang:** `get_available_models`, `set_model`, `set_thinking_level`, `get_session_stats`, Kontextanzeige.
   - **Abnahme:** Modellwechsel und Kostenanzeige wie in Pi Web.
+  - **Ergebnis:** Modell- und Reasoning-Wahl, Kosten und Kontextanzeige laufen über pi's RPC (`pi2web/docs/event-adapter.md`, „Models, reasoning, statistics“).
+    - `GET /api/models` (stand im API-Vertrag bei T6.1; die Auswahl im Chat braucht es jetzt): pi's verfügbare Modelle, eingeschränkt durch `enabledModels`. RPC kennt den Scope nicht, darum ist pi's eigener Resolver portiert (`model-scope.ts`, MIT, in PROVENANCE.md), ohne `minimatch` (Globs `*`, `?`, `**`, `[…]` selbst umgesetzt). Reihenfolge, Startmodell, Reasoning-Stufen und Pins wie in Pi Web.
+    - `POST /api/agent/new` übernimmt Modell und Reasoning-Stufe der Leiste; pi's Ablehnung landet als abgelehnter Prompt im Composer.
+    - Live-Zustand wie in Pi Web: `contextUsage` (aus `get_session_stats`), `totalActiveMs` (aus der Session-Datei, gecacht nach Größe und Zeitstempel), `isPromptRunning`, `isBashRunning`, `queuedMessages`; auch für den `get_state`-Befehl.
+    - Noch nicht über RPC erreichbar (für T6.1 bzw. T7.1 notiert): Anzeigenamen der Provider (die Liste zeigt die Provider-ID), Projekt-`settings.json`, pi's Ladefehler der Modelle, der System-Prompt im Info-Panel.
+    - Abnahme: `src/chat-model.e2e.test.ts` wählt in der echten UI ein anderes Modell und „High reasoning“, die Antwort kommt vom gewählten Modell, zeigt ihre Kosten ($0.0140) und der Kopf die Kontextnutzung; der Server meldet Modell und Stufe. Dazu `model.integration.test.ts` gegen echtes pi.
 
 ## Phase 4: Sessions
 

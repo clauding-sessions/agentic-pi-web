@@ -184,3 +184,25 @@ What the composer sends is mostly pi's own: a steer or a follow-up is a
   `auto_retry_start`/`auto_retry_end`. `/auto-compact` is the one switch.
 - **`@` files** complete in the composer from `/api/file-index` (T5.1), then
   travel as plain text; pi reads the file when the model asks.
+
+## Models, reasoning, statistics (T3.5)
+
+`set_model`, `set_thinking_level` and `get_session_stats` go to pi unchanged.
+Around them:
+
+- **`GET /api/models`** (`models.ts`, `model-scope.ts`): pi's available models
+  (`get_available_models`, from an open session of the folder or the control
+  process), scoped by `enabledModels` with pi's own resolver (ported, see
+  PROVENANCE.md; RPC has no call for the scope), ordered and defaulted as pi
+  and Pi Web did, each with pi-ai's reasoning levels. Read from the global
+  settings only; a project's `.pi/settings.json`, provider display names and
+  pi's model-load error are not reachable over RPC (T6.1 looks again).
+- **`POST /api/agent/new`** applies the bar's `provider`/`modelId` and
+  `thinkingLevel` before the first command; pi's refusal ("Model not found")
+  reaches the composer as a rejected prompt.
+- **Live state** (`GET /api/agent/:id`, and the `get_state` command): pi's
+  state plus what Pi Web's carried: `contextUsage` (from pi's
+  `get_session_stats`), `totalActiveMs` (from the session file,
+  `session-timing.ts`), `isPromptRunning`, `isBashRunning`, `queuedMessages`.
+  pi's RPC state has no system prompt; the panel that shows it stays empty
+  until the bridge (T7.1) can provide it.

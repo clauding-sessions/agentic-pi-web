@@ -32,6 +32,24 @@ function handle(command: Record<string, unknown>): void {
         ...modes,
       });
       return;
+    case "get_available_models":
+      respond(id, "get_available_models", {
+        models: [
+          { id: "fast-1", name: "Fast", provider: "zeta", reasoning: false, input: ["text"] },
+          { id: "deep-2", name: "Deep", provider: "alpha", reasoning: true, input: ["text", "image"] },
+        ],
+      });
+      return;
+    case "set_model":
+      if (command.modelId === "missing") out({ type: "response", id, command: "set_model", success: false, error: "Model not found: x/missing" });
+      else respond(id, "set_model", { id: command.modelId, provider: command.provider });
+      return;
+    case "set_thinking_level":
+      respond(id, "set_thinking_level");
+      return;
+    case "get_session_stats":
+      respond(id, "get_session_stats", { tokens: { total: 12 }, cost: 0.5, contextUsage: { tokens: 12, contextWindow: 1000, percent: 1.2 } });
+      return;
     case "set_steering_mode":
     case "set_follow_up_mode":
       modes[type === "set_steering_mode" ? "steeringMode" : "followUpMode"] = String(command.mode);

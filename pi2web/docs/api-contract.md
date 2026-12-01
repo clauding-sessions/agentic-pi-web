@@ -61,7 +61,7 @@ workflow endpoints and the web manifest.
 | `/api/mcp/sign-in` | POST |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
 | `/api/mcp/sign-in/:flowId` | GET, POST, DELETE |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
 | `/api/mcp/test` | POST |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
-| `/api/models` | GET | `cwd`, `scope` | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
+| `/api/models` | GET | `cwd`, `scope` | chat | RPC `get_available_models`, file `settings.json` | T3.5 | Built with T3.5 (the chat's selectors need it); provider display names, project settings and the load error follow in T6.1 |
 | `/api/models-config` | GET, PUT |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
 | `/api/models-config/catalog` | GET | `q`, `provider`, `baseUrl`, `limit` | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
 | `/api/models-config/discover` | POST |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |

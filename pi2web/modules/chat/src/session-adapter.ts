@@ -237,6 +237,11 @@ export class SessionAdapter {
     this.emit({ type: "queue_update", ...this.parked.merged() });
   }
 
+  /** What Pi Web's state carried besides pi's: whether a prompt or a `!` command runs, and the queue. */
+  liveState(): { isPromptRunning: boolean; isBashRunning: boolean; queuedMessages: { steering: string[]; followUp: string[] } } {
+    return { isPromptRunning: this.promptsRunning > 0, isBashRunning: this.bash !== undefined, queuedMessages: this.parked.merged() };
+  }
+
   /** Answers a dialog; every other page that shows it closes it. */
   async respondUi(id: string, response: UiResponse): Promise<void> {
     await this.processes.respondUi(this.proc, id, response);

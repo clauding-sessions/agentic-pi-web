@@ -53,6 +53,15 @@ Next configuration, the old CLI wrapper of pi's SDK, and code Pi2Web already reb
 - `lib/pi-web-options.test.mjs`
 - `lib/process-lifecycle.test.mjs`
 
+### T3.5 (done)
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/thinking-levels.test.mjs` | `model-scope.test.ts` (pi-ai's levels per model) |
+| `lib/rpc-manager-deferred-model.integration.test.mjs` | Dropped: Pi Web chose the start model itself in-process; pi now does, after its extensions registered their providers. The requested model and level: `model-routes.test.ts`, `model.integration.test.ts` |
+| `lib/thinking-level-mid-run.integration.test.mjs` | Dropped: `set_thinking_level` goes to pi unchanged, and pi applies it to the next request |
+| moved: see T6.1 and T7.2 below | |
+
 ### T3.4 (done)
 
 | Pi Web | Pi2Web |
@@ -87,11 +96,12 @@ Moved to the task that ports their code:
 | --- | --- |
 | T3.2 | `lib/rpc-manager-compaction-queue.test.mjs`, `-compaction-queue.integration`, `-command-completion.integration` |
 | T3.3 | `lib/rpc-manager-extension-ui.test.mjs`, `-extension-timeout`, `-session-start-dialog`, `-widgets`, `lib/startup-issues.integration.test.mjs` |
-| T3.5 | `lib/rpc-manager-branch-model.integration.test.mjs`, `-deferred-model.integration`, `-model-config.integration`, `lib/thinking-level-mid-run.integration.test.mjs`, `lib/thinking-levels.test.mjs`, `lib/refreshing-cache.test.mjs` |
 | T4.2 | `lib/rpc-manager-session-name.integration.test.mjs`, `lib/rpc-session-info.test.mjs` |
 | T4.3 | `lib/rpc-manager.test.mjs` (fork, clone, `session_before_fork`) |
+| T6.1 | `lib/rpc-manager-model-config.integration.test.mjs` (a saved models.json edit on reselect), `lib/refreshing-cache.test.mjs` (catalog refresh) |
 | T6.6 | `lib/http-dispatcher.test.mjs` |
 | T7.1 | `lib/session-liveness.test.mjs` (the registry extensions use) |
+| T7.2 | `lib/rpc-manager-branch-model.integration.test.mjs` (the model on a resent branch) |
 | T7.3 | `lib/rpc-manager-side.integration.test.mjs`, `-subagent-idle` |
 | T7.4 | `lib/builtin-extensions.test.mjs`, `builtin-extensions.integration`, `lib/exact-system-prompt.test.mjs`, `lib/rpc-manager-chat-only.integration.test.mjs`, `-tool-exposure`, `-tool-exposure.integration`, `lib/session-tool-selection.test.mjs` |
 | T10.1 | `app/api/agent/debug-route.integration.test.mjs`, `lib/rpc-manager-debug.test.mjs`, `lib/stream-client.test.mjs`, `lib/page-stream-registry.test.mjs` |

@@ -1,6 +1,7 @@
 import type { P2wModule } from "@pi2web/server";
 import { devRoutes } from "./dev-page.ts";
 import { inputRoutes } from "./input-routes.ts";
+import { modelRoutes } from "./model-routes.ts";
 import { chatRoutes } from "./routes.ts";
 
 export const chatModule: P2wModule = {
@@ -10,6 +11,7 @@ export const chatModule: P2wModule = {
   routes(app, ctx) {
     chatRoutes(app, ctx);
     inputRoutes(app, ctx);
+    modelRoutes(app, ctx);
     if (ctx.config.devTools) devRoutes(app);
   },
 };

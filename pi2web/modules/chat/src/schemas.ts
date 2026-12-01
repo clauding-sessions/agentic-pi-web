@@ -57,4 +57,8 @@ export const SessionIdSchema = z.string().regex(/^[\w.-]{1,128}$/);
 export const NewSessionSchema = z.looseObject({
   cwd: z.string().min(1).max(4096),
   type: z.union([z.literal("ensure_session"), z.enum(FORWARDED_COMMANDS)]),
+  // The new-session bar's choice, applied before the first command.
+  provider: z.string().min(1).max(200).optional(),
+  modelId: z.string().min(1).max(500).optional(),
+  thinkingLevel: z.enum(["off", "minimal", "low", "medium", "high", "xhigh", "max"]).optional(),
 });

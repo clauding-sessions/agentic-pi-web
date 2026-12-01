@@ -48,10 +48,10 @@ test("pi's refusal reaches the user with the prompt_rejected code", async (t) =>
   const { call, processes } = setup();
   t.after(() => processes.closeAll());
   const { sessionId } = (await (await call("/api/agent/new", { cwd: tmpdir(), type: "ensure_session" })).json()) as { sessionId: string };
-  // The fake pi rejects get_session_stats as an unknown command.
-  const res = await call(`/api/agent/${sessionId}`, { type: "get_session_stats" });
+  // The fake pi rejects get_tree as an unknown command.
+  const res = await call(`/api/agent/${sessionId}`, { type: "get_tree" });
   assert.equal(res.status, 400);
-  assert.deepEqual(await res.json(), { error: "Unknown command: get_session_stats" });
+  assert.deepEqual(await res.json(), { error: "Unknown command: get_tree" });
 });
 
 test("events stream pi's events and dialogs, and dialogs are answered by POST", async (t) => {

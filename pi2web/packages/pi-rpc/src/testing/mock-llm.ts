@@ -72,7 +72,11 @@ export function writeMockAgentDir(dir: string, baseUrl: string): void {
         baseUrl,
         api: "openai-completions",
         apiKey: "mock-key",
-        models: [{ id: "mock-1", input: ["text", "image"], contextWindow: 100_000, maxTokens: 1_000 }],
+        // Prices per million tokens, high enough that a test reply costs a visible amount.
+        models: [
+          { id: "mock-1", input: ["text", "image"], contextWindow: 100_000, maxTokens: 1_000, cost: { input: 1000, output: 2000, cacheRead: 0, cacheWrite: 0 } },
+          { id: "mock-think", name: "Mock Think", reasoning: true, contextWindow: 50_000, maxTokens: 1_000, cost: { input: 1000, output: 2000, cacheRead: 0, cacheWrite: 0 } },
+        ],
       },
     },
   };
