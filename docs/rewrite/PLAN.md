@@ -143,6 +143,7 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 | Themes, Design-Layer, Schriften, i18n | T2.1, T10.2 |
 | Workflows P0–P7 (Editor, Engine, Trigger, Code, Plugins, Hosted Forms/Chat, Insights, Evaluations, Vorlagen, Build with pi) | T9.1–T9.6 |
 | **Neu:** Werkzeug-Freigabe, Session-Sandbox, Token-Login | T7.4, T8.1, T1.3 |
+| **Neu:** Remote-Runner (andere PCs an einen Orchestrator anschließen, §7) | T12.0–T12.8 |
 
 ## 7. Remote-Runner: pi auf anderen PCs an einen Pi2Web-Orchestrator anschließen
 
