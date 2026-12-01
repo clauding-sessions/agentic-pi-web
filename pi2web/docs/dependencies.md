@@ -19,7 +19,7 @@ Runtime packages, all taken over from Pi Web with the code that uses them:
 `react`, `react-dom`, `react-markdown`, `remark-gfm`, `remark-math`,
 `remark-frontmatter`, `remark-cjk-friendly`, `rehype-katex`, `rehype-raw`,
 `rehype-sanitize`, `katex`, `mermaid`, `react-syntax-highlighter`, `ansi_up`,
-`js-yaml`, `@xterm/xterm`, `@xterm/addon-fit`, `@xyflow/react`.
+`js-yaml`, `@xyflow/react`.
 
 Build tools:
 

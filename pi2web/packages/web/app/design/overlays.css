@@ -29,12 +29,6 @@
   letter-spacing: -0.02em;
 }
 
-/* Terminal header in the app's type, not monospace caps. */
-.terminal-panel-header {
-  font-family: var(--font-ui);
-  font-size: var(--fs-small);
-}
-
 /* Project picker buttons: soft fills, no outlines. */
 .project-picker-button {
   border-color: transparent;

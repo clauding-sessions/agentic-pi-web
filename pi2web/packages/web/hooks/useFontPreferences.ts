@@ -66,7 +66,7 @@ function onStorage(event: StorageEvent): void {
   notify();
 }
 
-/** Also used by the terminal: changing a font must not recreate its shell or stream. */
+/** Also used outside React (row measuring): a font change notifies without a re-render. */
 export function subscribeFontPreferences(listener: () => void): () => void {
   if (listeners.size === 0) window.addEventListener("storage", onStorage);
   listeners.add(listener);

@@ -190,17 +190,17 @@ test("tabs follow a moved file or folder and close when it is deleted", () => {
   const tabs = [
     { id: "file:/p/src/a.ts", label: "a.ts", filePath: "/p/src/a.ts", viewerState: { displayMode: "source", scrollTop: 40, scrollLeft: 0 } },
     { id: "file:/p/src-old/b.ts", label: "b.ts", filePath: "/p/src-old/b.ts" },
-    { id: "term:1", label: "p", filePath: "/p/src", kind: "terminal" },
+    { id: "agent:s1", label: "p", filePath: "/p/src", kind: "agent" },
   ];
   const moved = retargetFileTabs(tabs, "/p/src", "/p/lib/src");
   assert.equal(moved[0].id, "file:/p/lib/src/a.ts");
   assert.equal(moved[0].viewerState.scrollTop, 40);
   assert.equal(moved[1], tabs[1], "a sibling sharing the name prefix stays");
-  assert.equal(moved[2], tabs[2], "terminals stay");
+  assert.equal(moved[2], tabs[2], "panel tabs that are not files stay");
   assert.equal(retargetFileTabs(tabs, "/p/src/a.ts", "/p/src/c.ts")[0].label, "c.ts");
   assert.equal(retargetFileTabId("file:/p/src/a.ts", "/p/src", "/p/x"), "file:/p/x/a.ts");
   assert.equal(retargetFileTabs(tabs, "/q", "/r"), tabs);
 
-  assert.deepEqual(dropDeletedFileTabs(tabs, "/p/src").map((tab) => tab.id), ["file:/p/src-old/b.ts", "term:1"]);
+  assert.deepEqual(dropDeletedFileTabs(tabs, "/p/src").map((tab) => tab.id), ["file:/p/src-old/b.ts", "agent:s1"]);
   assert.equal(dropDeletedFileTabs(tabs, "/q"), tabs);
 });

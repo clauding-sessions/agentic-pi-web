@@ -1,7 +1,7 @@
 export type FontKind = "ui" | "mono";
 /**
  * Base weights stop at Semi Bold (600): headings and labels use 600, bold text,
- * syntax-highlighted bold and the terminal's bold use 700. A heavier base would
+ * and syntax-highlighted bold use 700. A heavier base would
  * make ordinary text heavier than the text meant to stand out.
  */
 export const FONT_WEIGHT_OPTIONS = [

@@ -60,7 +60,6 @@ export const DEBUG_REATTACH_REASON_KEYS: Record<"visible" | "activity", string> 
 export const DEBUG_SOURCE_KIND_KEYS: Record<DebugTrackedEventSourceKind, string> = {
   agent: "debug.page.source.agent",
   "file-watch": "debug.page.source.fileWatch",
-  terminal: "debug.page.source.terminal",
 };
 
 export const DEBUG_SOURCE_STATE_KEYS: Record<DebugTrackedEventSource["state"], string> = {
@@ -261,8 +260,7 @@ function isServerGlobal(value: unknown): boolean {
   return isRecord(value)
     && isNumber(value.startedAt)
     && isRecord(value.wrappers)
-    && isRecord(value.eventStreams) && isNumber(value.sseTotal) && Array.isArray(value.pages)
-    && isRecord(value.terminals);
+    && isRecord(value.eventStreams) && isNumber(value.sseTotal) && Array.isArray(value.pages);
 }
 
 /** Whether an answer has the shape the panel renders; anything else is reported, never rendered. */
@@ -557,7 +555,7 @@ export function debugStatusState(session: { awaitingInput: boolean; running: boo
   return session.state;
 }
 
-/** A page source's name: a chat stream's session title (else its short id), a watched file's or a terminal's folder name. */
+/** A page source's name: a chat stream's session title (else its short id), a watched file's folder name. */
 export function sourceDisplayLabel(source: { kind: DebugTrackedEventSourceKind; label: string | null }, titleOf?: DebugTitleOf): string {
   if (source.label === null) return "—";
   if (source.kind === "agent") return titleOf?.(source.label) ?? shortDebugId(source.label);
@@ -651,7 +649,7 @@ export function poolSlots(sources: readonly DebugTrackedEventSource[], protocol:
   // Between an EventSource's retries nothing is connected: only open sources take a connection.
   const held = all.filter((slot) => !slot.connecting).length;
   // All of them, those past the cap too.
-  const kinds: Record<DebugTrackedEventSourceKind, number> = { agent: 0, "file-watch": 0, terminal: 0 };
+  const kinds: Record<DebugTrackedEventSourceKind, number> = { agent: 0, "file-watch": 0 };
   for (const slot of all) kinds[slot.kind] = (kinds[slot.kind] ?? 0) + 1;
   return {
     protocol,

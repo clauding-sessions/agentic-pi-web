@@ -10,7 +10,7 @@ import type {
  * its visibility history and the HTTP protocol it reached the server with. Tracking only listens:
  * it never opens, closes or reconnects a source, and a closed source simply drops out of the list.
  * Sources are held weakly: one the page closed and dropped is never kept alive here, along with
- * whatever its handlers close over (a terminal's scrollback, a viewer's last file).
+ * whatever its handlers close over (a viewer's last file).
  */
 
 // This page's id: the label of its event streams (`?holder=`) on the server's debug view, and
@@ -70,7 +70,7 @@ function pruneClosed(): void {
 
 /**
  * Registers an EventSource the page just created and returns it unchanged, so a call site reads
- * `const es = trackEventSource("terminal", new EventSource(url))`. `open` and `error` are counted
+ * `const es = trackEventSource("file-watch", new EventSource(url))`. `open` and `error` are counted
  * through extra listeners; the source's own `onopen` / `onerror` / `onmessage` are untouched.
  */
 export function trackEventSource<T extends EventSourceLike>(kind: DebugTrackedEventSourceKind, source: T, label: string | null = null): T {
