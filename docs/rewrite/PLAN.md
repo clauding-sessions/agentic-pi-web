@@ -170,6 +170,8 @@ Entschieden mit dem Nutzer (2026-12-01):
 | Verbindung | **Höchste Sicherheit.** Der Remote-PC baut ohne Freigabe des Orchestrators keine Verbindung auf. **LAN zuerst**, WireGuard als Option für Rechner außerhalb des LANs. |
 | Kopplung | **Einladung vom Orchestrator** mit Prüfcode, danach mTLS mit Gerätezertifikat (7.4). **Keine automatische Suche im LAN** (kein mDNS): ein Remote-PC kommt nur über eine Einladung hinzu. |
 | pi auf dem Remote-PC pflegen | **Ja, über pi's CLI** (7.8). Was pi's CLI nicht abdeckt (pi selbst, Node, der Runner), erzeugt der Orchestrator als Bash-Skript zum Kopieren und Ausführen auf dem Remote-PC. |
+| Arbeitsordner | **Liste beim Koppeln:** Auf dem Remote-PC wird eine Liste erlaubter Ordner festgelegt; nur die lokale Konfiguration kann sie ändern (7.4). |
+| Sichtbarkeit am Remote-PC | **Status und Protokoll:** `pi2web-runner status` zeigt die laufenden Sessions, das lokale Audit-Protokoll hält alles fest; keine Desktop-Benachrichtigungen. |
 | Verbindungsabbruch | **Kein Problem:** Der Runner arbeitet die laufende Aufgabe zu Ende, verbindet sich neu und berichtet dann an den Orchestrator (7.9). |
 | Rechte | **Volle Rechte:** Der Orchestrator darf auf dem Remote-PC alles, was der Benutzer des Runners darf. |
 | LLM-Zugangsdaten | **Pro Remote-PC wählbar:** eigene pi-Logins des Remote-PCs oder Modelle des Orchestrators (7.6). |
@@ -228,10 +230,11 @@ Grundsatz: **Der Runner verbindet sich nur mit einem Orchestrator, der ihn einge
 4. **Betrieb:** Jede Verbindung danach mit mTLS (Gerätezertifikat gegen Orchestrator-CA, Server gegen den gepinnten Fingerprint). Keine Passwörter oder geteilten Tokens. Ohne gültiges Gerätezertifikat nimmt der Listener nur Kopplungsanfragen zu offenen Einladungen an.
 5. **Widerruf und Rotation:** Geräte einzeln sperren (Sperrliste, offene Verbindungen sofort trennen), Zertifikate mit begrenzter Laufzeit und automatischer Erneuerung über den bestehenden Kanal, CA-Rotation mit Übergangszeit.
 6. **Lokale Hoheit:** Auch bei vollen Rechten kann der Benutzer des Remote-PCs jederzeit `pi2web-runner pause` oder `unpair` ausführen; der Runner trennt dann sofort und verbindet sich nicht neu.
-7. **Netz:** Der Remote-Listener bindet standardmäßig nur an eine gewählte LAN- oder WireGuard-Adresse, nie an `0.0.0.0` ohne ausdrückliche Bestätigung. Er ist vom Admin-UI und vom öffentlichen Workflow-Listener (T9.4) getrennt und nimmt keine Browser-Cookies an.
-8. **Protokoll:** Jede Nachricht wird gegen das Zod-Schema geprüft; Größenlimits und Rate-Limits pro Gerät; Protokollversion beim Verbindungsaufbau.
-9. **Audit:** Kopplung, Sessions, Prompts, Tool-Aufrufe und Trennungen werden auf beiden Seiten protokolliert.
-10. **Folge der vollen Rechte:** Wer den Orchestrator übernimmt, steuert alle angeschlossenen PCs. Deshalb gelten für den Orchestrator die strengsten Regeln aus Abschnitt 4 (Token-Login, kein Netzwerk-Bind ohne Auth), und das Bedrohungsmodell (T11.1) bekommt einen eigenen Teil für Remote.
+7. **Erlaubte Ordner:** Beim Koppeln (und nur in der lokalen Konfiguration änderbar) legt der Remote-PC fest, in welchen Ordnern Sessions starten und welche Ordner Dateibaum und Git zeigen. Der Orchestrator sieht und wählt nur diese. Grenze ehrlich benannt: Das begrenzt, wo gearbeitet wird, nicht was ein Agent mit `bash` erreicht; dafür bräuchte es die Sandbox (T8.1).
+8. **Netz:** Der Remote-Listener bindet standardmäßig nur an eine gewählte LAN- oder WireGuard-Adresse, nie an `0.0.0.0` ohne ausdrückliche Bestätigung. Er ist vom Admin-UI und vom öffentlichen Workflow-Listener (T9.4) getrennt und nimmt keine Browser-Cookies an.
+9. **Protokoll:** Jede Nachricht wird gegen das Zod-Schema geprüft; Größenlimits und Rate-Limits pro Gerät; Protokollversion beim Verbindungsaufbau.
+10. **Audit:** Kopplung, Sessions, Prompts, Tool-Aufrufe und Trennungen werden auf beiden Seiten protokolliert.
+11. **Folge der vollen Rechte:** Wer den Orchestrator übernimmt, steuert alle angeschlossenen PCs. Deshalb gelten für den Orchestrator die strengsten Regeln aus Abschnitt 4 (Token-Login, kein Netzwerk-Bind ohne Auth), und das Bedrohungsmodell (T11.1) bekommt einen eigenen Teil für Remote.
 
 ### 7.5 LAN zuerst, WireGuard als Option
 
@@ -270,7 +273,8 @@ Entschieden 2026-12-01: Ein Abbruch ist kein Fehlerfall.
 - Er **versucht ständig neu zu verbinden** (Backoff, gedeckelt z. B. bei 60 s), nur zur gepinnten Orchestrator-Adresse.
 - Nach dem Wiederverbinden **berichtet er**: Status jeder Session, Ergebnis delegierter Aufgaben, die Events seit der letzten bestätigten Sequenznummer (aus einem Puffer auf der Festplatte, sonst aus der Session-Datei nachgeladen). Der Orchestrator bestätigt, was er übernommen hat.
 - Im Orchestrator-UI ist eine getrennte Session als „getrennt, läuft weiter“ markiert; Benachrichtigung, wenn sich der PC mit einem Ergebnis zurückmeldet.
-- Offen (7.11): was mit Rückfragen der Extension (Dialoge) und mit Werkzeug-Freigaben geschieht, während keine Verbindung besteht, und wie eine delegierende Session auf ein Ergebnis wartet.
+- **Rückfragen einer Extension (Dialoge) ohne Verbindung warten unbegrenzt**, bis der Orchestrator wieder erreichbar ist und jemand antwortet. Setzt die Extension selbst eine Frist (`timeout` in `ctx.ui.*`), gilt diese wie im pi-CLI; der Runner fügt keine eigene hinzu.
+- **Eine delegierende Orchestrator-Session wartet weiter**, bis das Ergebnis da ist, auch über lange Unterbrechungen. Sie bleibt „läuft“ und lässt sich wie jede Session abbrechen; ein Abbruch wird dem Remote-PC beim Wiederverbinden zugestellt.
 
 ### 7.10 Grobe Schritte (werden nach Klärung von 7.11 zu Tasks in TASKS.md)
 
@@ -292,16 +296,15 @@ Beantwortet (2026-12-01):
 - Mehrere Orchestratoren pro Remote-PC? **Nein, genau einer.**
 - Dateibaum, Git, Terminal des Remote-PCs? **Dateibaum und Git ja, alles andere auch; das Terminal entfällt ganz** (auch lokal, siehe T5.3).
 - Plattformen des Runners? **Linux und macOS, kein Windows.**
-
 - Automatische Suche im LAN (mDNS)? **Nein, nur über Einladung.**
 - pi und Extensions auf dem Remote-PC pflegen? **Ja, wenn wenig Zusatzaufwand; sonst Bash-Skripte zum Kopieren und Ausführen** (7.8).
 - Verbindungsabbruch? **Runner arbeitet die laufende Aufgabe zu Ende, verbindet sich neu und berichtet dann** (7.9).
+- Dialog einer Extension ohne Verbindung? **Unbegrenzt warten** (7.9).
+- Delegierte Aufgabe, Remote-PC getrennt? **Die Orchestrator-Session wartet weiter** (7.9).
+- Arbeitsordner? **Liste, beim Koppeln festgelegt** (7.4).
+- Sichtbarkeit am Remote-PC? **Nur Status-Befehl und Protokoll.**
 
 Offen:
 
-1. Soll eine Remote-Session auf dem Remote-PC selbst sichtbar sein (z. B. Benachrichtigung „Orchestrator arbeitet“), oder läuft alles still im Hintergrund?
-2. Auch bei vollen Rechten: sollen Werkzeug-Freigaben (T7.4) und Sandbox (T8.1) für Remote-Sessions optional einschaltbar sein?
-3. Welche Arbeitsordner darf der Orchestrator auf dem Remote-PC wählen: frei, oder eine Liste, die beim Koppeln festgelegt wird?
-4. Rückfrage einer Extension (Dialog) während keiner Verbindung: warten, bis die Verbindung zurück ist, oder nach einer Frist abbrechen?
-5. Eine Orchestrator-Session wartet auf eine delegierte Aufgabe, und der Remote-PC ist getrennt: weiter warten oder das Tool mit „getrennt“ zurückkehren lassen und das Ergebnis später nachreichen?
-6. Darf der Runner die Skripte aus 7.8 (pi oder sich selbst aktualisieren) später auf Anweisung selbst ausführen?
+1. Auch bei vollen Rechten: sollen Werkzeug-Freigaben (T7.4) und Sandbox (T8.1) für Remote-Sessions optional einschaltbar sein?
+2. Darf der Runner die Skripte aus 7.8 (pi oder sich selbst aktualisieren) später auf Anweisung selbst ausführen?
