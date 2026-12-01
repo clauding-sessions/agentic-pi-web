@@ -215,19 +215,45 @@ export class ProcessManager {
     const proc = new SessionProcess(sessionId, cwd, client);
     this.track(proc);
     try {
-      const state = await getState(client, { timeoutMs: this.options.startTimeoutMs ?? 30_000 });
-      proc.sessionFile = state.sessionFile;
-      proc.running = state.isStreaming;
-      proc.compacting = state.isCompacting;
-    } catch {
+      await this.started(proc);
+    } catch (error) {
       proc.closing = true;
       await client.close(1_000);
+      if (error instanceof ProcessError) throw error;
       this.options.log.warn(`pi failed to start in ${cwd}: ${client.stderr.trim().split("\n").pop() || "no output"}`);
-      throw new ProcessError("pi could not start this session.", 500);
+      throw new ProcessError(piStartError(client.stderr) ?? "pi could not start this session.", 500);
     }
     proc.ready = true;
     this.touch(proc);
     return proc;
+  }
+
+  /**
+   * Resolves once pi answers its first get_state. pi reads stdin only after
+   * the extensions' session_start handlers ran, so a dialog one of them asks
+   * can never be answered (pi 1.7; docs/proposals/rpc-session-start-dialogs.md):
+   * that start fails at once with a message saying so. A dialog with a timeout
+   * resolves itself in pi, so that one is waited for.
+   */
+  private async started(proc: SessionProcess): Promise<void> {
+    const { client } = proc;
+    let offDialog = () => {};
+    try {
+      await Promise.race([
+        getState(client, { timeoutMs: this.options.startTimeoutMs ?? 30_000 }).then((state) => {
+          proc.sessionFile = state.sessionFile;
+          proc.running ||= state.isStreaming;
+          proc.compacting ||= state.isCompacting;
+        }),
+        new Promise<never>((_, reject) => {
+          offDialog = client.onUiRequest((request) => {
+            if (DIALOG_METHODS.has(request.method) && typeof request.timeout !== "number") reject(startupDialogError(request));
+          });
+        }),
+      ]);
+    } finally {
+      offDialog();
+    }
   }
 
   private track(proc: SessionProcess): void {
@@ -336,4 +362,27 @@ export function childEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     out[key] = value;
   }
   return out;
+}
+
+/**
+ * The message pi printed for the user when it would not start (an extension
+ * that fails to load ends pi in RPC mode): its `Error:` line and the `Hint:`
+ * after it, without terminal colors. Undefined when it printed none.
+ */
+export function piStartError(stderr: string): string | undefined {
+  // eslint-disable-next-line no-control-regex
+  const lines = stderr.replace(/\u001b\[[0-9;?]*[A-Za-z]/g, "").split("\n").map((line) => line.trim());
+  const at = lines.findIndex((line) => line.startsWith("Error:"));
+  if (at === -1) return undefined;
+  const message = [lines[at], lines[at + 1]?.startsWith("Hint:") ? lines[at + 1] : undefined].filter(Boolean).join(" ");
+  return message.length > 500 ? `${message.slice(0, 499)}…` : message;
+}
+
+function startupDialogError(request: UiRequest): ProcessError {
+  const title = typeof request.title === "string" ? request.title.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+  return new ProcessError(
+    `An extension asks a question while the session starts${title ? ` ("${title}")` : ""}, ` +
+      "and pi cannot take an answer that early in RPC mode. Run pi in a terminal in this folder to answer it there, or turn the extension off.",
+    500,
+  );
 }

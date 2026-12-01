@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { RpcExitError } from "@pi2web/pi-rpc";
 import { createApp, type Logger, type P2wModule, type ServerContext } from "./app.ts";
 import { AuthThrottle, Authenticator } from "./auth.ts";
 import { loadConfig } from "./config.ts";
@@ -182,6 +183,21 @@ test("process errors carry their own short message and status", async () => {
   const res = await request("/api/open", { method: "POST" });
   assert.equal(res.status, 503);
   assert.match(((await res.json()) as { error: string }).error, /pi is not available/);
+});
+
+test("a request pi did not live to answer is a 503, not an internal error", async () => {
+  const module: P2wModule = {
+    name: "exit",
+    routes: (app) =>
+      app.get("/api/exit", () => {
+        throw new RpcExitError({ code: 0, signal: null });
+      }),
+  };
+  const { request, errors } = setup({ modules: [module], credential: null, env: { P2W_AUTH: "none" } });
+  const res = await request("/api/exit");
+  assert.equal(res.status, 503);
+  assert.deepEqual(await res.json(), { error: "The session's pi stopped." });
+  assert.deepEqual(errors, []);
 });
 
 test("internal errors are logged, never sent", async () => {

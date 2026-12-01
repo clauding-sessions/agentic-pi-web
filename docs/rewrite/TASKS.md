@@ -215,9 +215,15 @@ Neue Session starten und schreiben:
     - Abnahme: `src/chat-ui.e2e.test.ts` „/ zeigt compact“ im Leerlauf und während eines Laufs; der Lauf läuft dabei zu Ende. Dazu echte-pi-Tests für `/compact` im Lauf, den geparkten Prompt und `reload`.
     - **Abweichung, offen zur Bestätigung:** Argument-Vervollständigung für Extension-Befehle geht nicht. pi gibt `getArgumentCompletions` weder über RPC noch über die öffentliche Extension-API heraus, also auch nicht über die Bridge (T7.1). Bis pi es anbietet, antwortet der Server mit „keine Vorschläge“; Vorschlag für pi: `pi2web/docs/proposals/rpc-argument-completions.md`. Befehle mit Argumenten selbst funktionieren.
 
-- [ ] **T3.3 Extension-UI**
+- [x] **T3.3 Extension-UI**
   - **Umfang:** Dialoge (select, confirm, input, editor), notify, Statuszeile, Widgets, `set_editor_text`.
   - **Abnahme:** Test-Extension mit allen Dialogtypen.
+  - **Ergebnis:** Die UI las schon pi's RPC-Felder; ergänzt wurde, was RPC nicht liefert (`pi2web/docs/event-adapter.md`, „Extension UI“).
+    - Statuszeilen und Widgets: der Adapter merkt sich den letzten Stand je Schlüssel, spielt ihn verbindenden Seiten vor und liefert ihn in `GET /api/agent/:id` (wie Pi Webs State). Start-Meldungen (`notify` vor der ersten Seite) bekommt die erste Seite.
+    - Startfehler: Eine Extension, die nicht lädt, beendet pi; die Seite sieht pi's eigene Meldung („Failed to load extension …“, mit Hinweis).
+    - **pi-Fehler gefunden:** Ein Dialog in `session_start` lässt sich über RPC nicht beantworten (pi liest stdin erst danach; Antwort beendet pi). Pi2Web lässt so einen Start sofort mit Begründung scheitern statt 30 s zu hängen; Dialoge mit `timeout` werden abgewartet. Fehlerbericht-Entwurf: `pi2web/docs/proposals/rpc-session-start-dialogs.md`.
+    - Abnahme: Test-Extension `packages/pi-rpc/src/testing/ui-extension.ts` mit select, confirm, input, editor, notify, setStatus, setWidget, setTitle, setEditorText; `src/chat-ui.e2e.test.ts` bedient alle in der echten UI. Neu laden und wieder sehen prüft bis T4.1 der Server-Test (die Ansicht nach dem Neuladen braucht `/api/sessions/:id`).
+    - `setTitle` kommt an, die App behält aber ihren eigenen Fenstertitel (wie in Pi Web).
 
 - [ ] **T3.4 Eingabe-Funktionen**
   - **Umfang:** Steer und Follow-up, Queue-Modi, `!`-Bash, Bilder, `@`-Dateien, `#`-Session-Referenzen, Auto-Compaction- und Auto-Retry-Schalter, Abbruch.

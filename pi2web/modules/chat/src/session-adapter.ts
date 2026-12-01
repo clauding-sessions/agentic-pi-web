@@ -8,6 +8,7 @@
 import { RpcCommandError, type RpcCommand, type UiRequest, type UiResponse } from "@pi2web/pi-rpc";
 import type { ExitReason, ProcessManager, SessionProcess } from "@pi2web/server";
 import { isNestedToolEvent, toClientEvent, type ClientEvent } from "./events.ts";
+import { ExtensionDisplay } from "./extension-ui.ts";
 import { ParkedPrompts, isCompactionBusy, mergeRecalled, type Recalled } from "./queue.ts";
 import { ReplyBuilder } from "./reply.ts";
 
@@ -54,6 +55,8 @@ export class SessionAdapter {
   private promptsRunning = 0;
   private bash: RunningBash | undefined;
   private readonly parked = new ParkedPrompts();
+  /** Extension statuses and widgets, for pages that connect later. */
+  readonly display = new ExtensionDisplay();
   /** /compact commands waiting for the run to end: true to go, false when withdrawn. */
   private readonly compactWaits = new Set<(go: boolean) => void>();
   private ended = false;
@@ -77,6 +80,7 @@ export class SessionAdapter {
       isStreaming: this.proc.running,
       pendingExtensionUiIds: [...this.proc.dialogs.keys()],
     });
+    for (const request of this.display.replay()) sink.send(request);
     for (const request of this.proc.dialogs.values()) sink.send(request);
     // A replayed start says how long the call has run; the card's clock counts from it.
     const now = performance.now();
@@ -248,6 +252,7 @@ export class SessionAdapter {
   }
 
   private handleUiRequest(request: UiRequest): void {
+    this.display.note(request);
     this.emit(request);
     // pi resolves a dialog with a timeout by itself and tells no one.
     if (typeof request.timeout === "number" && request.timeout > 0) {

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -31,8 +31,8 @@ after(async () => {
   rmSync(home, { recursive: true, force: true });
 });
 
-function setup(t: { after(fn: () => unknown): void }) {
-  const env = { HOME: home, PI_CODING_AGENT_DIR: join(home, "agent"), P2W_AUTH: "none" };
+function setup(t: { after(fn: () => unknown): void }, agentDir = join(home, "agent")) {
+  const env = { HOME: home, PI_CODING_AGENT_DIR: agentDir, P2W_AUTH: "none" };
   const log = { info() {}, warn() {}, error() {} };
   const processes = new ProcessManager({
     piPath,
@@ -211,4 +211,34 @@ test("real pi: reload starts pi again on the same conversation", { skip, timeout
   const state = (await (await call(`/api/agent/${sessionId}?systemPrompt=0`)).json()) as { state: { messageCount: number } };
   assert.ok(state.state.messageCount >= 2, "the conversation is still there");
   await page.close();
+});
+
+test("real pi: an extension that fails to load is named to the page", { skip, timeout: 60_000 }, async (t) => {
+  const agentDir = join(home, "agent-broken");
+  cpSync(join(home, "agent"), agentDir, { recursive: true });
+  mkdirSync(join(agentDir, "extensions"), { recursive: true });
+  writeFileSync(join(agentDir, "extensions", "bad.ts"), 'export default function () { throw new Error("broken on purpose"); }\n');
+  const { call } = setup(t, agentDir);
+  const res = await call("/api/agent/new", { cwd: home, type: "ensure_session" });
+  assert.equal(res.status, 500);
+  const { error } = (await res.json()) as { error: string };
+  assert.match(error, /^Error: Failed to load extension ".*bad\.ts": .*broken on purpose/);
+  assert.match(error, /Hint: Start without extensions/);
+});
+
+test("real pi: a dialog asked in session_start fails the start with the reason, at once", { skip, timeout: 60_000 }, async (t) => {
+  // pi 1.7 reads stdin only after session_start, so nobody could answer it.
+  const agentDir = join(home, "agent-asks");
+  cpSync(join(home, "agent"), agentDir, { recursive: true });
+  mkdirSync(join(agentDir, "extensions"), { recursive: true });
+  writeFileSync(
+    join(agentDir, "extensions", "trust.ts"),
+    'export default function (pi) { pi.on("session_start", async (_e, ctx) => { await ctx.ui.confirm("Trust?", "asked at start"); }); }\n',
+  );
+  const { call } = setup(t, agentDir);
+  const started = Date.now();
+  const res = await call("/api/agent/new", { cwd: home, type: "ensure_session" });
+  assert.ok(Date.now() - started < 15_000, "no wait for the start timeout");
+  assert.equal(res.status, 500);
+  assert.match(((await res.json()) as { error: string }).error, /asks a question while the session starts \("Trust\?"\)/);
 });

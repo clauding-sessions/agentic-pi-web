@@ -108,9 +108,8 @@ Differences from Pi Web, on purpose:
 - `user_message_entry` reaches the pages streaming at the user message's
   `message_end`; it comes a round trip later than in Pi Web.
 
-Left to later tasks: extension statuses and widgets for a page that joins
-(T3.3, RPC's `get_state` has none), `subagentsActive` (T7.3), transcript
-notices on a reply's `message_end` (T3.5).
+Left to later tasks: `subagentsActive` (T7.3), transcript notices on a
+reply's `message_end` (T3.5).
 
 ## Ordering (T3.2)
 
@@ -128,3 +127,29 @@ compacts. The adapter orders both as pi's TUI does (`src/queue.ts`):
   `prompt_error`.
 - Stop and Recall give back pi's queue (`clear_queue` before `abort`, as
   pi's docs advise for Esc) plus the parked prompts with their images.
+
+## Extension UI (T3.3)
+
+The UI already reads pi's RPC fields (`statusKey`, `widgetLines`, …): Pi Web
+spoke the same subprotocol in-process. What RPC lacks, the adapter keeps
+(`src/extension-ui.ts`):
+
+- The latest `setStatus` and `setWidget` per key: replayed to a page that
+  connects, and in `GET /api/agent/:id` as `extensionStatuses` and
+  `extensionWidgets`, the fields Pi Web's state carried. Extensions often set
+  them in `session_start`, before any page streams.
+- `notify` requests from before the first page connected, for that page once
+  (a session's start notices).
+- `setTitle` reaches the page; the app keeps its own window title, as Pi Web
+  did.
+
+Starting a session (`ProcessManager`):
+
+- An extension that fails to load ends pi in RPC mode; the page gets pi's own
+  `Error:`/`Hint:` lines instead of a generic message.
+- A dialog asked in `session_start` cannot be answered: pi 1.7 reads stdin
+  only after `session_start` ([bug report](proposals/rpc-session-start-dialogs.md)).
+  The start fails at once with a message saying so; a dialog with a `timeout`
+  resolves itself in pi and is waited for.
+- A request pi did not live to answer (it stopped, was reloaded, crashed) is
+  a 503 "The session's pi stopped.", not an internal error.

@@ -101,9 +101,18 @@ Moved: `lib/pi-web-cli-commands.test.mjs` (the launcher's commands) to T11.2,
 `lib/project-command-env.test.mjs` (the environment of `!` and agent
 commands) to T8.1.
 
-### T3.3
+### T3.3 (done)
 
-- `lib/extension-ui-theme.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/rpc-manager-extension-ui.test.mjs`, `-extension-timeout` | `session-adapter.test.ts` (dialogs replayed and closed, timeouts), `routes.test.ts`, `src/chat-ui.e2e.test.ts` (every dialog type in the real UI) |
+| `lib/rpc-manager-widgets.test.mjs` (array widgets, state snapshot) | `session-adapter.test.ts` (replay, `display.state()`), `routes.test.ts`; factory widgets do not exist over RPC |
+| `lib/rpc-manager-session-start-dialog.test.mjs` | `processes.test.ts`, `chat.integration.test.ts`: such a dialog cannot be answered over RPC (pi bug), the start fails with the reason |
+| `lib/startup-issues.integration.test.mjs` | `processes.test.ts` (`piStartError`), `chat.integration.test.ts` (a broken extension named to the page) |
+
+Not taken over: `lib/extension-ui-theme.test.mjs` tests the theme Pi Web
+handed to `ctx.ui.custom()` components; RPC has no `custom()` (see
+[proposal](proposals/rpc-custom-ui.md)).
 
 ### T4.1/T4.2
 

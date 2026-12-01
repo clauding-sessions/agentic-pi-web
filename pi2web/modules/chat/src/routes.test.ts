@@ -48,8 +48,14 @@ test("new session, a forwarded command and its state", async (t) => {
   assert.match(created.sessionId, /^[0-9a-f-]{36}$/);
   const prompt = await call(`/api/agent/${created.sessionId}`, { type: "prompt", message: "hi" });
   assert.deepEqual(await prompt.json(), { success: true, data: { disposition: "started" } });
-  const state = (await (await call(`/api/agent/${created.sessionId}?systemPrompt=0`)).json()) as { running: boolean };
+  const state = (await (await call(`/api/agent/${created.sessionId}?systemPrompt=0`)).json()) as {
+    running: boolean;
+    state: Record<string, unknown>;
+  };
   assert.equal(state.running, true);
+  // What Pi Web's state carried besides pi's.
+  assert.deepEqual(state.state.extensionStatuses, []);
+  assert.deepEqual(state.state.extensionWidgets, []);
   const lease = (await (await call(`/api/agent/${created.sessionId}/lease`, {})).json()) as { success: boolean };
   assert.equal(lease.success, true);
 });

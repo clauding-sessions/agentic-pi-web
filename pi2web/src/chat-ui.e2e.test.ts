@@ -1,16 +1,16 @@
-// Acceptance of T3.1: chat in the real UI, the real server and the system pi
+// Acceptance of T3.1–T3.3: chat in the real UI, the real server and the system pi
 // with a mock model, streaming and Stop included. Routes of later tasks the
 // page needs to get there (the project check of T5.4, the session list of
 // T4.1) are answered in the browser; every /api/agent route is the real one.
 // Skipped without pi, Playwright or a build (`npm run build`).
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
+import { UI_EXTENSION, startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
 
 interface Locator {
   fill(value: string): Promise<void>;
@@ -18,6 +18,8 @@ interface Locator {
   click(): Promise<void>;
   count(): Promise<number>;
   first(): Locator;
+  inputValue(): Promise<string>;
+  locator(selector: string): Locator;
 }
 interface Route {
   fulfill(response: { json: unknown }): Promise<void>;
@@ -28,6 +30,7 @@ interface Page {
   goto(url: string): Promise<unknown>;
   locator(selector: string): Locator;
   textContent(selector: string): Promise<string | null>;
+  reload(): Promise<unknown>;
 }
 interface Browser {
   newPage(): Promise<Page>;
@@ -63,6 +66,8 @@ before(async () => {
   });
   home = mkdtempSync(join(tmpdir(), "p2w-chat-ui-"));
   writeMockAgentDir(join(home, ".pi", "agent"), llm.baseUrl);
+  mkdirSync(join(home, ".pi", "agent", "extensions"));
+  copyFileSync(UI_EXTENSION, join(home, ".pi", "agent", "extensions", "p2w-ui.ts"));
   project = join(home, "project");
   mkdirSync(project);
   server = spawn(process.execPath, [MAIN], { env: { PATH: process.env.PATH, HOME: home, PI_OFFLINE: "1", P2W_PORT: "0" } });
@@ -180,5 +185,42 @@ test("/ offers compact when idle and while a reply streams (B9), and a run is no
   await input.press("Enter");
   // The compaction waits for the run's end: the reply is written to its last word.
   await waitFor(page, (t) => t.includes(SLOW_PIECES.at(-1)!.trim()), "the whole reply");
+  assert.deepEqual(errors, []);
+});
+
+test("an extension's dialogs, notices, status, widget and editor text in the real UI", { skip, timeout: 60_000 }, async () => {
+  const { page, errors } = await openComposer();
+  const input = page.locator("textarea").first();
+  // The palette's command list starts the session.
+  await input.fill("/p2w-ui");
+  await countUntil(page, "button:has-text('/p2w-ui')", (n) => n > 0);
+  await input.press("Enter"); // completes the command
+  await input.press("Enter"); // sends it
+
+  const dialog = page.locator("[role=dialog]").first();
+  await countUntil(page, "[role=dialog] [role=button][aria-label='Green']", (n) => n > 0);
+  await dialog.locator("[role=button][aria-label='Green']").click();
+  await waitFor(page, (t) => t.includes("Go on with the test"), "the confirm dialog");
+  await dialog.locator("button:has-text('Confirm')").click();
+  await waitFor(page, (t) => t.includes("Your name"), "the input dialog");
+  await dialog.locator("input").fill("Ada");
+  await dialog.locator("input").press("Enter");
+  await waitFor(page, (t) => t.includes("A note"), "the editor dialog");
+  assert.equal(await dialog.locator("textarea").inputValue(), "draft note");
+  await dialog.locator("textarea").fill("my note");
+  await dialog.locator("button:has-text('Submit')").click();
+
+  await waitFor(page, (t) => t.includes("answers: Green true Ada my note"), "the notification");
+  await waitFor(page, (t) => t.includes("status Green"), "the status");
+  // A widget is a tab named by its key; it opens on click.
+  await page.locator("button.extension-widget-trigger[aria-label*=': p2w,']").first().click();
+  await waitFor(page, (t) => t.includes("widget Ada"), "the widget");
+  // setTitle reaches the page, but the app keeps its own window title, as Pi Web did.
+  for (let i = 0; i < 100 && (await input.inputValue()) !== "text from the extension"; i++) await new Promise((r) => setTimeout(r, 50));
+  assert.equal(await input.inputValue(), "text from the extension");
+  assert.equal(await page.locator("[role=dialog]").count(), 0, "every dialog closed");
+
+  // After a reload the page opens the session through /api/sessions/:id (T4.1);
+  // that statuses and widgets come back is tested on the server until then.
   assert.deepEqual(errors, []);
 });

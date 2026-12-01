@@ -103,10 +103,16 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     });
   });
 
+  /** pi's state plus what Pi Web's state also carried (extension statuses and widgets). */
+  const liveState = async (proc: SessionProcess): Promise<Record<string, unknown>> => {
+    const state = (await proc.client.request({ type: "get_state" })) as Record<string, unknown>;
+    return { ...state, ...adapterOf(proc).display.state() };
+  };
+
   app.get("/api/agent/:id", async (c) => {
     const proc = ctx.processes.get(parseId(c.req.param("id")));
     if (!proc) return c.json({ running: false });
-    const state = (await proc.client.request({ type: "get_state" })) as Record<string, unknown>;
+    const state = await liveState(proc);
     if (c.req.query("systemPrompt") === "0") delete state.systemPrompt;
     return c.json({ running: true, state });
   });
@@ -114,7 +120,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
   app.get("/api/sessions/:id/state", async (c) => {
     const id = parseId(c.req.param("id"));
     const proc = ctx.processes.get(id);
-    if (proc) return c.json({ running: true, state: await proc.client.request({ type: "get_state" }) });
+    if (proc) return c.json({ running: true, state: await liveState(proc) });
     if (!(await findSessionFile(await sessionsDir(ctx.config), id))) fail(404, "Session not found");
     return c.json({ running: false });
   });

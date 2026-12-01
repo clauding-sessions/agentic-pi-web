@@ -5,6 +5,7 @@
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { RpcExitError } from "@pi2web/pi-rpc";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { SESSION_COOKIE, SESSION_MAX_AGE_S, retryAfterSeconds, type AuthThrottle, type Authenticator } from "./auth.ts";
@@ -142,6 +143,8 @@ export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): Ap
       return error.res ? error.getResponse() : jsonError(c, error.status, error.message || "Request failed");
     }
     if (error instanceof ProcessError) return jsonError(c, error.status, error.message);
+    // pi ended while it worked on the request: stopped, reloaded, or crashed.
+    if (error instanceof RpcExitError) return jsonError(c, 503, "The session's pi stopped.");
     ctx.log.error(`${c.req.method} ${c.req.path} failed`, error);
     return jsonError(c, 500, "Internal error");
   });

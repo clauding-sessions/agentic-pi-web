@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { FAKE_PI } from "@pi2web/pi-rpc/testing";
-import { ProcessError, ProcessManager, childEnv, type ProcessManagerOptions } from "./processes.ts";
+import { ProcessError, ProcessManager, childEnv, piStartError, type ProcessManagerOptions } from "./processes.ts";
 
 const fakeClient = (o: RpcClientOptions) => new RpcClient({ ...o, command: process.execPath, args: [FAKE_PI, ...o.args] });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -170,4 +170,30 @@ test("a prompt that starts a run counts as busy before agent_start arrives", asy
   await a.client.request({ type: "hold_late" });
   assert.equal(a.busy, true);
   await assert.rejects(m.open({ cwd: "/tmp", sessionId: "b" }), ProcessError);
+});
+
+test("pi's own reason for not starting reaches the user, without colors", () => {
+  const stderr = '\u001b[31mError: Failed to load extension "/x/bad.ts": broken\u001b[0m\nHint: Start without extensions using "pi -ne".\nmore\n';
+  assert.equal(piStartError(stderr), 'Error: Failed to load extension "/x/bad.ts": broken Hint: Start without extensions using "pi -ne".');
+  assert.equal(piStartError("Error: only this\nsomething else"), "Error: only this");
+  assert.equal(piStartError("Segmentation fault"), undefined);
+  assert.equal(piStartError(`Error: ${"x".repeat(600)}`)?.length, 500);
+});
+
+test("a dialog asked before pi reads commands fails the start with the reason; one with a timeout is waited for", async (t) => {
+  const asks = manager({ baseArgs: ["--ask-at-start"] }).m;
+  t.after(() => asks.closeAll());
+  const started = Date.now();
+  await assert.rejects(asks.open({ cwd: "/tmp", sessionId: "a" }), (error: unknown) => {
+    assert.ok(error instanceof ProcessError);
+    assert.match(error.message, /extension asks a question while the session starts \("Trust this folder\?"\)/);
+    return true;
+  });
+  assert.ok(Date.now() - started < 5_000, "at once, not after the start timeout");
+  assert.equal(asks.get("a"), undefined);
+
+  const waits = manager({ baseArgs: ["--ask-at-start-timeout"] }).m;
+  t.after(() => waits.closeAll());
+  const proc = await waits.open({ cwd: "/tmp", sessionId: "b" });
+  assert.equal(proc.ready, true);
 });

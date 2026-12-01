@@ -7,11 +7,20 @@ const respond = (id: unknown, command: string, data?: unknown) =>
   out({ type: "response", id, command, success: true, data });
 const waiting = new Map<string, (answer: Record<string, unknown>) => void>();
 let compacting = false;
+// `--ask-at-start`: an extension's session_start asks a dialog, and pi reads no command until then.
+let askAtStart = process.argv.includes("--ask-at-start") ? "plain" : process.argv.includes("--ask-at-start-timeout") ? "timeout" : undefined;
 
 function handle(command: Record<string, unknown>): void {
   const { id, type } = command;
   switch (type) {
     case "get_state":
+      if (askAtStart) {
+        const timeout = askAtStart === "timeout" ? 200 : undefined;
+        askAtStart = undefined;
+        out({ type: "extension_ui_request", id: "start-1", method: "confirm", title: "Trust this folder?", message: "x", timeout });
+        if (timeout) setTimeout(() => handle(command), timeout);
+        return;
+      }
       respond(id, "get_state", {
         sessionId: "fake",
         isStreaming: false,

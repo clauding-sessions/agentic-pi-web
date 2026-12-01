@@ -248,3 +248,36 @@ test("a parked prompt pi then refuses stays queued for Recall, and the page hear
   assert.deepEqual(page.events.findLast((e) => e.type === "queue_update"), { type: "queue_update", steering: ["refuse me"], followUp: [] });
   assert.deepEqual(await adapter.send({ type: "clear_queue" }, 5_000), { steering: ["queued in pi", "refuse me"], followUp: [] });
 });
+
+test("statuses, widgets and early notices reach a page that connects later", async (t) => {
+  const { adapter, join, inject } = await setup(t);
+  const ui = (method: string, fields: Record<string, unknown>) => ({ type: "extension_ui_request", id: `${method}-${Math.random()}`, method, ...fields });
+  await inject([
+    ui("setStatus", { statusKey: "a", statusText: "one" }),
+    ui("setStatus", { statusKey: "b", statusText: "gone" }),
+    ui("setStatus", { statusKey: "b" }),
+    ui("setWidget", { widgetKey: "w", widgetLines: ["x", "y"] }),
+    ui("setWidget", { widgetKey: "below", widgetLines: ["z"], widgetPlacement: "belowEditor" }),
+    ui("notify", { message: "loaded", notifyType: "info" }),
+  ]);
+  const first = join();
+  const replayed = first.events.filter((e) => e.type === "extension_ui_request");
+  assert.deepEqual(
+    replayed.map((e) => [e.method, e.statusKey ?? e.widgetKey ?? e.message, e.statusText ?? e.widgetLines ?? e.notifyType]),
+    [
+      ["setStatus", "a", "one"],
+      ["setWidget", "w", ["x", "y"]],
+      ["setWidget", "below", ["z"]],
+      ["notify", "loaded", "info"],
+    ],
+  );
+  const second = join();
+  assert.equal(second.events.some((e) => e.method === "notify"), false, "a notice is shown once");
+  assert.deepEqual(adapter.display.state(), {
+    extensionStatuses: [{ key: "a", text: "one" }],
+    extensionWidgets: [
+      { key: "w", lines: ["x", "y"], placement: "aboveEditor" },
+      { key: "below", lines: ["z"], placement: "belowEditor" },
+    ],
+  });
+});
