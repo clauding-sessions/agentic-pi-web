@@ -1,6 +1,6 @@
 // Short `pi` runs outside any session: a side job in JSON mode (`--mode json
-// -p --no-session …`, e.g. a session's title) and the HTML export
-// (`pi --export <file> <output>`). Input goes through stdin, never the command
+// -p --no-session …`, e.g. a session's title), the HTML export
+// (`pi --export <file> <output>`) and saving a project trust decision. Input goes through stdin, never the command
 // line (other local users can read a process's arguments). Never agent work.
 import { spawn } from "node:child_process";
 
@@ -92,4 +92,24 @@ export async function runPiOnce(piPath: string, env: NodeJS.ProcessEnv, args: re
 export async function exportPiHtml(piPath: string, env: NodeJS.ProcessEnv, sessionFile: string, outputPath: string, options: PiOnceOptions): Promise<void> {
   if (!sessionFile.startsWith("/") || !outputPath.startsWith("/")) throw new PiOnceError("Export paths must be absolute");
   await runPi(piPath, env, ["--export", sessionFile, outputPath], undefined, { maxOutputBytes: 64 * 1024, ...options });
+}
+
+const TRUST_EXTENSION = new URL("./trust-extension.ts", import.meta.url).pathname;
+
+/**
+ * Saves "trust this folder" through pi's own mechanism: pi starts in `cwd`
+ * with nothing but `trust-extension.ts`, which answers its `project_trust`
+ * event with "yes, remember", so pi writes trust.json under its own lock.
+ * Nothing of the project loads (no extensions, skills, MCP, tools, context
+ * files, no network), no session is written, and with stdin closed pi
+ * stops right after startup. pi asks only when the folder holds resources
+ * that need trust; the caller checks that first and reads the result back.
+ */
+export async function trustPiProject(piPath: string, env: NodeJS.ProcessEnv, cwd: string, options: Omit<PiOnceOptions, "cwd">): Promise<void> {
+  if (!cwd.startsWith("/")) throw new PiOnceError("The folder must be absolute");
+  const args = [
+    "--mode", "rpc", "--no-session", "--offline", "--no-extensions", "--no-skills", "--no-mcp", "--no-tools",
+    "--no-prompt-templates", "--no-themes", "--no-context-files", "-e", TRUST_EXTENSION,
+  ];
+  await runPi(piPath, env, args, "", { maxOutputBytes: 1024 * 1024, ...options, cwd });
 }

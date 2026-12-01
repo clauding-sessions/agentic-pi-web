@@ -336,9 +336,18 @@ Neue Session starten und schreiben:
 - [x] **T5.3 Terminal: entfällt** (Entscheidung des Nutzers, 2026-12-01)
   - **Erledigt:** Terminal-UI, ihre Tests und die Abhängigkeiten `@xterm/xterm` und `@xterm/addon-fit` aus `pi2web/` entfernt; die Routen `/api/terminal*` stehen in `pi2web/docs/api-contract.md` als entfallen. node-pty kommt nicht hinzu.
 
-- [ ] **T5.4 Projektwahl und Kleinteile**
+- [x] **T5.4 Projektwahl und Kleinteile**
   - **Routen:** `cwd/validate`, `cwd/browse`, `default-cwd`, `home`, `open-in-explorer` (nur Loopback), `file-index`, `project-trust` (über pi's Trust-Mechanismus).
   - **Abnahme:** neue Session in einem neuen Ordner anlegen.
+  - **Ergebnis:** Projektwahl im Modul `modules/files` (`project-routes.ts`, Ordner-Browser in `packages/files/src/browse.ts`), Projekt-Trust im neuen Modul `modules/settings` (PLAN §8 E21, E22). `file-index` kam schon mit T5.1.
+    - `cwd/validate` nimmt den gewählten Ordner in die gemeinsame Freigabe-Liste und nennt sein Projekt; `cwd/browse` listet Ordner und legt einen an; `default-cwd` legt `~/pi-cwd/JJJJMMTT` an; `home`; `open-in-explorer` nur für einen Browser auf demselben Rechner und nur in der Freigabe-Liste (Linux, macOS, Explorer unter WSL).
+    - **Projekt-Trust über pi's Mechanismus:** pi hat keinen CLI-Befehl dafür, aber das Extension-Event `project_trust`. Ein Einmal-pi im Projektordner, der nichts aus dem Projekt lädt und nur eine mitgelieferte Extension hat, beantwortet es mit „yes, remember“; pi schreibt `trust.json` selbst. Pi2Web liest den Status nur aus pi's dokumentierten Dateien und schreibt sie nie. Danach werden die pi-Prozesse des Ordners beendet, damit der nächste Start die Projekt-Ressourcen lädt.
+    - **Offen für T6.5:** die MCP-Server aus `.pi/mcp.json` im Trust-Dialog. Bis dahin nennt die Antwort die Datei und sagt, dass ihre Einträge noch nicht gelistet werden (`mcpError`), statt eine leere Liste vorzutäuschen. Ebenso T6.5: das Vertrauen eines frischen Ordners beim Hinzufügen eines Projekt-Servers.
+    - `src/e2e-support.ts` beantwortet `/api/cwd/validate` nicht mehr im Browser: alle E2E-Tests laufen jetzt gegen die echte Route.
+    - Gefunden: `src/chat-ui.e2e.test.ts` (T3.3) prüfte nach dem Neuladen einen „Verlauf“, den die Session nicht hat (ein Extension-Befehl und eine Meldung sind keine Nachrichten); die Prüfung bestand nur, weil die Seite ohne `/api/home` das temporäre Home `/tmp/p2w-ui-…` ungekürzt zeigte. Jetzt prüft der Test, was das Neuladen zeigen muss: Status und Widget der Extension.
+    - `packages/server/src/processes.ts` gibt das doppelte Start-Muster von `open`/`control` an `ensure()` ab (Zeilenbudget für `trustProject`).
+    - Abnahme: `src/project.e2e.test.ts` im echten UI: „Open another project…“, Home ansteuern, neuen Ordner anlegen, auswählen, erste Nachricht; die Session läuft in dem neuen Ordner. Dazu `src/trust.integration.test.ts` gegen echtes pi (vor dem Vertrauen lädt eine Session die Projekt-Extension nicht, das Vertrauen selbst führt sie nicht aus, eine Session danach lädt sie) und Routentests auf dem Fake-pi.
+    - Alte Tests: `pi2web/docs/tests-takeover.md` („T5.4 (done)“).
 
 ## Phase 6: Einstellungen
 

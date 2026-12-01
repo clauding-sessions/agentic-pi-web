@@ -9,3 +9,4 @@ export * from "./stream.ts";
 export * from "./text-preview.ts";
 export * from "./upload.ts";
 export * from "./watch.ts";
+export * from "./browse.ts";

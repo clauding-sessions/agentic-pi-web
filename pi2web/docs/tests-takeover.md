@@ -242,21 +242,22 @@ Moved: `lib/git-literal-paths.test.mjs` to T5.2; `lib/open-in-file-manager.test.
 | (new) | `packages/git/src/hardening.test.mjs`: a repository with an fsmonitor hook, hooks, clean/smudge/process filters, an external diff and textconv; plain git fires each, Pi2Web's calls none |
 | (new) | `modules/git/src/worktree-routes.test.ts`: listing and grants, refusal codes, a dirty removal only with force, refusals outside |
 
-### T5.4
+### T5.4 (done)
 
-- `app/api/cwd/validate/route.test.mjs`
-- `lib/open-in-file-manager.test.mjs`
-- `app/api/open-in-explorer/route.test.mjs`
-- `app/api/project-trust/route.test.mjs`
-- `lib/default-cwd.test.mjs`
-- `lib/directory-browser.test.mjs`
-- `lib/key-serializer.test.mjs`
-- `lib/project-groups.test.mjs`
-- `lib/project-identity.test.mjs`
-- `lib/project-tree.summary.test.mjs`
-- `lib/project-tree.test.mjs`
-- `lib/project-trust.test.mjs`
-- `lib/subagent-project-trust.integration.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `app/api/cwd/validate/route.test.mjs` | `modules/files/src/project-routes.test.ts` (the project identity, the folder browsable once chosen, refusals) |
+| `app/api/open-in-explorer/route.test.mjs` | `project-routes.test.ts` (only for this machine, outside the folders refused before the path is looked at) |
+| `lib/open-in-file-manager.test.mjs` | `modules/files/src/file-manager.test.mjs` (Linux, macOS and WSL's Explorer; Windows is gone) |
+| `lib/default-cwd.test.mjs` | `project-routes.test.ts` |
+| `lib/directory-browser.test.mjs` | `packages/files/src/browse.test.mjs` (the Windows drive picker is gone) |
+| `app/api/project-trust/route.test.mjs`, `lib/project-trust.test.mjs` | `modules/settings/src/trust.test.ts` (the status as pi resolves it, the listing, refusals with reasons) and `src/trust.integration.test.ts` against the real pi (pi writes trust.json, project code runs only in sessions after). Gone with the code: fresh-folder trust for Settings › MCP (moves to T6.5), and the store's lock and writes (pi's own now) |
+| `lib/project-identity.test.mjs` | `packages/session-files/src/project.test.ts` (the POSIX case) |
+| `lib/project-groups.test.mjs` | `packages/web/lib/project-groups.test.mjs` (the POSIX case) |
+| `lib/project-tree.summary.test.mjs` | `packages/session-files/src/tree.summary.test.mjs` |
+| (new) | `src/project.e2e.test.ts`: a new session in a new folder through the real folder picker |
+
+Dropped: `lib/key-serializer.test.mjs` (serialized Pi Web's own trust.json writes; pi writes it now). `lib/project-tree.test.mjs` was taken over with T4.1 (`tree.test.mjs`). Moved: `lib/subagent-project-trust.integration.test.mjs` to T7.3.
 
 ### T6.1/T6.2
 
@@ -352,6 +353,7 @@ Moved: `lib/git-literal-paths.test.mjs` to T5.2; `lib/open-in-file-manager.test.
 ### T7.3
 
 - `app/api/subagents/profiles/route.test.mjs` (from T5.1)
+- `lib/subagent-project-trust.integration.test.mjs` (from T5.4)
 - `app/api/subagents/runtime-route.test.mjs`
 - `lib/side-session.test.mjs`
 - `lib/subagent-extension-scope.integration.test.mjs`

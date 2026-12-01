@@ -32,3 +32,10 @@ export const FileIndexQuery = z.object({
   cwd: z.string().min(1).max(4096).startsWith("/", "cwd must be an absolute path"),
   q: z.string().optional().transform((q) => q?.slice(0, 500) ?? ""),
 });
+
+const AbsolutePath = z.string().min(1).max(4096).startsWith("/", "must be an absolute path");
+
+export const ValidateCwdBody = z.object({ cwd: z.string().trim().min(1, "Path is required").max(4096) });
+export const BrowseQuery = z.object({ path: z.string().max(4096).optional() });
+export const CreateFolderBody = z.object({ path: z.string().trim().min(1, "Parent path is required").max(4096), name: z.string().trim().min(1, "Directory name is required").max(255) });
+export const OpenInExplorerBody = z.object({ cwd: AbsolutePath.optional(), reveal: AbsolutePath.optional() });

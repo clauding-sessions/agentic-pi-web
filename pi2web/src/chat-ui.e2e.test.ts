@@ -108,10 +108,12 @@ test("an extension's dialogs, notices, status, widget and editor text in the rea
   assert.equal(await input.inputValue(), "text from the extension");
   assert.equal(await page.locator("[role=dialog]").count(), 0, "every dialog closed");
 
-  // A reload opens the session through /api/sessions/:id: the history is
-  // there, and so are the extension's status and widget the server kept.
+  // A reload opens the session through /api/sessions/:id with the
+  // extension's status and widget the server kept. The session has no
+  // messages to show: an extension command and a notice are not history.
+  // (Its check for one passed only while the page showed the temporary home
+  // folder, whose name holds "/p2w-ui", unshortened; /api/home came with T5.4.)
   await page.reload();
-  await waitFor(page, (t) => t.includes("answers: Green true Ada my note") || t.includes("/p2w-ui"), "the history after a reload");
   await waitFor(page, (t) => t.includes("status Green"), "the status after a reload");
   assert.ok((await countUntil(page, "button.extension-widget-trigger[aria-label*=': p2w,']", (n) => n > 0)) > 0, "the widget after a reload");
   assert.deepEqual(errors, []);

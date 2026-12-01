@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions, type UiRequest } from "@pi2web/pi-rpc";
 import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
-import { PiOnceError, exportPiHtml, runPiOnce, type ExportPiHtml, type PiOnceOptions, type PiOnceResult, type RunPiOnce } from "./pi-once.ts";
+import { PiOnceError, exportPiHtml, runPiOnce, trustPiProject, type ExportPiHtml, type PiOnceOptions, type PiOnceResult, type RunPiOnce } from "./pi-once.ts";
 
 export { ProcessError, piStartError } from "./process-errors.ts";
 export { childEnv } from "./child-env.ts";
@@ -33,6 +33,7 @@ export interface ProcessManagerOptions {
   createClient?: (options: RpcClientOptions) => RpcClient;
   runOnce?: RunPiOnce;
   exportHtml?: ExportPiHtml;
+  trustProject?: (cwd: string, options: { timeoutMs: number }) => Promise<void>;
 }
 
 export type OpenTarget =
@@ -101,13 +102,6 @@ export class ProcessManager {
   open(target: OpenTarget): Promise<SessionProcess> {
     const sessionId = target.sessionId ?? randomUUID();
     if (sessionId === CONTROL_ID) return Promise.reject(new ProcessError("Invalid session id.", 400));
-    const existing = this.procs.get(sessionId);
-    if (existing && existing.client.running && !existing.closing) {
-      this.touch(existing);
-      return Promise.resolve(existing);
-    }
-    const pending = this.starting.get(sessionId);
-    if (pending) return pending;
     // Paths come from pi's session directory, always absolute: never read as an option.
     const args =
       "sessionFile" in target
@@ -115,24 +109,24 @@ export class ProcessManager {
         : "forkFrom" in target
           ? ["--fork", target.forkFrom, "--session-id", sessionId]
           : ["--session-id", sessionId];
-    const start = this.start(sessionId, target.cwd, args).finally(() => this.starting.delete(sessionId));
-    this.starting.set(sessionId, start);
-    return start;
+    return this.ensure(sessionId, target.cwd, args);
   }
 
   /** The control process for questions that need no session (models, commands). */
   control(): Promise<SessionProcess> {
-    const existing = this.procs.get(CONTROL_ID);
+    return this.ensure(CONTROL_ID, this.options.env.HOME ?? homedir(), ["--no-session"]);
+  }
+
+  private ensure(id: string, cwd: string, args: string[]): Promise<SessionProcess> {
+    const existing = this.procs.get(id);
     if (existing?.client.running && !existing.closing) {
       this.touch(existing);
       return Promise.resolve(existing);
     }
-    const pending = this.starting.get(CONTROL_ID);
+    const pending = this.starting.get(id);
     if (pending) return pending;
-    const start = this.start(CONTROL_ID, this.options.env.HOME ?? homedir(), ["--no-session"]).finally(() =>
-      this.starting.delete(CONTROL_ID),
-    );
-    this.starting.set(CONTROL_ID, start);
+    const start = this.start(id, cwd, args).finally(() => this.starting.delete(id));
+    this.starting.set(id, start);
     return start;
   }
 
@@ -147,6 +141,12 @@ export class ProcessManager {
   exportHtml(sessionFile: string, outputPath: string, options: PiOnceOptions): Promise<void> {
     const { piPath, env, exportHtml = piPath && !this.stopped ? exportPiHtml.bind(null, piPath, env) : undefined } = this.options;
     return exportHtml ? exportHtml(sessionFile, outputPath, options) : Promise.reject(new PiOnceError("pi is not available"));
+  }
+
+  /** Saves "trust this folder" through pi itself (pi-once.ts); the caller checks the folder needs it. */
+  trustProject(cwd: string): Promise<void> {
+    const { piPath, env, trustProject = piPath && !this.stopped ? trustPiProject.bind(null, piPath, env) : undefined } = this.options;
+    return trustProject ? trustProject(cwd, { timeoutMs: 30_000 }) : Promise.reject(new PiOnceError("pi is not available"));
   }
 
   /** The session's live process; never the control process. */

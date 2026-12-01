@@ -38,3 +38,10 @@ test("a removed worktree groups back under a repository that is still one", (t) 
   assert.equal(inferRemovedWorktree(join(root, "elsewhere", "gone")), null);
   assert.equal(projectIdentityKey("/a/b/"), "/a/b");
 });
+
+// From Pi Web's lib/project-identity.test.mjs (the POSIX case; Pi2Web runs on Linux and macOS).
+test("project identity keeps case and a backslash, drops a trailing slash", () => {
+  assert.notEqual(projectIdentityKey("/Users/Alex/Project"), projectIdentityKey("/users/alex/project"));
+  assert.notEqual(projectIdentityKey("/a\\b"), projectIdentityKey("/a/b"));
+  assert.equal(projectIdentityKey("/a/b/"), projectIdentityKey("/a/b"));
+});

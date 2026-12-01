@@ -1,0 +1,18 @@
+{
+  "name": "@pi2web/module-settings",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Settings routes; so far project trust, read from pi's trust.json and saved by pi itself",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pi2web/files": "0.0.0",
+    "@pi2web/server": "0.0.0",
+    "@pi2web/session-files": "0.0.0",
+    "hono": "4.13.18",
+    "zod": "4.6.7"
+  }
+}
