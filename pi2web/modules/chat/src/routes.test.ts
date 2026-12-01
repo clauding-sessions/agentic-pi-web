@@ -188,3 +188,29 @@ test("the control process is no session", async (t) => {
   assert.deepEqual(await (await call("/api/agent/control")).json(), { running: false });
   assert.equal((await call("/api/agent/control", { type: "get_state" })).status, 404);
 });
+
+test("reload starts a new pi for the session, never during a run", async (t) => {
+  const { call, processes } = setup();
+  t.after(() => processes.closeAll());
+  const { sessionId } = (await (await call("/api/agent/new", { cwd: tmpdir(), type: "ensure_session" })).json()) as { sessionId: string };
+  const before = processes.get(sessionId)!;
+  await before.client.request({ type: "hold" });
+  const busy = await call(`/api/agent/${sessionId}`, { type: "reload" });
+  assert.equal(busy.status, 409);
+  assert.deepEqual(await busy.json(), { error: "Wait for the current response to finish before reloading." });
+  await before.client.request({ type: "release" });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(await (await call(`/api/agent/${sessionId}`, { type: "reload" })).json(), { success: true, data: null });
+  const after = processes.get(sessionId);
+  assert.ok(after && after !== before, "another process");
+  assert.equal(before.client.running, false);
+  assert.equal(after.cwd, before.cwd);
+});
+
+test("argument completions are empty until the bridge provides them", async (t) => {
+  const { call, processes } = setup();
+  t.after(() => processes.closeAll());
+  const { sessionId } = (await (await call("/api/agent/new", { cwd: tmpdir(), type: "ensure_session" })).json()) as { sessionId: string };
+  const res = await call(`/api/agent/${sessionId}`, { type: "get_argument_completions", name: "deploy", prefix: "pr" });
+  assert.deepEqual(await res.json(), { success: true, data: null });
+});

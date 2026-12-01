@@ -90,10 +90,16 @@ Moved to the task that ports their code:
 Dropped: `lib/pi-offline.test.mjs` (pi reads `PI_OFFLINE` itself; Pi2Web
 passes the environment through).
 
-### T3.2
+### T3.2 (done)
 
-- `lib/pi-web-cli-commands.test.mjs`
-- `lib/project-command-env.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/rpc-manager-compaction-queue.test.mjs`, `-compaction-queue.integration` | `session-adapter.test.ts` (park, flush in order, Recall, Stop, images, refusal), `chat.integration.test.ts` (real pi) |
+| `lib/rpc-manager-command-completion.integration.test.mjs` | none: pi does not expose argument completions ([proposal](proposals/rpc-argument-completions.md)); `routes.test.ts` checks the empty answer |
+
+Moved: `lib/pi-web-cli-commands.test.mjs` (the launcher's commands) to T11.2,
+`lib/project-command-env.test.mjs` (the environment of `!` and agent
+commands) to T8.1.
 
 ### T3.3
 

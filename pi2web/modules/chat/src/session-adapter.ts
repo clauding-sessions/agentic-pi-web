@@ -2,10 +2,13 @@
 // keeps what a page joining mid-run needs (the reply so far, running tool
 // calls, open dialogs) and makes the events Pi Web's server made up around
 // pi's own: prompt_done, user_message_entry, bash_output, extension_ui_closed,
-// session_ended. See docs/event-adapter.md.
-import type { RpcCommand, UiRequest, UiResponse } from "@pi2web/pi-rpc";
+// session_ended. It also orders what pi would refuse or misread: a /compact
+// sent during a run waits for its end, a prompt sent during a compaction
+// waits for that (queue.ts). See docs/event-adapter.md.
+import { RpcCommandError, type RpcCommand, type UiRequest, type UiResponse } from "@pi2web/pi-rpc";
 import type { ExitReason, ProcessManager, SessionProcess } from "@pi2web/server";
 import { isNestedToolEvent, toClientEvent, type ClientEvent } from "./events.ts";
+import { ParkedPrompts, isCompactionBusy, mergeRecalled, type Recalled } from "./queue.ts";
 import { ReplyBuilder } from "./reply.ts";
 
 /** A page's stream. */
@@ -19,6 +22,8 @@ export const TOOL_UPDATE_COALESCE_MS = 150;
 /** A `!` command's output: its tail, at most this often, as pi's TUI draws it. */
 export const BASH_OUTPUT_TAIL_CHARS = 16 * 1024;
 export const BASH_OUTPUT_INTERVAL_MS = 150;
+/** A prompt refused for a compaction that had already ended is tried again after this. */
+const PARKED_RETRY_MS = 1_000;
 
 interface RunningTool {
   start: ClientEvent;
@@ -48,6 +53,9 @@ export class SessionAdapter {
   /** Plain prompts that started a run; they end with its agent_settled. */
   private promptsRunning = 0;
   private bash: RunningBash | undefined;
+  private readonly parked = new ParkedPrompts();
+  /** /compact commands waiting for the run to end: true to go, false when withdrawn. */
+  private readonly compactWaits = new Set<(go: boolean) => void>();
   private ended = false;
 
   constructor(proc: SessionProcess, processes: ProcessManager) {
@@ -88,15 +96,35 @@ export class SessionAdapter {
 
   /** Sends a command from a page and keeps the books that need its answer. */
   async send(command: RpcCommand, timeoutMs: number): Promise<unknown> {
+    switch (command.type) {
+      case "compact":
+        return this.compact(command);
+      case "abort_compaction":
+        return this.abortCompaction();
+      case "abort":
+        return this.abort();
+      case "clear_queue":
+        return (await this.recallAll()) ?? { steering: [], followUp: [] };
+      case "prompt":
+        return this.prompt(command, timeoutMs);
+    }
     if (command.type === "bash" && typeof command.command === "string") this.startBash(command.command);
-    const plainPrompt = command.type === "prompt" && command.streamingBehavior === undefined;
+    try {
+      return await this.proc.client.request(command, { timeoutMs });
+    } finally {
+      if (command.type === "bash") this.stopBash();
+    }
+  }
+
+  private async prompt(command: RpcCommand, timeoutMs: number): Promise<unknown> {
+    const plain = command.streamingBehavior === undefined;
     try {
       const data = await this.proc.client.request(command, {
         timeoutMs,
         // Synchronous, before the run's events that may come in the same chunk.
         onAnswer: (answer) => {
           const disposition = isRecord(answer) ? answer.disposition : undefined;
-          if (!plainPrompt) return;
+          if (!plain) return;
           if (disposition === "started") this.promptsRunning++;
           // An extension command ran it; nothing more comes for this prompt.
           else if (disposition === "handled") queueMicrotask(() => this.emit({ type: "prompt_done" }));
@@ -104,9 +132,77 @@ export class SessionAdapter {
       });
       // The UI drops the prompt's bubble when pi queued it: the queue row shows it.
       return isRecord(data) && data.disposition === "queued" ? { ...data, queued: true } : data;
-    } finally {
-      if (command.type === "bash") this.stopBash();
+    } catch (error) {
+      // pi refuses prompts while it compacts; they go out when it is done.
+      if (!isCompactionBusy(error)) throw error;
+      this.parked.park(command);
+      this.emitQueue();
+      // The refusal can come after the compaction's end already sent the others.
+      if (!this.proc.compacting) setTimeout(() => void this.deliverParked(), PARKED_RETRY_MS).unref();
+      return { queued: true };
     }
+  }
+
+  /** pi's compact stops a run first; one asked for during a run waits for its end instead. */
+  private async compact(command: RpcCommand): Promise<unknown> {
+    if (this.proc.running) {
+      const go = await new Promise<boolean>((resolve) => this.compactWaits.add(resolve));
+      if (!go) throw new RpcCommandError("compact", "Compaction cancelled");
+    }
+    return this.proc.client.request(command, { timeoutMs: 0 });
+  }
+
+  private releaseCompactWaits(go: boolean): boolean {
+    const any = this.compactWaits.size > 0;
+    for (const resolve of this.compactWaits) resolve(go);
+    this.compactWaits.clear();
+    return any;
+  }
+
+  /** "Stop compaction": withdraws a /compact still waiting; pi's abort ends a running one. */
+  private async abortCompaction(): Promise<null> {
+    if (this.releaseCompactWaits(false)) return null;
+    await this.proc.client.request({ type: "abort" }, { timeoutMs: 0 });
+    return null;
+  }
+
+  /** Stop, as Esc in pi's TUI: the queued messages go back to the composer first, the parked ones too. */
+  private async abort(): Promise<Recalled | null> {
+    this.releaseCompactWaits(false);
+    const recalled = await this.recallAll();
+    await this.proc.client.request({ type: "abort" }, { timeoutMs: 0 });
+    return recalled;
+  }
+
+  private async recallAll(): Promise<Recalled | null> {
+    const cleared = (await this.proc.client.request({ type: "clear_queue" })) as Partial<Recalled> | null;
+    const { recalled, plain } = this.parked.recall();
+    this.emitQueue();
+    // A plain prompt's page waits for prompt_done; nothing ran.
+    if (plain) this.emit({ type: "prompt_done", aborted: true });
+    return mergeRecalled(cleared, recalled);
+  }
+
+  /** Sends the parked prompts, oldest first, once the compaction is over. */
+  private async deliverParked(): Promise<void> {
+    if (this.ended) return;
+    for (const entry of this.parked.takeForDelivery()) {
+      if (!this.parked.isParked(entry)) continue;
+      try {
+        await this.prompt(entry.command, 30_000);
+        this.parked.delivered(entry);
+      } catch (error) {
+        // Refused: it stays a queue row, for Recall or the next compaction's end.
+        entry.delivering = false;
+        this.emit({ type: "prompt_error", errorMessage: error instanceof RpcCommandError ? error.message : "The queued message could not be sent." });
+        if (entry.command.streamingBehavior === undefined) this.emit({ type: "prompt_done" });
+      }
+      this.emitQueue();
+    }
+  }
+
+  private emitQueue(): void {
+    this.emit({ type: "queue_update", ...this.parked.merged() });
   }
 
   /** Answers a dialog; every other page that shows it closes it. */
@@ -119,6 +215,7 @@ export class SessionAdapter {
   end(reason: ExitReason): void {
     if (this.ended) return;
     this.ended = true;
+    this.releaseCompactWaits(false);
     clearTimeout(this.updateTimer);
     this.stopBash();
     if (reason === "exited") this.emit({ type: "session_ended", sessionId: this.proc.sessionId });
@@ -130,15 +227,24 @@ export class SessionAdapter {
     this.reply.apply(event);
     this.trackTools(event);
     if (event.type === "bash_execution_update" && typeof event.delta === "string") this.bashOutput(event.delta);
-    const client = toClientEvent(event, (index) => this.reply.toolCall(index));
-    if (client) this.emitCoalesced(client);
+    if (event.type === "queue_update") {
+      this.parked.notePiQueue(event);
+      this.emitQueue();
+    } else {
+      const client = toClientEvent(event, (index) => this.reply.toolCall(index));
+      if (client) this.emitCoalesced(client);
+    }
     if (event.type === "message_end" && isRecord(event.message) && event.message.role === "user") {
       void this.announceUserEntry(event.message.timestamp);
     }
-    if (event.type === "agent_settled" && this.promptsRunning > 0) {
-      this.promptsRunning = 0;
-      this.emit({ type: "prompt_done", ...(event.aborted === true ? { aborted: true } : {}) });
+    if (event.type === "agent_settled") {
+      if (this.promptsRunning > 0) {
+        this.promptsRunning = 0;
+        this.emit({ type: "prompt_done", ...(event.aborted === true ? { aborted: true } : {}) });
+      }
+      this.releaseCompactWaits(true);
     }
+    if (event.type === "compaction_end" && this.parked.size > 0) void this.deliverParked();
   }
 
   private handleUiRequest(request: UiRequest): void {

@@ -6,6 +6,7 @@ const out = (record: unknown) => process.stdout.write(encodeRecord(record));
 const respond = (id: unknown, command: string, data?: unknown) =>
   out({ type: "response", id, command, success: true, data });
 const waiting = new Map<string, (answer: Record<string, unknown>) => void>();
+let compacting = false;
 
 function handle(command: Record<string, unknown>): void {
   const { id, type } = command;
@@ -24,6 +25,14 @@ function handle(command: Record<string, unknown>): void {
       respond(id, "get_commands", { commands: [{ name: "fake-cmd", source: "extension" }] });
       return;
     case "prompt":
+      if (compacting) {
+        out({ type: "response", id, command: "prompt", success: false, error: "Cannot submit a prompt while compaction is in progress. Wait for compaction to finish and retry." });
+        return;
+      }
+      if (command.message === "refuse me") {
+        out({ type: "response", id, command: "prompt", success: false, error: "No model selected" });
+        return;
+      }
       if (Array.isArray(command.records)) {
         // A scripted run: the answer and its events in one chunk, as a fast pi writes them.
         const answer = { type: "response", id, command: "prompt", success: true, data: command.answer ?? { disposition: "started" } };
@@ -82,6 +91,29 @@ function handle(command: Record<string, unknown>): void {
       out({ type: "bash_execution_update", id, delta: "a" });
       out({ type: "bash_execution_update", id, delta: "b" });
       setTimeout(() => respond(id, "bash", { output: "ab", exitCode: 0, cancelled: false, truncated: false }), 300);
+      return;
+    case "compact_hold":
+      // A compaction that runs until "compact_release".
+      compacting = true;
+      respond(id, "compact_hold");
+      out({ type: "compaction_start", reason: "manual" });
+      return;
+    case "compact_release":
+      compacting = false;
+      respond(id, "compact_release");
+      out({ type: "compaction_end", reason: "manual", aborted: false });
+      return;
+    case "compact":
+      out({ type: "compaction_start", reason: "manual" });
+      out({ type: "compaction_end", reason: "manual", aborted: false });
+      respond(id, "compact", { summary: "short", tokensBefore: 10 });
+      return;
+    case "clear_queue":
+      respond(id, "clear_queue", { steering: ["queued in pi"], followUp: [] });
+      return;
+    case "abort":
+      respond(id, "abort");
+      out({ type: "agent_settled", aborted: true });
       return;
     case "quit":
       // As pi ends after an extension's ctx.shutdown(): cleanly, unasked.

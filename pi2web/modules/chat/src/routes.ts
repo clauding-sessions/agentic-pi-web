@@ -65,9 +65,28 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       await adapterOf(proc).respondUi(requestId, response);
       return c.json({ success: true, data: null });
     }
+    // Extension argument completions need the bridge (T7.1); until then there are none.
+    if (body.type === "get_argument_completions") return c.json({ success: true, data: null });
     const proc = await sessionProcess(id).catch((error: unknown) => rejectPrompt(error, body.type));
+    if (body.type === "reload") {
+      await reload(proc);
+      return c.json({ success: true, data: null });
+    }
     return c.json({ success: true, data: await forward(adapterOf(proc), body) });
   });
+
+  /**
+   * RPC has no reload: a new pi on the same session file loads extensions,
+   * skills, prompts and settings afresh. The pages' streams close and reconnect.
+   */
+  const reload = async (proc: SessionProcess): Promise<void> => {
+    if (proc.running || proc.compacting) fail(409, "Wait for the current response to finish before reloading.");
+    const sessionFile = proc.sessionFile && (await isFile(proc.sessionFile)) ? proc.sessionFile : undefined;
+    await ctx.processes.close(proc.sessionId);
+    await ctx.processes.open(
+      sessionFile ? { sessionFile, cwd: proc.cwd, sessionId: proc.sessionId } : { cwd: proc.cwd, sessionId: proc.sessionId },
+    );
+  };
 
   app.get("/api/agent/running", (c) => {
     c.header("Cache-Control", "no-store");
@@ -183,6 +202,14 @@ async function stateSummary(proc: SessionProcess) {
 /** The UI keeps the draft when a prompt was not accepted. */
 function promptRejected(type: string) {
   return type === "prompt" ? { code: "prompt_rejected", accepted: false } : {};
+}
+
+async function isFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
 }
 
 async function isDirectory(path: string): Promise<boolean> {

@@ -57,9 +57,9 @@ shape the UI expects since Pi Web stripped it too (finding of T0.3).
 | `prompt`, `steer`, `follow_up`, `abort`, `clear_queue`, `compact`, `bash`, `abort_bash`, `set_model`, `set_thinking_level`, `set_auto_compaction`, `set_session_name`, `get_state`, `get_session_stats`, `get_last_assistant_text`, `get_commands` | the same command | T3.1–T3.5 |
 | `fork`, `clone` | the same command, through the routes of T4.3 (they switch the process's session) | T4.3 |
 | `extension_ui_response` | `extension_ui_response` | T3.3 |
-| `abort_compaction` | `abort` stops a running compaction in pi 1.7; to verify | T3.1 |
-| `get_argument_completions` | **none**: the bridge (T7.1) answers from the extension's `getArgumentCompletions` | T3.2 |
-| `reload` | **none**: restart the session's pi, which reloads extensions, skills and settings | T3.2 |
+| `abort_compaction` | withdraws a `/compact` still waiting for the run; otherwise `abort`, which stops a running compaction (pi's `abort()` calls `abortCompaction()`) | T3.2 |
+| `get_argument_completions` | **none**, and the bridge cannot help: `pi.getCommands()` does not expose `getArgumentCompletions`. Answered with `null` (no completions) until pi has it ([proposal](proposals/rpc-argument-completions.md)) | T3.2 |
+| `reload` | **none**: a new pi on the session's file, which loads extensions, skills and settings afresh; refused during a run, as pi refuses `reload()` | T3.2 |
 | `get_tools`, `set_tools` | **none**: tool presets become `--tools` at start, a change restarts pi | T7.4 |
 | `navigate_tree` | **none**: the bridge's hidden command (prototype in T1.6) | T7.2 |
 | `extension_ui_input` | **none**: input for `ctx.ui.custom()`, which RPC does not support ([proposal](proposals/rpc-custom-ui.md)) | — |
@@ -109,6 +109,22 @@ Differences from Pi Web, on purpose:
   `message_end`; it comes a round trip later than in Pi Web.
 
 Left to later tasks: extension statuses and widgets for a page that joins
-(T3.3, RPC's `get_state` has none), parking prompts while `/compact` runs
-and `abort_compaction` (T3.2), `subagentsActive` (T7.3), transcript notices
-on a reply's `message_end` (T3.5).
+(T3.3, RPC's `get_state` has none), `subagentsActive` (T7.3), transcript
+notices on a reply's `message_end` (T3.5).
+
+## Ordering (T3.2)
+
+pi's `compact()` stops a running run first, and refuses a prompt while it
+compacts. The adapter orders both as pi's TUI does (`src/queue.ts`):
+
+- `/compact` during a run waits for the run's `agent_settled`, then goes to
+  pi. The UI offers it during a run (B9). "Stop compaction" withdraws it while
+  it waits; it never stops the run.
+- A prompt pi refuses because it compacts is parked: the page gets
+  `{ queued: true }` and sees it as a queue row (`queue_update` is pi's queue
+  plus the parked prompts). At `compaction_end` they go out, oldest first; a
+  refusal for a compaction that had just ended retries after a second. One pi
+  then refuses for another reason stays a row and the page gets
+  `prompt_error`.
+- Stop and Recall give back pi's queue (`clear_queue` before `abort`, as
+  pi's docs advise for Esc) plus the parked prompts with their images.

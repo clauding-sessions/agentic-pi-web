@@ -34,10 +34,14 @@ export const FORWARDED_COMMANDS = [
   "get_last_assistant_text",
   "set_session_name",
   "get_commands",
+  // Pi Web's own: the adapter or the route answers them (docs/event-adapter.md).
+  "abort_compaction",
+  "reload",
+  "get_argument_completions",
 ] as const;
 
 /** Commands that wait for model work or for pi to become idle. */
-export const UNBOUNDED_COMMANDS: ReadonlySet<string> = new Set(["abort", "compact", "bash"]);
+export const UNBOUNDED_COMMANDS: ReadonlySet<string> = new Set(["abort", "abort_compaction", "compact", "bash"]);
 
 // Fields besides `type` pass through: pi validates its own commands.
 export const CommandSchema = z.looseObject({ type: z.enum(FORWARDED_COMMANDS) });

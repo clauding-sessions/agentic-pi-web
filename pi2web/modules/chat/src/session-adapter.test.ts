@@ -168,3 +168,83 @@ test("a stopped process closes the streams without ending the session", async (t
   assert.equal(page.closed(), true);
   assert.deepEqual(types(page.events), ["connected"]);
 });
+
+test("/compact during a run waits for the run's end instead of stopping it", async (t) => {
+  const { adapter, proc, join } = await setup(t);
+  const page = join();
+  await proc.client.request({ type: "hold" });
+  let done = false;
+  const compacted = adapter.send({ type: "compact" }, 0).then((r) => {
+    done = true;
+    return r;
+  });
+  await sleep(100);
+  assert.equal(done, false, "held while the run goes on");
+  assert.equal(proc.running, true);
+  await proc.client.request({ type: "release" });
+  assert.deepEqual(await compacted, { summary: "short", tokensBefore: 10 });
+  const order = types(page.events).filter((type) => type.startsWith("agent_") || type.startsWith("compaction_"));
+  assert.deepEqual(order, ["agent_start", "agent_settled", "compaction_start", "compaction_end"]);
+});
+
+test("Stop compaction withdraws a waiting /compact and leaves the run alone", async (t) => {
+  const { adapter, proc } = await setup(t);
+  await proc.client.request({ type: "hold" });
+  const compacted = adapter.send({ type: "compact" }, 0);
+  await sleep(20);
+  assert.equal(await adapter.send({ type: "abort_compaction" }, 0), null);
+  await assert.rejects(compacted, /Compaction cancelled/);
+  await sleep(50);
+  assert.equal(proc.running, true, "no abort reached pi");
+});
+
+test("a prompt sent while pi compacts is parked, shown as queued, and sent once it is done", async (t) => {
+  const { adapter, proc, join } = await setup(t);
+  const page = join();
+  await proc.client.request({ type: "compact_hold" });
+  assert.deepEqual(await adapter.send({ type: "prompt", message: "after" }, 5_000), { queued: true });
+  assert.deepEqual(page.events.at(-1), { type: "queue_update", steering: ["after"], followUp: [] });
+  await proc.client.request({ type: "compact_release" });
+  await sleep(100);
+  const after = types(page.events).slice(types(page.events).indexOf("compaction_end"));
+  assert.deepEqual(after.filter((type) => type !== "queue_update"), ["compaction_end", "agent_start", "message_update", "agent_settled", "prompt_done"]);
+  assert.deepEqual(page.events.findLast((e) => e.type === "queue_update"), { type: "queue_update", steering: [], followUp: [] });
+});
+
+test("Stop gives back pi's queue and the parked prompts, with their images", async (t) => {
+  const { adapter, proc, join } = await setup(t);
+  const page = join();
+  await proc.client.request({ type: "compact_hold" });
+  const image = { type: "image", data: "aGk=", mimeType: "image/png" };
+  await adapter.send({ type: "prompt", message: "later", streamingBehavior: "followUp", images: [image] }, 5_000);
+  await adapter.send({ type: "prompt", message: "plain" }, 5_000);
+  const recalled = await adapter.send({ type: "abort" }, 0);
+  assert.deepEqual(recalled, {
+    steering: ["queued in pi", "plain"],
+    followUp: ["later"],
+    images: [{ data: "aGk=", mimeType: "image/png" }],
+  });
+  assert.ok(page.events.some((e) => e.type === "prompt_done" && e.aborted === true), "the plain prompt's page stops waiting");
+  // Nothing is left to send when the compaction ends.
+  await proc.client.request({ type: "compact_release" });
+  await sleep(100);
+  assert.equal(types(page.events).includes("agent_start"), false);
+});
+
+test("Recall with nothing queued answers empty lists", async (t) => {
+  const { adapter } = await setup(t);
+  // The fake's own queue holds one message; Recall returns it, and nothing parked.
+  assert.deepEqual(await adapter.send({ type: "clear_queue" }, 5_000), { steering: ["queued in pi"], followUp: [] });
+});
+
+test("a parked prompt pi then refuses stays queued for Recall, and the page hears why", async (t) => {
+  const { adapter, proc, join } = await setup(t);
+  const page = join();
+  await proc.client.request({ type: "compact_hold" });
+  await adapter.send({ type: "prompt", message: "refuse me" }, 5_000);
+  await proc.client.request({ type: "compact_release" });
+  await sleep(100);
+  assert.deepEqual(page.events.find((e) => e.type === "prompt_error"), { type: "prompt_error", errorMessage: "No model selected" });
+  assert.deepEqual(page.events.findLast((e) => e.type === "queue_update"), { type: "queue_update", steering: ["refuse me"], followUp: [] });
+  assert.deepEqual(await adapter.send({ type: "clear_queue" }, 5_000), { steering: ["queued in pi", "refuse me"], followUp: [] });
+});

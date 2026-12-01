@@ -202,12 +202,18 @@ Neue Session starten und schreiben:
     - Bewusst anders als Pi Web: `tool_execution_end` trägt immer das angezeigte Ergebnis (RPC zeigt den Ausführungsmodus nicht).
     - Alte Tests: neu geschrieben oder der Task ihres Codes zugeordnet (`tests-takeover.md`).
 
-- [ ] **T3.2 Slash-Befehle (behebt B9)**
+- [x] **T3.2 Slash-Befehle (behebt B9)**
   - **Umfang:**
     - Palette aus `get_commands` plus die eingebauten Befehle (`compact`, `auto-compact`, `reload`, `name`, `session`, `copy`, `clone`, `side`, `mcp`).
     - **`/compact` immer sichtbar**; während eines Laufs wird es eingereiht.
     - Argument-Vervollständigung für Extension-Befehle.
   - **Abnahme:** E2E-Test „/ zeigt compact“, im Leerlauf und während eines Laufs.
+  - **Ergebnis:** Palette aus `get_commands` plus eingebauten Befehlen (war mit T2.1 schon da). `/compact` steht jetzt auch während eines Laufs in der Palette (B9); der Adapter hält es bis zum Ende des Laufs zurück, weil pi's `compact()` einen Lauf sonst abbricht. Stand in `pi2web/docs/event-adapter.md` („Ordering“).
+    - Prompts, die pi während einer Komprimierung ablehnt, parkt der Adapter als Queue-Zeilen und schickt sie danach in Reihenfolge (wie pi's TUI und Pi Web). Stop und Recall geben pi's Queue und die geparkten Prompts samt Bildern zurück.
+    - „Stop compaction“ nimmt ein wartendes `/compact` zurück, ohne den Lauf zu stoppen; eine laufende Komprimierung beendet pi's `abort`.
+    - `/reload`: RPC hat kein `reload`; der Server startet pi auf derselben Session-Datei neu. Während eines Laufs abgelehnt, wie in pi.
+    - Abnahme: `src/chat-ui.e2e.test.ts` „/ zeigt compact“ im Leerlauf und während eines Laufs; der Lauf läuft dabei zu Ende. Dazu echte-pi-Tests für `/compact` im Lauf, den geparkten Prompt und `reload`.
+    - **Abweichung, offen zur Bestätigung:** Argument-Vervollständigung für Extension-Befehle geht nicht. pi gibt `getArgumentCompletions` weder über RPC noch über die öffentliche Extension-API heraus, also auch nicht über die Bridge (T7.1). Bis pi es anbietet, antwortet der Server mit „keine Vorschläge“; Vorschlag für pi: `pi2web/docs/proposals/rpc-argument-completions.md`. Befehle mit Argumenten selbst funktionieren.
 
 - [ ] **T3.3 Extension-UI**
   - **Umfang:** Dialoge (select, confirm, input, editor), notify, Statuszeile, Widgets, `set_editor_text`.

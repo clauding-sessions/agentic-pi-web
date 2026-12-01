@@ -167,3 +167,48 @@ test("real pi: a stopped session resumes when a page opens its stream", { skip, 
   assert.ok(state.state.messageCount >= 2, "pi reopened the saved conversation");
   await page.close();
 });
+
+test("real pi: /compact during a run waits for it, and a prompt during the compaction follows it", { skip, timeout: 90_000 }, async (t) => {
+  const { call } = setup(t);
+  const { sessionId } = (await (await call("/api/agent/new", { cwd: home, type: "ensure_session" })).json()) as { sessionId: string };
+  const page = await stream(call, sessionId);
+  await page.until(has("connected"));
+  // Something to compact: one finished exchange.
+  await call(`/api/agent/${sessionId}`, { type: "prompt", message: "first" });
+  await page.until(has("prompt_done"));
+  page.events.length = 0;
+
+  await call(`/api/agent/${sessionId}`, { type: "prompt", message: "second" });
+  await page.until((e) => textDeltas(e) >= 1);
+  const compacted = call(`/api/agent/${sessionId}`, { type: "compact" });
+  await page.until(has("compaction_start"));
+  const settled = page.events.find((e) => e.type === "agent_settled");
+  assert.deepEqual(settled, { type: "agent_settled", aborted: false }, "the run finished, unstopped");
+  const reply = page.events.findLast((e) => e.type === "message_end")?.message as { content: { text: string }[] };
+  assert.equal(reply.content[0]?.text, "Hello world");
+
+  const parked = (await (await call(`/api/agent/${sessionId}`, { type: "prompt", message: "third" })).json()) as unknown;
+  assert.deepEqual(parked, { success: true, data: { queued: true } });
+  assert.deepEqual(page.events.findLast((e) => e.type === "queue_update"), { type: "queue_update", steering: ["third"], followUp: [] });
+  const result = await compacted;
+  assert.equal(result.status, 200);
+  await page.until((e) => e.filter((x) => x.type === "prompt_done").length >= 2);
+  const types = page.events.map((e) => e.type);
+  assert.ok(types.lastIndexOf("agent_start") > types.indexOf("compaction_end"), "the parked prompt ran after the compaction");
+  await page.close();
+});
+
+test("real pi: reload starts pi again on the same conversation", { skip, timeout: 60_000 }, async (t) => {
+  const { call, processes } = setup(t);
+  const { sessionId } = (await (await call("/api/agent/new", { cwd: home, type: "ensure_session" })).json()) as { sessionId: string };
+  const page = await stream(call, sessionId);
+  await page.until(has("connected"));
+  await call(`/api/agent/${sessionId}`, { type: "prompt", message: "remember me" });
+  await page.until(has("prompt_done"));
+  const before = processes.get(sessionId)?.client.pid;
+  assert.deepEqual(await (await call(`/api/agent/${sessionId}`, { type: "reload" })).json(), { success: true, data: null });
+  assert.notEqual(processes.get(sessionId)?.client.pid, before);
+  const state = (await (await call(`/api/agent/${sessionId}?systemPrompt=0`)).json()) as { state: { messageCount: number } };
+  assert.ok(state.state.messageCount >= 2, "the conversation is still there");
+  await page.close();
+});

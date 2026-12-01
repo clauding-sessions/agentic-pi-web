@@ -152,3 +152,33 @@ test("Stop ends a reply while it streams", { skip, timeout: 60_000 }, async () =
   assert.deepEqual(await running(), []);
   assert.deepEqual(errors, []);
 });
+
+async function countUntil(page: Page, selector: string, ok: (n: number) => boolean): Promise<number> {
+  let n = 0;
+  for (let i = 0; i < 100; i++) {
+    n = await page.locator(selector).count();
+    if (ok(n)) return n;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return n;
+}
+
+test("/ offers compact when idle and while a reply streams (B9), and a run is not stopped by it", { skip, timeout: 60_000 }, async () => {
+  const { page, errors } = await openComposer();
+  const input = page.locator("textarea").first();
+  await input.fill("/");
+  assert.ok((await countUntil(page, "button:has-text('/compact')", (n) => n > 0)) > 0, "idle: /compact listed");
+  await input.fill("");
+
+  await input.fill("take your time");
+  await input.press("Enter");
+  await waitFor(page, (t) => t.includes("word2"), "the reply streaming");
+  await input.fill("/");
+  assert.ok((await countUntil(page, "button:has-text('/compact')", (n) => n > 0)) > 0, "running: /compact listed");
+  assert.equal(await page.locator("button:has-text('/reload')").count(), 0, "running: /reload is not");
+  await input.fill("/compact");
+  await input.press("Enter");
+  // The compaction waits for the run's end: the reply is written to its last word.
+  await waitFor(page, (t) => t.includes(SLOW_PIECES.at(-1)!.trim()), "the whole reply");
+  assert.deepEqual(errors, []);
+});

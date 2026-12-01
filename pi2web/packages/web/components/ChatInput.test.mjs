@@ -752,14 +752,15 @@ test("locks built-in command submission until it settles", async () => {
   assert.deepEqual(callback.holds, ["session-a", "released session-a"]);
 });
 
-test("keeps only read-only built-ins available while a run is active", () => {
+test("keeps only read-only built-ins and /compact available while a run is active", () => {
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/copy"), true);
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/session"), true);
   // /side forks the session at file level, so a side question during a long
   // parent run is the primary use case (ADR 0007).
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/side"), true);
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/side why did the test fail?"), true);
-  assert.equal(canRunBuiltinSlashCommandWhileStreaming("/compact"), false);
+  // /compact waits on the server for the run's end (B9).
+  assert.equal(canRunBuiltinSlashCommandWhileStreaming("/compact"), true);
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/auto-compact"), false);
   assert.equal(canRunBuiltinSlashCommandWhileStreaming("/reload"), false);
 });
@@ -767,7 +768,7 @@ test("keeps only read-only built-ins available while a run is active", () => {
 test("a bare /mcp reaches the built-in handler while a run is active", () => {
   assert.equal(offersBuiltinSlashCommandWhileStreaming("/mcp"), true);
   assert.equal(offersBuiltinSlashCommandWhileStreaming("/copy"), true);
-  assert.equal(offersBuiltinSlashCommandWhileStreaming("/compact"), false);
+  assert.equal(offersBuiltinSlashCommandWhileStreaming("/auto-compact"), false);
   // Subcommands act on the session's connections and are queued like any message.
   assert.equal(offersBuiltinSlashCommandWhileStreaming("/mcp login docs"), false);
   assert.equal(offersBuiltinSlashCommandWhileStreaming("/mcp:1"), false);
