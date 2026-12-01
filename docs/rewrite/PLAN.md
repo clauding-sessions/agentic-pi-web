@@ -144,3 +144,130 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 | Themes, Design-Layer, Schriften, i18n | T2.1, T10.2 |
 | Workflows P0–P7 (Editor, Engine, Trigger, Code, Plugins, Hosted Forms/Chat, Insights, Evaluations, Vorlagen, Build with pi) | T9.1–T9.6 |
 | **Neu:** Werkzeug-Freigabe, Session-Sandbox, Token-Login | T7.4, T8.1, T1.3 |
+
+## 7. Remote-Runner: pi auf anderen PCs an einen Pi2Web-Orchestrator anschließen
+
+Stand 2026-12-01. Entwurf, wird mit den Antworten des Nutzers fortgeschrieben (offene Fragen in 7.9).
+
+### 7.1 Ziel
+
+Auf einem anderen PC laufen pi und ein Pi2Web-Paket für pi. Dieser **Remote-PC** schließt sich einem **Orchestrator** an. Jede Pi2Web-Installation kann Orchestrator werden, mit einer Einstellung in den Settings (Standard: aus).
+
+Der Orchestrator kann mit einem angeschlossenen Remote-PC:
+1. **Sessions im UI steuern:** Remote-Sessions erscheinen in der Sidebar unter dem Namen des PCs und verhalten sich wie lokale: Chat, Streaming, Abbruch, Steer/Follow-up, Extension-Dialoge, Modellwahl.
+2. **Aufgaben delegieren:** Eine Session oder ein Workflow auf dem Orchestrator gibt eine Aufgabe an einen benannten Remote-PC (Tool `remote_task`, Workflow-Node „Remote agent“).
+3. **Überwachen und Chats lesen:** laufende und vergangene Sessions des Remote-PCs sehen, durchsuchen und Benachrichtigungen bekommen.
+
+Entschieden mit dem Nutzer (2026-12-01):
+
+| Frage | Entscheidung |
+| --- | --- |
+| Startmodell | **Nur Runner/Daemon.** Auf dem Remote-PC läuft ein Dienst; der Orchestrator startet und beendet dort Sessions. Niemand muss am Remote-PC sitzen. |
+| Basis | **Eigenbau**, Ideen aus bestehenden Paketen übernehmen (7.2). Passt zu den Regeln aus Abschnitt 3 (wenige Abhängigkeiten, Zod, alles in `pi2web/`). |
+| Verbindung | **Höchste Sicherheit.** Der Remote-PC baut ohne Freigabe des Orchestrators keine Verbindung auf. **LAN zuerst**, WireGuard als Option für Rechner außerhalb des LANs. |
+| Kopplung | **Einladung vom Orchestrator** mit Prüfcode, danach mTLS mit Gerätezertifikat (7.4). |
+| Rechte | **Volle Rechte:** Der Orchestrator darf auf dem Remote-PC alles, was der Benutzer des Runners darf. |
+| LLM-Zugangsdaten | **Pro Remote-PC wählbar:** eigene pi-Logins des Remote-PCs oder Modelle des Orchestrators (7.6). |
+| WireGuard | **Vorhandenes WireGuard nutzen:** Pi2Web erzeugt Schlüssel und Konfiguration, den Tunnel baut System-WireGuard. Pi2Web braucht kein root. |
+
+### 7.2 Bestehende Pakete (Recherche 2026-12-01)
+
+Kein offizielles Paket von earendil-works. Die Community-Pakete sind alle MIT-lizenziert, aber jung (Versionen 0.x). Wir übernehmen Ideen, keinen Code als Abhängigkeit.
+
+| Paket | Modell | Was wir übernehmen |
+| --- | --- | --- |
+| [pi-tower](https://github.com/iamken1204/pi-tower) (npm 0.3.0, 2026-08) | Runner wählt sich per WSS **ausgehend** beim Tower ein, startet pro Session `pi --mode rpc` und leitet die RPC-JSONL-Frames 1:1 durch. Eine interaktive pi-Session nutzt die Runner über die Tools `runner_list`/`runner_task`. Ein geteiltes Token. | **Grundarchitektur:** Kontrollkanal plus ein Datenkanal pro Session, RPC-Frames unverändert durchreichen, Runner per Name adressieren, Delegation als Tool. Nicht übernehmen: geteiltes Token, Tower als dritte Partei. |
+| [@mipsel64/pi-remote-control](https://github.com/mipsel64/pi-remote-control) (0.1.10, 2026-10) | Extension hängt eine laufende Session per `/rc` an einen eigenen Server (`prc`) an; Web-UI, Push. | Statusanzeige im Footer, Wiederverbinden mit Backoff, Hinweis „Zugriff wie SSH behandeln“. |
+| [bkiu/pi-config](https://github.com/bkiu/pi-config) (`remote-control.ts`) | Extension als ausgehender WS-Client zu einem zentralen Server, Token pro Maschine; spiegelt `ctx.ui.select/confirm/input`, lokale und entfernte Antwort laufen um die Wette. | Dialog-Spiegelung (für uns schon über RPC gelöst, T3.3), Token pro Maschine statt geteiltem Geheimnis. |
+| [Xpropel/Pi-Remote](https://github.com/Xpropel/Pi-Remote) | Extension streamt Session-Events an ein Relay; getrennte Zugangsdaten für Extension- und Viewer-Kanal, optional Ed25519-Geräteschlüssel und QR-Pairing. | Getrennte Rollen und Schlüssel je Kanal, Geräteschlüssel, Pfad-Käfig für Dateizugriffe. |
+| [agent-remote](https://github.com/lanyi1998/agent-remote) (Go) | Reverse-Modus: Worker auf dem Ziel hält eine ausgehende WebSocket-Verbindung zu einem Gateway; ersetzt `read`/`bash`/`edit`/`write`. | Ausgehender Worker mit Auto-Reconnect, benannte Ziele. Nicht übernehmen: eigene Krypto über einem Token (wir nutzen TLS 1.3 + mTLS). |
+| [pi-remote-agent](https://github.com/amanasmuei/pi-remote-agent), [pi-multi-agent-collaboration](https://github.com/DrOlu/pi-multi-agent-collaboration) | Delegation an andere pi-Instanzen (Tailscale bzw. WebSocket mit signierten Umschlägen). | Tool-Form der Delegation (`ask_remote_agent`), Heartbeat. |
+| [@liuscraft/pi-remote](https://github.com/LiusCraft/pi-desktop), [remote-pi](https://github.com/jacobaraujo7/remote_pi), [remote-pi-ext](https://github.com/JC1DA/pi-cockpit), [@ifi/pi-remote-tailscale](https://github.com/ifiokjr/oh-pi), [pi-ssh-remote](https://github.com/petrichor20211/pi-ssh-remote) | Remote-PC lauscht (HTTP/SSE, oft ohne TLS), Relay mit Handy-App, Tailscale-Freigabe oder SSH-Arbeitsverzeichnis. | Protokollversion beim Verbinden vergleichen und bei Abweichung klar sagen, welche Seite zu aktualisieren ist (pi-remote). Ein lauschender Port auf dem Remote-PC passt nicht zu „keine Verbindung ohne Freigabe“. |
+
+Die pi.dev-Paketseiten waren aus der Sandbox nicht erreichbar; die Angaben stammen aus den GitHub-READMEs und der npm-Registry. Vor der Umsetzung (R0) die Quellen von pi-tower und bkiu/pi-config lesen.
+
+### 7.3 Architektur
+
+Pi2Web startet lokal schon pro Session `pi --mode rpc` mit der Bridge-Extension (Abschnitt 3). Der Remote-Runner macht auf dem Remote-PC genau das und reicht die RPC-Frames über eine gesicherte Verbindung an den Orchestrator. Der Session-Adapter (T3.1) behandelt eine Remote-Session dann wie eine lokale; UI, Event-Format und API-Vertrag bleiben gleich.
+
+```
+Orchestrator (Pi2Web, Settings: Orchestrator-Modus an)
+  ├─ Admin-UI (127.0.0.1:30141, wie bisher)
+  └─ Remote-Listener (eigener Port, TLS 1.3 + mTLS, nur LAN- oder WireGuard-Adresse)
+          ▲
+          │ ausgehend vom Remote-PC, nur zur gepinnten Orchestrator-Adresse
+          │ Kontrollkanal + ein Datenkanal pro Session (RPC-JSONL unverändert)
+          │
+Remote-PC: pi2web-runner (Dienst, systemd/launchd, normaler Benutzer)
+  ├─ pi --mode rpc --session <datei> --extension <bridge>   × N
+  ├─ Session-Leser (~/.pi/agent/sessions, nur lesend)
+  └─ lokale Konfiguration: Orchestrator-Pin, Gerätezertifikat, Pausenschalter
+```
+
+**Pakete in `pi2web/`:**
+- `packages/remote-protocol/`: Nachrichten des Kontroll- und Datenkanals als Zod-Schemas, Protokollversion. Keine Abhängigkeiten außer zod.
+- `packages/runner/`: der Dienst auf dem Remote-PC. Nutzt `packages/pi-rpc` und die Bridge. Als npm-Paket mit Befehl `pi2web-runner` (pair, start, status, pause, unpair).
+- Das Paket bringt die Bridge als pi-Extension mit und lässt sich mit `pi install npm:<paket>` installieren, damit `pi` auf dem Remote-PC auch ohne Runner einen Befehl `/p2w` (Status, Kopplung anzeigen) hat.
+- `modules/remote/`: Server-Seite im Orchestrator: Listener, Geräteliste, Einladungen, Weiterleitung in den Session-Adapter, Tool `remote_task` (über die Bridge der Orchestrator-Sessions), Workflow-Node.
+
+**Transport:** WebSocket über TLS 1.3 (Node `tls`/`https` und die WebSocket-Implementierung von Node 22, falls ausreichend; sonst eine Abhängigkeit mit Begründung in `docs/dependencies.md`). Der Runner verbindet sich immer ausgehend, damit der Remote-PC keinen offenen Port braucht. Heartbeat, Wiederverbinden mit Backoff, Sessions laufen bei Verbindungsabbruch auf dem Remote-PC weiter und werden beim Wiederverbinden nachgeladen (Event-Puffer mit Sequenznummern).
+
+### 7.4 Sicherheit und Kopplung
+
+Grundsatz: **Der Runner verbindet sich nur mit einem Orchestrator, der ihn eingeladen und bestätigt hat, und nur über einen Kanal, dessen Schlüssel beide Seiten kennen.**
+
+1. **Orchestrator-CA:** Beim Einschalten des Orchestrator-Modus erzeugt Pi2Web eine eigene CA und ein Server-Zertifikat für den Remote-Listener. Private Schlüssel nur auf dem Orchestrator, Dateirechte 0600.
+2. **Einladung:** Der Admin erzeugt in Settings › Remote eine Einladung: Orchestrator-Adresse(n), SHA-256-Fingerprint des CA-Zertifikats, Einmal-Code, Ablauf nach höchstens 10 Minuten. Als Text und QR-Code. Eine Einladung gilt für genau einen PC.
+3. **Kopplung:** `pi2web-runner pair <einladung>` erzeugt auf dem Remote-PC ein eigenes Schlüsselpaar (verlässt den PC nie), verbindet sich mit dem gepinnten Fingerprint und sendet eine Zertifikatsanfrage mit dem Einmal-Code. Beide Seiten zeigen einen kurzen **Prüfcode** (aus beiden Schlüsseln abgeleitet). Erst wenn der Admin im Orchestrator bestätigt, signiert die CA ein Gerätezertifikat.
+4. **Betrieb:** Jede Verbindung danach mit mTLS (Gerätezertifikat gegen Orchestrator-CA, Server gegen den gepinnten Fingerprint). Keine Passwörter oder geteilten Tokens. Ohne gültiges Gerätezertifikat nimmt der Listener nur Kopplungsanfragen zu offenen Einladungen an.
+5. **Widerruf und Rotation:** Geräte einzeln sperren (Sperrliste, offene Verbindungen sofort trennen), Zertifikate mit begrenzter Laufzeit und automatischer Erneuerung über den bestehenden Kanal, CA-Rotation mit Übergangszeit.
+6. **Lokale Hoheit:** Auch bei vollen Rechten kann der Benutzer des Remote-PCs jederzeit `pi2web-runner pause` oder `unpair` ausführen; der Runner trennt dann sofort und verbindet sich nicht neu.
+7. **Netz:** Der Remote-Listener bindet standardmäßig nur an eine gewählte LAN- oder WireGuard-Adresse, nie an `0.0.0.0` ohne ausdrückliche Bestätigung. Er ist vom Admin-UI und vom öffentlichen Workflow-Listener (T9.4) getrennt und nimmt keine Browser-Cookies an.
+8. **Protokoll:** Jede Nachricht wird gegen das Zod-Schema geprüft; Größenlimits und Rate-Limits pro Gerät; Protokollversion beim Verbindungsaufbau.
+9. **Audit:** Kopplung, Sessions, Prompts, Tool-Aufrufe und Trennungen werden auf beiden Seiten protokolliert.
+10. **Folge der vollen Rechte:** Wer den Orchestrator übernimmt, steuert alle angeschlossenen PCs. Deshalb gelten für den Orchestrator die strengsten Regeln aus Abschnitt 4 (Token-Login, kein Netzwerk-Bind ohne Auth), und das Bedrohungsmodell (T11.1) bekommt einen eigenen Teil für Remote.
+
+### 7.5 LAN zuerst, WireGuard als Option
+
+- **LAN:** Die Einladung enthält die LAN-Adresse(n) des Orchestrators. Ohne WireGuard funktioniert alles im selben Netz.
+- **WireGuard:** Für Remote-PCs außerhalb des LANs erzeugt Pi2Web pro Remote-PC ein WireGuard-Schlüsselpaar und eine fertige Konfiguration (wg-quick-Format, QR-Code) für beide Seiten, dazu eine Anleitung für Router, wg-quick und Headscale/Tailscale. Den Tunnel baut System-WireGuard; Pi2Web braucht dafür kein root. Der Remote-Listener bindet dann zusätzlich an die WireGuard-Adresse.
+- mTLS bleibt auch im Tunnel aktiv (doppelte Absicherung).
+
+### 7.6 LLM-Zugangsdaten
+
+Pro Remote-PC in den Settings wählbar:
+- **Eigene Logins:** Der Remote-PC nutzt seine eigene `auth.json`. Der Orchestrator überträgt keine Schlüssel.
+- **Modelle des Orchestrators:** Der Orchestrator bietet über den gesicherten Kanal einen Modell-Proxy an. Der Runner trägt ihn für seine pi-Prozesse als Provider ein (über `models.json` bzw. Umgebungsvariablen des Kindprozesses). Die echten Schlüssel verlassen den Orchestrator nie; Kosten werden pro Remote-PC erfasst.
+
+### 7.7 Settings im Orchestrator
+
+Bereich **Settings › Remote**:
+- Schalter „Orchestrator-Modus“, Adresse und Port des Remote-Listeners.
+- Einladungen erzeugen, offene Einladungen widerrufen.
+- Geräteliste: Name, Status, letzte Verbindung, Zertifikatslaufzeit, Pi- und Runner-Version, Wahl der LLM-Zugangsdaten, Sperren.
+- WireGuard-Konfiguration pro Gerät erzeugen und anzeigen.
+
+### 7.8 Grobe Schritte (werden nach Klärung von 7.9 zu Tasks in TASKS.md)
+
+- **R0:** Quellen von pi-tower und bkiu/pi-config lesen; prüfen, ob Node 22 ohne zusätzliche Abhängigkeit für WebSocket-Server über mTLS reicht; Bedrohungsmodell Remote entwerfen. ⛳ Dem Nutzer berichten.
+- **R1:** `packages/remote-protocol`: Nachrichten, Versionen, Tests.
+- **R2:** Orchestrator-CA, Einladung, Kopplung mit Prüfcode, mTLS, Widerruf. Abnahme: Ein nicht eingeladener oder gesperrter Runner kommt nicht über den TLS-Handshake hinaus (Test).
+- **R3:** `packages/runner`: Dienst, Session-Start/-Ende per Kontrollkanal, RPC-Durchleitung, Wiederverbinden mit Event-Puffer, `pause`/`unpair`, systemd- und launchd-Vorlagen.
+- **R4:** `modules/remote`: Remote-Sessions im Session-Adapter und in der Sidebar, Session-Liste und Transkripte des Remote-PCs (nur lesend), Benachrichtigungen.
+- **R5:** Delegation: Tool `remote_task` und Workflow-Node „Remote agent“.
+- **R6:** Modell-Proxy (7.6) und WireGuard-Konfiguration (7.5).
+- **R7:** ⛳ Sicherheits-Review Remote als Teil von T11.1; E2E mit zwei Maschinen (oder zwei Containern in getrennten Netzen).
+
+### 7.9 Offene Fragen an den Nutzer
+
+Werden im Lauf der Umsetzung gestellt und hier mit Datum beantwortet:
+
+1. Soll ein Remote-PC sich mehreren Orchestratoren anschließen können, oder genau einem?
+2. Soll der Orchestrator Remote-PCs im LAN automatisch finden (mDNS), oder nur über die Einladung? (mDNS verrät, dass Pi2Web läuft.)
+3. Dateibaum, Git und Terminal des Remote-PCs im Orchestrator-UI: gewünscht, später oder nicht?
+4. Welche Plattformen für den Runner: Linux und macOS wie Pi2Web, oder auch Windows?
+5. Darf der Orchestrator pi und Extensions auf dem Remote-PC installieren und aktualisieren (`pi install`, `pi update`)?
+6. Soll eine Remote-Session auf dem Remote-PC selbst sichtbar sein (z. B. Benachrichtigung „Orchestrator arbeitet“), oder läuft alles still im Hintergrund?
+7. Auch bei vollen Rechten: sollen Werkzeug-Freigaben (T7.4) und Sandbox (T8.1) für Remote-Sessions optional einschaltbar sein?
+8. Wie lange laufen Remote-Sessions ohne Verbindung zum Orchestrator weiter (bis zum Ende des Laufs, mit Zeitlimit, sofort abbrechen)?
+9. Welche Arbeitsordner darf der Orchestrator auf dem Remote-PC wählen: frei, oder eine Liste, die beim Koppeln festgelegt wird?
