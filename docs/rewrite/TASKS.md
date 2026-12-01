@@ -304,11 +304,22 @@ Neue Session starten und schreiben:
 
 ## Phase 5: Projekt und Dateien
 
-- [ ] **T5.1 Datei-API**
+- [x] **T5.1 Datei-API**
   - **Portieren:** `app/api/files/[...path]`, `lib/file-*.ts`, Uploads, Vorschauen (DOCX, PDF, SVG mit CSP), Watch.
   - **Entscheiden und dokumentieren:** Bedeutung der Freigabe-Liste (S7). Fehlertexte kurz (B8).
   - **Für Phase 12:** Den Dateizugriff (Lesen, Liste, Upload, Verschieben, Watch) als Paket unter `packages/` bauen, nicht nur in `modules/files`; der Remote-Runner nutzt ihn mit (PLAN.md §7.3).
   - **Abnahme:** übernommene Tests grün, Explorer voll nutzbar.
+  - **Ergebnis:** Paket `packages/files` (Regeln, für den Remote-Runner), Paket `packages/git` (gehärteter Aufruf), Modul `modules/files` (Routen `/api/files/*` und `/api/file-index`, PLAN §8 E18–E20).
+    - S7 entschieden und dokumentiert in `pi2web/docs/file-access.md`: Die Freigaben begrenzen, was die Datei-Routen dem Browser zeigen, und schützen gegen Inhalt (Repo-Links, Pfade in Transkript oder Extension-Ausgabe), nicht gegen pi und nicht gegen den angemeldeten Nutzer. Vereinfacht: nur Linux/macOS-Pfade, Wurzeln, gewählte Ordner und Cache sind ein Objekt (`FileRoots`), Ablehnungen ein `FileError` mit kurzem Text (B8).
+    - Erlaubte Ordner kommen aus dem Session-Katalog, den das Sessions-Modul jetzt mit dem Dateimodul teilt (`sharedCatalog` in `packages/session-files`, ein Katalog pro Server statt zwei Scans auf dieselbe Indexdatei).
+    - Vorschauen: Text in Seiten zu 256 KiB, Binärerkennung wie git, UTF-16; Bilder, Audio, Video, PDF gestreamt mit Bereichen und Gegendruck; SVG ohne Skript und mit `sandbox`; DOCX per `mammoth` im Worker (neue Abhängigkeit, `docs/dependencies.md`).
+    - `/api/file-index` (in T5.4 noch einmal genannt) kam hier mit, weil der Composer und der Explorer ihn brauchen und er dieselben Freigaben nutzt.
+    - **Vorgezogen aus T5.2:** der gehärtete Git-Aufruf und die Sichtbarkeit im Dateibaum (`lib/file-tree-visibility.ts`), weil Liste und `@`-Index git brauchen. Abnahme-Test von T5.2 (präpariertes `core.fsmonitor`) für diese Aufrufe schon da. T5.2 ergänzt Status, Diff (`--no-ext-diff --no-textconv`) und Worktrees.
+    - **Abweichungen, offen zur Bestätigung:** SVG zusätzlich mit `sandbox`; eine Liste endet bei 20 000 Einträgen (`truncated: true`); Upload-Fehler als kurze Texte statt errno-Meldung; ein Pfad mit `\` oder `:` ist unter Linux/macOS ein Name; Freigaben gelten nur bis zum Neustart (wie Pi Web).
+    - Offen für T10.1: die Zahl offener Watches (`countFileWatches()`) im Debug-Panel.
+    - Nebenbei: `file-fuzzy.ts` und `file-types.ts` liegen jetzt in `packages/shared` (Browser und Server); `SessionProcess` in eigener Datei (Zeilenbudget); das SSE-Hilfsmittel schließt auch bei abgebrochener Anfrage.
+    - Abnahme: `src/files.e2e.test.ts` im echten UI (Explorer listet, öffnet eine Datei, folgt einer Änderung auf der Platte, lädt hoch; außerhalb 403); `src/chat-input.e2e.test.ts` vervollständigt `@` aus dem echten Index. Routentests im Modul (Verwalten, Upload, Lesen, Links, Bereiche, Watch, Referenzen, DOCX, Index), Pakettests (Pfade, Links, Upload, Textvorschau, Sichtbarkeit, git). Alle Checks grün: 539 Tests mit allen Browser-Tests, Web 1910.
+    - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T5.1 (done)“).
 
 - [ ] **T5.2 Git und Worktrees (behebt S5)**
   - **Portieren:** `lib/git-*.ts`, `lib/worktree.ts`, `lib/file-tree-visibility.ts`; jeder git-Aufruf über eine gehärtete Funktion.

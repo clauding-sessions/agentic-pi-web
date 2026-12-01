@@ -32,6 +32,7 @@ workflow endpoints and the web manifest.
 | Error bodies carry a short message only | S11 |
 | `/api/sessions/:id/auto-name` and its toolbar button are gone; a new session is named automatically from its first message (`/api/sessions/title-settings` picks the model) | Decided with the user, 2026-12-01 |
 | The sidebar state lives in Pi2Web's state directory (`session-ui-state.json`), not beside pi's files | PLAN §8 E14 |
+| `/api/files`: Linux and macOS paths only; an SVG read also carries `sandbox`, a PDF read may be framed only by the app; a listing stops at 20 000 entries (`truncated: true`); upload errors are short texts (`Disk full`, `Permission denied`) instead of errno messages | S7, B8; `docs/file-access.md`, PLAN §8 E18–E20 |
 
 ## Routes
 
@@ -54,8 +55,8 @@ workflow endpoints and the web manifest.
 | `/api/cwd/browse` | GET, POST | `path` | files | File / OS | T5.4 |  |
 | `/api/cwd/validate` | POST |  | files | File / OS | T5.4 |  |
 | `/api/default-cwd` | POST |  | files | File / OS | T5.4 |  |
-| `/api/file-index` | GET | `cwd`, `q` | files | File | T5.1 |  |
-| `/api/files/:path*` | POST, GET | `type`, `conflict`, `sessionId`, `offset`, `hidden` | files | File | T5.1 | S7: document what the allow-list means; B8: short errors |
+| `/api/file-index` | GET | `cwd`, `q` | files | File, git (hardened) | T5.1 (done) |  |
+| `/api/files/:path*` | POST, GET | `type`, `conflict`, `sessionId`, `offset`, `hidden`, `holder` | files | File, git (hardened) for the tree's visibility | T5.1 (done) | S7: `docs/file-access.md`; B8: short errors |
 | `/api/git/diff` | GET | `cwd`, `path` | git | git CLI (hardened) | T5.2 | S5: hardened git |
 | `/api/git/status` | GET | `cwd` | git | git CLI (hardened) | T5.2 | S5: hardened git |
 | `/api/home` | GET |  | files | File / OS | T5.4 |  |

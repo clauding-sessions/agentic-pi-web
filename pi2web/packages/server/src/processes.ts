@@ -5,12 +5,14 @@
 // keeps crashing.
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions, type UiRequest } from "@pi2web/pi-rpc";
+import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
+import { SessionProcess } from "./session-process.ts";
 import { PiOnceError, exportPiHtml, runPiOnce, type ExportPiHtml, type PiOnceOptions, type PiOnceResult, type RunPiOnce } from "./pi-once.ts";
 
 export { ProcessError, piStartError } from "./process-errors.ts";
 export { childEnv } from "./child-env.ts";
+export { SessionProcess } from "./session-process.ts";
 
 export interface ProcessLogger {
   warn(message: string): void;
@@ -41,37 +43,6 @@ export type OpenTarget =
   | { forkFrom: string; cwd: string; sessionId: string }
   | { cwd: string; sessionId?: string };
 
-export class SessionProcess {
-  /** Changes when pi switches the process to another session (fork, clone: ProcessManager.replaceSession). */
-  sessionId: string;
-  readonly cwd: string;
-  readonly client: RpcClient;
-  /** Started for a new session (`--session-id`), not to open an existing file. */
-  readonly created: boolean;
-  readonly startedAt = Date.now();
-  sessionFile: string | undefined;
-  lastActivityAt = Date.now();
-  running = false;
-  compacting = false;
-  /** Open extension dialogs by request id: the session waits for the user. */
-  readonly dialogs = new Map<string, UiRequest>();
-  idleTimer: NodeJS.Timeout | undefined;
-  closing = false;
-  /** Set once pi answered its first command; a failed start is not a crash. */
-  ready = false;
-
-  constructor(sessionId: string, cwd: string, client: RpcClient, created = false) {
-    this.sessionId = sessionId;
-    this.cwd = cwd;
-    this.client = client;
-    this.created = created;
-  }
-
-  get busy(): boolean {
-    return this.running || this.compacting || this.dialogs.size > 0;
-  }
-}
-
 /**
  * Why a process ended: `stopped` by us (idle, limit, shutdown), `exited` on its
  * own and cleanly (an extension called `ctx.shutdown()`), `crashed`, or
@@ -95,6 +66,11 @@ export class ProcessManager {
 
   constructor(options: ProcessManagerOptions) {
     this.options = options;
+  }
+
+  /** The environment child processes run with (no Pi2Web settings or secrets); git uses it too. */
+  get env(): NodeJS.ProcessEnv {
+    return this.options.env;
   }
 
   /** Returns the session's process, starting pi if needed. */

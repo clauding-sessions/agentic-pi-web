@@ -1,0 +1,11 @@
+{
+  "name": "@pi2web/git",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Git, hardened: every call runs with repository hooks, fsmonitor, external diff and text conversion turned off (S5)",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

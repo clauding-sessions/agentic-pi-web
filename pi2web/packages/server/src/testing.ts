@@ -59,7 +59,10 @@ export function realPiTestApp(t: { after(fn: () => unknown): void }, modules: P2
   return testApp(modules, { HOME: home, PI_CODING_AGENT_DIR: agentDir, P2W_AUTH: "none", P2W_STATE_DIR: `${home}/.p2w-state` }, processes);
 }
 
-function testApp(modules: P2wModule[], env: Record<string, string>, processes: ProcessManager): { call: Call; processes: ProcessManager } {
+/** A raw request to the app (a multipart body, a stream to read slowly); the Host header is set. */
+export type Fetch = (path: string, init?: RequestInit) => Response | Promise<Response>;
+
+function testApp(modules: P2wModule[], env: Record<string, string>, processes: ProcessManager): { call: Call; fetch: Fetch; processes: ProcessManager } {
   const server = createApp(
     { config: loadConfig(env), auth: new Authenticator(undefined, randomBytes(32)), throttle: new AuthThrottle(), log, pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" }, processes, version: "test" },
     modules,
@@ -70,5 +73,7 @@ function testApp(modules: P2wModule[], env: Record<string, string>, processes: P
       headers: { host: "127.0.0.1", ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-  return { call, processes };
+  const fetch: Fetch = (path, init = {}) =>
+    server.request(`http://127.0.0.1${path}`, { ...init, headers: { host: "127.0.0.1", ...(init.headers as Record<string, string> | undefined) } });
+  return { call, fetch, processes };
 }

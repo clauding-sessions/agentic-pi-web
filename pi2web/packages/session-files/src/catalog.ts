@@ -5,7 +5,8 @@
 // another pi process created or deleted); `version` tells the page to reload.
 import { skillExpansionToCommand } from "@pi2web/shared/slash-display";
 import { sessionReferencesAsMentions } from "@pi2web/shared/session-reference-block";
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { sessionsDir, type SessionDirConfig } from "./files.ts";
 import { projectIdentityKey, resolveProject, type ProjectInfo } from "./project.ts";
 import type { RelationMeta, ScannedSession } from "./scan-rules.ts";
 import { SessionScanner } from "./scanner.ts";
@@ -165,4 +166,36 @@ export class SessionCatalog {
   flush(): Promise<void> {
     return this.scanner.flush();
   }
+}
+
+/** What a shared catalog needs from the server: where pi keeps sessions, and when they change. */
+export interface CatalogHost {
+  config: SessionDirConfig & { stateDir: string };
+  processes: {
+    onStart(listener: (proc: { client: { onEvent(listener: (event: { type: string }) => void): unknown } }) => void): unknown;
+    onExit(listener: () => void): unknown;
+  };
+}
+
+const sharedCatalogs = new WeakMap<object, SessionCatalog>();
+
+/**
+ * The one catalog of a server (`host` is its context): the sessions module
+ * lists it, the files module takes its folders as the allowed ones. Two
+ * catalogs would scan twice and write the same index file.
+ */
+export function sharedCatalog(host: CatalogHost): SessionCatalog {
+  const existing = sharedCatalogs.get(host);
+  if (existing) return existing;
+  const catalog = new SessionCatalog(() => sessionsDir(host.config), join(host.config.stateDir, "session-index.json"));
+  // What changes the list: a run that ended (count, first message), a rename, a session that started or stopped.
+  host.processes.onStart((proc) => {
+    catalog.invalidate();
+    proc.client.onEvent((event) => {
+      if (event.type === "agent_end" || event.type === "session_info_changed") catalog.invalidate();
+    });
+  });
+  host.processes.onExit(() => catalog.invalidate());
+  sharedCatalogs.set(host, catalog);
+  return catalog;
 }

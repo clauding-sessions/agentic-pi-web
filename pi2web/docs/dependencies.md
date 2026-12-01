@@ -10,6 +10,7 @@ get a package. Versions are exact; `package-lock.json` holds the whole tree.
 | --- | --- |
 | `hono`, `@hono/node-server` | HTTP server (plan: Hono replaces Next's API routes) |
 | `zod` | Schema at every boundary (plan) |
+| `mammoth` (`packages/files`) | The DOCX preview, as in Pi Web. A .docx is a zip of OOXML; turning it into HTML is no work for a few lines. It runs in a worker thread with a heap limit and a deadline, never on the server's own heap, and its HTML is served without script. Brings `jszip`, `@xmldom/xmldom`, `lop`, `underscore` and a few small helpers |
 
 pi itself is not a dependency: Pi2Web runs the `pi` installed on the system.
 

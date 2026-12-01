@@ -71,6 +71,8 @@ export function sse(
       close,
     };
     stream.onAbort(close);
+    // A client gone without reading to the end: the server aborts its request.
+    c.req.raw.signal.addEventListener("abort", close, { once: true });
     const heartbeat = setInterval(() => enqueue(() => stream.write(": ping\n\n"), 8), options.heartbeatMs ?? 15_000);
     const unsubscribe = subscribe(sink);
     try {

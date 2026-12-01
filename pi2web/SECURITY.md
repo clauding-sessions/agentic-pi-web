@@ -28,6 +28,10 @@ Only the latest release receives security fixes.
 - Foreign HTML (session exports, file previews) is served with
   `Content-Security-Policy: sandbox`, so it cannot call the API. A session
   export may also load nothing from the network and cannot be framed.
+- File routes answer only inside the allowed folders (the folders of pi's
+  sessions and those the operator chose), checked on the real path. They are
+  no boundary for pi itself: see `docs/file-access.md`.
+- git always runs with repository hooks and `core.fsmonitor` turned off.
 - Error responses never contain internal error text or stack traces.
 
 The full threat model follows in `docs/threat-model.md`.
