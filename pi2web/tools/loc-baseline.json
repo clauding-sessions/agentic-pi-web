@@ -35,10 +35,6 @@
   "packages/web/src/hooks/useAgentSession.ts": 3750,
   "packages/web/src/hooks/useGroupDrag.ts": 522,
   "packages/web/src/lib/api-types.ts": 913,
-  "packages/web/src/lib/i18n/messages/de.ts": 1844,
-  "packages/web/src/lib/i18n/messages/en.ts": 1844,
-  "packages/web/src/lib/i18n/messages/zh-CN.ts": 1844,
-  "packages/web/src/lib/i18n/messages/zh-TW.ts": 1844,
   "packages/web/src/lib/markdown.ts": 904,
   "packages/web/src/lib/mcp-import-cli.ts": 769,
   "packages/web/src/lib/mcp-import-core.ts": 1226,
@@ -47,9 +43,5 @@
   "packages/web/src/lib/mcp-secrets.ts": 514,
   "packages/web/src/lib/session-tree.ts": 1180,
   "packages/web/src/lib/session-ui-state-shared.ts": 694,
-  "packages/web/src/lib/types.ts": 411,
-  "packages/web/src/lib/workflows/client/messages/de.ts": 596,
-  "packages/web/src/lib/workflows/client/messages/en.ts": 597,
-  "packages/web/src/lib/workflows/client/messages/zh-CN.ts": 597,
-  "packages/web/src/lib/workflows/client/messages/zh-TW.ts": 597
+  "packages/web/src/lib/types.ts": 411
 }

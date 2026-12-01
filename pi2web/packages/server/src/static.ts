@@ -1,5 +1,6 @@
 // Serves the built SPA. Hashed assets are cached forever; every other GET
 // that is not an API path gets index.html, so client-side routes work.
+import { createHash } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
 import { extname, resolve, sep } from "node:path";
 
@@ -56,6 +57,20 @@ export async function readStatic(root: string, urlPath: string): Promise<StaticF
 
 export function indexFile(root: string): Promise<StaticFile | undefined> {
   return readStatic(root, "/index.html").then((f) => f && { ...f, immutable: false });
+}
+
+/**
+ * CSP hashes (`sha256-…`) of the inline scripts of an HTML page: the SPA's
+ * theme script runs before the first paint, so it cannot be a file. Hashing
+ * what we serve keeps the CSP right for whatever build is installed.
+ */
+export function inlineScriptHashes(html: string): string[] {
+  const hashes: string[] = [];
+  for (const match of html.matchAll(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi)) {
+    if (/\ssrc\s*=/i.test(match[1] ?? "")) continue;
+    hashes.push(`sha256-${createHash("sha256").update(match[2] ?? "", "utf8").digest("base64")}`);
+  }
+  return hashes;
 }
 
 export const PLACEHOLDER_HTML = `<!doctype html><meta charset="utf-8"><title>Pi2Web</title>

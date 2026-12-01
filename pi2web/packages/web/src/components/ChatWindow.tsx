@@ -1402,7 +1402,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
               <div className="new-session-brand">
                 <img src="/icons/apple-touch-icon.png" width={40} height={40} alt="" fetchPriority="high" className="new-session-logo" />
                 <div className="new-session-brand-text">
-                  <span className="new-session-brand-name">Pi Web</span>
+                  <span className="new-session-brand-name">Pi2Web</span>
                   <span className="new-session-meta">
                     <span>web v{APP_VERSION}</span>
                     <NewSessionUpdateLink label={(version) => t("appUpdate.releaseNotes", { version })} />

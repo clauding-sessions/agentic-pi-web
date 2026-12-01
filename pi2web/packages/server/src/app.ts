@@ -9,12 +9,12 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { SESSION_COOKIE, SESSION_MAX_AGE_S, retryAfterSeconds, type AuthThrottle, type Authenticator } from "./auth.ts";
 import type { Config } from "./config.ts";
-import { apiHeaders, pageHeaders } from "./headers.ts";
+import { apiHeaders, pageCsp, pageHeaders } from "./headers.ts";
 import { jsonError, readJson } from "./http.ts";
 import type { PiCheck } from "./pi-binary.ts";
 import { ProcessError, type ProcessManager } from "./processes.ts";
 import { guard } from "./request-guard.ts";
-import { PLACEHOLDER_HTML, indexFile, readStatic } from "./static.ts";
+import { PLACEHOLDER_HTML, indexFile, inlineScriptHashes, readStatic } from "./static.ts";
 
 export interface Logger {
   info(message: string): void;
@@ -129,6 +129,11 @@ export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): Ap
   for (const module of modules) module.routes(app, ctx);
 
   app.all("/api/*", (c) => jsonError(c, 404, "Not found"));
+  app.get("/manifest.webmanifest", (c) => {
+    c.header("Content-Type", "application/manifest+json");
+    c.header("Cache-Control", "no-cache");
+    return c.body(JSON.stringify(webManifest(ctx.config.appName)));
+  });
   app.get("*", (c) => serveSpa(c, ctx));
 
   app.onError((error, c) => {
@@ -212,7 +217,32 @@ async function serveSpa(c: Context, ctx: ServerContext): Promise<Response> {
   if (!found && c.req.path.startsWith("/assets/")) return c.text("Not found", 404);
   const file = found ?? (await indexFile(root));
   if (!file) return c.html(PLACEHOLDER_HTML);
+  if (file.type.startsWith("text/html")) {
+    const scriptHashes = inlineScriptHashes(file.body.toString("utf8"));
+    c.header("Content-Security-Policy", pageCsp({ frameAncestors: ctx.config.frameAncestors, scriptHashes }));
+  }
   c.header("Content-Type", file.type);
   c.header("Cache-Control", file.immutable ? "public, max-age=31536000, immutable" : "no-cache");
   return c.body(new Uint8Array(file.body));
+}
+
+/** The PWA manifest. The name is configuration (P2W_APP_NAME), so it is served, not built. */
+export function webManifest(appName: string): Record<string, unknown> {
+  return {
+    id: "/",
+    name: appName,
+    short_name: appName,
+    description: "Web interface for the pi coding agent",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    background_color: "#faf9f7",
+    theme_color: "#1d1c1a",
+    categories: ["developer", "productivity"],
+    lang: "en",
+    icons: [
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+    ],
+  };
 }

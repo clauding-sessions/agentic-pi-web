@@ -159,13 +159,22 @@ Neue Session starten und schreiben:
     - Geprüft: `vite build` grün, Typecheck grün, die Seiten `/`, `/workflows` und `/login` rendern im Browser über den Pi2Web-Server (`P2W_WEB_DIR`). Offen für T2.2: das Theme-Skript braucht einen CSP-Hash, ein Standard für `P2W_WEB_DIR`.
     - Nebenbei behoben (eigener Commit): Die Prozessverwaltung (T1.4) sah eine Session zwischen der Antwort `disposition: "started"` und `agent_start` als untätig und hätte sie verdrängen können.
 
-- [ ] **T2.2 Einstieg, Login, PWA**
+- [x] **T2.2 Einstieg, Login, PWA**
   - **Umfang:**
     - `app/page.tsx`, `app/layout.tsx`, `app/login/page.tsx` und `app/workflows/` als SPA-Routen.
     - Token- und Passwort-Login.
     - Manifest (`PI_WEB_APP_NAME`) und Service Worker.
     - Theme-Init-Skript per CSP-Hash.
   - **Abnahme:** Login funktioniert, die Seite lädt unter der CSP ohne Konsolenfehler.
+  - **Ergebnis:**
+    - Routen `/`, `/login`, `/workflows/**` im SPA (aus T2.1). `pi2web` liefert `packages/web/dist` ohne weitere Einstellung aus, sobald gebaut (`P2W_WEB_DIR` überschreibt).
+    - Login-Seite für beide Modi: fragt `GET /api/web-auth`, zeigt im Token-Modus „Zugangstoken“ samt Hinweis auf den Start-Link, leitet weiter, wenn schon angemeldet oder Auth aus ist. Neue Texte in allen vier Sprachen.
+    - Theme-Skript: der Server hasht beim Ausliefern die Inline-Skripte der HTML-Seite und setzt sie in `script-src`. So passt die CSP zu jedem Build, ohne `unsafe-inline`.
+    - Manifest als Server-Route, Name aus `P2W_APP_NAME` (Standard `Pi2Web`). Service Worker: Cache-Präfix `pi2web`, Vite-Assets (`/assets/`) statt `/_next/static/`.
+    - Sichtbarer Produktname „Pi2Web“ in Titel, Marke, Login, Offline-Seite. Offen: Übersetzungstexte nennen noch „Pi Web“ und `PI_WEB_*`-Variablen (107 Stellen); anpassen, wenn die jeweilige Funktion portiert wird, spätestens T10.2.
+    - `Permissions-Policy` ohne `bluetooth` (Chromium meldete das unbekannte Feature bei jedem Seitenaufruf als Warnung).
+    - Zeilenbudget: Übersetzungskataloge (`messages/`) sind Daten und zählen nicht.
+    - Tests: Server (CSP-Hash, Manifest), Browser-E2E `src/web.e2e.test.ts` (Start-Link, Login-Seite mit falschem und richtigem Token, keine Konsolenfehler oder -warnungen außer erwarteten 404 noch fehlender API-Routen). Die CI baut die App jetzt vor den Tests.
 
 - [ ] **T2.3 Client-Tests übernehmen**
   - **Umfang:** Die `*.test.mjs` aus `components/`, `hooks/`, `lib/` (Client-Teil) und `lib/workflows/client/` laufen in `pi2web/`.

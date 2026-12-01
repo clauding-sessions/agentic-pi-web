@@ -1,4 +1,4 @@
-const CACHE_PREFIX = "pi-web";
+const CACHE_PREFIX = "pi2web";
 const CACHE_VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
 const STATIC_CACHE = `${CACHE_PREFIX}-static-${CACHE_VERSION}`;
 const OFFLINE_URL = "/offline.html";
@@ -63,7 +63,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   const isStaticAsset =
-    url.pathname.startsWith("/_next/static/") ||
+    url.pathname.startsWith("/assets/") ||
     PRECACHE_URLS.includes(url.pathname);
 
   if (isStaticAsset) {

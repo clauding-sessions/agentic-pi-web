@@ -12,7 +12,8 @@ import { fileURLToPath } from "node:url";
 export const MAX_LINES = 400;
 const ROOTS = ["src", "packages", "modules"];
 const SOURCE = /\.(ts|tsx)$/;
-const SKIP_DIRS = new Set(["node_modules", "dist"]);
+// Translation catalogs (`messages/`) are data that grows with every string.
+const SKIP_DIRS = new Set(["node_modules", "dist", "messages"]);
 
 export function sourceFiles(dir: string): string[] {
   const out: string[] = [];

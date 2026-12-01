@@ -9,7 +9,7 @@ import { I18nProvider } from "@/hooks/useI18n";
 export function WorkflowsPage() {
   useEffect(() => {
     const previous = document.title;
-    document.title = "Workflows · Pi Web";
+    document.title = "Workflows · Pi2Web";
     return () => {
       document.title = previous;
     };

@@ -11,12 +11,14 @@ test("countLines ignores the final newline", () => {
   assert.equal(countLines("a\nb\n"), 2);
 });
 
-test("overBudget reports long source files and skips tests", () => {
+test("overBudget reports long source files and skips tests and translation catalogs", () => {
   const root = mkdtempSync(join(tmpdir(), "loc-"));
   mkdirSync(join(root, "packages/x/src"), { recursive: true });
   writeFileSync(join(root, "packages/x/src/ok.ts"), "a\n".repeat(3));
   writeFileSync(join(root, "packages/x/src/long.ts"), "a\n".repeat(5));
   writeFileSync(join(root, "packages/x/src/long.test.ts"), "a\n".repeat(9));
+  mkdirSync(join(root, "packages/x/src/i18n/messages"), { recursive: true });
+  writeFileSync(join(root, "packages/x/src/i18n/messages/en.ts"), "a\n".repeat(9));
   assert.deepEqual(overBudget(root, 4, {}), [{ file: "packages/x/src/long.ts", lines: 5, limit: 4 }]);
 });
 

@@ -26,9 +26,12 @@ export interface Config {
   maxProcesses: number;
   /** Development helpers such as the bare chat page at /dev/chat. */
   devTools: boolean;
+  /** The installed web app's name (PWA manifest `name` and `short_name`). */
+  appName: string;
 }
 
 export const DEFAULT_PORT = 31415;
+export const DEFAULT_APP_NAME = "Pi2Web";
 /** A network-reachable password must resist guessing beyond the throttle. */
 export const MIN_NETWORK_PASSWORD_LENGTH = 12;
 
@@ -47,6 +50,7 @@ const EnvSchema = z.object({
   P2W_IDLE_TIMEOUT_MS: z.coerce.number().int().min(0).max(2_147_483_647).default(10 * 60_000),
   P2W_MAX_PROCESSES: z.coerce.number().int().min(1).max(1_000).default(20),
   P2W_DEV: z.enum(["0", "1"]).default("0"),
+  P2W_APP_NAME: z.string().max(100).optional(),
 });
 
 export class ConfigError extends Error {
@@ -104,5 +108,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     idleTimeoutMs: e.P2W_IDLE_TIMEOUT_MS,
     maxProcesses: e.P2W_MAX_PROCESSES,
     devTools: e.P2W_DEV === "1",
+    appName: e.P2W_APP_NAME?.trim() || DEFAULT_APP_NAME,
   };
 }

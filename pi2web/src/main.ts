@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // `pi2web` — start the server, or `pi2web rotate-secrets` to log everyone out.
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import type { AddressInfo } from "node:net";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
 import {
@@ -34,6 +35,12 @@ function version(): string {
   return pkg.version;
 }
 
+/** The web app built next to this file (`npm run build`), when P2W_WEB_DIR does not name one. */
+function builtWebDir(): string | undefined {
+  const dir = fileURLToPath(new URL("../packages/web/dist/", import.meta.url));
+  return existsSync(join(dir, "index.html")) ? dir : undefined;
+}
+
 function browserUrl(config: Config, port: number, token: string | undefined): string {
   const host = isLoopbackHost(config.host) || config.host === "0.0.0.0" || config.host === "::" ? "127.0.0.1" : config.host;
   const bracketed = host.includes(":") ? `[${host}]` : host;
@@ -44,6 +51,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
   let config: Config;
   try {
     config = loadConfig(env);
+    config = { ...config, webDir: config.webDir ?? builtWebDir() };
     if (argv[0] === "rotate-secrets") {
       rotateSecrets(config.stateDir);
       log.info("New server key and access token created. Restart Pi2Web to use them.");

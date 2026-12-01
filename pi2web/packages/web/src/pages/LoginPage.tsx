@@ -1,5 +1,5 @@
 // The password and access-token login page.
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { I18nProvider, useI18n } from "@/hooks/useI18n";
 import { safeLoginDestination } from "@/lib/login-destination";
 
@@ -13,9 +13,29 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // `token` (the default) or `password`, as the server is configured.
+  const [mode, setMode] = useState<"token" | "password">("token");
+
+  useEffect(() => {
+    let live = true;
+    fetch("/api/web-auth", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((status: { enabled?: boolean; mode?: string; authenticated?: boolean } | null) => {
+        if (!live || !status) return;
+        // Already signed in, or no login configured: nothing to do here.
+        if (status.authenticated || status.enabled === false) window.location.replace(safeDestination());
+        else if (status.mode === "password") setMode("password");
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const credentialLabel = mode === "token" ? t("auth.accessToken") : t("auth.password");
 
   const failureMessage = async (response: Response): Promise<string> => {
-    if (response.status === 401) return t("auth.invalidPassword");
+    if (response.status === 401) return mode === "token" ? t("auth.invalidToken") : t("auth.invalidPassword");
     if (response.status !== 429) return t("auth.loginFailed");
     const seconds = Number(response.headers.get("retry-after"));
     return t("auth.tooManyAttempts", { seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : 1 });
@@ -49,19 +69,19 @@ function LoginForm() {
         <header className="web-login-brand">
           <img src="/icons/apple-touch-icon.png" width={52} height={52} alt="" fetchPriority="high" />
           <div>
-            <h1>Pi Web</h1>
-            <p>{t("auth.prompt")}</p>
+            <h1>Pi2Web</h1>
+            <p>{mode === "token" ? t("auth.tokenPrompt") : t("auth.prompt")}</p>
           </div>
         </header>
         <form className="web-login-form" onSubmit={submit}>
           <div className="web-login-composer">
-            <label className="web-login-label" htmlFor="web-login-password">{t("auth.password")}</label>
+            <label className="web-login-label" htmlFor="web-login-password">{credentialLabel}</label>
             <input
               id="web-login-password"
               type="password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder={t("auth.password")}
+              placeholder={credentialLabel}
               autoComplete="current-password"
               autoFocus
               required

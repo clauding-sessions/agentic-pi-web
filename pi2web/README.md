@@ -35,7 +35,7 @@ npm run check   # typecheck, lint, line budget, tests
 npm run build   # the web app, into packages/web/dist
 ```
 
-To work on the UI, run `pi2web` with `P2W_WEB_DIR=packages/web/dist`, or run
+To work on the UI, rebuild and restart `pi2web`, or run
 `npm run dev -w @pi2web/web` (Vite on port 5173, forwarding `/api` to `P2W_DEV_API`,
 default `http://127.0.0.1:31415`).
 
@@ -68,7 +68,8 @@ modules/     One package per feature area (chat, sessions, files, …): routes, 
 | `P2W_IDLE_TIMEOUT_MS` | `600000` | Stop an idle session's pi after this long; `0` never |
 | `P2W_MAX_PROCESSES` | `20` | Most pi session processes at once |
 | `P2W_PI_BIN` | `pi` on `PATH` | The pi executable |
-| `P2W_WEB_DIR` | unset | The built web app (`packages/web/dist`); unset shows a placeholder page |
+| `P2W_WEB_DIR` | `packages/web/dist` when built | The built web app; without one, a placeholder page |
+| `P2W_APP_NAME` | `Pi2Web` | Name of the installed web app (PWA manifest) |
 | `P2W_DEV` | `0` | `1` adds a bare chat page at `/dev/chat` |
 
 `pi2web rotate-secrets` replaces the server key and access token, which logs every browser out.

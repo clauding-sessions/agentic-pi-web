@@ -45,7 +45,7 @@ const COMMON: [string, string][] = [
   ["Referrer-Policy", "no-referrer"],
   ["Cross-Origin-Opener-Policy", "same-origin"],
   ["Cross-Origin-Resource-Policy", "same-origin"],
-  ["Permissions-Policy", "camera=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=()"],
+  ["Permissions-Policy", "camera=(), geolocation=(), payment=(), usb=(), serial=()"],
 ];
 
 export function pageHeaders(options: PageCspOptions): [string, string][] {

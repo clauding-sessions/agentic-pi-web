@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -252,4 +252,29 @@ test("serves the SPA and never a file outside it", async () => {
     const res = await request(path);
     assert.doesNotMatch(await res.text(), /SECRET/, path);
   }
+});
+
+test("the SPA's inline theme script is allowed by its hash, and nothing else inline", async () => {
+  const web = mkdtempSync(join(tmpdir(), "p2w-web-"));
+  const theme = "document.documentElement.dataset.theme='dark'";
+  writeFileSync(join(web, "index.html"), `<!doctype html><script>${theme}</script><script type="module" src="/assets/a.js"></script>`);
+  const { request } = setup({ env: { P2W_WEB_DIR: web, P2W_AUTH: "none" }, credential: null });
+  const csp = (await request("/workflows/abc")).headers.get("content-security-policy") ?? "";
+  const hash = `sha256-${createHash("sha256").update(theme).digest("base64")}`;
+  assert.match(csp, new RegExp(`script-src 'self' '${hash.replace(/[+/]/g, "\\$&")}';`));
+  assert.doesNotMatch(csp, /unsafe-inline'[^;]*;\s*style-src/);
+  // Assets keep the page CSP without hashes.
+  writeFileSync(join(web, "offline.html"), "<!doctype html><p>offline</p>");
+  assert.match((await request("/offline.html")).headers.get("content-security-policy") ?? "", /script-src 'self';/);
+});
+
+test("the manifest names the app from P2W_APP_NAME and is public", async () => {
+  const { request } = setup({ env: { P2W_APP_NAME: "  Work Pi \n" } });
+  const res = await request("/manifest.webmanifest");
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "application/manifest+json");
+  const manifest = (await res.json()) as { name: string; short_name: string; start_url: string };
+  assert.deepEqual([manifest.name, manifest.short_name, manifest.start_url], ["Work Pi", "Work Pi", "/"]);
+  const fallback = (await (await setup().request("/manifest.webmanifest")).json()) as { name: string };
+  assert.equal(fallback.name, "Pi2Web");
 });
