@@ -320,10 +320,18 @@ Neue Session starten und schreiben:
     - Abnahme: `src/files.e2e.test.ts` im echten UI (Dateibaum, Datei im Viewer, Neuer Ordner, Upload, Löschen); `modules/files/src/routes.test.ts` (13 Fälle aus Pi Webs Routentests) und die übernommenen Paket-Tests.
     - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T5.1 (done)“); Tests, die nichts mit Dateien zu tun hatten, sind ihren Tasks zugeordnet.
 
-- [ ] **T5.2 Git und Worktrees (behebt S5)**
+- [x] **T5.2 Git und Worktrees (behebt S5)**
   - **Portieren:** `lib/git-*.ts`, `lib/worktree.ts`, `lib/file-tree-visibility.ts`; jeder git-Aufruf über eine gehärtete Funktion.
   - **Für Phase 12:** Die gehärteten Git-Funktionen als Paket unter `packages/`, damit der Remote-Runner sie nutzt (PLAN.md §7.3).
   - **Abnahme:** Test mit präparierter `.git/config` (`core.fsmonitor`) beweist: Es wird nichts ausgeführt.
+  - **Ergebnis:** `packages/git` (seit T5.1 mit `runGit()`, Sichtbarkeit und `ls-files`) bekommt Status, Diff und Worktrees; das Modul `modules/git` die Routen `/api/git/status`, `/api/git/diff`, `/api/worktrees` (PLAN §8 E20).
+    - Jeder git-Aufruf über `runGit()`: fsmonitor und Hooks aus, jeder Filter-Treiber der Konfiguration geleert (sonst läuft git nicht), Diffs mit `--no-ext-diff --no-textconv`, Umgebung ohne Pi2Webs Variablen und ohne die `GIT_*`, die git umlenken.
+    - **Abweichungen von Pi Web, offen zur Bestätigung:** Auch das fsmonitor des eigenen cwd läuft nicht mehr (Pi Web ließ es laufen; ohne es liest git den Arbeitsbaum selbst, bei sehr großen Repos etwas langsamer). Submodule zählen im Status und Diff nur mit ihrem Commit (`--ignore-submodules=dirty`), nicht mit Änderungen in ihrem Arbeitsbaum: der gehört einem anderen Repository mit eigener Konfiguration. Fehler beim Anlegen/Entfernen nennen git's erste Zeile, nie mehr.
+    - Worktrees wie in Pi Web (`<repo>-worktrees/<branch>`, `branch_in_use`/`branch_worktree_missing`, `dirty` mit Nachfrage); neu: der Zweigname wird vorher mit `git check-ref-format` geprüft und darf nicht mit `-` beginnen. Neue und gelistete Worktrees kommen in die gemeinsame Freigabe-Liste (E18).
+    - `packages/session-files` (Projektgruppen der Sidebar) erkennt jetzt wie Pi Web das `.bare`-Layout und Worktrees eines Submoduls (aus git's Dateien, ohne git zu starten); nach Anlegen/Entfernen wird der Projekt-Cache geleert.
+    - Abnahme: `packages/git/src/hardening.test.mjs`: präparierte `.git/config` mit fsmonitor-Hook, Hooks, clean/smudge/process-Filtern, externem Diff und textconv; ohne Härtung zündet jede Falle, durch Status, Diff, Dateibaum, `@`-Index, Worktree anlegen und entfernen keine. Dazu die übernommenen Tests (17 Diff-Routenfälle, Status, Worktrees) und ein Routentest für `/api/worktrees`.
+    - Gefunden beim Übernehmen: eine Zählung der neuen Zeilen verlor bei parallelem Lesen Werte (`total += await …`); der übernommene Test zeigte es, behoben.
+    - Alte Tests: `pi2web/docs/tests-takeover.md` („T5.2 (done)“).
 
 - [x] **T5.3 Terminal: entfällt** (Entscheidung des Nutzers, 2026-12-01)
   - **Erledigt:** Terminal-UI, ihre Tests und die Abhängigkeiten `@xterm/xterm` und `@xterm/addon-fit` aus `pi2web/` entfernt; die Routen `/api/terminal*` stehen in `pi2web/docs/api-contract.md` als entfallen. node-pty kommt nicht hinzu.

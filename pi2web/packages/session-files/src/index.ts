@@ -10,3 +10,4 @@ export * from "./timing.ts";
 export * from "./tree.ts";
 export * from "./search.ts";
 export * from "./file-references.ts";
+export * from "./folders.ts";

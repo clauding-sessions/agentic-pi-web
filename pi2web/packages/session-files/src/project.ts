@@ -21,12 +21,12 @@ const READ_MAX = 4096;
 const CACHE_MS = 10_000;
 const cache = new Map<string, { info: ProjectInfo; until: number }>();
 
-async function readSmall(path: string): Promise<string | undefined> {
+async function readSmall(path: string, max = READ_MAX): Promise<string | undefined> {
   let file;
   try {
     file = await open(path, "r");
-    const buffer = Buffer.alloc(READ_MAX);
-    const { bytesRead } = await file.read(buffer, 0, READ_MAX, 0);
+    const buffer = Buffer.alloc(max);
+    const { bytesRead } = await file.read(buffer, 0, max, 0);
     return buffer.subarray(0, bytesRead).toString("utf8");
   } catch {
     return undefined;
@@ -43,6 +43,11 @@ export function projectIdentityKey(projectRoot: string): string {
   if (!projectRoot) return projectRoot;
   const normalized = resolve(projectRoot);
   return normalized.length > 1 && normalized.endsWith("/") ? normalized.slice(0, -1) : normalized;
+}
+
+/** After a worktree was added or removed: the next lookup reads git's files again. */
+export function invalidateProjectCache(): void {
+  cache.clear();
 }
 
 export async function resolveProject(cwd: string): Promise<ProjectInfo> {
@@ -86,8 +91,40 @@ async function resolveUncached(cwd: string): Promise<ProjectInfo> {
   const head = (await readSmall(join(gitDir, "HEAD")))?.trim() ?? "";
   const branch = /^ref: refs\/heads\/(.+)$/.exec(head)?.[1] ?? null;
   // A linked worktree groups under its main repository; a subfolder keeps its own identity.
-  const root = isWorktree ? (basename(commonDir) === ".git" ? dirname(commonDir) : commonDir) : top;
+  const root = isWorktree ? await rootFromCommonDir(commonDir) : top;
   return { projectRoot: isTopLevel ? await realOrSelf(root) : cwd, branch, isWorktree, isTopLevel };
+}
+
+/** `core.worktree` from a git dir's own config (the `[core]` section), read as text. */
+function coreWorktree(config: string | undefined): string | undefined {
+  let inCore = false;
+  for (const line of (config ?? "").split("\n")) {
+    const section = /^\s*\[([^\]]+)\]/.exec(line);
+    if (section) inCore = section[1]?.trim().toLowerCase() === "core";
+    const value = inCore ? /^\s*worktree\s*=\s*(.*?)\s*$/i.exec(line)?.[1] : undefined;
+    if (value) return value.replace(/^"(.*)"$/, "$1");
+  }
+  return undefined;
+}
+
+/**
+ * The folder a repository's worktrees group under (Pi Web's
+ * `repoRootFromCommonDir`): the folder holding `.git`, or one whose `.git`
+ * file points at the common dir (`project/.bare`, a submodule's checkout,
+ * which its git dir names as `core.worktree`). Any other bare clone is its own
+ * root: its parent may hold other clones. A config alone never moves the root.
+ */
+async function rootFromCommonDir(commonDir: string): Promise<string> {
+  if (basename(commonDir) === ".git") return dirname(commonDir);
+  const candidates = [dirname(commonDir)];
+  const configured = coreWorktree(await readSmall(join(commonDir, "config"), 64 * 1024));
+  if (configured) candidates.unshift(resolve(commonDir, configured));
+  const realCommon = await realOrSelf(commonDir);
+  for (const candidate of candidates) {
+    const pointer = /^gitdir:\s*(.+?)\s*$/m.exec((await readSmall(join(candidate, ".git"))) ?? "")?.[1];
+    if (pointer && (await realOrSelf(resolve(candidate, pointer))) === realCommon) return candidate;
+  }
+  return commonDir;
 }
 
 /**

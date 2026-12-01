@@ -33,6 +33,7 @@ workflow endpoints and the web manifest.
 | `/api/sessions/:id/auto-name` and its toolbar button are gone; a new session is named automatically from its first message (`/api/sessions/title-settings` picks the model) | Decided with the user, 2026-12-01 |
 | The sidebar state lives in Pi2Web's state directory (`session-ui-state.json`), not beside pi's files | PLAN §8 E14 |
 | `/api/files` serves the bytes of the real path it checked, opened without following a link put there since; a DOCX preview and an SVG come with `sandbox` in their policy, a PDF with `frame-ancestors 'self'` | PLAN §8 E19 |
+| `/api/git/status` and `/api/git/diff` run no fsmonitor hook, not even the cwd's own (Pi Web kept that one), and compare submodules by their commit only (`--ignore-submodules=dirty`): a submodule's work tree is another repository with its own config | S5, PLAN §8 E20 |
 | A folder granted by Allow browsing (a directory link's target) lasts until the server restarts, as in Pi Web, and is shared by the file, git and worktree routes | PLAN §8 E18 |
 
 ## Routes
@@ -58,8 +59,8 @@ workflow endpoints and the web manifest.
 | `/api/default-cwd` | POST |  | files | File / OS | T5.4 |  |
 | `/api/file-index` | GET | `cwd`, `q` | files | File, git CLI (hardened) | T5.1 | Built: `git ls-files` where there is a work tree, else a walk |
 | `/api/files/:path*` | POST, GET | `type`, `conflict`, `sessionId`, `offset`, `hidden` | files | File (`packages/files`) | T5.1 | Built. The allow-list: PLAN §8 E18 (S7); short errors (B8); files are opened by their checked real path (E19) |
-| `/api/git/diff` | GET | `cwd`, `path` | git | git CLI (hardened) | T5.2 | S5: hardened git |
-| `/api/git/status` | GET | `cwd` | git | git CLI (hardened) | T5.2 | S5: hardened git |
+| `/api/git/diff` | GET | `cwd`, `path` | git | git CLI (hardened) | T5.2 | Built. S5: hardened git (PLAN §8 E20) |
+| `/api/git/status` | GET | `cwd` | git | git CLI (hardened) | T5.2 | Built. S5: the cwd's own fsmonitor no longer runs; submodules count by their commit only |
 | `/api/home` | GET |  | files | File / OS | T5.4 |  |
 | `/api/http-proxy` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
 | `/api/mcp` | GET, POST | `cwd` | settings | `mcp.json`, `pi mcp` | T6.5 |  |
@@ -166,7 +167,7 @@ workflow endpoints and the web manifest.
 
 | Route | Methods | Query | Module | Backend | Task | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `/api/worktrees` | GET, POST, DELETE | `cwd` | git | git CLI (hardened) | T5.2 | S5: hardened git |
+| `/api/worktrees` | GET, POST, DELETE | `cwd` | git | git CLI (hardened) | T5.2 | Built. A refusal carries git's own first line, never a stack; a branch name starting with `-` or invalid for git answers 400 |
 
 ### Public workflow endpoints (separate listener)
 

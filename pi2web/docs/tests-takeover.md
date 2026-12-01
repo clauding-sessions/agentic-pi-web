@@ -231,12 +231,16 @@ Not taken over:
 
 Moved: `lib/git-literal-paths.test.mjs` to T5.2; `lib/open-in-file-manager.test.mjs` to T5.4; `lib/file-watch-registry.test.mjs` to T10.1; `lib/regular-file.test.mjs`, `lib/atomic-file.test.mjs`, `lib/global-settings-file.test.mjs` to T6.6 (settings files); `lib/mcp-config-file.test.mjs` to T6.5; `app/api/subagents/profiles/route.test.mjs` to T7.3; Dropped: `lib/session-path.test.mjs` (Pi2Web finds a session by its checked header, `packages/session-files`) and `lib/rotate-preview-secrets.test.mjs` (Next's preview secrets).
 
-### T5.2
+### T5.2 (done)
 
-- `app/api/git/diff/route.test.mjs`
-- `lib/git-literal-paths.test.mjs`
-- `lib/git-changes.test.mjs`
-- `lib/worktree.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `app/api/git/diff/route.test.mjs` | `modules/git/src/diff-route.test.mjs` (17 cases on the git module; the Windows junction case is gone) |
+| `lib/git-changes.test.mjs` | `packages/git/src/changes.test.mjs` (parsing, badges, a repository behind a link, untracked line counts, an aborted scan). Gone: the tests that counted synchronous fs calls by swapping fs functions (the code reads only with `fs/promises`), and the one whose fsmonitor hook had to run: it never runs now (`hardening.test.mjs`) |
+| `lib/git-literal-paths.test.mjs` | `packages/git/src/literal-paths.test.mjs` |
+| `lib/worktree.test.mjs` | `packages/git/src/worktree.test.mjs` (worktree operations; project grouping now from `packages/session-files`, which learned the `.bare` layout and submodule worktrees for it). Gone: the cache, killed-git and shared-process tests of Pi Web's git-based project resolver (the session list reads git's files, it starts no git) and `worktreeHasUncommittedFiles` (no caller) |
+| (new) | `packages/git/src/hardening.test.mjs`: a repository with an fsmonitor hook, hooks, clean/smudge/process filters, an external diff and textconv; plain git fires each, Pi2Web's calls none |
+| (new) | `modules/git/src/worktree-routes.test.ts`: listing and grants, refusal codes, a dirty removal only with force, refusals outside |
 
 ### T5.4
 
