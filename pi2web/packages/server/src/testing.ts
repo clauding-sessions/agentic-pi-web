@@ -3,13 +3,14 @@
 // running server.
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import { readFile, writeFile } from "node:fs/promises";
 import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { FAKE_PI } from "@pi2web/pi-rpc/testing";
 import { createApp, type P2wModule } from "./app.ts";
 import { AuthThrottle, Authenticator } from "./auth.ts";
 import { loadConfig } from "./config.ts";
 import { resolvePiPath } from "./pi-binary.ts";
-import { ProcessManager } from "./processes.ts";
+import { ProcessManager, type ProcessManagerOptions } from "./processes.ts";
 
 export const systemPi = resolvePiPath(process.env);
 export const skipWithoutPi = systemPi === undefined || spawnSync(systemPi, ["--version"]).status !== 0 ? "pi not installed" : false;
@@ -17,8 +18,19 @@ export const skipWithoutPi = systemPi === undefined || spawnSync(systemPi, ["--v
 export type Call = (path: string, body?: unknown, method?: string, headers?: Record<string, string>) => Response | Promise<Response>;
 const log = { info() {}, warn() {}, error() {} };
 
+/** The fake pi's export: a page with a script, naming the session file and its line count. */
+export async function fakeExportHtml(sessionFile: string, outputPath: string): Promise<void> {
+  const lines = (await readFile(sessionFile, "utf8")).split("\n").filter(Boolean).length;
+  await writeFile(outputPath, `<!doctype html><title>${sessionFile.split("/").pop()}</title><script>document.title = "ran"</script><p>${lines} lines</p>\n`);
+}
+
 /** The modules on the fake pi; `piPath` "" makes pi unavailable. */
-export function fakePiTestApp(modules: P2wModule[], env: Record<string, string> = {}, piPath = "/usr/bin/pi") {
+export function fakePiTestApp(
+  modules: P2wModule[],
+  env: Record<string, string> = {},
+  piPath = "/usr/bin/pi",
+  options: Pick<ProcessManagerOptions, "exportHtml"> = {},
+) {
   const processes = new ProcessManager({
     piPath,
     env: { PATH: process.env.PATH },
@@ -29,6 +41,7 @@ export function fakePiTestApp(modules: P2wModule[], env: Record<string, string> 
     createClient: (o: RpcClientOptions) => new RpcClient({ ...o, command: process.execPath, args: [FAKE_PI, ...o.args] }),
     // The fake pi has no one-off mode: side jobs such as a title fail quietly.
     runOnce: () => Promise.reject(new Error("no one-off runs on the fake pi")),
+    exportHtml: options.exportHtml ?? (piPath ? fakeExportHtml : () => Promise.reject(new Error("pi is not available"))),
   });
   return testApp(modules, { HOME: "/home/u", P2W_AUTH: "none", ...env }, processes);
 }

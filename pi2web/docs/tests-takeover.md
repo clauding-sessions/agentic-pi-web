@@ -138,6 +138,15 @@ Not taken over: `lib/extension-ui-theme.test.mjs` tests the theme Pi Web
 handed to `ctx.ui.custom()` components; RPC has no `custom()` (see
 [proposal](proposals/rpc-custom-ui.md)).
 
+### T4.4 (done)
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `app/api/sessions/export-route.test.mjs` | `modules/sessions/src/export.test.ts` (a private temporary folder per request, removed afterwards; the policy header, refusals, a link at the output) |
+| `lib/content-disposition.test.mjs` | `packages/server/src/http.test.ts` (moved from T5.1: the export is its first user) |
+| (new) | `src/export.integration.test.ts`: pi's exporter at rest, running and with the folder gone |
+| (new) | `src/export.e2e.test.ts`: Full history in the real UI; a script in the export has no cookie, storage or API |
+
 ### T4.3 (done)
 
 | Pi Web | Pi2Web |
@@ -192,10 +201,6 @@ Not taken over:
 - `lib/session-reader-external-write.test.mjs`: Pi Web kept a `SessionManager` per open session that could fall behind the file. Pi2Web holds none; the file is read as it is, and pi adds only what it has not written.
 - `lib/session-reader-latest-entry.test.mjs`: the latest entry id served Pi Web's in-memory manager check above; the history's revision now comes from the file's size and time, the entry count and the leaf.
 
-### T4.4
-
-- `app/api/sessions/export-route.test.mjs`
-
 ### T5.1
 
 - `app/api/file-index/route.test.mjs`
@@ -211,7 +216,6 @@ Not taken over:
 - `app/api/subagents/profiles/route.test.mjs`
 - `lib/atomic-file.test.mjs`
 - `lib/bounded-form-data.test.mjs`
-- `lib/content-disposition.test.mjs`
 - `lib/file-access.test.mjs`
 - `lib/file-dirent.test.mjs`
 - `lib/file-tree-visibility.test.mjs`

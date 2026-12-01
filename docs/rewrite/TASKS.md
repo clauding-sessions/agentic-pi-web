@@ -290,9 +290,17 @@ Neue Session starten und schreiben:
     - Abnahme: `src/fork.e2e.test.ts` in der echten UI (Sidebar-Fork mit Name und Toast, Fork ab Nachricht mit Entwurf im Composer, `/clone`, „Edit from here“ aus); `src/fork.integration.test.ts` gegen echtes pi (beide Forks, Clone, Fork an der ersten Nachricht, ein ablehnender `session_before_fork`-Handler, Fork in einen anderen Ordner); Routentests auf dem Fake-pi.
     - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T4.3 (done)“).
 
-- [ ] **T4.4 Export (behebt S3)**
+- [x] **T4.4 Export (behebt S3)**
   - **Umfang:** `pi --export` bzw. RPC `export_html`; Auslieferung immer mit `Content-Security-Policy: sandbox allow-scripts allow-popups; frame-ancestors 'none'`.
   - **Abnahme:** Test prüft den Header; ein Skript im Export erreicht die API nicht.
+  - **Ergebnis:** `GET /api/sessions/:id/export` im Modul `modules/sessions` (`export.ts`, PLAN §8 E17). pi schreibt die Seite, Pi2Web reicht sie nur weiter.
+    - `pi --export <datei> <ausgabe>` als Einmal-Prozess (`packages/server/src/pi-once.ts`, `ProcessManager.exportHtml`), derselbe Exporter wie in Pi Web (`exportFromFile`). Kein RPC `export_html`: das bräuchte für eine ruhende Session einen ganzen pi samt Extensions und schreibt dorthin, wohin man es anweist. Der laufende pi einer Session bleibt unberührt; eine Session ohne Ordner lässt sich weiter exportieren.
+    - Ausgabe in einen eigenen Ordner pro Anfrage (`mkdtemp`, `0700`), pi läuft darin (keine Projekteinstellungen); die Datei wird mit `O_NOFOLLOW` geöffnet, der Ordner gleich gelöscht und die Datei aus dem offenen Handle gestreamt (nicht ganz in den Speicher). Höchstens 4 Exporte gleichzeitig (sonst 503 mit `Retry-After`), 120 s Zeitlimit, ganze Prozessgruppe wird beendet. Fehler nur im Server-Log, an den Browser „pi could not export the session“.
+    - Header: `sandbox allow-scripts allow-popups` und `frame-ancestors 'none'` wie gefordert, dazu `X-Frame-Options: DENY`, `Cache-Control: no-store`, `nosniff`. **Schärfer als die Task, offen zur Bestätigung:** `default-src 'none'` mit nur Inline-Skripten und -Styles und `data:`/`blob:` für Bilder, Schriften und Medien, `base-uri`/`form-action 'none'`. pi's Seite braucht nichts davon (der Browser-Test zählt keine CSP-Meldung), aber ein Skript im Export kann das Transkript nirgendwohin schicken, und entfernte Bilder im Transkript laden nicht (wie S4).
+    - Ein Klick aus einem installierten App-Fenster (fremde Navigation ohne Origin) darf den Export öffnen (`navigationPaths`, wie Pi Web); Skript-Anfragen von dort bleiben 403.
+    - `contentDisposition` (aus Pi Webs `lib/content-disposition.ts`) liegt jetzt in `packages/server` (`http.ts`), für T5.1 mit.
+    - Abnahme: `modules/sessions/src/export.test.ts` (Header, privater Ordner wird gelöscht, Ablehnungen, Symlink an der Ausgabe, Navigation aus der App); `src/export.integration.test.ts` gegen echtes pi (ruhend, laufend, Ordner gelöscht; Markup aus dem Transkript bleibt Daten); `src/export.e2e.test.ts` im echten UI: „Full history“ öffnet pi's Seite, ihre Skripte laufen, aber im opaken Ursprung: `document.cookie` und `localStorage` werfen `SecurityError`, `fetch` auf die API und nach außen scheitert.
+    - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T4.4 (done)“).
 
 ## Phase 5: Projekt und Dateien
 

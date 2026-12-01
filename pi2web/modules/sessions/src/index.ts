@@ -1,6 +1,7 @@
 import { compress } from "hono/compress";
 import type { P2wModule } from "@pi2web/server";
 import { detailRoutes } from "./detail-routes.ts";
+import { exportRoutes } from "./export.ts";
 import { forkRoutes } from "./fork.ts";
 import { manageRoutes } from "./manage-routes.ts";
 import { createCatalog, listRoutes } from "./routes.ts";
@@ -9,6 +10,9 @@ import { UiStateStore } from "./ui-state-store.ts";
 
 export const sessionsModule: P2wModule = {
   name: "sessions",
+  // The export opens in a new window; from an installed app's window that is a
+  // cross-site navigation without Origin. Its answer is a sandboxed document.
+  navigationPaths: [/^\/api\/sessions\/[^/]+\/export$/],
   routes(app, ctx) {
     const catalog = createCatalog(ctx);
     const store = new UiStateStore(ctx.config.stateDir, ctx.log);
@@ -25,6 +29,7 @@ export const sessionsModule: P2wModule = {
     manageRoutes(app, ctx, catalog, store);
     titleRoutes(app, titles);
     forkRoutes(app, ctx, catalog);
+    exportRoutes(app, ctx);
     detailRoutes(app, ctx, catalog);
   },
 };

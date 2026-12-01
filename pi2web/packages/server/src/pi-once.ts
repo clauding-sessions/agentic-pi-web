@@ -1,7 +1,7 @@
-// One short `pi` run outside any session (`--mode json -p --no-session …`):
-// the input goes through stdin, never the command line (other local users can
-// read a process's arguments), and the answer is pi's JSONL event stream. Used
-// for small side jobs such as a session's title; never for agent work.
+// Short `pi` runs outside any session: a side job in JSON mode (`--mode json
+// -p --no-session …`, e.g. a session's title) and the HTML export
+// (`pi --export <file> <output>`). Input goes through stdin, never the command
+// line (other local users can read a process's arguments). Never agent work.
 import { spawn } from "node:child_process";
 
 export interface PiOnceOptions {
@@ -18,14 +18,23 @@ export interface PiOnceResult {
 
 export type RunPiOnce = (args: readonly string[], input: string, options: PiOnceOptions) => Promise<PiOnceResult>;
 
+/** Writes the session file's HTML export to `outputPath`; both absolute. */
+export type ExportPiHtml = (sessionFile: string, outputPath: string, options: PiOnceOptions) => Promise<void>;
+
 export class PiOnceError extends Error {
   override name = "PiOnceError";
 }
 
-export function runPiOnce(piPath: string, env: NodeJS.ProcessEnv, args: readonly string[], input: string, options: PiOnceOptions): Promise<PiOnceResult> {
+/** Runs pi to its end; resolves with stdout, rejects with a short reason. */
+function runPi(piPath: string, env: NodeJS.ProcessEnv, args: readonly string[], input: string | undefined, options: PiOnceOptions): Promise<Buffer> {
   const max = options.maxOutputBytes ?? 4 * 1024 * 1024;
   return new Promise((resolve, reject) => {
-    const child = spawn(piPath, ["--mode", "json", "-p", ...args], { cwd: options.cwd, env, stdio: ["pipe", "pipe", "ignore"], detached: true });
+    const child = spawn(piPath, args, {
+      cwd: options.cwd,
+      env,
+      stdio: [input === undefined ? "ignore" : "pipe", "pipe", "ignore"],
+      detached: true,
+    });
     const chunks: Buffer[] = [];
     let size = 0;
     let failure: string | undefined;
@@ -39,7 +48,7 @@ export function runPiOnce(piPath: string, env: NodeJS.ProcessEnv, args: readonly
       }
     };
     const timer = setTimeout(() => stop("pi did not answer in time"), options.timeoutMs);
-    child.stdout.on("data", (chunk: Buffer) => {
+    child.stdout?.on("data", (chunk: Buffer) => {
       size += chunk.length;
       if (size > max) return stop("pi's answer was too long");
       chunks.push(chunk);
@@ -52,18 +61,35 @@ export function runPiOnce(piPath: string, env: NodeJS.ProcessEnv, args: readonly
       clearTimeout(timer);
       if (failure) return reject(new PiOnceError(failure));
       if (code !== 0) return reject(new PiOnceError(`pi exited with code ${code}`));
-      const events: Record<string, unknown>[] = [];
-      for (const line of Buffer.concat(chunks).toString("utf8").split("\n")) {
-        try {
-          const value: unknown = JSON.parse(line);
-          if (typeof value === "object" && value !== null && !Array.isArray(value)) events.push(value as Record<string, unknown>);
-        } catch {
-          // Not an event.
-        }
-      }
-      resolve({ events });
+      resolve(Buffer.concat(chunks));
     });
-    child.stdin.on("error", () => undefined);
-    child.stdin.end(input);
+    if (child.stdin) {
+      child.stdin.on("error", () => undefined);
+      child.stdin.end(input);
+    }
   });
+}
+
+export async function runPiOnce(piPath: string, env: NodeJS.ProcessEnv, args: readonly string[], input: string, options: PiOnceOptions): Promise<PiOnceResult> {
+  const stdout = await runPi(piPath, env, ["--mode", "json", "-p", ...args], input, options);
+  const events: Record<string, unknown>[] = [];
+  for (const line of stdout.toString("utf8").split("\n")) {
+    try {
+      const value: unknown = JSON.parse(line);
+      if (typeof value === "object" && value !== null && !Array.isArray(value)) events.push(value as Record<string, unknown>);
+    } catch {
+      // Not an event.
+    }
+  }
+  return { events };
+}
+
+/**
+ * pi's own exporter, the one its `/export` uses for a file: it reads the
+ * session file and writes one HTML file. It starts no session, extension or
+ * model. Both paths are absolute, so neither reads as an option.
+ */
+export async function exportPiHtml(piPath: string, env: NodeJS.ProcessEnv, sessionFile: string, outputPath: string, options: PiOnceOptions): Promise<void> {
+  if (!sessionFile.startsWith("/") || !outputPath.startsWith("/")) throw new PiOnceError("Export paths must be absolute");
+  await runPi(piPath, env, ["--export", sessionFile, outputPath], undefined, { maxOutputBytes: 64 * 1024, ...options });
 }

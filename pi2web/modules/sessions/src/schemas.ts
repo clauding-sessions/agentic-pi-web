@@ -14,3 +14,4 @@ export const SearchQuery = z.object({ q: z.string().max(200, "Search query excee
 export const DetailQuery = z.object({ force: flag, tree: z.enum(["summary", "full"]).optional(), tail, deferThinking: present, deferMedia: present });
 export const ContextQuery = z.object({ leafId: EntryIdSchema.optional(), before: EntryIdSchema.optional(), tail, deferThinking: present, deferMedia: present });
 export const BlockQuery = z.object({ blockIndex: z.coerce.number().int().min(0).max(10_000) });
+export const ExportQuery = z.object({ inline: flag });

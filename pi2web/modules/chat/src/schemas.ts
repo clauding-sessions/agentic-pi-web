@@ -4,7 +4,8 @@ import { z } from "zod";
  * pi RPC commands the browser may send (docs/rpc-commands.md). fork and clone
  * switch the process to the copy, so the route follows them (fork.ts);
  * new_session and switch_session are not sent; export_html, which writes a
- * file, gets its own route (T4.4).
+ * file wherever it is told, is not either: the export route runs
+ * `pi --export` (modules/sessions/src/export.ts).
  */
 export const FORWARDED_COMMANDS = [
   "prompt",

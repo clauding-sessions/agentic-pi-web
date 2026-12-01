@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions, type UiRequest } from "@pi2web/pi-rpc";
 import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
-import { PiOnceError, runPiOnce, type PiOnceOptions, type PiOnceResult, type RunPiOnce } from "./pi-once.ts";
+import { PiOnceError, exportPiHtml, runPiOnce, type ExportPiHtml, type PiOnceOptions, type PiOnceResult, type RunPiOnce } from "./pi-once.ts";
 
 export { ProcessError, piStartError } from "./process-errors.ts";
 export { childEnv } from "./child-env.ts";
@@ -29,9 +29,10 @@ export interface ProcessManagerOptions {
   log: ProcessLogger;
   shutdownGraceMs?: number;
   startTimeoutMs?: number;
-  /** Tests replace how pi is started, and how a one-off run is. */
+  /** Tests replace how pi is started, and how a one-off run or an export is. */
   createClient?: (options: RpcClientOptions) => RpcClient;
   runOnce?: RunPiOnce;
+  exportHtml?: ExportPiHtml;
 }
 
 export type OpenTarget =
@@ -77,7 +78,6 @@ export class SessionProcess {
  * `failed` before it answered its first command.
  */
 export type ExitReason = "stopped" | "exited" | "crashed" | "failed";
-
 
 const CONTROL_ID = "control";
 const CRASH_WINDOW_MS = 60_000;
@@ -141,6 +141,12 @@ export class ProcessManager {
     const { piPath, env, runOnce } = this.options;
     if (runOnce) return runOnce(args, input, options);
     return piPath && !this.stopped ? runPiOnce(piPath, env, args, input, options) : Promise.reject(new PiOnceError("pi is not available"));
+  }
+
+  /** pi's HTML export of a session file (`pi --export`, pi-once.ts); not counted against the process limit. */
+  exportHtml(sessionFile: string, outputPath: string, options: PiOnceOptions): Promise<void> {
+    const { piPath, env, exportHtml = piPath && !this.stopped ? exportPiHtml.bind(null, piPath, env) : undefined } = this.options;
+    return exportHtml ? exportHtml(sessionFile, outputPath, options) : Promise.reject(new PiOnceError("pi is not available"));
   }
 
   /** The session's live process; never the control process. */

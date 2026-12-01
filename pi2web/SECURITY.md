@@ -26,7 +26,8 @@ Only the latest release receives security fixes.
 - Each pi session runs in its own child process with a cleaned environment;
   server secrets are never passed to pi or its extensions.
 - Foreign HTML (session exports, file previews) is served with
-  `Content-Security-Policy: sandbox`, so it cannot call the API.
+  `Content-Security-Policy: sandbox`, so it cannot call the API. A session
+  export may also load nothing from the network and cannot be framed.
 - Error responses never contain internal error text or stack traces.
 
 The full threat model follows in `docs/threat-model.md`.

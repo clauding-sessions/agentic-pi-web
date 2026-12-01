@@ -23,7 +23,7 @@ workflow endpoints and the web manifest.
 
 | Change | Reason |
 | --- | --- |
-| Session export is always served with `Content-Security-Policy: sandbox` | S3: an export ran scripts in the UI's origin |
+| Session export is always served with `Content-Security-Policy: sandbox allow-scripts allow-popups; …; frame-ancestors 'none'`, and may load nothing from the network | S3: an export ran scripts in the UI's origin; PLAN §8 E17 |
 | Public workflow routes (`/webhook*`, `/form*`, `/chat*`, `*-waiting`) move to their own listener and port | W1: they shared the admin origin |
 | `/api/app-update` checks Pi2Web's own npm package | B4 |
 | The PowerShell switch in `/api/tools/settings` is gone | Linux and macOS only |
@@ -86,7 +86,7 @@ workflow endpoints and the web manifest.
 | `/api/sessions/:id/context` | GET | `leafId`, `tail`, `before` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/entries/:entryId/thinking` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/entries/:entryId/tool-result-image` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
-| `/api/sessions/:id/export` | GET | `inline` | sessions | RPC `export_html` / `pi --export` | T4.4 | S3: always `Content-Security-Policy: sandbox` |
+| `/api/sessions/:id/export` | GET | `inline` | sessions | CLI `pi --export` | T4.4 | S3: always `Content-Security-Policy: sandbox`; 503 while four exports run, 409 before pi saved the session |
 | `/api/sessions/:id/fork` | POST |  | sessions | CLI `pi --fork <file> --session-id <new>` (the copy's pi), RPC `set_session_name` | T4.3 | Copies the whole file (all branches), not only the current one; `{ side: true }` answers 501 `side-unavailable` until T7.3; a source whose folder is gone answers 409 `cwd-missing` with `reason`/`cwd`. Fork from a message and /clone are `POST /api/agent/:id` commands |
 | `/api/sessions/:id/state` | GET |  | chat | RPC `get_state` | T3.1 |  |
 | `/api/sessions/delete` | POST |  | sessions | Files; pi processes of deleted sessions stop | T4.2 |  |
