@@ -209,3 +209,44 @@ test("the @ index lists the project's files; a search ranks the whole listing", 
   assert.equal((await call(`/api/file-index?cwd=${encodeURIComponent(base)}`)).status, 403);
   assert.equal((await call("/api/file-index?cwd=relative")).status, 400);
 });
+
+test("in a Git work tree the repository decides: a tracked build/ is listed, an ignored dist/ hidden", async (t) => {
+  const { root, call, write } = await filesApp(t);
+  const { execFileSync } = await import("node:child_process");
+  write(join(root, ".gitignore"), "dist/\n");
+  write(join(root, "build/index.js"));
+  write(join(root, "dist/bundle.js"), "bundle");
+  write(join(root, "src/main.ts"));
+  execFileSync("git", ["-C", root, "init", "-q"]);
+  execFileSync("git", ["-C", root, "add", ".gitignore", "build", "src"]);
+  assert.deepEqual((await json(call(filesUrl(root, "type=list")))).entries.map((e: any) => e.name), ["build", "src", ".gitignore"]);
+  const all = await json(call(filesUrl(root, "type=list&hidden=1")));
+  assert.equal(all.entries.find((e: any) => e.name === "dist").hidden, "ignored");
+  // Visibility only: an ignored file is still readable by its path.
+  assert.equal((await json(call(filesUrl(join(root, "dist/bundle.js"), "type=read")))).content, "bundle");
+});
+
+test("the @ index of a Git work tree lists a file in a merge conflict once, and what git ignores not at all", async (t) => {
+  const { root, call, write } = await filesApp(t);
+  const { execFileSync } = await import("node:child_process");
+  const git = (...args: string[]) => execFileSync("git", ["-C", root, "-c", "user.name=T", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args], { stdio: "ignore" });
+  git("init", "-q", "-b", "main");
+  write(join(root, ".gitignore"), "secret.log\n");
+  write(join(root, "secret.log"), "x");
+  write(join(root, "c.txt"), "base\n");
+  git("add", ".");
+  git("commit", "-qm", "base");
+  git("checkout", "-qb", "other");
+  write(join(root, "c.txt"), "other\n");
+  git("commit", "-qam", "other");
+  git("checkout", "-q", "main");
+  write(join(root, "c.txt"), "main\n");
+  git("commit", "-qam", "main");
+  try {
+    git("merge", "other");
+  } catch {
+    // The conflict is the point.
+  }
+  const index = await json(call(`/api/file-index?cwd=${encodeURIComponent(root)}`));
+  assert.deepEqual(index.files.sort(), [".gitignore", "c.txt"]);
+});

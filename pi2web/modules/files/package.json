@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@pi2web/files": "0.0.0",
+    "@pi2web/git": "0.0.0",
     "@pi2web/server": "0.0.0",
     "@pi2web/session-files": "0.0.0",
     "hono": "4.13.18",

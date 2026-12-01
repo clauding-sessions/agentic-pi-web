@@ -52,6 +52,7 @@ packages/
   shared/    Pure functions for browser and server (display rules, formats)
   session-files/ Reads pi's session files (never writes them)
   files/     File access inside a set of root folders (also for the remote runner)
+  git/       Hardened git: status, diff, worktrees; never runs what a repository's config names
   web/       Vite + React single-page app: Pi Web's components, hooks and design layer
   bridge/    pi extension for features RPC lacks (tree navigation, subagents, approvals)
 modules/     One package per feature area (chat, sessions, files, …): routes, schemas, tests

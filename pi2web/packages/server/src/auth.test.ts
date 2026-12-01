@@ -31,7 +31,9 @@ test("session cookies verify, expire and are bound to key and credential", () =>
   const token = auth.issueSession(now);
   assert.ok(auth.verifySession(token, now));
   assert.ok(!auth.verifySession(token, now + (SESSION_MAX_AGE_S + 1) * 1000));
-  assert.ok(!auth.verifySession(`${token.slice(0, -1)}0`, now));
+  // A changed last character: never the one it already is.
+  const tampered = `${token.slice(0, -1)}${token.endsWith("0") ? "1" : "0"}`;
+  assert.ok(!auth.verifySession(tampered, now));
   assert.ok(!new Authenticator("changed", key).verifySession(token, now));
   assert.ok(!new Authenticator("s3cret", randomBytes(32)).verifySession(token, now));
   assert.ok(!auth.verifySession("v1.99999999999.abc.def", now));

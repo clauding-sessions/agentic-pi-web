@@ -321,10 +321,20 @@ Neue Session starten und schreiben:
     - Abnahme: `src/files.e2e.test.ts` im echten UI (Liste, Ordner und Datei öffnen, Upload, neuer Ordner, Ablehnung außerhalb); Routentests `modules/files/src/*.test.ts`; Pakettests `packages/files/src/*.test.*`.
     - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T5.1 (done)“).
 
-- [ ] **T5.2 Git und Worktrees (behebt S5)**
+- [x] **T5.2 Git und Worktrees (behebt S5)**
   - **Portieren:** `lib/git-*.ts`, `lib/worktree.ts`, `lib/file-tree-visibility.ts`; jeder git-Aufruf über eine gehärtete Funktion.
   - **Für Phase 12:** Die gehärteten Git-Funktionen als Paket unter `packages/`, damit der Remote-Runner sie nutzt (PLAN.md §7.3).
   - **Abnahme:** Test mit präparierter `.git/config` (`core.fsmonitor`) beweist: Es wird nichts ausgeführt.
+  - **Ergebnis:** Paket `packages/git` (`runGit`, Status und Diff, Sichtbarkeit im Baum, `@`-Index, Worktrees) und Modul `modules/git` mit `/api/git/status`, `/api/git/diff`, `/api/worktrees` (PLAN §8 E19).
+    - Härtung über die Liste der Task hinaus: Ein Versuch zeigte, dass schon `git status` neben `core.fsmonitor` auch einen Filtertreiber aus `.git/config` startet; `worktree add` startet Hooks und Smudge-Filter. Darum werden die Filtertreiber des Repos geleert, Submodule nicht betreten und `GIT_*`-Variablen entfernt. Pi Web ließ den fsmonitor des eigenen Projekts laufen; Pi2Web lässt keinen laufen (nur Geschwindigkeit).
+    - **Abweichung, offen zur Bestätigung:** Die Änderungsansicht zeigt Änderungen in Submodulen nicht mehr (`--ignore-submodules=all`); ein Filter, den nur das Repo selbst definiert (nicht git-lfs aus der eigenen Konfiguration), wird nicht angewandt.
+    - Projekte gruppiert weiter `packages/session-files` aus git's Dateien, ohne git (T4.1); die Worktree-Liste meldet jeden Worktree als gewählten Ordner (T5.1), so ist er vor seiner ersten Session im Explorer.
+    - Fehler: kurze Texte mit `code` (`branch_in_use`, `branch_worktree_missing`, `folder_exists`, `dirty`); git's Meldung nur im Server-Log. Branch-Namen prüft git selbst (`check-ref-format`).
+    - Der Explorer bekommt die Sichtbarkeit jetzt von git (`gitHiddenReasons`), der `@`-Index nutzt `git ls-files`.
+    - Beim Portieren gefunden und behoben: Die parallelen Zähler für neue Dateien verloren Zeilen (`total += await …`).
+    - Nebenbei: Ein Test in `packages/server` wackelte (1 zu 16 endete das Token schon auf der „Manipulation"), jetzt fest.
+    - Abnahme: `packages/git/src/run.test.ts`, dazu die übernommenen Tests (`status`, `literal-paths`, `visibility`, `diff-routes`, `worktree`) und `modules/git/src/routes.test.ts`.
+    - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T5.2 (done)“).
 
 - [x] **T5.3 Terminal: entfällt** (Entscheidung des Nutzers, 2026-12-01)
   - **Erledigt:** Terminal-UI, ihre Tests und die Abhängigkeiten `@xterm/xterm` und `@xterm/addon-fit` aus `pi2web/` entfernt; die Routen `/api/terminal*` stehen in `pi2web/docs/api-contract.md` als entfallen. node-pty kommt nicht hinzu.

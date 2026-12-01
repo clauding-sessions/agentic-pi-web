@@ -1,4 +1,5 @@
-import { ChosenFolders, FileIndex, nameListReasons } from "@pi2web/files";
+import { ChosenFolders, FileIndex } from "@pi2web/files";
+import { gitHiddenReasons, gitListFiles } from "@pi2web/git";
 import type { P2wModule } from "@pi2web/server";
 import { fileIndexRoutes } from "./file-index-routes.ts";
 import { readRoutes } from "./read-routes.ts";
@@ -15,8 +16,8 @@ export const filesModule: P2wModule = {
   routes(app, ctx) {
     const scope = localScope(ctx);
     const chosen = ChosenFolders.at(ctx.config.stateDir);
-    readRoutes(app, scope, nameListReasons, ctx.config.frameAncestors);
+    readRoutes(app, scope, gitHiddenReasons, ctx.config.frameAncestors);
     writeRoutes(app, scope, chosen);
-    fileIndexRoutes(app, scope, new FileIndex());
+    fileIndexRoutes(app, scope, new FileIndex(gitListFiles));
   },
 };

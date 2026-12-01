@@ -34,6 +34,9 @@ Only the latest release receives security fixes.
   against the logged-in user, who can run pi (and so bash) in any folder.
   Single files elsewhere are readable by path. An SVG or a DOCX preview opened
   as a document may run and load nothing.
+- Git runs hardened: no fsmonitor, hooks, filter drivers of the repository,
+  diff drivers or textconv, and no `GIT_*` variable that redirects it. A
+  repository's own config makes Pi2Web run nothing.
 - Error responses never contain internal error text or stack traces.
 
 The full threat model follows in `docs/threat-model.md`.

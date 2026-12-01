@@ -62,9 +62,19 @@ export class ChosenFolders {
   /** Adds (or refreshes) `folder`; the caller has checked it is an existing directory. */
   add(folder: string): Promise<void> {
     if (!validFolder(folder)) return Promise.reject(new Error("not an absolute folder"));
+    return this.write((current) => [...current.filter((f) => f !== folder), folder]);
+  }
+
+  /** Adds the folders not in the list yet; writes nothing when all are (a listing repeated on every visit). */
+  async addMissing(folders: readonly string[]): Promise<void> {
+    const known = new Set(await this.list());
+    const missing = [...new Set(folders.filter((f) => validFolder(f) && !known.has(f)))];
+    if (missing.length > 0) await this.write((current) => [...current.filter((f) => !missing.includes(f)), ...missing]);
+  }
+
+  private write(change: (current: string[]) => string[]): Promise<void> {
     const run = this.queue.then(async () => {
-      const current = (await this.list()).filter((f) => f !== folder);
-      const next = [...current, folder].slice(-MAX_FOLDERS);
+      const next = change(await this.list()).slice(-MAX_FOLDERS);
       this.loaded = Promise.resolve(next);
       await mkdir(join(this.path, ".."), { recursive: true, mode: 0o700 });
       const tmp = `${this.path}.${process.pid}.tmp`;

@@ -1,0 +1,14 @@
+{
+  "name": "@pi2web/git",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Hardened git (S5): status, diff, worktrees and the tree's ignored entries, never running what a repository's config names. Used by the git and files modules and the remote runner",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pi2web/files": "0.0.0"
+  }
+}
