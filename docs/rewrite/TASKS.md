@@ -128,16 +128,17 @@ Neue Session starten und schreiben:
     - Startpunkt (`main.ts`, Modulliste) nach `pi2web/src/` verschoben, damit Server und Module keinen Zyklus bilden.
     - Browser-E2E (Playwright) gegen das echte pi mit Mock-LLM: Antwort streamen, `/compact`, Extension-Dialog, keine Konsolenfehler unter der CSP.
 
-- [ ] **T1.6 ⛳ Messen und Go/No-Go**
+- [x] **T1.6 ⛳ Messen und Go/No-Go**
   - **Messen:** Speicher und Startzeit pro Session-Prozess (1, 5, 20 Sessions), Zeit bis zum ersten Token im Vergleich zu Pi Web.
   - **Prüfen:** die Lücken aus PLAN.md §5 (`navigate_tree`, `custom()`).
   - **Ergebnis:** `docs/measurements.md`.
   - ⛳ **Nutzer entscheidet**, ob es mit dieser Architektur weitergeht.
-  - **Ergebnis (Messung erledigt, Entscheidung offen):** `pi2web/docs/measurements.md`, Messwerkzeug `pi2web/tools/measure.ts`.
+  - **Ergebnis:** `pi2web/docs/measurements.md`, Messwerkzeug `pi2web/tools/measure.ts`.
     - Pro offener Session etwa 100 MB RSS (20 Sessions: 2 GB; In-Prozess-SDK: etwa 160 MB insgesamt), Start 0,3 s, erstes Token 50 ms nach dem Prompt.
     - `navigate_tree`: per Bridge-Befehl gelöst (Prototyp mit echtem pi).
     - `ctx.ui.custom()`: **Lücke.** Pi Web zeigt TUI-Komponenten von Extensions als Text, im RPC-Modus gibt pi `undefined` zurück.
     - Empfehlung: Architektur beibehalten, für `custom()` einen Vorschlag bei pi einreichen.
+    - **Entscheidung des Nutzers (2026-12-01): Go.** Ein pi-Prozess pro Session bleibt. Der Vorschlag an pi liegt als Entwurf in `pi2web/docs/proposals/rpc-custom-ui.md` und wird vom Nutzer eingereicht. Bis pi ihn umsetzt, ist die Lücke dokumentiert.
 
 ## Phase 2: UI übernehmen
 

@@ -78,3 +78,9 @@ same work costs in pi's terminal UI.
 already accept in the terminal. Isolation and "your pi, unmodified" are what
 set Pi2Web apart. The `custom()` gap is worth an upstream proposal, because
 every RPC client of pi has it.
+
+## Decision
+
+2026-12-01: option 1. Pi2Web keeps one `pi --mode rpc` process per session.
+The upstream proposal for `custom()` is drafted in
+[proposals/rpc-custom-ui.md](proposals/rpc-custom-ui.md).
