@@ -439,12 +439,20 @@ Neue Session starten und schreiben:
 
 ## Phase 7: Bridge-Extension
 
-- [ ] **T7.1 Bridge-Gerüst und Kanal**
+- [x] **T7.1 Bridge-Gerüst und Kanal**
   - **Umfang:**
     - `packages/bridge` als pi-Extension, beim Start per `--extension` geladen.
     - Kanal zum Server über Unix-Socket mit Geheimnis pro Prozess.
     - Nur die öffentliche Extension-API.
   - **Abnahme:** Roundtrip-Test Extension ↔ Server.
+  - **Ergebnis:** Paket `packages/bridge` (PLAN §8 E29).
+    - Extension (`extension.ts`): nur pi's öffentliche API (`session_start`, `session_shutdown`, `ctx.sessionManager`, `ctx.getSystemPrompt()`), keine Typen aus pi importiert. Die Verbindung gehört dem Prozess (auf einem Global), weil pi Extensions bei `/reload` und Session-Wechseln neu erzeugt; jede Instanz leiht ihr nur den Kontext ihrer Session. Sie verbindet sich in `session_start` und wartet darauf, also steht die Bridge, bevor pi den ersten Befehl beantwortet.
+    - Kanal (`host.ts`, `link.ts`, `peer.ts`, `protocol.ts`): ein Unix-Socket pro Server in einem privaten Ordner (`0700`), pro pi-Start ein Einmal-Schlüssel in einer Datei, die die Extension liest und sofort löscht (nicht in pi's Umgebung, nicht in Befehlen der Tools). JSON-Zeilen, Anfragen in beide Richtungen, Ereignisse, jedes Frame per Zod geprüft.
+    - `ProcessManager` (Option `bridge`) lädt die Bridge in jede Session und den Kontrollprozess (`proc.bridge`, `onBridge`); ohne Verbindung läuft pi wie bisher. `SessionProcess` und die Absturzzählung liegen jetzt in `session-process.ts` (Zeilenbudget).
+    - Erste Nutzungen: (1) Systemprompt im Live-State (`GET /api/agent/:id`, `get_state`; `?systemPrompt=0` lässt ihn weg). (2) Pi Webs Liveness-Registry (`@agegr/pi-web/session-liveness/v1`, Vertrag unverändert) lebt jetzt in pi's Prozess; vor einer Idle-Abschaltung fragt der Server die Bridge. (3) Session-Wechsel durch Extension-Befehle (`ctx.newSession`, `ctx.fork`, `ctx.switchSession`): die Bridge meldet jedes `session_start`, der Prozess zieht auf die neue ID um, die Seiten verlassen ihn (wie nach einem Fork).
+    - **Abweichungen, offen zur Bestätigung:** (1) Wechselt eine Extension auf eine Session, die schon ein anderer pi führt, oder auf eine ID, die Pi2Web nicht annimmt, wird der Prozess beendet (zwei Schreiber auf einer Datei); in Pi Web gab es den Fall nicht. (2) Die Liveness-Registry hält eine Session nur gegen die Idle-Abschaltung, nicht gegen die Verdrängung am Prozesslimit. (3) Die Liste der Liveness-Provider im Debug-Panel kommt mit T10.1. (4) MCP-Status offener Sessions meldet die Bridge noch nicht.
+    - Abnahme: `packages/bridge/src/bridge.test.ts` (Roundtrip mit der Extension im Testprozess, Schlüssel aus Umgebung und Datei verschwunden, falscher/wiederverwendeter/abgelaufener Schlüssel, zu große oder fehlende Begrüßung, ungültiges Frame beendet die Verbindung, Ordner `0700`/Socket `0600`, Liveness), `packages/server/src/bridge.integration.test.ts` gegen echtes pi (Bridge vor der ersten Antwort, auch im Kontrollprozess; `bash` sieht keine `P2W_`-Variable, die Schlüsseldatei ist weg; eine Fremd-Extension hält eine Idle-Session), `modules/chat/src/bridge.integration.test.ts` (Systemprompt über HTTP, Wechsel per `ctx.newSession()` wird verfolgt). Die Real-pi-Testumgebung (`realPiTestApp`) lädt die Bridge wie der Server.
+    - Alte Tests: `pi2web/docs/tests-takeover.md` („T7.1 (done)“).
 
 - [ ] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 

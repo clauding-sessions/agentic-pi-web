@@ -164,7 +164,7 @@ test("reload starts a new pi for the session, never during a run", async (t) => 
   assert.equal(after.cwd, before.cwd);
 });
 
-test("argument completions are empty until the bridge provides them", async (t) => {
+test("argument completions are empty: pi gives them to neither RPC nor extensions", async (t) => {
   const { call, processes } = setup();
   t.after(() => processes.closeAll());
   const { sessionId } = (await (await call("/api/agent/new", { cwd: tmpdir(), type: "ensure_session" })).json()) as { sessionId: string };

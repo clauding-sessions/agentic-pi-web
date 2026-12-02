@@ -35,7 +35,7 @@ workflow endpoints and the web manifest.
 | `/api/files`: folders chosen to work in (a new session's folder, a worktree, an allowed link target) last across restarts (`file-roots.json`); a single file outside them is readable by path for any request, not only one whose session's transcript names it; `sessionId` is ignored | S7, decided with the user 2026-12-01; PLAN §8 E18 |
 | Git never runs what a repository's config names: no fsmonitor, hooks, repository filter drivers, diff drivers or textconv; submodules are not entered by the changes view | S5; PLAN §8 E19 |
 | `/api/cwd/validate`: a relative path is refused instead of resolved against the server's folder | It meant nothing to the user |
-| Settings › MCP: an entry that references `P2W_PASSWORD` (Pi Web: `PI_WEB_PASSWORD`) is refused; statuses come from Test and sign-in only until the bridge (T7.1); Code mode's sandbox is `not-checked`; `mcp-off` and `queue-timed-out` never occur | Pi2Web runs no MCP host of its own; PLAN §8 E27 |
+| Settings › MCP: an entry that references `P2W_PASSWORD` (Pi Web: `PI_WEB_PASSWORD`) is refused; statuses come from Test and sign-in only (sessions do not report theirs yet, even with the bridge); Code mode's sandbox is `not-checked`; `mcp-off` and `queue-timed-out` never occur | Pi2Web runs no MCP host of its own; PLAN §8 E27 |
 | `/api/worktrees`: errors are short words with a `code`, not git's message (which named server paths) | S11 |
 | `/api/files`: a file body (media, PDF, download) may be framed by the app only (`frame-ancestors 'self'` and P2W_FRAME_ANCESTORS); SVG and the DOCX preview may also run and load nothing | Every other API answer may not be framed at all |
 
@@ -45,7 +45,7 @@ workflow endpoints and the web manifest.
 
 | Route | Methods | Query | Module | Backend | Task | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `/api/agent/:id` | POST, GET | `systemPrompt` | chat | RPC | T3.1 |  |
+| `/api/agent/:id` | POST, GET | `systemPrompt` | chat | RPC, Bridge (system prompt) | T3.1 | The state's `systemPrompt` comes from the bridge (T7.1); missing when the bridge is not connected |
 | `/api/agent/:id/bash-output` | GET | `path`, `download` | chat | File (pi's bash output file) | T3.4 | Built: only a log the session's `bashExecution` entry names |
 | `/api/agent/:id/events` | GET | `holder` | chat | RPC | T3.1 | Built: the session adapter ([event-adapter.md](event-adapter.md)) |
 | `/api/agent/:id/lease` | POST |  | chat | RPC | T3.1 |  |

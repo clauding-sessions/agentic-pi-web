@@ -1,7 +1,7 @@
 // The last known connection state of an `mcp.json` entry: what a Test or the
 // connection after a sign-in found (Pi Web's lib/mcp-status.ts). Pi2Web runs
-// no MCP host of its own, so sessions report nothing here until the bridge
-// (T7.1). A status belongs to the entry as the file held it (`configKey`), so
+// no MCP host of its own, and sessions do not report theirs over the bridge
+// yet. A status belongs to the entry as the file held it (`configKey`), so
 // an edited entry shows none. In memory, at most 500 records.
 import type { McpScope, McpServerInfo, McpServerStatus } from "@pi2web/shared/mcp-api-types";
 

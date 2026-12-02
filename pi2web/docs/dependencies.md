@@ -4,12 +4,12 @@ Every package Pi2Web declares, and why. Rule: as few as possible. A new
 package needs a reason here; what a few lines of our own code can do does not
 get a package. Versions are exact; `package-lock.json` holds the whole tree.
 
-## Server (`packages/server`, `packages/pi-rpc`, `modules/*`)
+## Server (`packages/server`, `packages/pi-rpc`, `packages/bridge`, `modules/*`)
 
 | Package | Why |
 | --- | --- |
 | `hono`, `@hono/node-server` | HTTP server (plan: Hono replaces Next's API routes) |
-| `zod` | Schema at every boundary (plan) |
+| `zod` | Schema at every boundary (plan); also inside pi, where the bridge extension validates the server's frames (pi resolves it from the workspace) |
 | `js-yaml` | `modules/settings`: a skill's YAML frontmatter, read and edited line by line (Pi Web's code; the web app already ships it) |
 | `mammoth` (`modules/files`) | The DOCX preview (T5.1, decided with the user 2026-12-01): Word's format is a ZIP of XML that only a real converter turns into readable HTML. Taken over from Pi Web at its version; used without access to files the document links to, images inlined, the page served with `default-src 'none'`. Brings `jszip`, `@xmldom/xmldom`, `lop`, `bluebird`, `underscore`, `xmlbuilder` and a few small ones |
 

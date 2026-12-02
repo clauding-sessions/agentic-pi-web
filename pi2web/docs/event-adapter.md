@@ -204,8 +204,8 @@ Around them:
   state plus what Pi Web's carried: `contextUsage` (from pi's
   `get_session_stats`), `totalActiveMs` (from the session file,
   `session-timing.ts`), `isPromptRunning`, `isBashRunning`, `queuedMessages`.
-  pi's RPC state has no system prompt; the panel that shows it stays empty
-  until the bridge (T7.1) can provide it.
+  pi's RPC state has no system prompt: the bridge adds `systemPrompt`
+  (`ctx.getSystemPrompt()`, T7.1) unless the page asks `?systemPrompt=0`.
 
 ## Fork and clone (T4.3)
 
@@ -232,10 +232,12 @@ process to it, as `/fork` and `/clone` do in its TUI (`fork.ts`):
   shows another branch (the branch navigator) is refused with 409; moving pi's
   leaf is `navigate_tree`, which comes with the bridge (T7.2). Fork from a
   message works on any branch: pi forks from the entry named.
-- **Open:** an extension command can switch sessions itself
-  (`ctx.newSession`, `ctx.fork`, `ctx.switchSession`); pi's RPC mode says
-  nothing when it does. Following those switches the same way belongs with the
-  bridge (T7.1), which can tell the server.
+- **Switches an extension command makes** (`ctx.newSession`, `ctx.fork`,
+  `ctx.switchSession`): pi's RPC mode says nothing, the bridge reports every
+  `session_start` (T7.1). The process moves to the new id and the pages
+  leave, as after a fork (`followExtensionSwitch`). A switch to a session
+  another process serves, or to an id Pi2Web does not accept, stops the
+  process instead: two pi must not write one file.
 
 The sidebar's Fork is not this command: `POST /api/sessions/:id/fork` starts
 a new pi with `--fork <file> --session-id <new>` (modules/sessions), which

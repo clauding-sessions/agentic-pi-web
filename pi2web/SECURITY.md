@@ -25,6 +25,11 @@ Only the latest release receives security fixes.
   `Origin`/`Sec-Fetch-Site`, and authentication.
 - Each pi session runs in its own child process with a cleaned environment;
   server secrets are never passed to pi or its extensions.
+- The bundled bridge extension talks to the server over a Unix socket in a
+  private folder (0700). Each pi start gets a one-time key in a file the
+  extension reads and deletes before the session starts, so the key is neither
+  in pi's environment nor visible to the commands its tools run. Every frame
+  is validated; an invalid one closes the connection.
 - Foreign HTML (session exports, file previews) is served with
   `Content-Security-Policy: sandbox`, so it cannot call the API. A session
   export may also load nothing from the network and cannot be framed.

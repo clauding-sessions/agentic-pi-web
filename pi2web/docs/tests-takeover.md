@@ -106,7 +106,6 @@ Moved to the task that ports their code:
 | T4.2 | `lib/rpc-manager-session-name.integration.test.mjs`, `lib/rpc-session-info.test.mjs` |
 | T6.1 | `lib/rpc-manager-model-config.integration.test.mjs` (a saved models.json edit on reselect), `lib/refreshing-cache.test.mjs` (catalog refresh) |
 | T6.6 | `lib/http-dispatcher.test.mjs` |
-| T7.1 | `lib/session-liveness.test.mjs` (the registry extensions use) |
 | T7.2 | `lib/rpc-manager-branch-model.integration.test.mjs` (the model on a resent branch) |
 | T7.3 | `lib/rpc-manager-side.integration.test.mjs`, `-subagent-idle` |
 | T7.4 | `lib/builtin-extensions.test.mjs`, `builtin-extensions.integration`, `lib/exact-system-prompt.test.mjs`, `lib/rpc-manager-chat-only.integration.test.mjs`, `-tool-exposure`, `-tool-exposure.integration`, `lib/session-tool-selection.test.mjs` |
@@ -345,6 +344,12 @@ Moved to T7.3: `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.
 | `app/api/subagents/settings/route.test.mjs`, `lib/subagent-settings.test.mjs` | `general.test.ts` (the switch and the limit, 0600, other keys kept); the per-profile switch moves to T7.3 |
 | `lib/transcript-notices.test.mjs` | `packages/session-files/src/notices.test.ts` (cache misses and their cause, compaction, cache warming, summary costs, dropped reasoning, the live tracker), `modules/sessions/src/routes.test.ts` (history pages carry them, the switch changes the snapshot) |
 | `lib/chat-only.test.mjs`, `lib/codemode-workers.test.mjs`, `lib/subagent-codemode-scope.integration.test.mjs` | Moved to T7.4 (tool presets, Chat only) and T7.3 (subagents): they need the bridge |
+
+### T7.1 (done)
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/session-liveness.test.mjs` | `packages/bridge/src/bridge.test.ts` (the registry on its versioned global, matched by session, a failing provider keeps the session), `packages/server/src/bridge.integration.test.ts` (a third-party extension using the documented contract holds an idle session in a real pi) |
 
 ### T7.3
 

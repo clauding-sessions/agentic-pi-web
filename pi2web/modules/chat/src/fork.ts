@@ -79,6 +79,34 @@ async function followSwitch(adapter: SessionAdapter, processes: ProcessManager):
 }
 
 /**
+ * The bridge reports the session pi's process serves at every session_start;
+ * an extension command may have switched it. The process moves to that id and
+ * the pages leave, as after a fork. When another process serves the session
+ * already (two pi would write one file), or the id is not one Pi2Web accepts,
+ * this process is stopped instead.
+ */
+export function followExtensionSwitch(
+  adapter: SessionAdapter,
+  processes: ProcessManager,
+  log: { warn(message: string): void },
+  session: { sessionId: string; sessionFile?: string },
+): void {
+  const proc = adapter.proc;
+  const id = SessionIdSchema.safeParse(session.sessionId);
+  if (id.success && id.data === proc.sessionId) return;
+  try {
+    if (!id.success) throw new Error("invalid session id");
+    processes.replaceSession(proc, id.data, session.sessionFile);
+  } catch {
+    log.warn(`an extension switched session ${proc.sessionId} to one Pi2Web cannot follow; stopping it`);
+    adapter.detachPages();
+    void processes.close(proc.sessionId);
+    return;
+  }
+  adapter.detachPages();
+}
+
+/**
  * Pi Web's checks before a clone: nothing to copy until the session has been
  * written (pi writes it with its first reply), and only the branch pi is on,
  * since RPC cannot move pi's leaf (that is T7.2's bridge command).
