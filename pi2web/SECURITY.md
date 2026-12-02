@@ -30,6 +30,9 @@ Only the latest release receives security fixes.
   extension reads and deletes before the session starts, so the key is neither
   in pi's environment nor visible to the commands its tools run. Every frame
   is validated; an invalid one closes the connection.
+- Provider sign-ins run pi's own login code inside pi. The credential it
+  returns reaches the server only over that socket, and is written to pi's
+  `auth.json` under pi's file lock. A key or token is never sent to the page.
 - Foreign HTML (session exports, file previews) is served with
   `Content-Security-Policy: sandbox`, so it cannot call the API. A session
   export may also load nothing from the network and cannot be framed.

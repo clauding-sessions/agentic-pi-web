@@ -5,6 +5,7 @@
 import { closeSync, constants, fstatSync, openSync, readFileSync, unlinkSync } from "node:fs";
 import { connect, type Socket } from "node:net";
 import { encodeRecord } from "@pi2web/pi-rpc/jsonl";
+import { serveAuth, type ModelRegistryLike } from "./auth.ts";
 import { livenessRegistry } from "./liveness.ts";
 import { BridgePeer } from "./peer.ts";
 import { BRIDGE_PROTOCOL, ENV_KEY_FILE, ENV_SOCKET, KeySchema, MAX_HELLO_BYTES, WelcomeSchema, type BridgeKey } from "./protocol.ts";
@@ -13,6 +14,7 @@ import { BRIDGE_PROTOCOL, ENV_KEY_FILE, ENV_SOCKET, KeySchema, MAX_HELLO_BYTES, 
 interface SessionContext {
   sessionManager: { getSessionId(): string; getSessionFile(): string | undefined };
   getSystemPrompt(): string;
+  modelRegistry: ModelRegistryLike;
 }
 
 interface ExtensionApi {
@@ -131,6 +133,7 @@ function serve(peer: BridgePeer, state: ProcessState): void {
     const sessionFile = ctx.sessionManager.getSessionFile();
     return { active: livenessRegistry().hasActiveProvider({ sessionId: ctx.sessionManager.getSessionId(), ...(sessionFile ? { sessionFile } : {}) }) };
   });
+  serveAuth(peer, () => current().modelRegistry);
 }
 
 export default function bridge(pi: ExtensionApi): void {

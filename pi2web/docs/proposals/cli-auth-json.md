@@ -50,6 +50,9 @@ The same two as RPC commands (`get_auth_providers`, `login` with
 
 ## Until then
 
-Pi2Web builds Settings › Providers after its bridge extension (T7.1): the
-extension context's `modelRegistry` answers names and auth status, and the
-login runs `pi auth login` in a pseudo-terminal.
+Pi2Web's bridge extension (T7.1, T6.2) does it inside pi. The extension
+context's `modelRegistry` answers names and auth status. `getProvider(id).auth`
+runs the provider's own login, with its questions and events sent to the page.
+The credential it returns is written to auth.json under pi's lock, the way
+pi's `/login` stores it. A CLI or RPC command would let any client do the same
+without an extension, and without writing pi's file itself.

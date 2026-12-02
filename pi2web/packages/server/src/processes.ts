@@ -372,7 +372,7 @@ export class ProcessManager {
     // and the bridge, in case an extension keeps detached work alive (liveness registry).
     const [state, live] = await Promise.all([
       getState(proc.client, { timeoutMs: 5_000 }).catch(() => undefined),
-      proc.bridge?.request("liveness", { timeoutMs: 5_000 }).then((answer) => answer.active, () => false),
+      proc.bridge?.request("liveness", undefined, { timeoutMs: 5_000 }).then((answer) => answer.active, () => false),
     ]);
     if (proc.busy || state?.isStreaming || state?.isCompacting || live) {
       this.touch(proc);

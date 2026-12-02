@@ -284,17 +284,24 @@ Not taken over:
 
 Dropped, SDK in-process only: `lib/models-cache.test.mjs` (Pi2Web asks pi each time), `lib/deferred-provider-models.test.mjs`, `-deferred-provider-models.integration`, `lib/llama-cpp.integration.test.mjs`, `lib/model-runtime.integration.test.mjs` (pi composes its runtime itself), `lib/model-mid-run.integration.test.mjs` (pi applies `set_model` itself, T3.5).
 
-Moved: `lib/subagent-model.test.mjs` to T7.3; `lib/provider-credential-store.test.mjs`, `lib/provider-listing-runtime.integration.test.mjs`, `lib/provider-usage.test.mjs` to T6.2.
+Moved: `lib/subagent-model.test.mjs` to T7.3; `lib/provider-credential-store.test.mjs`, `lib/provider-listing-runtime.integration.test.mjs`, `lib/provider-usage.test.mjs` to T6.2 (done).
 
-### T6.2
+### T6.2 (done)
 
-- `lib/provider-credential-store.test.mjs`
-- `lib/provider-listing-runtime.integration.test.mjs`
-- `lib/provider-usage.test.mjs`
-- `app/api/web-auth/route.test.mjs`
-- `lib/auth-throttle.test.mjs`
-- `lib/web-auth-proxy.test.mjs`
-- `lib/web-auth.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/provider-credential-store.test.mjs` | `packages/pi-config/src/auth-file.test.ts` (pi's lock on the real path, type check under the lock, BOM and empty file, a linked auth.json); that pi reads the result: `modules/settings/src/auth/auth.integration.test.ts` |
+| `lib/provider-listing-runtime.integration.test.mjs` | `auth.integration.test.ts` (an unresolved `!command` key, listed until removed, against the real pi) |
+| `lib/provider-listing.test.mjs` | `packages/shared/src/provider-listing.test.mjs` (unchanged; the file moved from the web package) |
+| `lib/provider-usage.test.mjs` | `modules/settings/src/auth/usage-normalize.test.mjs` (unchanged but the import); the query through pi: `auth.integration.test.ts` |
+| `app/api/web-auth/route.test.mjs` | `packages/server/src/app.test.ts` (login, throttle, attempts sent together, logout, cross-origin; since T1.3) |
+| `lib/auth-throttle.test.mjs` | `packages/server/src/auth.test.ts` (backoff, cap, reset), `app.test.ts` (Retry-After) |
+| `lib/web-auth-proxy.test.mjs` | `app.test.ts` (pages redirect, Basic for APIs only, shared throttle, a Basic success keeps earlier failures) |
+| `lib/web-auth.test.mjs` | `auth.test.ts` (user `pi`, UTF-8 and colons, malformed headers, disabled, signed sessions) |
+
+New: `packages/bridge/src/auth.test.ts` (the auth methods against a stand-in `modelRegistry`), `modules/settings/src/auth/auth.test.ts` (the routes without the bridge).
+
+Dropped: none.
 
 ### T6.3 (done)
 

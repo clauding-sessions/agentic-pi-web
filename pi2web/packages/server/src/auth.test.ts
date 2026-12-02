@@ -25,6 +25,13 @@ test("Basic auth needs user pi and the credential", () => {
   assert.ok(!auth.checkBasic(undefined));
 });
 
+test("UTF-8 passwords and colons in the password (Pi Web's web-auth cases)", () => {
+  const auth = new Authenticator("pä:ss:wört", key);
+  assert.ok(auth.checkBasic(basic("pi", "pä:ss:wört")));
+  assert.ok(auth.checkCredential("pä:ss:wört"));
+  assert.ok(!auth.checkBasic(basic("pi", "pa:ss:wort")));
+});
+
 test("session cookies verify, expire and are bound to key and credential", () => {
   const auth = new Authenticator("s3cret", key);
   const now = Date.now();

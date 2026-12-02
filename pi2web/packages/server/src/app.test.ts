@@ -93,6 +93,14 @@ test("a wrong credential is throttled, and the right one is refused while blocke
   assert.ok(Number(blocked.headers.get("retry-after")) >= 1);
 });
 
+test("attempts sent together get one password check, not one each", async () => {
+  const { request } = setup();
+  const attempt = (password: string) =>
+    request("/api/web-auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password }) });
+  const statuses = (await Promise.all(["a", "b", "c", TOKEN].map((p) => attempt(p)))).map((r) => r.status);
+  assert.deepEqual(statuses, [401, 429, 429, 429]);
+});
+
 test("CSRF: form posts and cross-site requests are refused even with a cookie", async () => {
   const { request } = setup();
   const cookie = await login(request);
@@ -119,6 +127,11 @@ test("Basic auth works for API clients only and shares the throttle", async () =
   assert.equal((await request("/sessions", { headers: { authorization: basic(TOKEN) } })).status, 302);
   assert.equal((await request("/api/status", { headers: { authorization: basic("nope") } })).status, 401);
   assert.equal((await request("/api/status", { headers: { authorization: basic(TOKEN) } })).status, 429);
+  // A Basic success does not reset the failures before it.
+  const fresh = setup();
+  fresh.ctx.throttle.recordFailure(Date.now() - 2_000); // a failure whose block has passed
+  assert.equal((await fresh.request("/api/status", { headers: { authorization: basic(TOKEN) } })).status, 200);
+  assert.equal(fresh.ctx.throttle.recordFailure(), 2_000, "the next failure is the second");
 });
 
 test("the startup URL's token logs in and is removed from the address", async () => {

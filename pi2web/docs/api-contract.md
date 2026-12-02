@@ -53,10 +53,10 @@ workflow endpoints and the web manifest.
 | `/api/agent/new` | POST |  | chat | RPC (new process) | T3.1 |  |
 | `/api/agent/running` | GET |  | sessions | Process manager, session list | T3.1, T4.1 | Owned by the sessions module since T4.1: its `sessionListVersion` is the list's own |
 | `/api/app-update` | GET |  | settings | npm registry, Pi2Web's own package | T6.6 | Built (B4): Pi2Web's own package by its package.json; no request while it is private (unpublished), with PI_OFFLINE or P2W_SKIP_VERSION_CHECK; `releaseUrl` is the npm page |
-| `/api/auth/api-key/:provider` | POST, DELETE |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
-| `/api/auth/login/:provider` | POST, GET |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
-| `/api/auth/logout/:provider` | POST |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
-| `/api/auth/providers` | GET |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
+| `/api/auth/api-key/:provider` | POST, DELETE |  | settings | bridge (`ctx.modelRegistry`), `auth.json` | T6.2 | Built (PLAN §8 E30): pi's API-key login answered from the form; DELETE only an `api_key` entry (409 otherwise) |
+| `/api/auth/login/:provider` | POST, GET |  | settings | bridge (`ctx.modelRegistry`), `auth.json` | T6.2 | Built: GET streams Pi Web's login events, POST `{ token, code }` answers one question; without the bridge one `error` event |
+| `/api/auth/logout/:provider` | POST |  | settings | `auth.json` | T6.2 | Built: removes only an `oauth` entry (409 otherwise) |
+| `/api/auth/providers` | GET |  | settings | bridge (`ctx.modelRegistry`), `auth.json` | T6.2 | Built: 503 without the bridge |
 | `/api/cwd/browse` | GET, POST | `path` | files | File / OS | T5.4 | Built: any folder the server's user can read (the picker); `~` expands |
 | `/api/cwd/validate` | POST |  | files | File / OS | T5.4 | Built: the folder becomes a file root (PLAN §8 E18); a relative path is refused |
 | `/api/default-cwd` | POST |  | files | File / OS | T5.4 | Built |
@@ -83,7 +83,7 @@ workflow endpoints and the web manifest.
 | `/api/plugins` | GET, POST | `cwd` | settings | CLI `pi list/install/remove/update`, file `settings.json` (switches, pi-config) | T6.4 | Built (PLAN §8 E26); what a package holds is counted from its files by pi's package format; no `workflowNodes` until T9.2 |
 | `/api/plugins/check` | POST |  | settings | pi's `npmCommand` (`npm view`), hardened git in pi's clone | T6.4 | Built; pinned and local packages are `unsupported` |
 | `/api/project-trust` | GET, POST | `cwd` | settings | pi trust files | T5.4 | Built (PLAN §8 E20): pi's `trust.json` with pi's lock; the MCP listing is Settings › MCP's (T6.5) |
-| `/api/provider-usage/query` | POST |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
+| `/api/provider-usage/query` | POST |  | settings | bridge (`getProviderAuth`), provider endpoint | T6.2 | Built: official origin only, no redirect, 15 s, ≤ 64 KiB |
 | `/api/push/config` | GET |  | notify | web-push | T10.1 |  |
 | `/api/push/subscribe` | POST |  | notify | web-push | T10.1 | S12: limit endpoints |
 | `/api/queue-modes` | GET, PUT |  | chat | File `settings.json` (read), RPC `set_steering_mode`/`set_follow_up_mode` (write) | T3.4 | Built with T3.4, where TASKS.md lists queue modes |

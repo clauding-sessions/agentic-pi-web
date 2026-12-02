@@ -2,13 +2,14 @@
   "name": "@pi2web/module-settings",
   "version": "0.0.0",
   "private": true,
-  "description": "Settings routes: project trust, models and models.json, skills, plugins, MCP; general follows in phase 6",
+  "description": "Settings routes: project trust, models and models.json, provider login, skills, plugins, MCP, general",
   "license": "MIT",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@pi2web/bridge": "0.0.0",
     "@pi2web/files": "0.0.0",
     "@pi2web/git": "0.0.0",
     "@pi2web/pi-config": "0.0.0",
