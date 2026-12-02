@@ -47,14 +47,15 @@ export function fakePiTestApp(
   return testApp(modules, { HOME: "/home/u", P2W_AUTH: "none", ...env }, processes);
 }
 
-/** The modules on the system pi with its own agent dir; every pi stops after the test. */
-export function realPiTestApp(t: { after(fn: () => unknown): void }, modules: P2wModule[], home: string, agentDir: string) {
+/** The modules on the system pi with its own agent dir; every pi stops after the test. With `bridge`, each pi loads the bridge as in production. */
+export function realPiTestApp(t: { after(fn: () => unknown): void }, modules: P2wModule[], home: string, agentDir: string, options: Pick<ProcessManagerOptions, "bridge"> = {}) {
   const processes = new ProcessManager({
     piPath: systemPi,
     env: { PATH: process.env.PATH, HOME: home, PI_CODING_AGENT_DIR: agentDir, PI_OFFLINE: "1" },
     idleTimeoutMs: 0,
     maxProcesses: 4,
     log,
+    ...options,
   });
   t.after(() => processes.closeAll());
   return testApp(modules, { HOME: home, PI_CODING_AGENT_DIR: agentDir, P2W_AUTH: "none", P2W_STATE_DIR: `${home}/.p2w-state` }, processes);

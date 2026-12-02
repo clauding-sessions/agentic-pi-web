@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { FAKE_PI } from "@pi2web/pi-rpc/testing";
 import { childEnv } from "./child-env.ts";
+import type { BridgeLink } from "@pi2web/bridge";
 import { ProcessError, ProcessManager, piStartError, type ProcessManagerOptions } from "./processes.ts";
 
 const fakeClient = (o: RpcClientOptions) => new RpcClient({ ...o, command: process.execPath, args: [FAKE_PI, ...o.args] });
@@ -233,4 +234,28 @@ test("replaceSession moves a process to the session pi switched to", async (t) =
   await sleep(50);
   assert.deepEqual(exits, ["copy"]);
   assert.equal(m.get("source"), reopened);
+});
+
+test("with the bridge every pi gets its own secret, before the session's arguments; it is revoked when pi ends", async (t) => {
+  const launched: { label: string; disposed: boolean }[] = [];
+  const bridge = {
+    launch: (label: string) => {
+      const record = { label, disposed: false };
+      launched.push(record);
+      const link = { dispose: () => (record.disposed = true) } as unknown as BridgeLink;
+      return { args: ["--extension", "/bridge.ts"], env: { P2W_BRIDGE_TOKEN: `t-${label}` }, link };
+    },
+  };
+  const seen: RpcClientOptions[] = [];
+  const { m } = manager({ bridge, createClient: (o) => (seen.push(o), fakeClient(o)) });
+  t.after(() => m.closeAll());
+  const proc = await m.open({ cwd: "/tmp", sessionId: "s1" });
+  assert.deepEqual(seen[0]?.args, ["--mode", "rpc", "--extension", "/bridge.ts", "--session-id", "s1"]);
+  assert.equal(seen[0]?.env?.P2W_BRIDGE_TOKEN, "t-s1");
+  assert.ok(proc.bridge, "the process holds its link");
+  await m.control();
+  assert.deepEqual(launched.map((l) => l.label), ["s1", "control"]);
+  await m.close("s1");
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual(launched.map((l) => l.disposed), [true, false]);
 });

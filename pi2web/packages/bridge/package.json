@@ -1,0 +1,15 @@
+{
+  "name": "@pi2web/bridge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "pi extension Pi2Web loads into each pi it starts, and the server end of its channel (a Unix socket, one secret per process)",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./extension": "./src/extension.ts"
+  },
+  "dependencies": {
+    "@pi2web/pi-rpc": "0.0.0"
+  }
+}

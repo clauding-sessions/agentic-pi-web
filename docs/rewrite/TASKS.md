@@ -439,12 +439,30 @@ Neue Session starten und schreiben:
 
 ## Phase 7: Bridge-Extension
 
-- [ ] **T7.1 Bridge-Gerüst und Kanal**
+- [x] **Review Phasen 0–6 (2026-12-02, auf Wunsch des Nutzers)**
+  - **Ziel:** Sicherheit und Lesbarkeit des bisher Umgesetzten vor Phase 7 prüfen. Geprüft: Request-Guard, Auth, Header, statische Auslieferung, Prozessverwaltung und Einmal-Läufe, Datei-Scope und -Schreiber, gehärtetes git, pi-config-Schreiber, alle Stellen, die Programme starten oder Anfragen nach außen schicken.
+  - **Ergebnis:**
+    - **Lücke behoben:** Die Update-Prüfung für Git-Plugins (T6.4) rief `git ls-remote origin` im Klon des Pakets auf. git liest dabei die Konfiguration des Klons und führt `core.sshCommand`, `credential.helper` oder `remote.origin.uploadpack` aus (nachgestellt). Jetzt liest Pi2Web nur die URL aus dem Klon und fragt den Remote außerhalb jedes Repositorys (`remoteHead` in `packages/git/src/remote.ts`), nur über https, http, ssh und git; `ext::`, `fd::` und lokale Pfade werden abgelehnt. Test mit präpariertem Klon.
+    - **Härtung:** MCP-Anmeldung schickt die eingefügte Adresse nur an einen Loopback-Callback über http (die Callback-Adresse stammt aus der Anmelde-URL, die ein Autorisierungsserver formen kann; sonst wäre SSRF möglich). Volle `!`-Ausgabe im gemeinsamen Temp-Ordner nur aus Dateien dieses Benutzers, ohne Blockieren geöffnet.
+    - **Lesbarkeit:** eine Regel für Kindumgebungen (`packages/shared/src/server-env.ts`, vorher dreimal kopiert), ein Helfer zum Beenden einer Prozessgruppe (`killProcessGroup`, vorher fünfmal), Absturzzählung als eigene Klasse (`crash-log.ts`).
+    - Wackelnder Test behoben: Die Listen-Messung in `src/sessions.integration.test.ts` las die 30 s gecachte Liste des gemeinsamen Katalogs.
+    - Ohne Befund: Auth und Cookie-Bindung, Host-/Origin-Prüfung, CSP, Datei-Scope (Links, `..`, FIFOs), git-Härtung der lokalen Befehle, Sperren und Schreibregeln für pi's Dateien, Fehlertexte.
+    - Commit: „Review of phases 0-6: security and readability“.
+
+- [x] **T7.1 Bridge-Gerüst und Kanal**
   - **Umfang:**
     - `packages/bridge` als pi-Extension, beim Start per `--extension` geladen.
     - Kanal zum Server über Unix-Socket mit Geheimnis pro Prozess.
     - Nur die öffentliche Extension-API.
   - **Abnahme:** Roundtrip-Test Extension ↔ Server.
+  - **Ergebnis:** Paket `packages/bridge` (PLAN §8 E29): `extension.ts` (läuft in pi), `protocol.ts` (beide Seiten), `host.ts` (Server), `liveness.ts` (in pi).
+    - Kanal: ein Unix-Socket in einem privaten Temp-Ordner (`0700`), JSONL wie pi's RPC (Decoder aus `@pi2web/pi-rpc/jsonl`), Protokoll 1: `hello` mit Geheimnis → `welcome` oder `refused`, dann Anfragen in beide Richtungen und Ereignisse der Bridge. Grenzen: 4 MiB je Datensatz, 64 offene Anfragen, 10 s, Rückstau 16 MiB.
+    - Geheimnis pro pi-Prozess (`ProcessManager`-Option `bridge`, für Session- und Kontrollprozess); widerrufen, wenn der Prozess endet. Die Extension liest Socket und Geheimnis einmal und löscht sie aus der Umgebung, bevor ein Tool läuft. Ersetzt pi die Session (Fork, Clone), verbindet sich die neue Extension-Instanz mit demselben Geheimnis neu; der Zustand liegt dafür prozessweit (`Symbol.for("pi2web.bridge")`).
+    - Erste Methoden: `ping`, `system_prompt` (pi's `ctx.getSystemPrompt()`); Ereignis `session_start` (Grund, Session-ID, Datei). Der System-Prompt füllt jetzt das Info-Panel (`GET /api/agent/:id`, offen seit T3.5).
+    - Pi Webs Liveness-Registry (`lib/session-liveness.ts`, laut `tests-takeover.md` hier): liegt jetzt in pi's Prozess (`packages/bridge/src/liveness.ts`, gleicher globaler Schlüssel und Vertrag, Extensions für Pi Web laufen unverändert). Vor der Idle-Abschaltung fragt der Prozessmanager die Bridge (`liveness`); eine verbundene Bridge ohne Antwort hält die Session wie in Pi Web ein fehlerhafter Provider. `SessionProcess` liegt dafür in einer eigenen Datei (Zeilenbudget).
+    - Startet der Socket nicht, startet Pi2Web nicht (fail closed). Ohne Pi2Web lädt die Extension still und tut nichts.
+    - Abnahme: `src/bridge.integration.test.ts` gegen echtes pi (Verbindung, `ping`, System-Prompt über die Route, `session_start` nach `/clone` mit Neuverbindung im selben Prozess, Widerruf beim Prozessende; `env` über pi's `bash` zeigt kein Geheimnis, Gegenprobe ohne Löschen scheitert; pi ohne Pi2Web), `packages/bridge/src/host.test.ts` (Rundlauf, falsches und widerrufenes Geheimnis, fremde Protokollversion, zweite Verbindung, Datensatz ohne Handshake, Müll, übergroßer Datensatz, zweiter Handshake, Ordnerrechte), `processes.test.ts` (Argumente, Umgebung, Widerruf), `liveness.test.ts` (Pi Webs Vertragstests) und ein Integrationstest, in dem eine Extension ihre Session über die Idle-Zeit hält.
+    - Noch nicht: Extension-Befehle, die selbst die Session wechseln (`ctx.newSession`), meldet die Bridge schon per `session_start`; der Prozessmanager folgt ihnen noch nicht (mit T7.2/T7.3, wenn die Bridge Befehle bekommt).
 
 - [ ] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 
