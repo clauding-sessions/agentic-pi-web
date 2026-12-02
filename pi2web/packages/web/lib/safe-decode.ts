@@ -1,8 +1,2 @@
-/** `decodeURIComponent()`, or the text unchanged when it is not valid percent-encoding. */
-export function safeDecode(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
+// Moved to the shared package: the server re-parses an MCP paste with the same rules.
+export * from "@pi2web/shared/safe-decode";

@@ -1205,7 +1205,7 @@ test("every note the importer writes has a code with a severity, and every code 
   assert.ok(MCP_IMPORT_NOTE_CODES.length > 0);
   for (const code of MCP_IMPORT_NOTE_CODES) assert.match(MCP_IMPORT_NOTE_SEVERITY[code], /^(?:error|warning|info)$/);
   const sources = ["mcp-import.ts", "mcp-import-core.ts", "mcp-import-json.ts", "mcp-import-cli.ts", "mcp-import-links.ts"]
-    .map((file) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8"))
+    .map((file) => readFileSync(new URL(`../../shared/src/${file}`, import.meta.url), "utf8"))
     .join("\n")
     .replace(/export const MCP_IMPORT_NOTE_SEVERITY = \{[\s\S]*?\n\} as const;/, "");
   const missing = MCP_IMPORT_NOTE_CODES.filter((code) => !sources.includes(`"${code}"`));
