@@ -297,16 +297,16 @@ Moved: `lib/subagent-model.test.mjs` to T7.3; `lib/provider-credential-store.tes
 - `lib/web-auth-proxy.test.mjs`
 - `lib/web-auth.test.mjs`
 
-### T6.3
+### T6.3 (done)
 
-- `app/api/skills/content/route.test.mjs`
-- `app/api/skills/route.test.mjs`
-- `lib/skill-frontmatter.test.mjs`
-- `lib/skill-lock.test.mjs`
-- `lib/skill-updates.test.mjs`
-- `lib/skills-service.integration.test.mjs`
-- `lib/subagent-skills.integration.test.mjs`
-- `lib/subagent-skills.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/skill-frontmatter.test.mjs` | `modules/settings/src/skill-frontmatter.test.mjs`, still checked with the system pi's parser |
+| `lib/skill-lock.test.mjs` | `skill-lock.test.mjs` |
+| `lib/skill-updates.test.mjs` | `skill-updates.test.mjs` (a rate limit is reported instead of a git fallback; the source after `--`) |
+| `app/api/skills/route.test.mjs`, `app/api/skills/content/route.test.mjs`, `lib/skills-service.integration.test.mjs` | `skills.integration.test.ts` (the real pi lists the skills; switch and documents), `skills.test.ts` (install, update, search, check) |
+
+Moved to T7.3: `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.test.mjs`.
 
 ### T6.4
 

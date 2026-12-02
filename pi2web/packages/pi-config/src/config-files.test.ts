@@ -27,7 +27,7 @@ function dir(t: { after(fn: () => void): void }): string {
 
 test("a settings update replaces only its keys and keeps the rest as pi wrote them", async (t) => {
   const d = dir(t);
-  writeFileSync(join(d, "settings.json"), "﻿" + JSON.stringify({ theme: "dark", enabledModels: ["a/*"], packages: ["npm:x"] }));
+  writeFileSync(join(d, "settings.json"), "\uFEFF" + JSON.stringify({ theme: "dark", enabledModels: ["a/*"], packages: ["npm:x"] }));
   await updateGlobalSettings(d, { enabledModels: undefined, defaultProvider: "p", defaultModel: "m" });
   assert.deepEqual(JSON.parse(readFileSync(join(d, "settings.json"), "utf8")), { theme: "dark", packages: ["npm:x"], defaultProvider: "p", defaultModel: "m" });
   assert.equal(lstatSync(join(d, "settings.json.lock"), { throwIfNoEntry: false }), undefined, "the lock is released");
@@ -78,7 +78,7 @@ test("project settings win; nested objects merge one level down, as pi's deepMer
 test("models.json reads as leniently as pi, and an unusable one is never replaced", async (t) => {
   const d = dir(t);
   assert.deepEqual(await readModelsJson(d), { providers: {} });
-  writeFileSync(join(d, "models.json"), '﻿{\n  // mine\n  "providers": { "x": { "name": "X Corp", "baseUrl": "http://h/v1", "models": [{ "id": "a", }], }, },\n}');
+  writeFileSync(join(d, "models.json"), '\uFEFF{\n  // mine\n  "providers": { "x": { "name": "X Corp", "baseUrl": "http://h/v1", "models": [{ "id": "a", }], }, },\n}');
   const read = await readModelsJson(d);
   assert.deepEqual(providerNamesFrom(read), new Map([["x", "X Corp"]]));
   assert.deepEqual([...customProviderIds(read)], ["x"]);

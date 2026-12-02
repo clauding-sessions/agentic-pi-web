@@ -381,9 +381,18 @@ Neue Session starten und schreiben:
     - Die Bridge (T7.1) kommt an `ctx.modelRegistry` (Namen, `getProviderAuthStatus`, `getProvider().auth`). Vorschlag an pi: `pi2web/docs/proposals/cli-auth-json.md` (`pi auth providers --json`, `pi auth login --json`).
     - **Entscheidung:** T6.2 direkt nach T7.1 umsetzen (Liste über die Bridge, Login über `pi auth login` im Pseudo-Terminal). Bis dahin antworten `/api/auth/*` mit 404, Settings › Modelle zeigt keine Anmelde-Liste.
 
-- [ ] **T6.3 Skills**
+- [x] **T6.3 Skills**
   - **Routen:** `skills`, `skills/content`, `skills/install` (mit `skills@<feste Version>` und `--` vor der Eingabe, S8), `skills/search`, `skills/update`.
   - **Abnahme:** Installieren und Deaktivieren.
+  - **Ergebnis:** Routen im Modul `modules/settings` (`skill-routes.ts` u. a.; PLAN §8 E24, E25).
+    - Liste: pi selbst findet die Skills. Ein kurzlebiger pi im Ordner (`ProcessManager.inspect`: `--no-session`, ohne Extensions, MCP, Kontextdateien; `--no-approve`, wenn pi den Ordner nicht vertraut) beantwortet `get_commands`; dessen `skill:`-Einträge nennen Datei und Scope. Herkunft und Version aus den Lock-Dateien der skills-CLI (Pi Webs `skill-lock.ts`).
+    - Schalter `disable-model-invocation`: Pi Webs Zeilen-Edit im Frontmatter (js-yaml statt pi's Parser, der Test prüft gegen pi's eigenen). Bearbeitet werden nur Dateien, die eine Liste genannt hat (statt Pi Webs Wurzel-Liste).
+    - Inhalt und Dokumente eines Skills: nur im Ordner des Skills nach Links, Markdown, reguläre Datei bis 1 MiB.
+    - Installieren und Aktualisieren: `npx --yes skills@1.9.0 add … -- <quelle>`, ohne Shell, ohne `P2W_*`/`PI_WEB_*` in der Umgebung, Zeitlimit 120 s, ganze Prozessgruppe. Projekt-Installation nur in einem Ordner, den pi vertraut.
+    - Suche über die skills.sh-API, Update-Prüfung über GitHub bzw. skills.sh.
+    - **Abweichungen, offen zur Bestätigung:** (1) `diagnostics` bleibt leer (RPC meldet pi's Ladefehler von Skills nicht). (2) Kein Fallback auf `npx skills find`, wenn skills.sh nicht antwortet, und kein git-Fallback bei einem GitHub-Rate-Limit: beides wird gemeldet (mit dem Hinweis auf `GITHUB_TOKEN`).
+    - Abnahme: `modules/settings/src/skills.integration.test.ts` gegen echtes pi (Liste, Projekt-Skills erst mit Vertrauen, Schalter, Dokumente, Symlink aus dem Ordner 403), `skills.test.ts` (Installieren mit `--`, Projekt nur mit Vertrauen, Suche, Prüfung), übernommene Regeltests.
+    - Alte Tests: `pi2web/docs/tests-takeover.md` („T6.3 (done)“).
 
 - [ ] **T6.4 Plugins**
   - **Umfang:** `plugins`, `plugins/check` über `pi install`, `pi update`, `pi remove`.

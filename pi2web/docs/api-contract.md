@@ -100,12 +100,12 @@ workflow endpoints and the web manifest.
 | `/api/sessions/stats` | POST |  | sessions | File, RPC `get_entries` while pi runs it | T4.2 |  |
 | `/api/sessions/title-settings` | GET, PUT |  | sessions | Pi2Web state file | T4.2 | New: `{ model: { provider, modelId } \| null }`, the model of automatic titles (null: the session's own) |
 | `/api/sessions/ui-state` | GET, POST |  | sessions | Pi2Web state file (`session-ui-state.json`) | T4.2 | Refusals are `{ error }` (no `reason`; the client reads only `error`) |
-| `/api/skills` | GET, PATCH | `cwd` | settings | Skill folders, `npx skills@<pinned>` | T6.3 |  |
-| `/api/skills/check` | POST |  | settings | Skill folders, `npx skills@<pinned>` | T6.3 |  |
-| `/api/skills/content` | GET | `cwd`, `filePath`, `document` | settings | Skill folders, `npx skills@<pinned>` | T6.3 |  |
-| `/api/skills/install` | POST |  | settings | Skill folders, `npx skills@<pinned>` | T6.3 | S8: pinned `skills@<version>` and `--` before user input |
-| `/api/skills/search` | POST |  | settings | Skill folders, `npx skills@<pinned>` | T6.3 |  |
-| `/api/skills/update` | POST |  | settings | Skill folders, `npx skills@<pinned>` | T6.3 |  |
+| `/api/skills` | GET, PATCH | `cwd` | settings | GET: RPC `get_commands` of a short-lived pi in the folder; PATCH: the listed SKILL.md | T6.3 | Built. `diagnostics` stays empty (RPC does not report them); PATCH edits only files a listing named |
+| `/api/skills/check` | POST |  | settings | GitHub, skills.sh | T6.3 | Built; a GitHub rate limit is reported (no git fallback) |
+| `/api/skills/content` | GET | `cwd`, `filePath`, `document` | settings | A listed skill's file | T6.3 | Built |
+| `/api/skills/install` | POST |  | settings | `npx skills@1.9.0` | T6.3 | Built. S8: pinned version, `--` before the source |
+| `/api/skills/search` | POST |  | settings | skills.sh API | T6.3 | Built; no `npx skills find` fallback |
+| `/api/skills/update` | POST |  | settings | `npx skills@1.9.0` | T6.3 | Built; source after `--` |
 | `/api/subagents/:id` | GET, POST |  | chat | Bridge | T7.3 |  |
 | `/api/subagents/profiles` | GET, PUT, PATCH, DELETE | `cwd` | chat | Bridge | T7.3 |  |
 | `/api/subagents/settings` | GET, PUT |  | settings | File `settings.json` | T6.6 |  |

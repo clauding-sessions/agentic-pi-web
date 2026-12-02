@@ -152,6 +152,18 @@ export class ProcessManager {
     return runCli ? runCli(args, options) : Promise.reject(new PiOnceError("pi is not available"));
   }
 
+  /** A short-lived pi in `cwd` for one question (`--no-session`; e.g. the skills a folder loads); not counted against the limit. */
+  async inspect<T>(cwd: string, args: readonly string[], work: (client: RpcClient) => Promise<T>): Promise<T> {
+    const { piPath, createClient = (o: RpcClientOptions) => new RpcClient(o) } = this.options;
+    if (!piPath || this.stopped) throw new ProcessError("pi is not available.");
+    const client = createClient({ command: piPath, args: ["--mode", "rpc", "--no-session", ...args], cwd, env: this.options.env, processGroup: true });
+    try {
+      return await work(client);
+    } finally {
+      await client.close(1_000);
+    }
+  }
+
   /** The session's live process; never the control process. */
   get(sessionId: string): SessionProcess | undefined {
     if (sessionId === CONTROL_ID) return undefined;
@@ -217,15 +229,7 @@ export class ProcessManager {
     await Promise.all([...this.procs.keys()].map((id) => this.close(id)));
   }
 
-  status(): {
-    sessionId: string;
-    pid: number | undefined;
-    cwd: string;
-    busy: boolean;
-    dialogs: number;
-    startedAt: number;
-    lastActivityAt: number;
-  }[] {
+  status(): { sessionId: string; pid: number | undefined; cwd: string; busy: boolean; dialogs: number; startedAt: number; lastActivityAt: number }[] {
     return [...this.procs.values()].map((p) => ({
       sessionId: p.sessionId,
       pid: p.client.pid,
@@ -275,13 +279,7 @@ export class ProcessManager {
     return proc;
   }
 
-  /**
-   * Resolves once pi answers its first get_state. pi reads stdin only after
-   * the extensions' session_start handlers ran, so a dialog one of them asks
-   * can never be answered (pi 1.7; docs/proposals/rpc-session-start-dialogs.md):
-   * that start fails at once with a message saying so. A dialog with a timeout
-   * resolves itself in pi, so that one is waited for.
-   */
+  /** Resolves at pi's first get_state. A session_start dialog can never be answered (pi 1.7; docs/proposals/rpc-session-start-dialogs.md): fail at once; one with a timeout is waited for. */
   private async started(proc: SessionProcess): Promise<void> {
     const { client } = proc;
     let offDialog = () => {};
