@@ -370,7 +370,7 @@ Neue Session starten und schreiben:
     - Abnahme: `modules/settings/src/models.test.ts` (Fake-pi: Schalter, Projekt-Scope, Defaults, Refresh, Editor, models.dev, Discovery, Test), `models-settings.integration.test.ts` gegen echtes pi (Modelltest gegen das Mock-Modell, Schlüssel aus pi, gespeicherte models.json in pi's Liste, Schalter im Selector), `packages/pi-config/src/config-files.test.ts`; Pi Webs Regeltests übernommen, der Provider-Check prüft weiter gegen das echte pi (`pi --list-models`).
     - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T6.1 (done)“).
 
-- [ ] **T6.2 Anmeldung bei Providern** (verschoben hinter T7.1, Entscheidung des Nutzers 2026-12-02)
+- [x] **T6.2 Anmeldung bei Providern** (verschoben hinter T7.1, Entscheidung des Nutzers 2026-12-02)
   - **Zuerst:** Machbarkeit prüfen, OAuth- und Gerätecode-Login über `pi auth login --no-browser` zu streamen. ⛳ Bei Lücken dem Nutzer berichten.
   - **Routen:** `auth/api-key`, `auth/login`, `auth/logout`, `auth/providers`, `provider-usage`.
   - **Abnahme:** Login mit API-Key und einem OAuth-Provider.
@@ -380,6 +380,15 @@ Neue Session starten und schreiben:
     - **Lücke:** Kein Befehl listet die Provider mit Anzeigename, Login-Art (OAuth, API-Key, beides) und Status; `pi auth check` antwortet nur je Provider, die IDs stehen nur in einer Fehlermeldung. RPC hat keinen Login.
     - Die Bridge (T7.1) kommt an `ctx.modelRegistry` (Namen, `getProviderAuthStatus`, `getProvider().auth`). Vorschlag an pi: `pi2web/docs/proposals/cli-auth-json.md` (`pi auth providers --json`, `pi auth login --json`).
     - **Entscheidung:** T6.2 direkt nach T7.1 umsetzen (Liste über die Bridge, Login über `pi auth login` im Pseudo-Terminal). Bis dahin antworten `/api/auth/*` mit 404, Settings › Modelle zeigt keine Anmelde-Liste.
+    - **Geänderte Entscheidung (mit dem Nutzer, 2026-12-02, nach T7.1):** Login nicht im Pseudo-Terminal (Menschentext parsen), sondern über die Bridge mit pi's eigener Login-Funktion des Providers; `auth.json` schreibt Pi2Web (PLAN §8 E30).
+  - **Ergebnis:** `modules/settings/src/auth-routes.ts`, `auth-login-routes.ts`, `provider-auth.ts`, `provider-usage.ts`; Bridge-Methoden in `packages/bridge/src/auth.ts`; `packages/pi-config/src/auth-json.ts`.
+    - Liste (`/api/auth/providers`): pi's Laufzeit über die Bridge des Kontrollprozesses (alle 44 eingebauten Provider plus die aus Extensions, mit pi's Anzeigenamen, Login-Arten und Status), dazu die Typen der gespeicherten Einträge aus `auth.json`; Pi Webs Listenregeln unverändert (`provider-listing.ts` liegt jetzt in `packages/shared`). Damit hat Settings › Modelle auch pi's Anzeigenamen eingebauter Provider (`providerNames`, T6.1-Abweichung (1) dort erledigt).
+    - Login (`/api/auth/login/:provider`, SSE und Antwort per Token, Ereignisse wie in Pi Web): die Bridge ruft `auth.oauth.login` des Providers mit pi's `deviceId` (aus settings.json, angelegt wie pi); Prompts kommen als Anfrage an den Server, Ereignisse als Notizen; Seite weg → Abbruch in pi. API-Key (`/api/auth/api-key/:provider`): derselbe Weg mit `auth.apiKey.login`, die Prompts beantwortet der Server wie Pi Web (Key-Methode, llama.cpp-Router-URL, Schlüssel einmal); bei llama.cpp danach der Katalog-Refresh aus T6.1. Danach startet der Kontrollprozess neu (nicht, solange ein anderer Login läuft).
+    - Abmelden und Schlüssel entfernen: nur ein Eintrag des passenden Typs (409 sonst), unter pi's Sperre.
+    - Usage (`/api/provider-usage/query`): Pi Webs Adapter (`provider-usage-normalize.ts`, unverändert bis auf einen NaN-Fall); den Abruf macht die Bridge in pi mit pi's aufgelöstem Schlüssel, nur zum offiziellen Origin.
+    - **Abweichungen, offen zur Bestätigung:** (1) Offene Sessions und der laufende Kontrollprozess lesen eine *von außen* geänderte `auth.json` (z. B. `pi auth login` im Terminal) für Schlüssel sofort, für den angezeigten Status erst nach ihrem Neustart. (2) pi's `synchronizeCredentialState` nach einem Login (z. B. der MCP-Eintrag für Radius, den `pi auth login radius` anlegt) läuft nicht; der Radius-Login speichert nur die Zugangsdaten. (3) Provider aus Projekt-Extensions erscheinen nicht (der Kontrollprozess läuft im Home-Ordner), wie in Pi Web.
+    - Abnahme: `modules/settings/src/provider-auth.integration.test.ts` gegen echtes pi mit Bridge (Liste mit Namen und Methoden; API-Key für DeepSeek über pi's Login gespeichert, pi sieht ihn, entfernen; OAuth eines Extension-Providers: Browser-Schritt, eingefügter Code, Token in `auth.json`, Abmelden; falscher Code mit pi's Meldung; Seite verlassen bricht ab; nicht auflösbarer Schlüssel; Usage ohne Schlüssel), `src/settings.e2e.test.ts` (Schlüssel in der echten Oberfläche gespeichert), `packages/pi-config/src/auth-json.test.ts`, `bridge-hub.test.ts` (später registrierte Methode).
+    - Alte Tests: `pi2web/docs/tests-takeover.md` („T6.2 (done)“).
 
 - [x] **T6.3 Skills**
   - **Routen:** `skills`, `skills/content`, `skills/install` (mit `skills@<feste Version>` und `--` vor der Eingabe, S8), `skills/search`, `skills/update`.
@@ -453,7 +462,7 @@ Neue Session starten und schreiben:
     - `SessionProcess` liegt jetzt in `packages/server/src/session-process.ts` (Zeilenbudget von `processes.ts`).
     - Abnahme: `packages/server/src/bridge.integration.test.ts` gegen echtes pi (Roundtrip, System-Prompt, `env` aus `bash` ohne Token, Session-Wechsel gemeldet und Kanal überlebt ihn, Token stirbt mit dem Prozess, Kontrollprozess), `modules/chat/src/bridge.integration.test.ts` (System-Prompt im Live-State, Session-Wechsel durch einen Extension-Befehl), `bridge-hub.test.ts` (Rechte, falsches Token, andere Version, kein Hello, eine Verbindung je Slot, entsorgter Slot), `packages/bridge/src/peer.test.ts` (Formen, Fehler, Zeitlimit, Größenlimit).
 
-- [ ] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
+- [x] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 
 - [ ] **T7.2 Tree-Navigation („Edit from here“)**
   - **Umfang:** Bridge-Befehl für `navigate_tree`; UI-Knopf aus T4.3 freischalten.

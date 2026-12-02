@@ -8,8 +8,9 @@ the provider list. pi's **extension API** reaches all of these. The bridge
 server. It uses only pi's public extension API (`docs/extensions.md` in pi's
 package), so it works with the unmodified system pi.
 
-Task T7.1 (PLAN §8 E29). Later tasks add methods: tree navigation (T7.2),
-provider list (T6.2), subagents and side chats (T7.3), tool approvals (T7.4).
+Task T7.1 (PLAN §8 E29). Later tasks add methods: provider sign-in (T6.2,
+E30), tree navigation (T7.2), subagents and side chats (T7.3), tool
+approvals (T7.4).
 
 ## Channel
 
@@ -51,7 +52,7 @@ first `session_start` connects (pi's docs: no sockets in the factory); later
 ones send a `session` note. The channel closes on `session_shutdown` with
 reason `quit`.
 
-## Methods (T7.1)
+## Methods
 
 | Direction | Name | Meaning |
 | --- | --- | --- |
@@ -59,6 +60,12 @@ reason `quit`.
 | server → bridge | `session` | The session pi serves now: `reason`, `sessionId`, `sessionFile`, `cwd` |
 | server → bridge | `system_prompt` | pi's current system prompt (`ctx.getSystemPrompt()`); the live state's `systemPrompt` |
 | bridge → server | `hello` | See above |
+| server → bridge | `auth_providers` (T6.2) | Every provider of pi's runtime (models of any kind, plus extension-registered ones): id, display name, login methods, `getProviderAuthStatus`, chat model count |
+| server → bridge | `auth_login` (T6.2) | Runs the provider's own `auth.oauth.login` or `auth.apiKey.login` (with pi's `deviceId`); answers the credential, which the server stores in `auth.json` |
+| server → bridge | `auth_cancel` (T6.2) | Aborts a login (the page left) |
+| server → bridge | `provider_usage` (T6.2) | A provider's usage endpoint, requested by pi with the key pi resolves, only to the provider's official `https` origin, no redirects, 15 s, ≤ 64 KiB; the server gets the JSON, never the key |
+| bridge → server | `auth_prompt` (T6.2) | A login's prompt (text, secret, select, manual code); only the bridge running that login may ask |
+| bridge → server, note | `auth_event`, `auth_prompt_closed` (T6.2) | A login's events (browser URL, device code, progress); a prompt pi no longer waits for |
 | bridge → server, note | `session` | pi started a runtime: reload, or a switch an extension command made (`ctx.newSession`, `ctx.switchSession`, `ctx.fork`); the chat module then files the process under the new session (as after Pi2Web's own fork) and the old session's pages reconnect |
 
 ## Security

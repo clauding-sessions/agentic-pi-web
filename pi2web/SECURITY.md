@@ -28,6 +28,10 @@ Only the latest release receives security fixes.
 - The bridge extension inside each pi talks to the server over a Unix socket
   in a private folder, authenticated by a token for that one process, which
   pi's commands do not inherit (`docs/bridge.md`).
+- Provider sign-in runs in pi (the provider's own login, through the
+  bridge); Pi2Web stores what it returns in pi's `auth.json` under pi's lock
+  and reads back only the entries' types. Usage queries run in pi, so
+  provider keys never reach the server.
 - Foreign HTML (session exports, file previews) is served with
   `Content-Security-Policy: sandbox`, so it cannot call the API. A session
   export may also load nothing from the network and cannot be framed.

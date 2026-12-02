@@ -113,3 +113,12 @@ test("a slot whose bridge never connects answers 'not connected' after the wait"
   const slot = h.register();
   await assert.rejects(slot.request("ping", undefined, { connectWaitMs: 30 }), { message: "The bridge is not connected." });
 });
+
+test("a method registered later reaches bridges that are connected already", async (t) => {
+  const h = await hub(t);
+  const slot = h.register();
+  const bridge = await dial(h);
+  await bridge.request("hello", hello(slot));
+  h.handle("late", (s) => s === slot);
+  assert.equal(await bridge.request("late"), true);
+});

@@ -1,5 +1,6 @@
 export { createApp, type App, type AppEnv, type Logger, type P2wModule, type ServerContext } from "./app.ts";
 export { AuthThrottle, Authenticator } from "./auth.ts";
+export { BridgeError } from "@pi2web/bridge";
 export { BridgeHub, BridgeSlot, type BridgeLogger, type BridgeMethod, type BridgeSessionInfo } from "./bridge-hub.ts";
 export { ConfigError, expandHome, isLoopbackHost, loadConfig, type Config } from "./config.ts";
 export { contentDisposition, fail, jsonError, readJson, readQuery } from "./http.ts";

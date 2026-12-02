@@ -135,6 +135,8 @@ export class BridgeHub {
   private readonly slots = new Map<string, BridgeSlot>();
   private readonly methods = new Map<string, BridgeMethod>();
   private readonly sockets = new Set<Socket>();
+  /** Connections past their hello, with their slot. */
+  private readonly peers = new Map<Peer, BridgeSlot>();
   private unauthenticated = 0;
   private readonly helloTimeoutMs: number;
 
@@ -181,6 +183,7 @@ export class BridgeHub {
   /** Answers `method` for every authenticated bridge; the handler validates its params. */
   handle(method: string, handler: BridgeMethod): void {
     this.methods.set(method, handler);
+    for (const [peer, slot] of this.peers) peer.handle(method, (params) => handler(slot, params));
   }
 
   async close(): Promise<void> {
@@ -217,6 +220,8 @@ export class BridgeHub {
       }
       settle();
       const { slot } = hello;
+      this.peers.set(peer, slot);
+      peer.onClose(() => this.peers.delete(peer));
       for (const [method, handler] of this.methods) peer.handle(method, (p) => handler(slot, p));
       peer.handle("hello", () => {
         throw new BridgeError("Already connected.");

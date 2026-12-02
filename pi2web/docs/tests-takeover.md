@@ -287,15 +287,14 @@ Dropped, SDK in-process only: `lib/models-cache.test.mjs` (Pi2Web asks pi each t
 
 Moved: `lib/subagent-model.test.mjs` to T7.3; `lib/provider-credential-store.test.mjs`, `lib/provider-listing-runtime.integration.test.mjs`, `lib/provider-usage.test.mjs` to T6.2.
 
-### T6.2
+### T6.2 (done)
 
-- `lib/provider-credential-store.test.mjs`
-- `lib/provider-listing-runtime.integration.test.mjs`
-- `lib/provider-usage.test.mjs`
-- `app/api/web-auth/route.test.mjs`
-- `lib/auth-throttle.test.mjs`
-- `lib/web-auth-proxy.test.mjs`
-- `lib/web-auth.test.mjs`
+| Old test | Where it is now |
+| --- | --- |
+| `lib/provider-credential-store.test.mjs` | `packages/pi-config/src/auth-json.test.ts` (other providers kept, type check under pi's lock, BOM and empty file, not found; plus link, mode, refusals); that pi sees a stored key: `modules/settings/src/provider-auth.integration.test.ts` |
+| `lib/provider-listing-runtime.integration.test.mjs` | `provider-auth.integration.test.ts` (an unresolved stored key, a resolving `!command` key); the listing rules: `packages/shared/src/provider-listing.test.mjs` (moved from the web app) |
+| `lib/provider-usage.test.mjs` | `modules/settings/src/provider-usage.test.mjs` (Pi Web's normalizers, unchanged); the query runs in pi through the bridge: `provider-auth.integration.test.ts` |
+| `app/api/web-auth/route.test.mjs`, `lib/web-auth.test.mjs`, `lib/web-auth-proxy.test.mjs`, `lib/auth-throttle.test.mjs` | The browser password, not provider sign-in: covered since T1.3 by `packages/server/src/auth.test.ts` (credential, Basic, signed sessions, throttle) and `app.test.ts` (login, throttle with the right password, CSRF, Basic for APIs only, logout) |
 
 ### T6.3 (done)
 

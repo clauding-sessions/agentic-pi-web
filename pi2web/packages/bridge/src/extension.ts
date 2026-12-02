@@ -9,6 +9,7 @@
 // belongs to the process, so it lives on globalThis and outlasts the
 // instances; each instance binds its own handlers and pi's current context.
 import { connect } from "node:net";
+import { authMethods, type PiModelRegistry } from "./auth.ts";
 import { BRIDGE_SOCKET_ENV, BRIDGE_TOKEN_ENV } from "./env.ts";
 import { BRIDGE_PROTOCOL, BridgeError, Peer, type RequestHandler } from "./peer.ts";
 
@@ -17,6 +18,7 @@ export interface PiContext {
   cwd: string;
   sessionManager: { getSessionId(): string; getSessionFile(): string | undefined };
   getSystemPrompt(): string;
+  modelRegistry: PiModelRegistry;
 }
 export interface PiApi {
   on(event: "session_start" | "session_shutdown", handler: (event: { reason: string }, ctx: PiContext) => unknown): void;
@@ -103,6 +105,10 @@ function bindMethods(state: Link): void {
     ping: () => ({ pong: true }),
     session: () => sessionInfo("current", current(state)),
     system_prompt: () => current(state).getSystemPrompt(),
+    ...authMethods(
+      () => current(state).modelRegistry,
+      () => state.peer,
+    ),
   };
   for (const [method, handler] of Object.entries(methods)) {
     state.methods.set(method, handler);

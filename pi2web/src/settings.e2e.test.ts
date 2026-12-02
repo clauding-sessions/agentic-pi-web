@@ -1,9 +1,10 @@
 // Phase 6 in the real UI: Settings › Plugins lists an installed package with
 // what it holds; Settings › MCP adds a server from a
 // paste and tests it (pi connects it); Settings › General picks the model of
-// automatic titles. Skipped without pi, Playwright or a build.
+// automatic titles; Settings › Models saves a provider key through pi's own
+// login (T6.2, the bridge). Skipped without pi, Playwright or a build.
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, test } from "node:test";
@@ -70,5 +71,26 @@ test("Settings › General: the model of automatic titles", { skip, timeout: 60_
     await new Promise((r) => setTimeout(r, 50));
   }
   assert.equal(`${saved.model?.provider}/${saved.model?.modelId}`, value);
+  assert.deepEqual(errors, []);
+});
+
+test("Settings › Models: a provider's API key saved in the UI reaches pi's auth.json", { skip, timeout: 90_000 }, async () => {
+  const { page, errors } = await ui.openComposer();
+  await page.locator("button[aria-label='Settings']").first().click();
+  // The composer has a "Models" button too: the section is the dialog's.
+  await page.locator("[role=dialog][aria-label=Settings] button:has-text('Models')").first().click();
+  await page.locator('button:has-text("Add provider")').first().click();
+  await page.locator("input[placeholder='Search providers…']").first().fill("DeepSeek");
+  await page.locator('button:has-text("DeepSeek")').first().click();
+  await page.locator("input[placeholder='sk-…']").first().fill("sk-p2w-e2e");
+  await page.locator('button:has-text("Save")').first().click();
+  const authPath = join(ui.home, ".pi", "agent", "auth.json");
+  let stored: Record<string, { key?: string }> = {};
+  for (let i = 0; i < 200 && stored.deepseek?.key !== "sk-p2w-e2e"; i++) {
+    if (existsSync(authPath)) stored = JSON.parse(readFileSync(authPath, "utf8")) as typeof stored;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.equal(stored.deepseek?.key, "sk-p2w-e2e");
+  await waitFor(page, (t) => t.includes("DeepSeek") && /Configured/i.test(t), "the provider shown as configured");
   assert.deepEqual(errors, []);
 });
