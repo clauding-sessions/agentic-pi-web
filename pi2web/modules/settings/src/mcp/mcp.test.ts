@@ -12,6 +12,7 @@ import { TrustStore } from "@pi2web/pi-config";
 import { prepareMcpAdd } from "./add.ts";
 import { insertMcpServer, McpConfigWriteError, removeMcpServer, setMcpServerEnabledInProject, setMcpServerExposure, setMcpServersEnabled } from "./config-file.ts";
 import { jsonErrorMessage, mcpConfigKey } from "./files.ts";
+import { loopbackCallback } from "./sign-in.ts";
 import { freshFolderTrustBreadth } from "./trust-fresh.ts";
 import { holdRemovedEntry, returnRemovedEntry, takeRemovedEntry } from "./undo.ts";
 
@@ -121,4 +122,11 @@ test("a fresh folder is never trusted when its decision would reach further than
   assert.deepEqual(await breadth(join(home, "work")), { kind: "contains-project", path: join(home, "work", "repo") });
   await store.trust(join(home, "work", "repo"));
   assert.equal(await breadth(join(home, "work")), undefined);
+});
+
+test("sign-in: only pi's loopback callback is ever sent the redirected address", () => {
+  for (const ok of ["http://127.0.0.1:43123/callback", "http://localhost:5000/cb", "http://[::1]:9/x"]) assert.ok(loopbackCallback(ok), ok);
+  for (const bad of [null, "", "not a url", "https://127.0.0.1/cb", "http://169.254.169.254/latest", "http://internal.example/cb", "http://user:pw@127.0.0.1/cb", "file:///etc/passwd"]) {
+    assert.equal(loopbackCallback(bad), undefined, String(bad));
+  }
 });

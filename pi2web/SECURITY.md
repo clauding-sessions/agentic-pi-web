@@ -36,7 +36,11 @@ Only the latest release receives security fixes.
   as a document may run and load nothing.
 - Git runs hardened: no fsmonitor, hooks, filter drivers of the repository,
   diff drivers or textconv, and no `GIT_*` variable that redirects it. A
+  remote is asked from outside any repository, over network protocols only,
+  so a clone's `core.sshCommand` or credential helper never runs. A
   repository's own config makes Pi2Web run nothing.
+- Programs Pi2Web starts (pi, git, npm, the skills CLI) never see `P2W_*`
+  variables, and run in their own process group, stopped as a whole.
 - Error responses never contain internal error text or stack traces.
 
 The full threat model follows in `docs/threat-model.md`.

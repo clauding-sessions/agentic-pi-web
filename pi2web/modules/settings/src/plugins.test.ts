@@ -121,8 +121,15 @@ test("update check: npm in the folder with pi's npm command, git against the rem
     calls.push([command, ...args, options.cwd]);
     return '["1.2.0","1.3.0"]';
   };
-  const git = async (_cwd: string, args: readonly string[]) =>
-    args[0] === "ls-remote" ? "b".repeat(40) + "\trefs/heads/main\n" : args.includes("@{upstream}") ? "origin/main\n" : "a".repeat(40) + "\n";
+  const asked: string[][] = [];
+  const git = {
+    read: async (_cwd: string, args: readonly string[]) =>
+      args[0] === "config" ? "https://github.com/a/b.git\n" : args.includes("@{upstream}") ? "origin/main\n" : "a".repeat(40) + "\n",
+    remoteHead: async (url: string, ref: string) => {
+      asked.push([url, ref]);
+      return "b".repeat(40);
+    },
+  };
   const packages = [
     { source: "npm:foo@^1.2.0", scope: "global" as const, installedPath: join(dir, "npm") },
     { source: "git:github.com/a/b", scope: "project" as const, installedPath: dir },
@@ -132,6 +139,7 @@ test("update check: npm in the folder with pi's npm command, git against the rem
   const updates = await checkPluginUpdates(packages, { cwd: "/proj", npmCommand: ["pnpm", "--silent"], offline: false, env: {}, runCommand, git });
   assert.deepEqual(updates.map((u) => [u.displayName, u.type, u.state]), [["foo", "npm", "update-available"], ["git:github.com/a/b", "git", "update-available"], ["foo", "npm", "unsupported"], ["bar", "npm", "error"]]);
   assert.deepEqual(calls, [["pnpm", "--silent", "view", "--json", "--", "foo@^1.2.0", "version", "/proj"]]);
+  assert.deepEqual(asked, [["https://github.com/a/b.git", "refs/heads/main"]], "the remote is asked by URL, outside the clone");
   const offline = await checkPluginUpdates(packages.slice(0, 1), { cwd: "/proj", npmCommand: ["npm"], offline: true, env: {}, runCommand, git });
   assert.equal(offline[0]?.state, "error");
 });

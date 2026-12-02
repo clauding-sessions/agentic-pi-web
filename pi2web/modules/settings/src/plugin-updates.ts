@@ -3,13 +3,16 @@
 // installed one, a git package whose remote branch moved. pi has no dry run,
 // so Pi2Web asks the same sources pi asks: the npm command pi is configured
 // with (`npmCommand`, in the folder, so its .npmrc applies as for pi) and git
-// in pi's own clone, hardened (runGit). Pinned and local packages are not
+// for pi's own clone, hardened: the branch and the remote's URL are read from
+// the clone, the remote is asked from outside it (remoteHead), so the clone's
+// config runs nothing. Pinned and local packages are not
 // checked. Nothing is installed; `pi update` does that.
 import { spawn } from "node:child_process";
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
-import { runGit } from "@pi2web/git";
+import { remoteHead, runGit } from "@pi2web/git";
+import { killProcessGroup } from "@pi2web/server";
 import { isRecord } from "@pi2web/shared/is-record";
 import { compareVersions, isGitSource, isSourceCheckable, parseNpmSource } from "./plugin-source.ts";
 import type { PluginScope, PluginUpdateResult } from "./plugin-types.ts";
@@ -30,7 +33,15 @@ export interface CheckOptions {
   offline: boolean;
   env: NodeJS.ProcessEnv;
   runCommand?: RunCommand;
-  git?: (cwd: string, args: readonly string[]) => Promise<string>;
+  git?: GitAccess;
+}
+
+/** What the check asks git; tests replace it. */
+export interface GitAccess {
+  /** A read-only command in the clone (`rev-parse`, `config --get`). */
+  read(cwd: string, args: readonly string[]): Promise<string>;
+  /** The commit `ref` is at on the remote `url`, asked from outside any repository. */
+  remoteHead(url: string, ref: string): Promise<string | undefined>;
 }
 
 const TIMEOUT_MS = 15_000;
@@ -44,13 +55,7 @@ export function commandRunner(env: NodeJS.ProcessEnv): RunCommand {
       child.stdout.on("data", (chunk: Buffer) => {
         if (out.length < MAX_OUTPUT) out += chunk.toString("utf8");
       });
-      const timer = setTimeout(() => {
-        try {
-          if (child.pid) process.kill(-child.pid, "SIGKILL");
-        } catch {
-          child.kill("SIGKILL");
-        }
-      }, TIMEOUT_MS);
+      const timer = setTimeout(() => killProcessGroup(child, "SIGKILL"), TIMEOUT_MS);
       child.on("error", () => {
         clearTimeout(timer);
         reject(new Error(`${command} could not be started`));
@@ -103,18 +108,25 @@ async function checkNpm(pkg: CheckedPackage, installedPath: string, options: Che
   return result(pkg, (compareVersions(newestVersion(stdout), current) ?? 0) > 0 ? "update-available" : "up-to-date");
 }
 
-async function checkGit(pkg: CheckedPackage, installedPath: string, git: NonNullable<CheckOptions["git"]>): Promise<PluginUpdateResult> {
-  const local = (await git(installedPath, ["rev-parse", "HEAD"])).trim();
-  const upstream = (await git(installedPath, ["rev-parse", "--abbrev-ref", "@{upstream}"]).catch(() => "")).trim();
+async function checkGit(pkg: CheckedPackage, installedPath: string, git: GitAccess): Promise<PluginUpdateResult> {
+  const local = (await git.read(installedPath, ["rev-parse", "HEAD"])).trim();
+  const upstream = (await git.read(installedPath, ["rev-parse", "--abbrev-ref", "@{upstream}"]).catch(() => "")).trim();
   const ref = upstream.startsWith("origin/") ? `refs/heads/${upstream.slice("origin/".length)}` : "HEAD";
-  const remote = /^([0-9a-f]{40,64})\s+/m.exec(await git(installedPath, ["ls-remote", "origin", ref]))?.[1];
+  const url = (await git.read(installedPath, ["config", "--get", "remote.origin.url"]).catch(() => "")).trim();
+  if (!url) throw new Error("The package's clone names no remote.");
+  const remote = await git.remoteHead(url, ref);
   if (!remote) throw new Error("The remote branch could not be read.");
   return result(pkg, local === remote ? "up-to-date" : "update-available");
 }
 
+const hardenedGit: GitAccess = {
+  read: (cwd, args) => runGit(cwd, args, { timeoutMs: TIMEOUT_MS }),
+  remoteHead: (url, ref) => remoteHead(url, ref, { timeoutMs: TIMEOUT_MS }),
+};
+
 export async function checkPluginUpdates(packages: readonly CheckedPackage[], options: CheckOptions): Promise<PluginUpdateResult[]> {
   const run = options.runCommand ?? commandRunner(options.env);
-  const git = options.git ?? ((cwd: string, args: readonly string[]) => runGit(cwd, args, { timeoutMs: TIMEOUT_MS }));
+  const git = options.git ?? hardenedGit;
   return Promise.all(
     packages.map(async (pkg) => {
       if (!isSourceCheckable(pkg.source)) return result(pkg, "unsupported", "Pinned or local packages cannot be checked automatically.");

@@ -7,6 +7,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { isNetworkRemoteUrl, remoteHead } from "./remote.ts";
 import { gitEnvironment, runGit, untrustedFilterOverrides } from "./run.ts";
 import { getGitFileDiff, getGitStatus, repositoryRoot } from "./status.ts";
 import { gitHiddenReasons, gitListFiles } from "./visibility.ts";
@@ -143,4 +144,31 @@ test("a failing or slow git rejects with its exit code, never its text as the me
     return true;
   });
   assert.equal(existsSync(join(base, "markers")), true);
+});
+
+test("the remote is asked from outside the repository: its ssh command, upload-pack and credential helper never run", async (t) => {
+  const { base, repo, markers } = hostileRepo(t);
+  const git = (...args: string[]) => execFileSync("git", ["-C", repo, ...args], { stdio: "ignore" });
+  const touch = (name: string) => `touch '${join(markers, name)}'; false`;
+  git("config", "core.sshCommand", touch("ssh-command"));
+  git("config", "credential.helper", `!${touch("credential-helper")}`);
+  git("config", "remote.origin.uploadpack", touch("upload-pack"));
+
+  const origin = join(base, "origin.git");
+  execFileSync("git", ["init", "-q", "--bare", origin]);
+  git("config", "remote.origin.url", origin);
+  // A local path is no network remote: refused before git runs.
+  await assert.rejects(remoteHead(origin, "HEAD"), /not a network remote/);
+  for (const url of ["ext::sh -c touch% /tmp/x", "fd::3", "file:///tmp/x", "--upload-pack=touch /tmp/x", "/tmp/x"]) {
+    assert.equal(isNetworkRemoteUrl(url), false, url);
+  }
+  for (const url of ["https://github.com/a/b.git", "ssh://git@github.com/a/b", "git@github.com:a/b.git", "git://example.org/a"]) {
+    assert.equal(isNetworkRemoteUrl(url), true, url);
+  }
+  await assert.rejects(remoteHead("https://github.com/a/b.git", "--all"), /invalid ref/);
+  // A network URL: the repository's ssh command would run if git looked at its config.
+  await remoteHead("git@unreachable.invalid:a/b.git", "HEAD", { timeoutMs: 5_000 }).catch(() => undefined);
+  git("config", "remote.origin.url", "https://unreachable.invalid/a.git");
+  await remoteHead("https://unreachable.invalid/a.git", "HEAD", { timeoutMs: 5_000 }).catch(() => undefined);
+  assert.deepEqual(readdirSync(markers), [], "no command of the repository ran");
 });

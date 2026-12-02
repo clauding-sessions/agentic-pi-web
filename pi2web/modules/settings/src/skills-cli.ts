@@ -3,6 +3,8 @@
 // removed from its environment, without a shell, with `--` before anything the
 // user typed, a time limit and its whole process group stopped at the end.
 import { spawn } from "node:child_process";
+import { killProcessGroup } from "@pi2web/server";
+import { withoutServerVariables } from "@pi2web/shared/server-env";
 
 /** Published 2026-11-16; raise it on purpose, never to a range. */
 export const SKILLS_CLI = "skills@1.9.0";
@@ -17,11 +19,7 @@ export interface SkillsCliResult {
 export type RunSkillsCli = (args: readonly string[], options: { cwd: string; timeoutMs: number }) => Promise<SkillsCliResult>;
 
 export function cliEnvironment(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(base)) {
-    if (!key.startsWith("P2W_") && !key.startsWith("PI_WEB_")) env[key] = value;
-  }
-  return { ...env, FORCE_COLOR: "0", NO_COLOR: "1", npm_config_yes: "true" };
+  return { ...withoutServerVariables(base), FORCE_COLOR: "0", NO_COLOR: "1", npm_config_yes: "true" };
 }
 
 // eslint-disable-next-line no-control-regex -- ANSI escape sequences start with ESC
@@ -36,13 +34,7 @@ export const runSkillsCli: RunSkillsCli = (args, { cwd, timeoutMs }) =>
     };
     child.stdout.on("data", collect);
     child.stderr.on("data", collect);
-    const timer = setTimeout(() => {
-      try {
-        if (child.pid) process.kill(-child.pid, "SIGKILL");
-      } catch {
-        child.kill("SIGKILL");
-      }
-    }, timeoutMs);
+    const timer = setTimeout(() => killProcessGroup(child, "SIGKILL"), timeoutMs);
     child.on("error", () => {
       clearTimeout(timer);
       reject(new Error("npx could not be started"));

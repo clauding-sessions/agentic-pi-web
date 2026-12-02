@@ -24,13 +24,18 @@ export function isBashOutputReferenced(entries: SessionEntry[], filePath: string
   );
 }
 
-/** Opens a regular file, never through a symbolic link. */
+/**
+ * Opens a regular file of this user, never through a symbolic link. The temp
+ * folder is shared: another local user may have put a file under that name,
+ * and a named pipe swapped in after the check must not hang the request.
+ */
 export async function openRegularFileNoFollow(filePath: string): Promise<{ handle: FileHandle; size: number }> {
   if (!(await lstat(filePath)).isFile()) throw new Error("not a regular file");
-  const handle = await open(filePath, constants.O_RDONLY | constants.O_NOFOLLOW);
+  const handle = await open(filePath, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const info = await handle.stat();
     if (!info.isFile()) throw new Error("not a regular file");
+    if (typeof process.getuid === "function" && info.uid !== process.getuid()) throw new Error("not this user's file");
     return { handle, size: info.size };
   } catch (error) {
     await handle.close();

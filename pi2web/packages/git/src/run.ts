@@ -12,7 +12,10 @@
 //   what git does (`GIT_DIR`, `GIT_EXTERNAL_DIFF`, `GIT_CONFIG_PARAMETERS`)
 //   and Pi2Web's own; no prompts, no optional locks, messages in C.
 // Arguments are an array, never a shell; a value a caller passes after `--`.
+// Commands that reach a remote never run inside a repository (remote.ts):
+// its config could name an ssh command, upload-pack or credential helper.
 import { execFile } from "node:child_process";
+import { isServerVariable } from "@pi2web/shared/server-env";
 
 export const HARDENING = [
   "--no-pager",
@@ -57,7 +60,7 @@ const KEPT_GIT_VARIABLES = new Set(["GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", 
 export function gitEnvironment(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(base)) {
-    if ((key.startsWith("GIT_") && !KEPT_GIT_VARIABLES.has(key)) || key.startsWith("P2W_") || key.startsWith("PI_WEB_")) continue;
+    if ((key.startsWith("GIT_") && !KEPT_GIT_VARIABLES.has(key)) || isServerVariable(key)) continue;
     env[key] = value;
   }
   return { ...env, LC_ALL: "C", GIT_TERMINAL_PROMPT: "0", GIT_OPTIONAL_LOCKS: "0" };

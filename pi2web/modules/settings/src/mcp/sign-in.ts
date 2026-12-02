@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import { killProcessGroup } from "@pi2web/server";
 import type { McpServerRef, McpSignInFailure, McpSignInFlowInfo, McpSignInPhase } from "@pi2web/shared/mcp-api-responses";
 import type { McpTestResult } from "@pi2web/shared/mcp-api-types";
 import type { McpServerConfig } from "@pi2web/shared/mcp-types";
@@ -98,7 +99,7 @@ export async function startMcpSignIn(start: SignInStart): Promise<{ flow: McpSig
       const authorization = new URL(url);
       const redirect = authorization.searchParams.get("redirect_uri");
       flow.state = authorization.searchParams.get("state") ?? undefined;
-      if (redirect && URL.canParse(redirect)) flow.callback = new URL(redirect);
+      flow.callback = loopbackCallback(redirect);
       Object.assign(flow.info, { phase: "authorize", authorizationUrl: url, ...(redirect ? { redirectUrl: redirect } : {}) });
     }
   });
@@ -140,13 +141,21 @@ export const readMcpSignIn = (flowId: string): McpSignInFlowInfo | undefined => 
   return flow && snapshot(flow);
 };
 
+/**
+ * pi's callback listener is on loopback over http. The address comes from the
+ * authorization URL pi prints, which a hostile authorization server may have
+ * shaped: anything but a loopback callback is never sent a request (no SSRF).
+ */
+export function loopbackCallback(value: string | null): URL | undefined {
+  if (!value || !URL.canParse(value)) return undefined;
+  const url = new URL(value);
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const loopback = host === "127.0.0.1" || host === "localhost" || host === "::1";
+  return url.protocol === "http:" && loopback && !url.username && !url.password ? url : undefined;
+}
+
 function stop(child: ChildProcess | undefined): void {
-  if (!child?.pid) return;
-  try {
-    process.kill(-child.pid, "SIGTERM");
-  } catch {
-    child.kill("SIGTERM");
-  }
+  if (child) killProcessGroup(child, "SIGTERM");
 }
 
 export function cancelMcpSignIn(flowId: string): McpSignInFlowInfo | undefined {

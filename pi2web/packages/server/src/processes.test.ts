@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { FAKE_PI } from "@pi2web/pi-rpc/testing";
-import { ProcessError, ProcessManager, childEnv, piStartError, type ProcessManagerOptions } from "./processes.ts";
+import { childEnv } from "./child-env.ts";
+import { ProcessError, ProcessManager, piStartError, type ProcessManagerOptions } from "./processes.ts";
 
 const fakeClient = (o: RpcClientOptions) => new RpcClient({ ...o, command: process.execPath, args: [FAKE_PI, ...o.args] });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

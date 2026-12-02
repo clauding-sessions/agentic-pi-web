@@ -3,6 +3,7 @@
 // (`pi --export <file> <output>`). Input goes through stdin, never the command
 // line (other local users can read a process's arguments). Never agent work.
 import { spawn, type ChildProcess } from "node:child_process";
+import { killProcessGroup } from "./process-group.ts";
 
 export interface PiOnceOptions {
   cwd: string;
@@ -62,12 +63,7 @@ function runPi(piPath: string, env: NodeJS.ProcessEnv, args: readonly string[], 
     let failure: string | undefined;
     const stop = (reason: string) => {
       failure ??= reason;
-      try {
-        // The whole group: an extension may have started children of its own.
-        if (child.pid) process.kill(-child.pid, "SIGKILL");
-      } catch {
-        child.kill("SIGKILL");
-      }
+      killProcessGroup(child, "SIGKILL");
     };
     const timer = setTimeout(() => stop("pi did not answer in time"), options.timeoutMs);
     child.stdout?.on("data", (chunk: Buffer) => {
@@ -135,11 +131,5 @@ export function spawnPiCli(piPath: string | undefined, env: NodeJS.ProcessEnv, a
 
 /** Stops every running CLI command's process group (at shutdown). */
 export function stopPiCliChildren(): void {
-  for (const child of cliChildren) {
-    try {
-      if (child.pid) process.kill(-child.pid, "SIGTERM");
-    } catch {
-      child.kill("SIGTERM");
-    }
-  }
+  for (const child of cliChildren) killProcessGroup(child, "SIGTERM");
 }

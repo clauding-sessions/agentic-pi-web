@@ -102,7 +102,8 @@ test("real pi: a warm list of many sessions answers quickly", { skip, timeout: 9
   }
   const { call } = realPiTestApp(t, [...MODULES], home, join(home, "agent"));
   const cold = performance.now();
-  const first = await json<{ sessions: unknown[] }>(call("/api/sessions"));
+  // The files were written behind the shared catalog's back: its list from an earlier test may still be fresh.
+  const first = await json<{ sessions: unknown[] }>(call("/api/sessions?force=1"));
   const coldMs = performance.now() - cold;
   assert.ok(first.sessions.length >= 500);
   const warm = performance.now();

@@ -9,6 +9,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@pi2web/files": "0.0.0"
+    "@pi2web/files": "0.0.0",
+    "@pi2web/shared": "0.0.0"
   }
 }
