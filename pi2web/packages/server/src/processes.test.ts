@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { FAKE_PI } from "@pi2web/pi-rpc/testing";
+import type { BridgeLink } from "./bridge.ts";
 import { ProcessError, ProcessManager, childEnv, piStartError, type ProcessManagerOptions } from "./processes.ts";
 
 const fakeClient = (o: RpcClientOptions) => new RpcClient({ ...o, command: process.execPath, args: [FAKE_PI, ...o.args] });
@@ -232,4 +233,46 @@ test("replaceSession moves a process to the session pi switched to", async (t) =
   await sleep(50);
   assert.deepEqual(exits, ["copy"]);
   assert.equal(m.get("source"), reopened);
+});
+
+test("every process gets the bridge's arguments and environment, and its link is released when it ends", async (t) => {
+  const seen: RpcClientOptions[] = [];
+  const released: string[] = [];
+  let n = 0;
+  const bridge = {
+    launch: () => {
+      const id = `link-${++n}`;
+      return { args: ["--extension", "/b/index.ts"], env: { P2W_BRIDGE: `/b/${id}.json` }, link: { dispose: () => released.push(id) } as unknown as BridgeLink };
+    },
+  };
+  const { m } = manager({ env: { PATH: process.env.PATH, KEEP: "1" }, baseArgs: ["--base"], bridge, createClient: (o) => (seen.push(o), fakeClient(o)) });
+  t.after(() => m.closeAll());
+  const proc = await m.open({ cwd: "/tmp", sessionId: "s1" });
+  await m.control();
+  assert.deepEqual(seen.map((o) => o.args), [
+    ["--mode", "rpc", "--base", "--extension", "/b/index.ts", "--session-id", "s1"],
+    ["--mode", "rpc", "--base", "--extension", "/b/index.ts", "--no-session"],
+  ]);
+  assert.deepEqual(seen[0]?.env, { PATH: process.env.PATH, KEEP: "1", P2W_BRIDGE: "/b/link-1.json" });
+  assert.ok(proc.bridge);
+  await m.close("s1");
+  await proc.client.exited;
+  await sleep(20);
+  assert.deepEqual(released, ["link-1"]);
+});
+
+test("a process whose bridge cannot be prepared does not start (fail closed)", async (t) => {
+  let started = 0;
+  const { m, warnings } = manager({
+    bridge: {
+      launch: () => {
+        throw new Error("ENOSPC: /tmp/p2w-bridge-x/secret.json");
+      },
+    },
+    createClient: (o) => (started++, fakeClient(o)),
+  });
+  t.after(() => m.closeAll());
+  await assert.rejects(m.open({ cwd: "/tmp", sessionId: "s1" }), (e: unknown) => e instanceof ProcessError && e.message === "Pi2Web could not prepare this session.");
+  assert.equal(started, 0);
+  assert.deepEqual(warnings, ["the bridge could not be prepared for a pi process"]);
 });

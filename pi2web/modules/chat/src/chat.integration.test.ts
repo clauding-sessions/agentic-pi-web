@@ -165,3 +165,15 @@ test("real pi: a dialog asked in session_start fails the start with the reason, 
   assert.equal(res.status, 500);
   assert.match(((await res.json()) as { error: string }).error, /asks a question while the session starts \("Trust\?"\)/);
 });
+
+test("real pi: the session's state carries pi's system prompt, through the bridge", { skip, timeout: 60_000 }, async (t) => {
+  const { call } = setup(t);
+  const created = (await (await call("/api/agent/new", { cwd: home, type: "ensure_session" })).json()) as { sessionId: string };
+  const full = (await (await call(`/api/agent/${created.sessionId}`)).json()) as { state: { systemPrompt?: string; sessionId: string } };
+  assert.match(full.state.systemPrompt ?? "", /pi/);
+  assert.equal(full.state.sessionId, created.sessionId);
+  const lean = (await (await call(`/api/agent/${created.sessionId}?systemPrompt=0`)).json()) as { state: Record<string, unknown> };
+  assert.equal("systemPrompt" in lean.state, false);
+  const viaCommand = (await (await call(`/api/agent/${created.sessionId}`, { type: "get_state" })).json()) as { data: { systemPrompt?: string } };
+  assert.equal(viaCommand.data.systemPrompt, full.state.systemPrompt);
+});

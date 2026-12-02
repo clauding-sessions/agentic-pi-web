@@ -1,0 +1,14 @@
+{
+  "name": "@pi2web/bridge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "pi extension that connects each pi process to the Pi2Web server",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./connect": "./src/connect.ts",
+    "./handoff": "./src/handoff.ts",
+    "./wire": "./src/wire.ts"
+  }
+}

@@ -8,6 +8,7 @@ import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { FAKE_PI } from "@pi2web/pi-rpc/testing";
 import { createApp, type P2wModule } from "./app.ts";
 import { AuthThrottle, Authenticator } from "./auth.ts";
+import { BridgeHub } from "./bridge.ts";
 import { loadConfig } from "./config.ts";
 import { resolvePiPath } from "./pi-binary.ts";
 import { ProcessManager, type ProcessManagerOptions } from "./processes.ts";
@@ -49,14 +50,20 @@ export function fakePiTestApp(
 
 /** The modules on the system pi with its own agent dir; every pi stops after the test. */
 export function realPiTestApp(t: { after(fn: () => unknown): void }, modules: P2wModule[], home: string, agentDir: string) {
+  // As in the server: every pi with the bridge extension.
+  const bridge = new BridgeHub({ log });
   const processes = new ProcessManager({
     piPath: systemPi,
     env: { PATH: process.env.PATH, HOME: home, PI_CODING_AGENT_DIR: agentDir, PI_OFFLINE: "1" },
+    bridge,
     idleTimeoutMs: 0,
     maxProcesses: 4,
     log,
   });
-  t.after(() => processes.closeAll());
+  t.after(async () => {
+    await processes.closeAll();
+    await bridge.close();
+  });
   return testApp(modules, { HOME: home, PI_CODING_AGENT_DIR: agentDir, P2W_AUTH: "none", P2W_STATE_DIR: `${home}/.p2w-state` }, processes);
 }
 

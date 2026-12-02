@@ -15,6 +15,7 @@ import { validateAgentImages } from "./images.ts";
 import { CommandSchema, NewSessionSchema, SessionIdSchema, UNBOUNDED_COMMANDS, UiResponseSchema } from "./schemas.ts";
 import { trackLiveNotices } from "./live-notices.ts";
 import { SessionAdapter } from "./session-adapter.ts";
+import { systemPromptOf } from "./system-prompt.ts";
 import { findSessionFile, readSessionFile, sessionTotalActiveMs, sessionsDir } from "@pi2web/session-files";
 import { expandSessionReferences, resolveSessionReferenceForSend } from "./session-reference.ts";
 
@@ -120,15 +121,17 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
   };
 
   /** pi's state plus what Pi Web's state also carried: context use, active time, queue, extension statuses and widgets. */
-  const liveState = async (proc: SessionProcess): Promise<Record<string, unknown>> => {
-    const [state, stats] = await Promise.all([
+  const liveState = async (proc: SessionProcess, withSystemPrompt = true): Promise<Record<string, unknown>> => {
+    const [state, stats, systemPrompt] = await Promise.all([
       proc.client.request({ type: "get_state" }) as Promise<Record<string, unknown>>,
       proc.client.request({ type: "get_session_stats" }).catch(() => null) as Promise<{ contextUsage?: unknown } | null>,
+      withSystemPrompt ? systemPromptOf(proc) : undefined,
     ]);
     const adapter = adapterOf(proc);
     const file = typeof state.sessionFile === "string" ? state.sessionFile : proc.sessionFile;
     return {
       ...state,
+      ...(systemPrompt === undefined ? {} : { systemPrompt }),
       contextUsage: stats?.contextUsage ?? null,
       totalActiveMs: (await sessionTotalActiveMs(file)) ?? 0,
       ...adapter.liveState(),
@@ -139,9 +142,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
   app.get("/api/agent/:id", async (c) => {
     const proc = ctx.processes.get(parseId(c.req.param("id")));
     if (!proc) return c.json({ running: false });
-    const state = await liveState(proc);
-    if (c.req.query("systemPrompt") === "0") delete state.systemPrompt;
-    return c.json({ running: true, state });
+    return c.json({ running: true, state: await liveState(proc, c.req.query("systemPrompt") !== "0") });
   });
 
   app.get("/api/sessions/:id/state", async (c) => {

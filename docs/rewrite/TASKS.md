@@ -439,12 +439,21 @@ Neue Session starten und schreiben:
 
 ## Phase 7: Bridge-Extension
 
-- [ ] **T7.1 Bridge-Gerüst und Kanal**
+- [x] **T7.1 Bridge-Gerüst und Kanal**
   - **Umfang:**
     - `packages/bridge` als pi-Extension, beim Start per `--extension` geladen.
     - Kanal zum Server über Unix-Socket mit Geheimnis pro Prozess.
     - Nur die öffentliche Extension-API.
   - **Abnahme:** Roundtrip-Test Extension ↔ Server.
+  - **Ergebnis:** `packages/bridge` (Extension, ohne Abhängigkeiten) und `packages/server/src/bridge.ts` (Hub, PLAN §8 E29).
+    - Extension (`index.ts`): nur pi's öffentliche API, als eigene Typen in `pi-api.ts` (kein pi-Paket als Abhängigkeit). Verbindet sich in `session_start` (pi wartet darauf, der Kanal steht also, bevor pi über RPC antwortet), trennt in `session_shutdown`; nach `/reload` oder einem Session-Wechsel verbindet die neue Laufzeit neu. Ohne Pi2Webs Übergabe tut sie nichts.
+    - Übergabe (`handoff.ts`): Socket und Geheimnis in einer `0600`-Datei, deren Pfad `P2W_BRIDGE` nennt; die Extension liest sie einmal und löscht Datei und Variable, bevor ein Tool läuft.
+    - Protokoll (`wire.ts`, von beiden Seiten genutzt): JSON-Zeilen, `hello`/`welcome`, Anfragen in beide Richtungen (`req`/`res`) und Ereignisse (`evt`); der Server prüft jeden Frame per Zod.
+    - Server: `BridgeHub` (ein Socket in einem `0700`-Ordner, ein Geheimnis je Prozess) und `BridgeLink` je pi-Prozess (`proc.bridge`: `request(method, params, schema)`, `handle`, `onEvent`). `ProcessManager` gibt jedem Session- und dem Kontrollprozess die Bridge mit (`bridge`-Option); endet der Prozess, verfällt sein Geheimnis. Kann die Übergabe nicht vorbereitet werden, startet pi nicht; startet der Socket nicht, startet Pi2Web nicht. `SessionProcess` liegt jetzt in `session-process.ts`.
+    - Erste Nutzung: pi's System-Prompt (`ctx.getSystemPrompt()`) in `GET /api/agent/:id` und `get_state` (`modules/chat/src/system-prompt.ts`), wie in Pi Web; fehlt ohne Antwort der Bridge einfach.
+    - Die Test-Helfer mit echtem pi (`realPiTestApp`) laden die Bridge wie der Server; alle Integrations- und E2E-Tests laufen damit.
+    - Abnahme: `packages/server/src/bridge.integration.test.ts` gegen echtes pi (verbunden vor der ersten Antwort, Anfrage und Ereignis, Neuverbindung nach `new_session`, Kontrollprozess, Freigabe beim Ende; das Geheimnis steht weder in pi's Umgebung noch in der Umgebung von pi's `bash`), `bridge.test.ts` (Übergabe, beide Richtungen, falsches Geheimnis, kein Hello, zu große erste Zeile, anderer erster Frame, neueste Verbindung gewinnt, freigegebenes Geheimnis, Warten auf Neuverbindung, Aufräumen), `packages/bridge/src/wire.test.ts`, `handoff.test.ts`, `processes.test.ts` (Argumente, Umgebung, Fail closed), `chat.integration.test.ts` (System-Prompt im State).
+    - **Offen zur Bestätigung:** (1) Bricht der Kanal mitten in einer Session ab (nur bei einem Protokollfehler), verbindet die Extension erst beim nächsten `session_start` neu. (2) Einmal-Läufe (Titel, Export, CLI) und `inspect` laufen ohne Bridge.
 
 - [ ] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 

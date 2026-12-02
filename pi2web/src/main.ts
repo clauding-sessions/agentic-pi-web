@@ -8,6 +8,7 @@ import { serve } from "@hono/node-server";
 import {
   AuthThrottle,
   Authenticator,
+  BridgeHub,
   ConfigError,
   InsecureStateError,
   ProcessManager,
@@ -71,9 +72,14 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
       log.warn(`Listening on ${config.host}. Put a TLS reverse proxy in front; plain HTTP exposes the login on the network.`);
     }
 
+    // Every pi gets the bridge extension and its channel; without the channel no pi starts.
+    const bridge = await BridgeHub.start({ log }).catch((error: unknown) => {
+      throw new ConfigError(`The bridge channel could not start: ${error instanceof Error ? error.message : "unknown error"}`);
+    });
     const processes = new ProcessManager({
       piPath: pi.ok ? pi.path : undefined,
       env: childEnv(env),
+      bridge,
       idleTimeoutMs: config.idleTimeoutMs,
       maxProcesses: config.maxProcesses,
       log,
@@ -92,6 +98,9 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
     await new Promise<void>((resolve, reject) => {
       server.once("listening", resolve);
       server.once("error", reject);
+    }).catch(async (error: unknown) => {
+      await bridge.close();
+      throw error;
     });
     const { port } = server.address() as AddressInfo;
     process.stdout.write(`Pi2Web ${ctx.version} is running.\nOpen: ${browserUrl(config, port, config.auth === "token" ? secrets.accessToken : undefined)}\n`);
@@ -102,6 +111,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
     });
     // pi sessions first: their runs end in order and write their session files.
     await processes.closeAll();
+    await bridge.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     return 0;
   } catch (error) {

@@ -45,7 +45,7 @@ workflow endpoints and the web manifest.
 
 | Route | Methods | Query | Module | Backend | Task | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `/api/agent/:id` | POST, GET | `systemPrompt` | chat | RPC | T3.1 |  |
+| `/api/agent/:id` | POST, GET | `systemPrompt` | chat | RPC | T3.1 | Built: `state.systemPrompt` (also in `get_state`) from the bridge (T7.1), left out with `systemPrompt=0` or when the bridge does not answer |
 | `/api/agent/:id/bash-output` | GET | `path`, `download` | chat | File (pi's bash output file) | T3.4 | Built: only a log the session's `bashExecution` entry names |
 | `/api/agent/:id/events` | GET | `holder` | chat | RPC | T3.1 | Built: the session adapter ([event-adapter.md](event-adapter.md)) |
 | `/api/agent/:id/lease` | POST |  | chat | RPC | T3.1 |  |

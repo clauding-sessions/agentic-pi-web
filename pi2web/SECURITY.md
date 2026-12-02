@@ -25,6 +25,11 @@ Only the latest release receives security fixes.
   `Origin`/`Sec-Fetch-Site`, and authentication.
 - Each pi session runs in its own child process with a cleaned environment;
   server secrets are never passed to pi or its extensions.
+- Each pi process loads Pi2Web's bridge extension, which talks to the server
+  over a Unix socket in a private directory (`0700`). A connection must first
+  show that process's own random secret, handed over in a `0600` file that the
+  extension reads and deletes before any tool runs; the secret is never in
+  pi's environment or arguments, and the commands pi runs do not inherit it.
 - Foreign HTML (session exports, file previews) is served with
   `Content-Security-Policy: sandbox`, so it cannot call the API. A session
   export may also load nothing from the network and cannot be framed.
