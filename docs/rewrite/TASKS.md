@@ -370,10 +370,16 @@ Neue Session starten und schreiben:
     - Abnahme: `modules/settings/src/models.test.ts` (Fake-pi: Schalter, Projekt-Scope, Defaults, Refresh, Editor, models.dev, Discovery, Test), `models-settings.integration.test.ts` gegen echtes pi (Modelltest gegen das Mock-Modell, Schlüssel aus pi, gespeicherte models.json in pi's Liste, Schalter im Selector), `packages/pi-config/src/config-files.test.ts`; Pi Webs Regeltests übernommen, der Provider-Check prüft weiter gegen das echte pi (`pi --list-models`).
     - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T6.1 (done)“).
 
-- [ ] **T6.2 Anmeldung bei Providern**
+- [ ] **T6.2 Anmeldung bei Providern** (verschoben hinter T7.1, Entscheidung des Nutzers 2026-12-02)
   - **Zuerst:** Machbarkeit prüfen, OAuth- und Gerätecode-Login über `pi auth login --no-browser` zu streamen. ⛳ Bei Lücken dem Nutzer berichten.
   - **Routen:** `auth/api-key`, `auth/login`, `auth/logout`, `auth/providers`, `provider-usage`.
   - **Abnahme:** Login mit API-Key und einem OAuth-Provider.
+  - **Machbarkeit (2026-12-02), gegen pi 1.7.0 geprüft:**
+    - `pi auth login` (auch `--api-key`) verweigert ohne Terminal (`stdin`/`stdout` kein TTY). In einem Pseudo-Terminal (`script`, Linux und macOS) läuft es: API-Key gespeichert, Gerätecode und URL als Text („Open … and enter code: …“). Ohne node-pty, aber nur über das Parsen von Menschentext.
+    - `pi auth logout`, `pi auth check --json`, `pi auth print-api-key` gehen ohne Terminal.
+    - **Lücke:** Kein Befehl listet die Provider mit Anzeigename, Login-Art (OAuth, API-Key, beides) und Status; `pi auth check` antwortet nur je Provider, die IDs stehen nur in einer Fehlermeldung. RPC hat keinen Login.
+    - Die Bridge (T7.1) kommt an `ctx.modelRegistry` (Namen, `getProviderAuthStatus`, `getProvider().auth`). Vorschlag an pi: `pi2web/docs/proposals/cli-auth-json.md` (`pi auth providers --json`, `pi auth login --json`).
+    - **Entscheidung:** T6.2 direkt nach T7.1 umsetzen (Liste über die Bridge, Login über `pi auth login` im Pseudo-Terminal). Bis dahin antworten `/api/auth/*` mit 404, Settings › Modelle zeigt keine Anmelde-Liste.
 
 - [ ] **T6.3 Skills**
   - **Routen:** `skills`, `skills/content`, `skills/install` (mit `skills@<feste Version>` und `--` vor der Eingabe, S8), `skills/search`, `skills/update`.
@@ -402,6 +408,8 @@ Neue Session starten und schreiben:
     - Kanal zum Server über Unix-Socket mit Geheimnis pro Prozess.
     - Nur die öffentliche Extension-API.
   - **Abnahme:** Roundtrip-Test Extension ↔ Server.
+
+- [ ] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 
 - [ ] **T7.2 Tree-Navigation („Edit from here“)**
   - **Umfang:** Bridge-Befehl für `navigate_tree`; UI-Knopf aus T4.3 freischalten.

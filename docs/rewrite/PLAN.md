@@ -116,7 +116,7 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 | `navigate_tree` fehlt im RPC | „Edit from here“ | Bridge-Befehl über `ctx.navigateTree()`, per Prototyp bestätigt (T1.6) |
 | `ctx.ui.custom()` in RPC nicht unterstützt | Pi Web zeigt solche TUI-Komponenten heute als Text mit Tastatureingabe; mit RPC fehlen sie | Gemessen in T1.6: echte Lücke. Vorschlag an pi (Entwurf: `pi2web/docs/proposals/rpc-custom-ui.md`), bis dahin dokumentieren. Entschieden 2026-12-01: Architektur bleibt |
 | Speicher pro Session | ~100 MB je offener Session (T1.6) | Idle-Abschaltung 10 min, Limit 20, LRU-Verdrängung |
-| OAuth-Login über `pi auth` | Gerätecode/URL aus der CLI lesen | Machbarkeit in T6.2 zuerst prüfen |
+| OAuth-Login über `pi auth` | Gerätecode/URL aus der CLI lesen | Geprüft in T6.2 (2026-12-02): `pi auth login` braucht ein Terminal (Pseudo-Terminal über `script` geht), eine Provider-Liste mit Namen und Login-Art fehlt in CLI und RPC. **Entschieden:** T6.2 nach T7.1, Liste über die Bridge (`ctx.modelRegistry`); Vorschlag an pi: `pi2web/docs/proposals/cli-auth-json.md` |
 | MCP-Sign-in, -Test, Code-Mode-Status | Heute über SDK-Interna | `pi mcp …`-Befehle; Lücken als Feature-Requests an pi |
 | Workflow-Agent und Builder nutzen In-Prozess-Extensions | Rückkanal zum Server | Bridge-Kanal (T7.1) |
 | Session-Liste ohne SDK | Format-Drift | Eigener Leser nach `docs/session-format.md`, Test gegen echte pi-Dateien |
