@@ -1,11 +1,11 @@
 // Acceptance of T4.3: Fork and Clone in the real UI on the real server and the
 // system pi with a mock model, as in Pi Web: the sidebar's Fork (named copy,
 // source untouched), Fork from a message (the copy's composer holds the
-// message), /clone, and Edit from here shown but off until T7.2. Skipped
-// without pi, Playwright or a build.
+// message), /clone; and Edit from here (T7.2), a branch inside the session
+// through the bridge. Skipped without pi, Playwright or a build.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { countUntil, skipE2e as skip, startUi, waitFor, type Page, type Ui } from "./e2e-support.ts";
+import { skipE2e as skip, startUi, waitFor, type Page, type Ui } from "./e2e-support.ts";
 
 let ui: Ui;
 
@@ -62,10 +62,6 @@ test("Fork and Clone as in Pi Web, in the real UI", { skip, timeout: 180_000 }, 
   await page.goto(new URL(`/?session=${source}`, ui.origin).href);
   await waitFor(page, (t) => t.includes("and the second step"), "the session's transcript");
 
-  // Edit from here: shown, off, with its reason.
-  await userMessage(page, "and the second step").hover();
-  assert.equal(await countUntil(page, '.pw-user-msg button[disabled][title^="Not available yet"]', (n) => n > 0) > 0, true);
-
   // The sidebar's Fork: a named copy beside the source, opened.
   await rowAction(page, "Kettle plan", "Fork");
   await waitFor(page, (t) => /Forked “Kettle plan · [0-9a-f]{4}”/.test(t), "the Fork's toast");
@@ -95,5 +91,32 @@ test("Fork and Clone as in Pi Web, in the real UI", { skip, timeout: 180_000 }, 
   const clone = await until(sessions, (rows) => rows.some((r) => r.parentSessionId === messageFork.id), "the clone").then((rows) => rows.find((r) => r.parentSessionId === messageFork.id)!);
   await until(() => Promise.resolve(page.url()), (url) => url.includes(clone.id), "the clone opened");
   assert.equal(await messageCount(clone.id), 2);
+  assert.deepEqual(errors, []);
+});
+
+test("Edit from here branches inside the session, in the real UI (T7.2)", { skip, timeout: 120_000 }, async () => {
+  const { sessionId } = (await (await ui.api("/api/agent/new", { body: { cwd: ui.project, type: "prompt", message: "boil water" } })).json()) as { sessionId: string };
+  await idle(sessionId);
+  await ui.api(`/api/agent/${sessionId}`, { body: { type: "prompt", message: "add tea" } });
+  await until(() => messageCount(sessionId), (n) => n === 4, "the second exchange");
+  await idle(sessionId);
+
+  const { page, errors } = await ui.openComposer();
+  await page.goto(new URL(`/?session=${sessionId}`, ui.origin).href);
+  await waitFor(page, (t) => t.includes("add tea"), "the transcript");
+  await userMessage(page, "add tea").hover();
+  await userMessage(page, "add tea").locator('button[title^="Edit from here"]:not([disabled])').click();
+  const composer = page.locator("textarea").first();
+  await composer.fill("add coffee");
+  await composer.press("Enter");
+  await waitFor(page, (t) => t.includes("add coffee"), "the edited prompt");
+  await idle(sessionId);
+
+  type Entry = { type: string; parentId: string | null; message?: { role: string; content: unknown } };
+  const tree = (await (await ui.api(`/api/agent/${sessionId}`, { body: { type: "get_entries" } })).json()) as { data: { entries: Entry[] } };
+  const users = tree.data.entries.filter((e) => e.type === "message" && e.message?.role === "user");
+  assert.equal(users.length, 3, "both versions of the second prompt are in the one session");
+  assert.equal(users[1]!.parentId, users[2]!.parentId, "the edit is a sibling of the original");
+  assert.equal(await messageCount(sessionId), 4, "the branch shown: the first exchange and the edited one");
   assert.deepEqual(errors, []);
 });

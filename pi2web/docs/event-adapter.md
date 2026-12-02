@@ -61,7 +61,7 @@ shape the UI expects since Pi Web stripped it too (finding of T0.3).
 | `get_argument_completions` | **none**, and the bridge cannot help: `pi.getCommands()` does not expose `getArgumentCompletions`. Answered with `null` (no completions) until pi has it ([proposal](proposals/rpc-argument-completions.md)) | T3.2 |
 | `reload` | **none**: a new pi on the session's file, which loads extensions, skills and settings afresh; refused during a run, as pi refuses `reload()` | T3.2 |
 | `get_tools`, `set_tools` | **none**: tool presets become `--tools` at start, a change restarts pi | T7.4 |
-| `navigate_tree` | **none**: the bridge's hidden command (prototype in T1.6) | T7.2 |
+| `navigate_tree` | **none**: run inside the bridge's hidden command (`ctx.navigateTree`, [bridge.md](bridge.md)); refused while the session works; the command is hidden from `get_commands` and cannot be typed | T7.2 (done) |
 | `extension_ui_input` | **none**: input for `ctx.ui.custom()`, which RPC does not support ([proposal](proposals/rpc-custom-ui.md)) | — |
 
 ## Consequences for T3.1
@@ -229,10 +229,10 @@ process to it, as `/fork` and `/clone` do in its TUI (`fork.ts`):
   `session_before_fork` handler cancelled is `{ cancelled: true, byExtension:
   true }`, so the composer says nothing more, as pi's /clone. A clone of a
   session pi has not written yet is `{ cancelled: true }` (Pi Web's check).
-- **Clone and the branch shown**: RPC clones the branch pi is on. A page that
-  shows another branch (the branch navigator) is refused with 409; moving pi's
-  leaf is `navigate_tree`, which comes with the bridge (T7.2). Fork from a
-  message works on any branch: pi forks from the entry named.
+- **Clone and the branch shown**: RPC clones the branch pi is on. Since T7.2
+  a page that switches branches moves pi's leaf (`navigate_tree`), so both
+  agree; a page that still shows another branch is refused with 409. Fork
+  from a message works on any branch: pi forks from the entry named.
 - **Switches an extension makes**: an extension command can switch sessions
   itself (`ctx.newSession`, `ctx.fork`, `ctx.switchSession`); pi's RPC mode
   says nothing when it does. The bridge reports every new runtime (a `session`

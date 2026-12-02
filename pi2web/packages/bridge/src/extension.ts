@@ -9,7 +9,9 @@
 // belongs to the process, so it lives on globalThis and outlasts the
 // instances; each instance binds its own handlers and pi's current context.
 import { connect } from "node:net";
+import { fileURLToPath } from "node:url";
 import { authMethods, type PiModelRegistry } from "./auth.ts";
+import { BRIDGE_COMMAND, ownCommandName, runCommand, type PiCommandContext, type PiCommandInfo } from "./command.ts";
 import { BRIDGE_SOCKET_ENV, BRIDGE_TOKEN_ENV } from "./env.ts";
 import { BRIDGE_PROTOCOL, BridgeError, Peer, type RequestHandler } from "./peer.ts";
 
@@ -22,6 +24,8 @@ export interface PiContext {
 }
 export interface PiApi {
   on(event: "session_start" | "session_shutdown", handler: (event: { reason: string }, ctx: PiContext) => unknown): void;
+  registerCommand(name: string, options: { description: string; handler: (args: string, ctx: PiCommandContext) => Promise<void> }): void;
+  getCommands(): PiCommandInfo[];
 }
 
 export interface BridgeSessionInfo {
@@ -30,6 +34,8 @@ export interface BridgeSessionInfo {
   sessionId: string;
   sessionFile: string | null;
   cwd: string;
+  /** The name pi invokes the bridge's hidden command by (command.ts); absent when pi did not list it. */
+  command?: string;
 }
 
 /** The first request on a new channel; the server answers only this until it succeeds. */
@@ -47,10 +53,13 @@ interface Link {
   connecting?: Promise<Peer | undefined>;
   /** pi's context of the current runtime; unset while pi replaces it. */
   ctx?: PiContext;
+  /** The bridge command's name in the current runtime. */
+  command?: string;
   methods: Map<string, RequestHandler>;
 }
 
 const LINK = Symbol.for("pi2web.bridge.link");
+const EXTENSION_PATH = fileURLToPath(import.meta.url);
 const CONNECT_TIMEOUT_MS = 5_000;
 
 type Global = typeof globalThis & { [LINK]?: Link };
@@ -65,8 +74,9 @@ function link(): Link | undefined {
   return global[LINK];
 }
 
-function sessionInfo(reason: string, ctx: PiContext): BridgeSessionInfo {
-  return { reason, sessionId: ctx.sessionManager.getSessionId(), sessionFile: ctx.sessionManager.getSessionFile() ?? null, cwd: ctx.cwd };
+function sessionInfo(reason: string, ctx: PiContext, command: string | undefined): BridgeSessionInfo {
+  const { sessionManager } = ctx;
+  return { reason, sessionId: sessionManager.getSessionId(), sessionFile: sessionManager.getSessionFile() ?? null, cwd: ctx.cwd, ...(command ? { command } : {}) };
 }
 
 /** Opens the channel and says hello; undefined when the server is not there or refuses. */
@@ -103,7 +113,7 @@ function current(state: Link): PiContext {
 function bindMethods(state: Link): void {
   const methods: Record<string, RequestHandler> = {
     ping: () => ({ pong: true }),
-    session: () => sessionInfo("current", current(state)),
+    session: () => sessionInfo("current", current(state), state.command),
     system_prompt: () => current(state).getSystemPrompt(),
     ...authMethods(
       () => current(state).modelRegistry,
@@ -120,10 +130,15 @@ export default function bridge(pi: PiApi): void {
   const state = link();
   if (!state) return;
   bindMethods(state);
+  pi.registerCommand(BRIDGE_COMMAND, {
+    description: "Pi2Web bridge (internal)",
+    handler: (args, ctx) => runCommand(args, ctx, state.peer),
+  });
 
   pi.on("session_start", async (event, ctx) => {
     state.ctx = ctx;
-    const session = sessionInfo(event.reason, ctx);
+    state.command = ownCommandName(pi.getCommands(), EXTENSION_PATH);
+    const session = sessionInfo(event.reason, ctx, state.command);
     if (state.peer && !state.peer.closed) {
       state.peer.notify("session", session);
       return;

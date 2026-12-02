@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BRIDGE_EXTENSION_PATH, BRIDGE_PROTOCOL, BRIDGE_SOCKET_ENV, BRIDGE_TOKEN_ENV, BridgeError, Peer, type BridgeSessionInfo } from "@pi2web/bridge";
 import { z } from "zod";
+import { BridgeCommands } from "./bridge-command.ts";
 
 const HELLO_TIMEOUT_MS = 5_000;
 const MAX_UNAUTHENTICATED = 16;
@@ -22,6 +23,7 @@ const SessionInfoSchema = z.object({
   sessionId: z.string().min(1).max(200),
   sessionFile: z.string().max(4096).nullable(),
   cwd: z.string().max(4096),
+  command: z.string().max(100).optional(),
 });
 const HelloSchema = z.object({ token: z.string().min(1).max(200), protocol: z.number().int(), pid: z.number().int(), session: SessionInfoSchema });
 
@@ -139,6 +141,8 @@ export class BridgeHub {
   private readonly peers = new Map<Peer, BridgeSlot>();
   private unauthenticated = 0;
   private readonly helloTimeoutMs: number;
+  /** Work run inside the bridge's hidden command (bridge-command.ts). */
+  readonly commands: BridgeCommands;
 
   private constructor(server: Server, dir: string, socketPath: string, log: BridgeLogger, helloTimeoutMs: number) {
     this.server = server;
@@ -146,6 +150,7 @@ export class BridgeHub {
     this.socketPath = socketPath;
     this.log = log;
     this.helloTimeoutMs = helloTimeoutMs;
+    this.commands = new BridgeCommands((method, handler) => this.handle(method, handler));
   }
 
   /**

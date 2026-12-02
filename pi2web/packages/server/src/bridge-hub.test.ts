@@ -122,3 +122,38 @@ test("a method registered later reaches bridges that are connected already", asy
   h.handle("late", (s) => s === slot);
   assert.equal(await bridge.request("late"), true);
 });
+
+test("a bridge command's job: once, only for its own slot, and never when pi did not run the command", async (t) => {
+  const h = await hub(t);
+  const slot = h.register();
+  const other = h.register();
+  const bridge = await dial(h);
+  await bridge.request("hello", hello(slot, { session: { ...session, command: "p2w-bridge" } }));
+  const stranger = await dial(h);
+  await stranger.request("hello", hello(other));
+
+  // pi "runs" the command: the bridge fetches the job for the nonce it was given and reports.
+  const sent: string[] = [];
+  const result = h.commands.run(slot, async (message) => {
+    sent.push(message);
+    const nonce = message.split(" ")[1]!;
+    await assert.rejects(stranger.request("command_job", { nonce }), { message: "Unknown job." });
+    const job = await bridge.request("command_job", { nonce });
+    assert.deepEqual(job, { op: "navigate_tree", params: { targetId: "abc" } });
+    await assert.rejects(bridge.request("command_job", { nonce }), { message: "Unknown job." }, "a nonce is good once");
+    bridge.notify("command_done", { nonce, result: { cancelled: false } });
+    return { disposition: "handled" };
+  }, "navigate_tree", { targetId: "abc" });
+  assert.deepEqual(await result, { cancelled: false });
+  assert.match(sent[0]!, /^\/p2w-bridge [\w-]{32}$/);
+
+  const refused = h.commands.run(slot, async (message) => {
+    bridge.notify("command_done", { nonce: message.split(" ")[1], error: "Entry x not found" });
+    return { disposition: "handled" };
+  }, "navigate_tree", { targetId: "x" });
+  await assert.rejects(refused, { name: "BridgeError", message: "Entry x not found" });
+  // Had pi taken the text for the model, nothing is waited for.
+  await assert.rejects(h.commands.run(slot, async () => ({ disposition: "started" }), "navigate_tree", {}), { message: "pi did not run the bridge command." });
+  // A slot whose bridge named no command is not asked at all.
+  await assert.rejects(h.commands.run(other, async () => ({ disposition: "handled" }), "navigate_tree", {}), { message: "The bridge is not ready in this session." });
+});

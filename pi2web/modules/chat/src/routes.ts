@@ -11,6 +11,7 @@ import { z } from "zod";
 import { cwdMissingBody } from "@pi2web/shared/missing-cwd";
 import { HEARTBEAT_MS, isDroppableEvent } from "./events.ts";
 import { CloneCommandSchema, copySession, followBridgeSwitches, ForkCommandSchema } from "./fork.ts";
+import { hidesBridgeCommand, isBridgeCommandText, navigateTree, NavigateTreeSchema } from "./tree.ts";
 import { validateAgentImages } from "./images.ts";
 import { CommandSchema, NewSessionSchema, SessionIdSchema, UNBOUNDED_COMMANDS, UiResponseSchema } from "./schemas.ts";
 import { trackLiveNotices } from "./live-notices.ts";
@@ -86,7 +87,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
 
   app.post("/api/agent/:id", async (c) => {
     const id = parseId(c.req.param("id"));
-    const body = await readJson(c, z.union([UiResponseSchema, ForkCommandSchema, CloneCommandSchema, CommandSchema]));
+    const body = await readJson(c, z.union([UiResponseSchema, ForkCommandSchema, CloneCommandSchema, NavigateTreeSchema, CommandSchema]));
     if (body.type === "extension_ui_response") {
       const proc = ctx.processes.get(id);
       if (!proc) fail(404, "Session not found");
@@ -97,6 +98,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     // Extension argument completions need the bridge (T7.1); until then there are none.
     if (body.type === "get_argument_completions") return c.json({ success: true, data: null });
     const proc = await sessionProcess(id, body.type).catch((error: unknown) => rejectPrompt(error, body.type));
+    if (body.type === "navigate_tree") return c.json({ success: true, data: await navigateTree(adapterOf(proc), ctx.bridge, body) });
     if (body.type === "fork" || body.type === "clone") {
       return c.json({ success: true, data: await copySession(adapterOf(proc), ctx.processes, body) });
     }
@@ -223,9 +225,13 @@ async function forward(adapter: SessionAdapter, command: RpcCommand): Promise<un
     const imageError = validateAgentImages(command.images);
     if (imageError) throw new HTTPException(400, { res: Response.json({ error: imageError, ...promptRejected(command.type) }, { status: 400 }) });
   }
+  if (isBridgeCommandText(command.message)) {
+    throw new HTTPException(400, { res: Response.json({ error: "Unknown command", ...promptRejected(command.type) }, { status: 400 }) });
+  }
   const timeoutMs = UNBOUNDED_COMMANDS.has(command.type) ? 0 : 30_000;
   try {
-    return await adapter.send(command, timeoutMs);
+    const data = await adapter.send(command, timeoutMs);
+    return command.type === "get_commands" ? hidesBridgeCommand(data) : data;
   } catch (error) {
     // pi's own refusal ("Model not found") is meant for the user; anything else is internal.
     if (error instanceof RpcCommandError) {

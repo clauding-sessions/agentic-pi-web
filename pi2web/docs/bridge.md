@@ -66,7 +66,22 @@ reason `quit`.
 | server → bridge | `provider_usage` (T6.2) | A provider's usage endpoint, requested by pi with the key pi resolves, only to the provider's official `https` origin, no redirects, 15 s, ≤ 64 KiB; the server gets the JSON, never the key |
 | bridge → server | `auth_prompt` (T6.2) | A login's prompt (text, secret, select, manual code); only the bridge running that login may ask |
 | bridge → server, note | `auth_event`, `auth_prompt_closed` (T6.2) | A login's events (browser URL, device code, progress); a prompt pi no longer waits for |
+| server → pi (RPC `prompt`) | `/p2w-bridge <nonce>` (T7.2) | The bridge's hidden command: work only a command handler may do (`ctx.navigateTree`). The prompt names a one-time nonce, never the work; pi must answer `handled`, or the server stops waiting |
+| bridge → server | `command_job` (T7.2) | The job for a nonce: valid once, only for the slot it was issued to |
+| bridge → server, note | `command_done` (T7.2) | The job's result, or pi's refusal (≤ 300 characters) |
 | bridge → server, note | `session` | pi started a runtime: reload, or a switch an extension command made (`ctx.newSession`, `ctx.switchSession`, `ctx.fork`); the chat module then files the process under the new session (as after Pi2Web's own fork) and the old session's pages reconnect |
+
+## The hidden command (T7.2)
+
+pi hands session controls such as `navigateTree` to extension command
+handlers only. The bridge registers `p2w-bridge` and reports in every
+`session` record the name pi invokes it by (pi appends `:1`, `:2` when
+another extension registered the same name; the bridge finds its own by its
+file). The server sends the command with a fresh 192-bit nonce as an RPC
+`prompt`, inside the adapter's exclusive section, and only to a session that
+is not working. The chat module removes the command from `get_commands` and
+refuses a typed `/p2w-bridge`; a nonce the server did not issue gets no job,
+so the command does nothing when typed in pi's terminal.
 
 ## Security
 

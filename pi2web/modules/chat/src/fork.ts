@@ -102,7 +102,8 @@ export function followBridgeSwitches(adapter: SessionAdapter, processes: Process
 /**
  * Pi Web's checks before a clone: nothing to copy until the session has been
  * written (pi writes it with its first reply), and only the branch pi is on,
- * since RPC cannot move pi's leaf (that is T7.2's bridge command).
+ * since pi clones the branch it is on. The page moves pi's leaf when it shows
+ * another branch (navigate_tree, tree.ts), so a mismatch means a stale page.
  */
 async function cloneRefusal(proc: SessionProcess, leafId: string | null | undefined): Promise<CopyResult | undefined> {
   if (!proc.sessionFile || !existsSync(proc.sessionFile)) return { cancelled: true };

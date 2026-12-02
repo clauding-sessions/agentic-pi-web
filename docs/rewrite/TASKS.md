@@ -464,9 +464,15 @@ Neue Session starten und schreiben:
 
 - [x] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 
-- [ ] **T7.2 Tree-Navigation („Edit from here“)**
+- [x] **T7.2 Tree-Navigation („Edit from here“)**
   - **Umfang:** Bridge-Befehl für `navigate_tree`; UI-Knopf aus T4.3 freischalten.
   - **Abnahme:** In-Session-Zweig wie in Pi Web.
+  - **Ergebnis:** Versteckter Befehl `p2w-bridge` in der Bridge (`packages/bridge/src/command.ts`), `BridgeCommands` im Server (`packages/server/src/bridge-command.ts`), Route-Befehl `navigate_tree` (`modules/chat/src/tree.ts`; PLAN §8 E31).
+    - Ablauf: Der Server schickt pi `/<befehl> <nonce>` als RPC-`prompt`; der Handler holt den Auftrag (`command_job`), ruft `ctx.navigateTree(targetId, { summarize })` und meldet das Ergebnis (`command_done`). Den Befehlsnamen meldet die Bridge selbst (aus `pi.getCommands()`, nach ihrem Dateipfad).
+    - Abgelehnt, solange die Session arbeitet (409); pi's eigene Ablehnung (unbekannter Eintrag) geht an die Seite. Der Befehl fehlt in `get_commands` und kann nicht eingegeben werden.
+    - UI: `TREE_NAVIGATION` an. „Edit from here“ springt mit pi's Blatt vor die Nachricht und schickt die bearbeitete als Geschwister; der Zweig-Navigator bewegt pi's Blatt mit, so dass auf jedem gezeigten Zweig weitergeschrieben werden kann (Pi Webs Verhalten).
+    - **Abweichung, offen zur Bestätigung:** Pi Webs Wiederherstellung der Werkzeugauswahl nach einem Sprung (`navigateTreeKeepingToolSelection`) entfällt, solange Pi2Web keine eigene Werkzeugauswahl pro Session hat (kommt mit T7.4).
+    - Abnahme: `modules/chat/src/bridge.integration.test.ts` gegen echtes pi (Sprung vor die zweite Nachricht, neuer Prompt als Geschwister im selben File; Befehl versteckt, getippt abgelehnt, unbekannter Eintrag mit pi's Meldung), `src/fork.e2e.test.ts` („Edit from here“ in der echten Oberfläche), `bridge-hub.test.ts` (Nonce einmal und nur für den eigenen Slot, `started` statt `handled` bricht ab, ohne Befehlsnamen kein Aufruf).
 
 - [ ] **T7.3 Subagents und Side-Chats**
   - **Portieren:** `lib/subagent*.ts` und `lib/side-session.ts` in die Bridge; Agents-Streifen und Subagent-Tab bekommen Events über den Kanal.
