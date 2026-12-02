@@ -394,9 +394,18 @@ Neue Session starten und schreiben:
     - Abnahme: `modules/settings/src/skills.integration.test.ts` gegen echtes pi (Liste, Projekt-Skills erst mit Vertrauen, Schalter, Dokumente, Symlink aus dem Ordner 403), `skills.test.ts` (Installieren mit `--`, Projekt nur mit Vertrauen, Suche, Prüfung), übernommene Regeltests.
     - Alte Tests: `pi2web/docs/tests-takeover.md` („T6.3 (done)“).
 
-- [ ] **T6.4 Plugins**
+- [x] **T6.4 Plugins**
   - **Umfang:** `plugins`, `plugins/check` über `pi install`, `pi update`, `pi remove`.
   - **Abnahme:** Paket installieren und entfernen.
+  - **Ergebnis:** Routen im Modul `modules/settings` (`plugin-routes.ts` u. a.; PLAN §8 E26).
+    - Liste: Welche Pakete gelten und wo sie liegen, sagt pi (`pi list`, mit `--approve`/`--no-approve` nach pi's gespeichertem Trust); die Einträge (Filter, ausgeschaltet) stehen in den Settings-Dateien. Stimmt `pi list` nicht Eintrag für Eintrag mit den Settings überein, gilt keiner seiner Pfade. Projekt-Pakete nur in einem Ordner, den pi vertraut.
+    - Was ein Paket enthält, zählt Pi2Web nach pi's dokumentiertem Paketformat selbst, nur lesend, ohne Code auszuführen (`plugin-resources.ts`): `pi`-Manifest in package.json (Pfade, Globs, `!`), sonst die Standardordner; darüber die Filter des Settings-Eintrags (`[]`, `!glob`, `+pfad`, `-pfad`, `autoload: false`), ein Projekt-Eintrag ersetzt den globalen desselben Pakets wie in pi. Dazu die Top-Level-Extensions (`extensions/` im Agent- bzw. `.pi`-Ordner und die Pfade aus `extensions`).
+    - Installieren, Entfernen, Aktualisieren: pi's CLI (`pi install|remove [-l]`, `pi update --extension <quelle>` bzw. `--extensions`, nie pi selbst), eine Änderung nach der anderen, Zeitlimit 10 min; danach startet der Kontrollprozess neu. pi's Fehlermeldung (erste Zeile, ≤ 300 Zeichen) geht an die Seite.
+    - Ein- und Ausschalten (einzeln und „alle“): Pi Webs Regel auf `packages` in settings.json, geschrieben über `packages/pi-config` (`modifySettingsFile`: pi's Sperre, neu gelesen, nur `packages` ersetzt; kaputte Datei bleibt unberührt und wird gemeldet). „Alle ausschalten“ lässt gefilterte Pakete stehen und sagt warum.
+    - Update-Prüfung wie pi entscheidet: npm über pi's `npmCommand` im Ordner (`npm view --json -- <spec> version`, Bereich beachtet), git über den gehärteten `runGit` in pi's Klon (`ls-remote` gegen den Upstream). Gepinnte und lokale Pakete werden nicht geprüft, mit `PI_OFFLINE` gar nicht.
+    - **Abweichungen, offen zur Bestätigung:** (1) Die Zählung folgt pi's Paketformat, ist aber nicht pi's eigener Resolver: Globs über Node (`path.matchesGlob`, `fs.globSync`) statt minimatch, `.gitignore`/`.ignore` in Paketordnern werden nicht beachtet, höchstens 20 000 Verzeichniseinträge je Paket. pi lädt dabei nichts anders, nur die Anzeige könnte in Randfällen abweichen. (2) Aktualisieren eines Pakets nach Quelle aktualisiert es in beiden Scopes, wenn es dort gleich heißt (pi's Verhalten). (3) Workflow-Knoten in Paketen (`workflowNodes`) erst mit T9.2.
+    - Abnahme: `modules/settings/src/plugins.integration.test.ts` gegen echtes pi (lokales Paket installieren, Inhalt, aus/an in settings.json, Prüfung, entfernen; Filter, „alle aus“, Projekt erst mit Vertrauen, ersetzt den globalen Eintrag), `plugins.test.ts` (Zählung, Quellen, `pi list`-Text, Update-Prüfung, Schalter).
+    - Alte Tests: `pi2web/docs/tests-takeover.md` („T6.4 (done)“).
 
 - [ ] **T6.5 MCP**
   - **Routen:** `mcp`, `mcp/test`, `mcp/sign-in*`.

@@ -308,10 +308,12 @@ Moved: `lib/subagent-model.test.mjs` to T7.3; `lib/provider-credential-store.tes
 
 Moved to T7.3: `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.test.mjs`.
 
-### T6.4
+### T6.4 (done)
 
-- `app/api/plugins/route.test.mjs`
-- `lib/plugin-updates.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `app/api/plugins/route.test.mjs` | `modules/settings/src/plugins.integration.test.ts` against the real pi (top-level extensions, the description from package.json, filters, bulk toggles that keep a filtered entry and refuse an untrusted project), `plugins.test.ts` (bulk toggles, `autoload` kept on enable, a broken settings file reported and left alone) |
+| `lib/plugin-updates.test.mjs` | `plugins.test.ts` (pinned sources, one package's check, npm range, git against the upstream ref, offline); the environment is `childEnv`, tested in the server package |
 
 ### T6.5
 

@@ -80,8 +80,8 @@ workflow endpoints and the web manifest.
 | `/api/models/refresh` | POST |  | settings | CLI `pi update --models` | T6.1 | Built; always all providers |
 | `/api/notices` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
 | `/api/open-in-explorer` | GET, POST |  | files | File / OS | T5.4 | Built: only while the server listens on loopback and the request names a loopback host; only folders in the file scope |
-| `/api/plugins` | GET, POST | `cwd` | settings | `pi install/update/remove` | T6.4 |  |
-| `/api/plugins/check` | POST |  | settings | `pi install/update/remove` | T6.4 |  |
+| `/api/plugins` | GET, POST | `cwd` | settings | CLI `pi list/install/remove/update`, file `settings.json` (switches, pi-config) | T6.4 | Built (PLAN §8 E26); what a package holds is counted from its files by pi's package format; no `workflowNodes` until T9.2 |
+| `/api/plugins/check` | POST |  | settings | pi's `npmCommand` (`npm view`), hardened git in pi's clone | T6.4 | Built; pinned and local packages are `unsupported` |
 | `/api/project-trust` | GET, POST | `cwd` | settings | pi trust files | T5.4 | Built (PLAN §8 E20): pi's `trust.json` with pi's lock; the MCP listing names servers only (T6.5 brings pi's full reading) |
 | `/api/provider-usage/query` | POST |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
 | `/api/push/config` | GET |  | notify | web-push | T10.1 |  |

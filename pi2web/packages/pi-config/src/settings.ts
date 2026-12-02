@@ -1,7 +1,7 @@
 // pi's settings files (docs/settings.md): the global `<agent dir>/settings.json`
 // and a trusted project's `<cwd>/.pi/settings.json`, which overrides it (nested
-// objects merged, everything else replaced). Pi2Web writes only global keys,
-// the way pi's SettingsManager does: under pi's lock, the file read again, only
+// objects merged, everything else replaced). Pi2Web writes them the way pi's
+// SettingsManager does: under pi's lock, the file read again, only
 // the changed keys replaced, the rest kept as they are, written in place (a
 // linked settings.json stays a link). A file pi could not read is never
 // written, or its contents would be lost.
@@ -85,9 +85,20 @@ export function mergeSettings(global: Settings, project: Settings): Settings {
  * change one entry.
  */
 export async function updateGlobalSettings(agentDir: string, changes: Settings): Promise<Settings> {
-  const path = globalSettingsPath(agentDir);
+  return modifySettingsFile(globalSettingsPath(agentDir), () => changes);
+}
+
+/**
+ * Reads a settings file under pi's lock and sets (or with `undefined` removes)
+ * the top-level keys `change` returns for what it read; nothing is written
+ * when it returns none. The project file only for a folder pi trusts: the
+ * caller checks.
+ */
+export async function modifySettingsFile(path: string, change: (current: Settings) => Settings | undefined): Promise<Settings> {
   return withPiLock(path, async () => {
     const current = await readSettingsFile(path);
+    const changes = change(current);
+    if (!changes || Object.keys(changes).length === 0) return current;
     const next: Settings = { ...current };
     for (const [key, value] of Object.entries(changes)) {
       if (key === "__proto__") continue;
