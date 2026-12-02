@@ -157,3 +157,25 @@ test("the list and a session are gzipped for a client that accepts it; images ar
   assert.equal(image.status, 200);
   assert.equal(image.headers.get("content-encoding"), null);
 });
+
+test("pi's notices settings put cache-miss notices on the history's messages and change the snapshot", async (t) => {
+  const { root, write } = sessions(t);
+  const u = (input: number, cacheWrite: number) => ({ input, output: 1, cacheRead: 0, cacheWrite, cost: { input: input * 3e-6, output: 0, cacheRead: 0, cacheWrite: cacheWrite * 3.75e-6, total: 0.1 } });
+  write("ddd", [
+    { type: "message", id: "u1", parentId: null, timestamp: at(10), message: { role: "user", content: "one" } },
+    { type: "message", id: "a1", parentId: "u1", timestamp: at(11), message: { role: "assistant", provider: "p", model: "m", timestamp: Date.parse(at(11)), stopReason: "stop", content: [{ type: "text", text: "x" }], usage: u(100, 60_000) } },
+    { type: "message", id: "u2", parentId: "a1", timestamp: at(12), message: { role: "user", content: "two" } },
+    { type: "message", id: "a2", parentId: "u2", timestamp: at(13), message: { role: "assistant", provider: "p", model: "m", timestamp: Date.parse(at(13)), stopReason: "stop", content: [{ type: "text", text: "y" }], usage: u(62_000, 0) } },
+  ]);
+  const { call } = app(t, root);
+  const read = () => json<any>(call("/api/sessions/ddd"));
+  const before = await read();
+  assert.equal(before.context.messages.some((m: any) => m.transcriptNotices), false);
+  writeFileSync(join(root, "settings.json"), JSON.stringify({ notices: { cacheMisses: true } }));
+  const after = await read();
+  const notices = after.context.messages.at(-1).transcriptNotices;
+  assert.equal(notices?.[0]?.kind, "cache_miss");
+  assert.notEqual(after.snapshotRevision, before.snapshotRevision);
+  const page = await json<any>(call("/api/sessions/ddd/context"));
+  assert.equal(page.context.messages.at(-1).transcriptNotices?.[0]?.kind, "cache_miss");
+});

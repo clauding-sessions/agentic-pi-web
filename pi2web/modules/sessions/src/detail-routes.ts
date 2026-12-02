@@ -4,7 +4,9 @@
 // plus what pi holds and has not written while it runs the session (live.ts).
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
+import { readNoticeSettings, TrustStore, type NoticeFlags } from "@pi2web/pi-config";
 import {
+  attachTranscriptNotices,
   buildSessionContext,
   buildTree,
   computeSessionStats,
@@ -12,6 +14,7 @@ import {
   fingerprint,
   projectTree,
   readSessionEntry,
+  sessionTranscriptNotices,
   sideOwnEntries,
   toSummaryTree,
   MAX_TOOL_RESULT_IMAGE_BYTES,
@@ -39,13 +42,20 @@ function parseId(id: string): string {
  * A freshness token for the page's view cache: the file's fingerprint, the
  * read source and the snapshot's shape. Not a content hash, not a permission.
  */
-async function revision(session: LiveSession): Promise<string> {
+async function revision(session: LiveSession, notices: NoticeFlags): Promise<string> {
   const fp = session.path ? await fingerprint(session.path) : undefined;
   const { entries, leafId } = session.contents;
   return createHash("sha256")
-    .update(JSON.stringify({ fp: fp ? `${fp.size}:${fp.mtimeMs}` : "missing", source: session.live ? "runtime" : "disk", entries: entries.length, latest: entries.at(-1)?.id ?? null, leaf: leafId }))
+    .update(JSON.stringify({ fp: fp ? `${fp.size}:${fp.mtimeMs}` : "missing", source: session.live ? "runtime" : "disk", entries: entries.length, latest: entries.at(-1)?.id ?? null, leaf: leafId, notices }))
     .digest("base64url")
     .slice(0, 22);
+}
+
+/** pi's `notices.*` for the session's folder (a trusted project's over the global ones). */
+async function noticeSettings(ctx: ServerContext, cwd: unknown): Promise<NoticeFlags> {
+  const folder = typeof cwd === "string" && cwd ? cwd : undefined;
+  const trusted = folder ? await new TrustStore(ctx.config.piAgentDir).status(folder, ctx.config.home).then((s) => s.trusted, () => false) : false;
+  return readNoticeSettings(ctx.config.piAgentDir, folder, trusted);
 }
 
 export function detailRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog): void {
@@ -63,12 +73,13 @@ export function detailRoutes(app: App, ctx: ServerContext, catalog: SessionCatal
     const { entries, leafId, header, name } = session.contents;
     const fullTree = projectTree(buildTree(entries));
     const tail = Math.min(query.tail ?? DEFAULT_TAIL, MAX_TAIL);
-    const context = buildSessionContext(entries, leafId, {
+    const notices = await noticeSettings(ctx, header.cwd);
+    const context = attachTranscriptNotices(buildSessionContext(entries, leafId, {
       deferThinking: query.deferThinking !== undefined,
       deferToolResultImages: query.deferMedia !== undefined,
       tail,
       sessionId: id,
-    });
+    }), sessionTranscriptNotices(entries, notices, leafId));
     const own = sideOwnEntries(entries);
     const stats = computeSessionStats(own);
     const row = session.path ? await catalog.row(session.path) : null;
@@ -93,7 +104,7 @@ export function detailRoutes(app: App, ctx: ServerContext, catalog: SessionCatal
       leafId,
       tree: query.tree === "summary" ? toSummaryTree(fullTree) : fullTree,
       ...(query.tree === "summary" ? { treeFormat: "summary" as const } : {}),
-      snapshotRevision: await revision(session),
+      snapshotRevision: await revision(session, notices),
       context,
       stats,
       totalActiveMs: computeSessionTotalActiveMs(own),
@@ -103,18 +114,19 @@ export function detailRoutes(app: App, ctx: ServerContext, catalog: SessionCatal
   app.get("/api/sessions/:id/context", async (c) => {
     const id = parseId(c.req.param("id"));
     const query = readQuery(c, ContextQuery);
-    const { entries, leafId } = (await load(id)).contents;
+    const { entries, leafId, header } = (await load(id)).contents;
     // Without a leaf, pi's own; the answer names it.
     const branchLeafId = query.leafId ?? leafId;
     const tail = Math.min(query.tail ?? DEFAULT_TAIL, MAX_TAIL);
-    const context = buildSessionContext(entries, query.before ?? branchLeafId, {
+    const notices = sessionTranscriptNotices(entries, await noticeSettings(ctx, header.cwd), branchLeafId);
+    const context = attachTranscriptNotices(buildSessionContext(entries, query.before ?? branchLeafId, {
       deferThinking: query.deferThinking !== undefined,
       deferToolResultImages: query.deferMedia !== undefined,
       tail,
       // `before` is the oldest entry already shown: the page is its ancestors only.
       excludeLeaf: query.before !== undefined,
       sessionId: id,
-    });
+    }), notices);
     return c.json({ context, tail, before: query.before ?? null, leafId: branchLeafId });
   });
 

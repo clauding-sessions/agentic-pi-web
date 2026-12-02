@@ -333,20 +333,18 @@ Moved to T7.3: `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.
 | `lib/mcp-host.test.mjs`, `lib/mcp-host.integration.test.mjs`, `lib/mcp-transport.test.mjs`, `lib/mcp-read-only-policy*.test.mjs` | Gone with Pi Web's in-process MCP host: pi connects the servers in each session |
 | `lib/subagent-mcp.integration.test.mjs` | Moved to T7.3 (subagents) |
 
-### T6.6
+### T6.6 (done)
 
-- `lib/global-settings-file.test.mjs` (moved from T5.1)
-- `app/api/http-proxy/route.test.mjs`
-- `app/api/notices/route.test.mjs`
-- `app/api/subagents/settings/route.test.mjs`
-- `app/api/tools/settings/route.test.mjs`
-- `lib/chat-only.test.mjs`
-- `lib/codemode-settings.test.mjs`
-- `lib/codemode-workers.test.mjs`
-- `lib/powershell-settings.test.mjs`
-- `lib/subagent-codemode-scope.integration.test.mjs`
-- `lib/subagent-settings.test.mjs`
-- `lib/transcript-notices.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/global-settings-file.test.mjs` (moved from T5.1) | `packages/pi-config/src/config-files.test.ts`; `modules/settings/src/general.test.ts` (other keys kept, nothing created for a default) |
+| `app/api/http-proxy/route.test.mjs` | `general.test.ts` (shown without credentials, refused URLs, removed) |
+| `app/api/notices/route.test.mjs` | `general.test.ts` (one key, pi's migration of `showCacheMissNotices`) |
+| `app/api/tools/settings/route.test.mjs`, `lib/codemode-settings.test.mjs` | `general.test.ts` (built-in tools as minimal edits, Code mode, `codemode.mode`, `codemode.inlineBudget`, one change per request) |
+| `lib/powershell-settings.test.mjs` | `general.test.ts` for the built-in tools; the PowerShell switch is gone (Linux and macOS only) |
+| `app/api/subagents/settings/route.test.mjs`, `lib/subagent-settings.test.mjs` | `general.test.ts` (the switch and the limit, 0600, other keys kept); the per-profile switch moves to T7.3 |
+| `lib/transcript-notices.test.mjs` | `packages/session-files/src/notices.test.ts` (cache misses and their cause, compaction, cache warming, summary costs, dropped reasoning, the live tracker), `modules/sessions/src/routes.test.ts` (history pages carry them, the switch changes the snapshot) |
+| `lib/chat-only.test.mjs`, `lib/codemode-workers.test.mjs`, `lib/subagent-codemode-scope.integration.test.mjs` | Moved to T7.4 (tool presets, Chat only) and T7.3 (subagents): they need the bridge |
 
 ### T7.3
 

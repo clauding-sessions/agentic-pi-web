@@ -13,6 +13,7 @@ import { HEARTBEAT_MS, isDroppableEvent } from "./events.ts";
 import { CloneCommandSchema, copySession, ForkCommandSchema } from "./fork.ts";
 import { validateAgentImages } from "./images.ts";
 import { CommandSchema, NewSessionSchema, SessionIdSchema, UNBOUNDED_COMMANDS, UiResponseSchema } from "./schemas.ts";
+import { trackLiveNotices } from "./live-notices.ts";
 import { SessionAdapter } from "./session-adapter.ts";
 import { findSessionFile, readSessionFile, sessionTotalActiveMs, sessionsDir } from "@pi2web/session-files";
 import { expandSessionReferences, resolveSessionReferenceForSend } from "./session-reference.ts";
@@ -38,6 +39,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
   };
   const adapters = new WeakMap<SessionProcess, SessionAdapter>();
   ctx.processes.onStart((proc) => {
+    if (proc.sessionId !== "control") trackLiveNotices(proc, ctx);
     adapters.set(proc, new SessionAdapter(proc, ctx.processes, { expandReferences }));
   });
   ctx.processes.onExit((proc, reason) => {

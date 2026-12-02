@@ -52,7 +52,7 @@ workflow endpoints and the web manifest.
 | `/api/agent/debug` | GET | `session` | server | Server status | T10.1 |  |
 | `/api/agent/new` | POST |  | chat | RPC (new process) | T3.1 |  |
 | `/api/agent/running` | GET |  | sessions | Process manager, session list | T3.1, T4.1 | Owned by the sessions module since T4.1: its `sessionListVersion` is the list's own |
-| `/api/app-update` | GET |  | settings | File `settings.json` / npm registry | T6.6 | B4: check Pi2Web's own package, not `@agegr/pi-web` |
+| `/api/app-update` | GET |  | settings | npm registry, Pi2Web's own package | T6.6 | Built (B4): Pi2Web's own package by its package.json; no request while it is private (unpublished), with PI_OFFLINE or P2W_SKIP_VERSION_CHECK; `releaseUrl` is the npm page |
 | `/api/auth/api-key/:provider` | POST, DELETE |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
 | `/api/auth/login/:provider` | POST, GET |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
 | `/api/auth/logout/:provider` | POST |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
@@ -65,7 +65,7 @@ workflow endpoints and the web manifest.
 | `/api/git/diff` | GET | `cwd`, `path` | git | git CLI (hardened) | T5.2 | Built (PLAN §8 E19) |
 | `/api/git/status` | GET | `cwd` | git | git CLI (hardened) | T5.2 | Built (PLAN §8 E19); submodules are not entered |
 | `/api/home` | GET |  | files | File / OS | T5.4 | Built |
-| `/api/http-proxy` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
+| `/api/http-proxy` | GET, PUT |  | settings | File `settings.json` (pi-config) | T6.6 | Built: pi's `httpProxy`, which pi applies to its own HTTP clients; Pi2Web's own few requests use the server's environment |
 | `/api/mcp` | GET, POST | `cwd` | settings | Files `mcp.json` (read and written as pi does), CLI `pi mcp logout` | T6.5 | Built (PLAN §8 E27); statuses come from Test and sign-in only (no session reports until T7.1); Code mode sandbox always `not-checked`; never `mcp-off` (no operator switch) |
 | `/api/mcp/sign-in` | POST |  | settings | CLI `pi mcp login` | T6.5 | Built; never `queue-timed-out` |
 | `/api/mcp/sign-in/:flowId` | GET, POST, DELETE |  | settings | `pi mcp login`, its loopback callback | T6.5 | Built; a pasted address goes only to pi's own callback |
@@ -78,7 +78,7 @@ workflow endpoints and the web manifest.
 | `/api/models/default` | PUT |  | settings | File `settings.json` (pi-config, pi's lock) | T6.1 | Built |
 | `/api/models/enabled` | GET, PUT | `cwd` | settings | RPC `get_available_models` (control process), file `settings.json` | T6.1 | Built; built-in providers are named by id |
 | `/api/models/refresh` | POST |  | settings | CLI `pi update --models` | T6.1 | Built; always all providers |
-| `/api/notices` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
+| `/api/notices` | GET, PUT |  | settings | File `settings.json` (pi-config) | T6.6 | Built; the history and the live stream carry the notices again (`transcriptNotices`) |
 | `/api/open-in-explorer` | GET, POST |  | files | File / OS | T5.4 | Built: only while the server listens on loopback and the request names a loopback host; only folders in the file scope |
 | `/api/plugins` | GET, POST | `cwd` | settings | CLI `pi list/install/remove/update`, file `settings.json` (switches, pi-config) | T6.4 | Built (PLAN §8 E26); what a package holds is counted from its files by pi's package format; no `workflowNodes` until T9.2 |
 | `/api/plugins/check` | POST |  | settings | pi's `npmCommand` (`npm view`), hardened git in pi's clone | T6.4 | Built; pinned and local packages are `unsupported` |
@@ -108,11 +108,11 @@ workflow endpoints and the web manifest.
 | `/api/skills/update` | POST |  | settings | `npx skills@1.9.0` | T6.3 | Built; source after `--` |
 | `/api/subagents/:id` | GET, POST |  | chat | Bridge | T7.3 |  |
 | `/api/subagents/profiles` | GET, PUT, PATCH, DELETE | `cwd` | chat | Bridge | T7.3 |  |
-| `/api/subagents/settings` | GET, PUT |  | settings | File `settings.json` | T6.6 |  |
+| `/api/subagents/settings` | GET, PUT |  | settings | File `<agent dir>/agents/settings.json` (Pi Web's) | T6.6 | Built; the subagents themselves come with T7.3 |
 | `/api/terminal` | POST |  | — | — | dropped | Terminal removed |
 | `/api/terminal/:id` | GET, POST, DELETE |  | — | — | dropped | Terminal removed |
 | `/api/terminal/:id/events` | GET | `after` | — | — | dropped | Terminal removed |
-| `/api/tools/settings` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 | PowerShell switch drops (Linux/macOS only) |
+| `/api/tools/settings` | GET, PUT |  | settings | File `settings.json` (pi-config) | T6.6 | Built; PowerShell switch drops (Linux/macOS only): `isWindows` and `powerShellEnabled` are always false |
 | `/api/web-auth` | GET, POST, DELETE |  | server | Server auth | T1.3 |  |
 
 ### Workflows

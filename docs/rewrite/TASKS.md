@@ -424,10 +424,18 @@ Neue Session starten und schreiben:
     - Abnahme: `modules/settings/src/mcp/mcp.integration.test.ts` gegen echtes pi (Hinzufügen, Übersicht, Test eines stdio-Servers, Schalter, Exposure, Entfernen und Undo, Projekt nur mit Vertrauen, Override; Anmelden gegen einen lokalen OAuth-Server über eine eingefügte Adresse, Abmelden; Vertragstest: pi's Loader lehnt genau ab, was die Liste ablehnt), `mcp.test.ts`.
     - Alte Tests: `pi2web/docs/tests-takeover.md` („T6.5 (done)“).
 
-- [ ] **T6.6 Allgemein**
+- [x] **T6.6 Allgemein**
   - **Routen:** `http-proxy`, `queue-modes`, `notices`, `tools/settings`, `subagents/settings`, `web-auth`, `app-update` (eigenes Paket statt agegr, behebt B4).
   - **Aus T4.2:** Auswahl des Titel-Modells für automatische Session-Titel (Route `/api/sessions/title-settings` gibt es schon; Standard: Modell der Session).
   - **Abnahme:** Settings › Allgemein komplett.
+  - **Ergebnis:** `modules/settings/src/general-routes.ts` u. a. (PLAN §8 E28). `queue-modes` (T3.4) und `web-auth` (T1.3) gab es schon.
+    - Proxy, Hinweise, Tools (eingebaute Tools, Code mode, `codemode.mode`, `codemode.inlineBudget`): pi's globale settings.json über `packages/pi-config` (pi's Sperre, nur der geänderte Schlüssel; pi's Migration von `showCacheMissNotices`). Subagent-Schalter und -Limit in Pi Webs `<agent dir>/agents/settings.json` (0600, atomar), damit sie übernommen werden.
+    - App-Update (B4): fragt npm nach Pi2Webs eigenem Paket laut package.json, solange es privat ist gar nicht.
+    - Transkript-Hinweise (Cache-Miss, Cache-Warming, Kosten von Zusammenfassungen, verworfenes Reasoning): fehlten in Pi2Web bisher ganz. Die Ableitung (Pi Webs `transcript-notices-server`, pi's `cache-stats`) liegt in `packages/session-files/src/notices.ts`; Verlauf und Seiten tragen sie, der Live-Stream hängt sie an das `message_end` des Assistenten (`modules/chat/src/live-notices.ts`, Zustand aus der Datei und den Ereignissen). Die Typen liegen jetzt in `packages/shared`.
+    - Titel-Modell: Auswahl in Settings › Allgemein (`TitleModelSetting.tsx`), „Modell der Session“ als Standard. Der PowerShell-Schalter ist aus der Seite entfernt.
+    - **Abweichungen, offen zur Bestätigung:** (1) `httpProxy` wirkt wie in pi auf pi's eigene HTTP-Clients; Pi2Webs eigene Anfragen (models.dev, skills.sh, npm, GitHub) nehmen den Proxy aus der Server-Umgebung, nicht aus der Einstellung (Pi Web setzte ihn auch für den eigenen Prozess). (2) Der npm-Name `pi2web` gehört bereits einem anderen Projekt (sxwxs/pi2web, „Secure remote web client server for Pi coding agent“, seit 2026-07); die Update-Prüfung fragt erst, wenn das Paket veröffentlicht ist, und unter dem Namen in package.json. Der Paketname muss vor T11.2 entschieden werden. (3) Live-Hinweise rechnen ab dem, was die Datei beim Start des Prozesses hielt; Cache-Warming-Einträge, die pi während eines Laufs schreibt, zählen erst im Verlauf.
+    - Abnahme: `modules/settings/src/general.test.ts`, `packages/session-files/src/notices.test.ts`, `modules/sessions/src/routes.test.ts` (Hinweise im Verlauf, Schalter ändert den Snapshot).
+    - Alte Tests: `pi2web/docs/tests-takeover.md` („T6.6 (done)“).
 
 ## Phase 7: Bridge-Extension
 

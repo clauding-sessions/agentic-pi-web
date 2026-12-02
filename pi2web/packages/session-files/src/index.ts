@@ -9,3 +9,4 @@ export * from "./stats.ts";
 export * from "./timing.ts";
 export * from "./tree.ts";
 export * from "./search.ts";
+export * from "./notices.ts";

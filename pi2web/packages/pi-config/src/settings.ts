@@ -109,3 +109,25 @@ export async function modifySettingsFile(path: string, change: (current: Setting
     return next;
   });
 }
+
+export const NOTICE_KEYS = ["cacheMisses", "cacheWarming", "compactionCosts", "reasoningDrops"] as const;
+export type NoticeFlags = Record<(typeof NOTICE_KEYS)[number], boolean>;
+
+/** One settings object's `notices` keys, after pi's migration of the legacy `showCacheMissNotices`. */
+export function noticesOf(settings: Settings): Partial<NoticeFlags> {
+  const legacy = typeof settings.showCacheMissNotices === "boolean" ? settings.showCacheMissNotices : undefined;
+  const notices = isRecord(settings.notices) ? settings.notices : {};
+  const out: Partial<NoticeFlags> = {};
+  for (const key of NOTICE_KEYS) {
+    const value = typeof notices[key] === "boolean" ? notices[key] : legacy;
+    if (value !== undefined) out[key] = value;
+  }
+  return out;
+}
+
+/** pi's `getNotices()` for a folder: a trusted project's keys over the global ones, off by default; a broken file counts as empty. */
+export async function readNoticeSettings(agentDir: string, cwd: string | undefined, projectTrusted: boolean): Promise<NoticeFlags> {
+  const global = noticesOf(await readSettingsLenient(globalSettingsPath(agentDir)));
+  const project = cwd && projectTrusted ? noticesOf(await readSettingsLenient(projectSettingsPath(cwd))) : {};
+  return { cacheMisses: false, cacheWarming: false, compactionCosts: false, reasoningDrops: false, ...global, ...project };
+}
