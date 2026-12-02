@@ -10,7 +10,7 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { cwdMissingBody } from "@pi2web/shared/missing-cwd";
 import { HEARTBEAT_MS, isDroppableEvent } from "./events.ts";
-import { CloneCommandSchema, copySession, ForkCommandSchema } from "./fork.ts";
+import { CloneCommandSchema, copySession, followBridgeSwitches, ForkCommandSchema } from "./fork.ts";
 import { validateAgentImages } from "./images.ts";
 import { CommandSchema, NewSessionSchema, SessionIdSchema, UNBOUNDED_COMMANDS, UiResponseSchema } from "./schemas.ts";
 import { trackLiveNotices } from "./live-notices.ts";
@@ -40,7 +40,9 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
   const adapters = new WeakMap<SessionProcess, SessionAdapter>();
   ctx.processes.onStart((proc) => {
     if (proc.sessionId !== "control") trackLiveNotices(proc, ctx);
-    adapters.set(proc, new SessionAdapter(proc, ctx.processes, { expandReferences }));
+    const adapter = new SessionAdapter(proc, ctx.processes, { expandReferences });
+    adapters.set(proc, adapter);
+    if (proc.sessionId !== "control") followBridgeSwitches(adapter, ctx.processes, (message) => ctx.log.warn(message));
   });
   ctx.processes.onExit((proc, reason) => {
     adapters.get(proc)?.end(reason);
@@ -119,11 +121,12 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     );
   };
 
-  /** pi's state plus what Pi Web's state also carried: context use, active time, queue, extension statuses and widgets. */
-  const liveState = async (proc: SessionProcess): Promise<Record<string, unknown>> => {
-    const [state, stats] = await Promise.all([
+  /** pi's state plus what Pi Web's state also carried: context use, active time, queue, extension statuses and widgets, the system prompt (from the bridge). */
+  const liveState = async (proc: SessionProcess, withPrompt = true): Promise<Record<string, unknown>> => {
+    const [state, stats, systemPrompt] = await Promise.all([
       proc.client.request({ type: "get_state" }) as Promise<Record<string, unknown>>,
       proc.client.request({ type: "get_session_stats" }).catch(() => null) as Promise<{ contextUsage?: unknown } | null>,
+      withPrompt ? systemPromptOf(proc) : undefined,
     ]);
     const adapter = adapterOf(proc);
     const file = typeof state.sessionFile === "string" ? state.sessionFile : proc.sessionFile;
@@ -133,14 +136,14 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       totalActiveMs: (await sessionTotalActiveMs(file)) ?? 0,
       ...adapter.liveState(),
       ...adapter.display.state(),
+      ...(systemPrompt !== undefined ? { systemPrompt } : {}),
     };
   };
 
   app.get("/api/agent/:id", async (c) => {
     const proc = ctx.processes.get(parseId(c.req.param("id")));
     if (!proc) return c.json({ running: false });
-    const state = await liveState(proc);
-    if (c.req.query("systemPrompt") === "0") delete state.systemPrompt;
+    const state = await liveState(proc, c.req.query("systemPrompt") !== "0");
     return c.json({ running: true, state });
   });
 
@@ -201,6 +204,12 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       };
     }, { isDroppable: isDroppableEvent });
   });
+}
+
+/** pi's system prompt, from the bridge (RPC has none); undefined when the bridge does not answer. */
+async function systemPromptOf(proc: SessionProcess): Promise<string | undefined> {
+  const prompt = await proc.bridge?.request("system_prompt", undefined, { timeoutMs: 5_000 }).catch(() => undefined);
+  return typeof prompt === "string" ? prompt : undefined;
 }
 
 function parseId(id: string): string {

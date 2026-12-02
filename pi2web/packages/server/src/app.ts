@@ -9,6 +9,7 @@ import { RpcExitError } from "@pi2web/pi-rpc";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { SESSION_COOKIE, SESSION_MAX_AGE_S, retryAfterSeconds, type AuthThrottle, type Authenticator } from "./auth.ts";
+import type { BridgeHub } from "./bridge-hub.ts";
 import type { Config } from "./config.ts";
 import { apiHeaders, pageCsp, pageHeaders } from "./headers.ts";
 import { jsonError, readJson } from "./http.ts";
@@ -31,6 +32,8 @@ export interface ServerContext {
   /** Result of the startup check; the UI shows its message when pi is unusable. */
   pi: PiCheck;
   processes: ProcessManager;
+  /** The bridge channel every pi process loads (bridge-hub.ts); absent in tests that run without it. */
+  bridge?: BridgeHub;
   version: string;
 }
 

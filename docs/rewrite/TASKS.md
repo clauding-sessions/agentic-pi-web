@@ -439,12 +439,19 @@ Neue Session starten und schreiben:
 
 ## Phase 7: Bridge-Extension
 
-- [ ] **T7.1 Bridge-Gerüst und Kanal**
+- [x] **T7.1 Bridge-Gerüst und Kanal**
   - **Umfang:**
     - `packages/bridge` als pi-Extension, beim Start per `--extension` geladen.
     - Kanal zum Server über Unix-Socket mit Geheimnis pro Prozess.
     - Nur die öffentliche Extension-API.
   - **Abnahme:** Roundtrip-Test Extension ↔ Server.
+  - **Ergebnis:** `packages/bridge` (Extension, Kanal) und `BridgeHub` in `packages/server` (PLAN §8 E29, `pi2web/docs/bridge.md`).
+    - Kanal: JSON-Zeilen über einen Unix-Socket (`peer.ts`, ohne Abhängigkeiten, von beiden Seiten genutzt); beide Seiten fragen (`req`/`res`) und melden (`note`). Erste Anfrage `hello` mit dem Token des Prozesses; Slots pro pi-Prozess, registriert vom `ProcessManager` (Sessions und Kontrollprozess), entsorgt beim Prozessende. `BridgeHub.handle()` für Anfragen der Bridge an den Server (für T6.2, T7.3, T7.4).
+    - Extension: lädt per `--extension`, nimmt Socket und Token aus der Umgebung und löscht sie dort; verbindet beim ersten `session_start`. Der Kanal gehört dem Prozess (`globalThis`) und überlebt pi's Austausch der Extension-Laufzeit bei `/reload` und Session-Wechseln; jede Instanz bindet ihre Handler und pi's aktuellen Kontext neu.
+    - Erste Methoden: `ping`, `session`, `system_prompt`. Der Live-State (`GET /api/agent/:id`, `get_state`) trägt damit wieder `systemPrompt` (ohne bei `?systemPrompt=0`).
+    - Offener Punkt aus T4.3 erledigt: Wechselt ein Extension-Befehl die Session (`ctx.newSession`, `ctx.switchSession`, `ctx.fork`), meldet die Bridge das; der Prozess wird unter der neuen ID geführt, die Seiten der alten Session verbinden sich neu (`followBridgeSwitches` in `modules/chat/src/fork.ts`).
+    - `SessionProcess` liegt jetzt in `packages/server/src/session-process.ts` (Zeilenbudget von `processes.ts`).
+    - Abnahme: `packages/server/src/bridge.integration.test.ts` gegen echtes pi (Roundtrip, System-Prompt, `env` aus `bash` ohne Token, Session-Wechsel gemeldet und Kanal überlebt ihn, Token stirbt mit dem Prozess, Kontrollprozess), `modules/chat/src/bridge.integration.test.ts` (System-Prompt im Live-State, Session-Wechsel durch einen Extension-Befehl), `bridge-hub.test.ts` (Rechte, falsches Token, andere Version, kein Hello, eine Verbindung je Slot, entsorgter Slot), `packages/bridge/src/peer.test.ts` (Formen, Fehler, Zeitlimit, Größenlimit).
 
 - [ ] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 

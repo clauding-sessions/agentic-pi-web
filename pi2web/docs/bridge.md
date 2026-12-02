@@ -1,0 +1,86 @@
+# The bridge
+
+pi's RPC mode covers chat, but not everything Pi2Web needs: the system prompt,
+moving pi's leaf in the session tree, subagents, side chats, tool approvals,
+the provider list. pi's **extension API** reaches all of these. The bridge
+(`packages/bridge`) is a pi extension Pi2Web loads into every pi it starts
+(`pi --mode rpc --extension <bridge>`), and a private channel back to the
+server. It uses only pi's public extension API (`docs/extensions.md` in pi's
+package), so it works with the unmodified system pi.
+
+Task T7.1 (PLAN §8 E29). Later tasks add methods: tree navigation (T7.2),
+provider list (T6.2), subagents and side chats (T7.3), tool approvals (T7.4).
+
+## Channel
+
+```
+server ── BridgeHub (packages/server/src/bridge-hub.ts)
+            listens on <tmp>/p2w-bridge-XXXXXX/bridge.sock   (folder 0700, socket 0600)
+            per pi process: a BridgeSlot with a random 256-bit token
+pi ────── bridge extension (packages/bridge/src/extension.ts)
+            P2W_BRIDGE_SOCKET, P2W_BRIDGE_TOKEN in this one process's environment
+            removed from process.env when the extension loads
+```
+
+- **Records**: one JSON object per line (LF only), at most 8 MiB
+  (`packages/bridge/src/peer.ts`). Three shapes: `req` (`id`, `method`,
+  `params`), `res` (`id`, `result` or `error`), `note` (`event`, `data`).
+  Either end can ask and tell. Anything malformed or oversized ends the
+  channel.
+- **Hello**: the first request on a new connection must be `hello` with the
+  token, the protocol version, pi's pid and the session pi started. Nothing
+  else is answered before it. A wrong token, another protocol, a malformed
+  hello, or no hello within 5 seconds closes the connection; the refusal says
+  only "Refused.".
+- **Slots**: the process manager registers a slot before it starts a pi
+  (sessions and the control process; not the short one-off runs) and disposes
+  of it when that pi exits. A slot takes one connection at a time; a disposed
+  slot's token no longer works. A request made before the bridge connected
+  waits up to 5 seconds for it.
+- **Errors**: only a `BridgeError`'s text crosses the channel; any other
+  failure is answered with `failed`.
+
+## Lifecycle inside pi
+
+pi replaces its extension runtime on `/reload` and when it switches sessions
+(new, resume, fork, clone). The channel belongs to the process, so it lives on
+`globalThis` and outlasts the extension instances. Each instance binds its
+handlers and pi's current context; between `session_shutdown` and the next
+`session_start` requests are answered with "pi is switching sessions.". The
+first `session_start` connects (pi's docs: no sockets in the factory); later
+ones send a `session` note. The channel closes on `session_shutdown` with
+reason `quit`.
+
+## Methods (T7.1)
+
+| Direction | Name | Meaning |
+| --- | --- | --- |
+| server → bridge | `ping` | `{ pong: true }` |
+| server → bridge | `session` | The session pi serves now: `reason`, `sessionId`, `sessionFile`, `cwd` |
+| server → bridge | `system_prompt` | pi's current system prompt (`ctx.getSystemPrompt()`); the live state's `systemPrompt` |
+| bridge → server | `hello` | See above |
+| bridge → server, note | `session` | pi started a runtime: reload, or a switch an extension command made (`ctx.newSession`, `ctx.switchSession`, `ctx.fork`); the chat module then files the process under the new session (as after Pi2Web's own fork) and the old session's pages reconnect |
+
+## Security
+
+- The token is the only credential. It is created per process, passed only
+  in that process's environment, and removed from pi's environment before pi
+  runs any command, so `bash` tools and `!` commands do not inherit it
+  (tested). The hub stores only its SHA-256 digest and compares in constant
+  time.
+- What the token does not protect against: code running as the same OS user
+  outside a sandbox can read pi's initial environment (`/proc/<pid>/environ`)
+  or pi's memory, and so could connect as that pi. Such code can already do
+  everything the user can; the session sandbox (T8.1) hides both. Extensions
+  pi loads before the bridge run inside pi and could read the variables
+  before the bridge removes them; they are code the user installed into pi.
+- What a connected bridge can do is limited to its own process's slot: it
+  answers the server's requests about that pi, and asks the server only the
+  methods the server registered (`BridgeHub.handle`), each validating its
+  parameters. Everything a bridge sends is treated as untrusted input
+  (records parsed by shape, session info with Zod, names limited to
+  `[a-z][a-z0-9_.:-]{0,63}`).
+- The socket's folder is created fresh with `mkdtemp`, `0700`, under the
+  system temporary folder (short enough for macOS's 104-byte socket paths),
+  and removed when the server stops. At most 16 connections may wait for
+  their hello at once.

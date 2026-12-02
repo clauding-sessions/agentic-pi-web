@@ -5,12 +5,15 @@
 // keeps crashing.
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions, type UiRequest } from "@pi2web/pi-rpc";
+import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
+import type { BridgeSlot } from "./bridge-hub.ts";
+import { SessionProcess } from "./session-process.ts";
 import { PiOnceError, exportPiHtml, runPiCli, runPiOnce, spawnPiCli, stopPiCliChildren, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli, type RunPiOnce } from "./pi-once.ts";
 
 export { ProcessError, piStartError } from "./process-errors.ts";
 export { childEnv } from "./child-env.ts";
+export { SessionProcess } from "./session-process.ts";
 
 export interface ProcessLogger {
   warn(message: string): void;
@@ -21,6 +24,8 @@ export interface ProcessManagerOptions {
   piPath: string | undefined;
   /** Arguments for every pi process, before the session arguments (e.g. `--extension`). */
   baseArgs?: readonly string[];
+  /** The bridge (bridge-hub.ts): every session and control process loads it, each with a slot of its own. */
+  bridge?: { readonly extensionPath: string; register(): BridgeSlot };
   /** Environment for pi, already cleaned (see childEnv). */
   env: NodeJS.ProcessEnv;
   /** Idle time before a session process stops; 0 keeps it running. */
@@ -41,37 +46,6 @@ export type OpenTarget =
   /** A new session `sessionId` in `cwd`, a copy of the whole file `forkFrom` (pi's `--fork`). */
   | { forkFrom: string; cwd: string; sessionId: string }
   | { cwd: string; sessionId?: string };
-
-export class SessionProcess {
-  /** Changes when pi switches the process to another session (fork, clone: ProcessManager.replaceSession). */
-  sessionId: string;
-  readonly cwd: string;
-  readonly client: RpcClient;
-  /** Started for a new session (`--session-id`), not to open an existing file. */
-  readonly created: boolean;
-  readonly startedAt = Date.now();
-  sessionFile: string | undefined;
-  lastActivityAt = Date.now();
-  running = false;
-  compacting = false;
-  /** Open extension dialogs by request id: the session waits for the user. */
-  readonly dialogs = new Map<string, UiRequest>();
-  idleTimer: NodeJS.Timeout | undefined;
-  closing = false;
-  /** Set once pi answered its first command; a failed start is not a crash. */
-  ready = false;
-
-  constructor(sessionId: string, cwd: string, client: RpcClient, created = false) {
-    this.sessionId = sessionId;
-    this.cwd = cwd;
-    this.client = client;
-    this.created = created;
-  }
-
-  get busy(): boolean {
-    return this.running || this.compacting || this.dialogs.size > 0;
-  }
-}
 
 /** Why a process ended: `stopped` by us (idle, limit, shutdown), `exited` cleanly on its own (`ctx.shutdown()`), `crashed`, or `failed` before its first answer. */
 export type ExitReason = "stopped" | "exited" | "crashed" | "failed";
@@ -262,14 +236,17 @@ export class ProcessManager {
     if (sessionId !== CONTROL_ID) await this.makeRoom();
 
     const create = this.options.createClient ?? ((o: RpcClientOptions) => new RpcClient(o));
+    const { bridge } = this.options;
+    // The token reaches this one process only; the bridge removes it from pi's environment at load.
+    const slot = bridge?.register();
     const client = create({
       command: piPath,
-      args: ["--mode", "rpc", ...(this.options.baseArgs ?? []), ...sessionArgs],
+      args: ["--mode", "rpc", ...(this.options.baseArgs ?? []), ...(bridge ? ["--extension", bridge.extensionPath] : []), ...sessionArgs],
       cwd,
-      env: this.options.env,
+      env: slot ? { ...this.options.env, ...slot.env } : this.options.env,
       processGroup: true,
     });
-    const proc = new SessionProcess(sessionId, cwd, client, sessionArgs[0] === "--session-id");
+    const proc = new SessionProcess(sessionId, cwd, client, sessionArgs[0] === "--session-id", slot);
     this.track(proc);
     try {
       await this.started(proc);
@@ -334,6 +311,7 @@ export class ProcessManager {
     });
     void client.exited.then((exit) => {
       clearTimeout(proc.idleTimer);
+      proc.bridge?.dispose();
       // The group may outlive pi when a tool left a command behind.
       client.kill("SIGKILL");
       if (this.procs.get(proc.sessionId) === proc) this.procs.delete(proc.sessionId);

@@ -79,6 +79,27 @@ async function followSwitch(adapter: SessionAdapter, processes: ProcessManager):
 }
 
 /**
+ * An extension command can switch pi to another session itself
+ * (`ctx.newSession`, `ctx.switchSession`, `ctx.fork`); RPC says nothing, the
+ * bridge does. The process then serves that session, as after our own fork.
+ */
+export function followBridgeSwitches(adapter: SessionAdapter, processes: ProcessManager, warn: (message: string) => void): void {
+  const proc = adapter.proc;
+  proc.bridge?.onNote((event, data) => {
+    if (event !== "session" || adapter.copying || proc.closing) return;
+    const id = SessionIdSchema.safeParse(isRecord(data) ? data.sessionId : undefined);
+    if (!id.success || id.data === proc.sessionId) return;
+    const file = isRecord(data) && typeof data.sessionFile === "string" ? data.sessionFile : undefined;
+    try {
+      processes.replaceSession(proc, id.data, file);
+      adapter.detachPages();
+    } catch {
+      warn(`pi switched session ${proc.sessionId} to one that is open already`);
+    }
+  });
+}
+
+/**
  * Pi Web's checks before a clone: nothing to copy until the session has been
  * written (pi writes it with its first reply), and only the branch pi is on,
  * since RPC cannot move pi's leaf (that is T7.2's bridge command).

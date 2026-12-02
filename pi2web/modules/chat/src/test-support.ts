@@ -1,14 +1,16 @@
 // For the tests of the chat routes: the app with the fake pi or with the real
 // system pi (and a mock model), and a page's event stream read in the background.
 import assert from "node:assert/strict";
+import type { BridgeHub } from "@pi2web/server";
 import { fakePiTestApp, realPiTestApp, skipWithoutPi, type Call } from "@pi2web/server/testing";
 import { chatModule } from "./index.ts";
 
 export { skipWithoutPi, type Call };
 export type Event = { type: string } & Record<string, unknown>;
 
-/** The chat module on the system pi with `agentDir`. */
-export const realPiApp = (t: { after(fn: () => unknown): void }, home: string, agentDir: string) => realPiTestApp(t, [chatModule], home, agentDir);
+/** The chat module on the system pi with `agentDir`, with the bridge when given its hub. */
+export const realPiApp = (t: { after(fn: () => unknown): void }, home: string, agentDir: string, bridge?: BridgeHub) =>
+  realPiTestApp(t, [chatModule], home, agentDir, bridge);
 
 /** The chat module on the fake pi. */
 export const fakePiApp = (env: Record<string, string> = {}, path?: string) => fakePiTestApp([chatModule], env, path);
@@ -23,7 +25,8 @@ export async function stream(call: Call, sessionId: string) {
   const events: Event[] = [];
   let buffer = "";
   let wake = () => {};
-  void (async () => {
+  /** Resolves when the server ends the stream (or the page closes it). */
+  const closed = (async () => {
     for (;;) {
       const { value, done } = await reader.read().catch(() => ({ value: undefined, done: true }));
       if (done) return;
@@ -47,7 +50,7 @@ export async function stream(call: Call, sessionId: string) {
       });
     }
   };
-  return { events, until, close: () => reader.cancel() };
+  return { events, until, closed, close: () => reader.cancel() };
 }
 
 export const has = (type: string) => (events: Event[]) => events.some((e) => e.type === type);

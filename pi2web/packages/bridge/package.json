@@ -1,0 +1,12 @@
+{
+  "name": "@pi2web/bridge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "pi extension that gives Pi2Web what pi's RPC mode lacks, over a private socket",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./extension": "./src/extension.ts"
+  }
+}
