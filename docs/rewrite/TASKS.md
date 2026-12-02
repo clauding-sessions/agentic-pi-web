@@ -355,10 +355,20 @@ Neue Session starten und schreiben:
 
 ## Phase 6: Einstellungen
 
-- [ ] **T6.1 Modelle**
+- [x] **T6.1 Modelle**
   - **Routen:** `models`, `models/enabled`, `models/default`, `models/refresh`, `models-config` (+ catalog, discover, test).
   - **Weg:** Dateien `models.json` und `settings.json`, Kontrollprozess für die Modell-Liste.
   - **Abnahme:** Settings › Modelle wie in Pi Web.
+  - **Ergebnis:** Routen im Modul `modules/settings` (`model-routes.ts`, `models-config-routes.ts`), neues Paket `packages/pi-config` für pi's Konfigurationsdateien (PLAN §8 E21–E23).
+    - `packages/pi-config`: pi's Datei-Sperre (`<datei>.lock` per mkdir, wie proper-lockfile), `settings.json` (global und Projekt, nur bei vertrautem Ordner, zusammengeführt wie pi's `deepMergeSettings`), `models.json` (nachsichtig gelesen wie pi, atomar mit `0600`, durch einen Link hindurch), dazu der Trust-Store aus T5.4 und pi's Scope-Resolver aus T3.5, die beide hierher umgezogen sind. Schreiben wie pi's SettingsManager: unter pi's Sperre neu lesen, nur die geänderten Schlüssel ersetzen; eine Datei, die pi nicht lesen konnte, wird nie überschrieben.
+    - Schalter (`/api/models/enabled`): Pi Webs minimale Bearbeitung von `enabledModels` unverändert portiert (`enabled-models.ts`, Umbenennungen in `enabled-models-rename.ts`), die Muster mit pi's eigenem Resolver aufgelöst. Ein `enabledModels` eines vertrauten Projekts wird angezeigt, nicht beschrieben (409 `project-scope`). Standard-Modell und -Reasoning (`/api/models/default`) wie pi's Ctrl+S.
+    - Katalog-Refresh: pi's eigener Befehl `pi update --models`; danach startet der Kontrollprozess neu, verglichen wird pi's Modell-Liste vorher und nachher. Mit `PI_OFFLINE` gar nicht. Zwei Klicks teilen sich einen Lauf.
+    - models.json-Editor: Prüfregeln (`model-provider-check`, `model-context`, `model-image-limits`) und models.dev-/Discovery-Logik liegen jetzt in `packages/shared`, Browser und Server prüfen gleich. Nach dem Speichern startet der Kontrollprozess neu.
+    - Modelltest und Discovery-Schlüssel über pi selbst (`model-probe.ts`): ein privater Agent-Ordner pro Probe mit nur dem Entwurf, Links auf `auth.json` und den Katalog, Retries aus; pi läuft ohne Tools, Extensions, Skills, Kontextdateien, MCP und Session. Der Test meldet pi's eigene Fehlermeldung (z. B. „No API key found for …“) und erkennt, wenn pi auf ein anderes Modell ausweicht. Der Schlüssel kommt aus `pi auth print-api-key`.
+    - `/api/models` (Chat) bekommt die Provider-Namen aus models.json, die Einstellungen eines vertrauten Projekts und den Ladefehler von models.json (`modelError`).
+    - **Abweichungen, offen zur Bestätigung:** (1) Eingebaute Provider heißen in den Listen mit ihrer ID (pi's Anzeigenamen sind über RPC nicht erreichbar); models.json-Provider mit ihrem `name`. (2) Nach einem Speichern von models.json oder einem Katalog-Refresh sehen offene Sessions die Änderung erst nach `/reload` oder ihrem nächsten Start (pi liest beides beim Start); Pi Web sah sie bei der nächsten Modellwahl. (3) Der Katalog-Refresh holt immer alle Provider (pi's Befehl kennt keinen einzelnen). (4) Der Modelltest meldet keinen HTTP-Status (pi gibt ihn nicht aus) und kann Provider aus Extensions nicht testen (wie Pi Web). (5) Discovery folgt keiner Weiterleitung (der Schlüssel ginge mit).
+    - Abnahme: `modules/settings/src/models.test.ts` (Fake-pi: Schalter, Projekt-Scope, Defaults, Refresh, Editor, models.dev, Discovery, Test), `models-settings.integration.test.ts` gegen echtes pi (Modelltest gegen das Mock-Modell, Schlüssel aus pi, gespeicherte models.json in pi's Liste, Schalter im Selector), `packages/pi-config/src/config-files.test.ts`; Pi Webs Regeltests übernommen, der Provider-Check prüft weiter gegen das echte pi (`pi --list-models`).
+    - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T6.1 (done)“).
 
 - [ ] **T6.2 Anmeldung bei Providern**
   - **Zuerst:** Machbarkeit prüfen, OAuth- und Gerätecode-Login über `pi auth login --no-browser` zu streamen. ⛳ Bei Lücken dem Nutzer berichten.

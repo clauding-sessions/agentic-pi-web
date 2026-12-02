@@ -11,12 +11,14 @@ export {
 export {
   abort,
   compact,
+  getAvailableModels,
   getCommands,
   getState,
   prompt,
   type CommandInfo,
   type Disposition,
   type ImageContent,
+  type ModelInfo,
   type PromptInput,
   type SessionState,
 } from "./commands.ts";

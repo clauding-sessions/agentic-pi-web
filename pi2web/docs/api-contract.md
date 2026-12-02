@@ -70,14 +70,14 @@ workflow endpoints and the web manifest.
 | `/api/mcp/sign-in` | POST |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
 | `/api/mcp/sign-in/:flowId` | GET, POST, DELETE |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
 | `/api/mcp/test` | POST |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
-| `/api/models` | GET | `cwd`, `scope` | chat | RPC `get_available_models`, file `settings.json` | T3.5 | Built with T3.5 (the chat's selectors need it); provider display names, project settings and the load error follow in T6.1. A `cwd` that is gone answers 400 `{ reason: "cwd-missing", cwd }` (T4.3), as Pi Web |
-| `/api/models-config` | GET, PUT |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
-| `/api/models-config/catalog` | GET | `q`, `provider`, `baseUrl`, `limit` | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
-| `/api/models-config/discover` | POST |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
-| `/api/models-config/test` | POST |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
-| `/api/models/default` | PUT |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
-| `/api/models/enabled` | GET, PUT | `cwd` | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
-| `/api/models/refresh` | POST |  | settings | Files `models.json`/`settings.json`, RPC control process | T6.1 |  |
+| `/api/models` | GET | `cwd`, `scope` | chat | RPC `get_available_models`, file `settings.json` | T3.5 | Built with T3.5 (the chat's selectors need it); T6.1 added models.json's provider names, a trusted project's settings and models.json's load error (`modelError`). A `cwd` that is gone answers 400 `{ reason: "cwd-missing", cwd }` (T4.3), as Pi Web |
+| `/api/models-config` | GET, PUT |  | settings | File `models.json` (pi-config) | T6.1 | Built. A save restarts the control process; open sessions see it after /reload |
+| `/api/models-config/catalog` | GET | `q`, `provider`, `baseUrl`, `limit` | settings | models.dev, cached an hour | T6.1 | Built; 502 with a short reason when models.dev is unreachable |
+| `/api/models-config/discover` | POST |  | settings | Provider's model list; key from `pi auth print-api-key` on the draft | T6.1 | Built; follows no redirect |
+| `/api/models-config/test` | POST |  | settings | `pi -p --mode json` on the draft in a private agent dir | T6.1 | Built; no HTTP `status` in the answer (pi does not report it) |
+| `/api/models/default` | PUT |  | settings | File `settings.json` (pi-config, pi's lock) | T6.1 | Built |
+| `/api/models/enabled` | GET, PUT | `cwd` | settings | RPC `get_available_models` (control process), file `settings.json` | T6.1 | Built; built-in providers are named by id |
+| `/api/models/refresh` | POST |  | settings | CLI `pi update --models` | T6.1 | Built; always all providers |
 | `/api/notices` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
 | `/api/open-in-explorer` | GET, POST |  | files | File / OS | T5.4 | Built: only while the server listens on loopback and the request names a loopback host; only folders in the file scope |
 | `/api/plugins` | GET, POST | `cwd` | settings | `pi install/update/remove` | T6.4 |  |

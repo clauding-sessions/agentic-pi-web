@@ -51,6 +51,7 @@ packages/
   server/    Hono server: auth, request guard, security headers, SSE, pi processes
   shared/    Pure functions for browser and server (display rules, formats)
   session-files/ Reads pi's session files (never writes them)
+  pi-config/ pi's config files (settings.json, models.json, trust.json) under pi's own locks; its model-scope rules
   files/     File access inside a set of root folders (also for the remote runner)
   git/       Hardened git: status, diff, worktrees; never runs what a repository's config names
   web/       Vite + React single-page app: Pi Web's components, hooks and design layer

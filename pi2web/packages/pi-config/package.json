@@ -1,0 +1,14 @@
+{
+  "name": "@pi2web/pi-config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "pi's documented config files (settings.json, models.json, trust.json), read and written the way pi does, under pi's own locks; pi's model-scope rules",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pi2web/shared": "0.0.0"
+  }
+}

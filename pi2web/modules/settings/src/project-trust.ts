@@ -1,5 +1,5 @@
 // GET /api/project-trust?cwd= the folder's trust and what its `.pi/mcp.json`
-// declares; POST { cwd } trusts it in pi's own store (trust-store.ts) and
+// declares; POST { cwd } trusts it in pi's own store (@pi2web/pi-config, trust.ts) and
 // stops the folder's pi processes, which load the project's resources when
 // they start again. Refusals are `{ error, reason }`, the reasons the dialog
 // translates.
@@ -9,7 +9,7 @@ import { isWithin, localFileScope, type FileScope } from "@pi2web/files";
 import { readJson, readQuery, type App, type ServerContext } from "@pi2web/server";
 import { SessionCatalog } from "@pi2web/session-files";
 import { readProjectMcp } from "./project-mcp.ts";
-import { TrustStore, TrustUnreadableError, canonical } from "./trust-store.ts";
+import { TrustStore, TrustUnreadableError, canonical } from "@pi2web/pi-config";
 
 const CwdField = z.string().max(4096);
 type Refusal = { status: 400 | 403 | 409 | 500; reason: string; error: string };

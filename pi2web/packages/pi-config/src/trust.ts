@@ -6,14 +6,12 @@
 // mkdir, stale after 10 s, as pi's proper-lockfile takes it), so the pi CLI
 // and Pi2Web share every decision. Pi2Web writes only `true` for one folder.
 import { constants, existsSync, realpathSync } from "node:fs";
-import { mkdir, open, rm, stat, writeFile } from "node:fs/promises";
+import { open, writeFile } from "node:fs/promises";
+import { PiLockError, withPiLock } from "./lock.ts";
 import { dirname, join, resolve } from "node:path";
 
 /** What pi gates behind trust under `<cwd>/.pi` (pi 1.7 trust-manager). */
 const TRUST_REQUIRING_PROJECT_CONFIG_RESOURCES = ["settings.json", "mcp.json", "extensions", "skills", "prompts", "themes", "SYSTEM.md", "APPEND_SYSTEM.md"];
-const LOCK_STALE_MS = 10_000;
-const LOCK_ATTEMPTS = 10;
-const LOCK_DELAY_MS = 20;
 const MAX_TRUST_FILE_BYTES = 4 * 1024 * 1024;
 
 export class TrustUnreadableError extends Error {}
@@ -53,8 +51,6 @@ export function requiresTrust(cwd: string, home: string): boolean {
 
 type TrustData = Record<string, boolean | null>;
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 export class TrustStore {
   private readonly path: string;
   private readonly lockPath: string;
@@ -65,25 +61,11 @@ export class TrustStore {
   }
 
   private async withLock<T>(work: () => Promise<T>): Promise<T> {
-    await mkdir(dirname(this.path), { recursive: true });
-    let acquired = false;
-    for (let attempt = 1; attempt <= LOCK_ATTEMPTS && !acquired; attempt++) {
-      try {
-        await mkdir(this.lockPath);
-        acquired = true;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw new TrustUnreadableError("trust.json cannot be locked");
-        const info = await stat(this.lockPath).catch(() => undefined);
-        // A lock left by a process that died: pi takes it over the same way.
-        if (info && Date.now() - info.mtimeMs > LOCK_STALE_MS) await rm(this.lockPath, { recursive: true, force: true });
-        else await sleep(LOCK_DELAY_MS);
-      }
-    }
-    if (!acquired) throw new TrustUnreadableError("trust.json is locked by another process");
     try {
-      return await work();
-    } finally {
-      await rm(this.lockPath, { recursive: true, force: true });
+      return await withPiLock(this.path, work, this.lockPath);
+    } catch (error) {
+      if (error instanceof PiLockError) throw new TrustUnreadableError(error.message.replace(this.path, "trust.json"));
+      throw error;
     }
   }
 

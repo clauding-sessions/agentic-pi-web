@@ -69,3 +69,25 @@ export async function compact(
   const command = customInstructions ? { type: "compact", customInstructions } : { type: "compact" };
   return client.request(command, options);
 }
+
+/** pi's model object (docs/rpc-commands.md, "Model object"); further fields pass through. */
+export const ModelInfoSchema = z.looseObject({
+  id: z.string(),
+  provider: z.string(),
+  name: z.string().optional(),
+  reasoning: z.boolean().optional(),
+  input: z.array(z.string()).optional(),
+  contextWindow: z.number().optional(),
+  thinkingLevelMap: z.record(z.string(), z.string().nullable()).optional(),
+});
+export type ModelInfo = z.infer<typeof ModelInfoSchema>;
+
+/** The models pi can use now (providers with credentials); entries pi sends malformed are left out. */
+export async function getAvailableModels(client: RpcClient, options?: RequestOptions): Promise<ModelInfo[]> {
+  const data = z.looseObject({ models: z.array(z.unknown()) }).safeParse(await client.request({ type: "get_available_models" }, options));
+  if (!data.success) return [];
+  return data.data.models.flatMap((m) => {
+    const parsed = ModelInfoSchema.safeParse(m);
+    return parsed.success ? [parsed.data] : [];
+  });
+}

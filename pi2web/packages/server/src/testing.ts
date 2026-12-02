@@ -29,7 +29,7 @@ export function fakePiTestApp(
   modules: P2wModule[],
   env: Record<string, string> = {},
   piPath = "/usr/bin/pi",
-  options: Pick<ProcessManagerOptions, "exportHtml"> = {},
+  options: Pick<ProcessManagerOptions, "exportHtml" | "runCli"> = {},
 ) {
   const processes = new ProcessManager({
     piPath,
@@ -42,6 +42,7 @@ export function fakePiTestApp(
     // The fake pi has no one-off mode: side jobs such as a title fail quietly.
     runOnce: () => Promise.reject(new Error("no one-off runs on the fake pi")),
     exportHtml: options.exportHtml ?? (piPath ? fakeExportHtml : () => Promise.reject(new Error("pi is not available"))),
+    runCli: options.runCli ?? (() => Promise.reject(new Error("no CLI runs on the fake pi"))),
   });
   return testApp(modules, { HOME: "/home/u", P2W_AUTH: "none", ...env }, processes);
 }

@@ -18,6 +18,24 @@ export interface PiOnceResult {
 
 export type RunPiOnce = (args: readonly string[], input: string, options: PiOnceOptions) => Promise<PiOnceResult>;
 
+export interface PiCliOptions extends PiOnceOptions {
+  /** Written to stdin; nothing is read from it otherwise. */
+  input?: string;
+  /** Variables set for this run on top of pi's environment (e.g. another agent dir). */
+  env?: Record<string, string>;
+}
+
+export interface PiCliResult {
+  /** pi's exit code; never a failure of its own, the caller decides. */
+  code: number;
+  stdout: string;
+  /** pi's error output, at most 16 KiB: for the caller to pick a reason from, never to pass on whole. */
+  stderr: string;
+}
+
+/** One pi CLI command (`pi update --models`, `pi auth print-api-key …`). */
+export type RunPiCli = (args: readonly string[], options: PiCliOptions) => Promise<PiCliResult>;
+
 /** Writes the session file's HTML export to `outputPath`; both absolute. */
 export type ExportPiHtml = (sessionFile: string, outputPath: string, options: PiOnceOptions) => Promise<void>;
 
@@ -26,17 +44,21 @@ export class PiOnceError extends Error {
 }
 
 /** Runs pi to its end; resolves with stdout, rejects with a short reason. */
-function runPi(piPath: string, env: NodeJS.ProcessEnv, args: readonly string[], input: string | undefined, options: PiOnceOptions): Promise<Buffer> {
+function runPi(piPath: string, env: NodeJS.ProcessEnv, args: readonly string[], input: string | undefined, options: PiOnceOptions, anyExit = false): Promise<{ code: number; stdout: Buffer; stderr: string }> {
   const max = options.maxOutputBytes ?? 4 * 1024 * 1024;
   return new Promise((resolve, reject) => {
     const child = spawn(piPath, args, {
       cwd: options.cwd,
       env,
-      stdio: [input === undefined ? "ignore" : "pipe", "pipe", "ignore"],
+      stdio: [input === undefined ? "ignore" : "pipe", "pipe", anyExit ? "pipe" : "ignore"],
       detached: true,
     });
     const chunks: Buffer[] = [];
     let size = 0;
+    let stderr = "";
+    child.stderr?.on("data", (chunk: Buffer) => {
+      if (stderr.length < 16 * 1024) stderr = (stderr + chunk.toString("utf8")).slice(0, 16 * 1024);
+    });
     let failure: string | undefined;
     const stop = (reason: string) => {
       failure ??= reason;
@@ -60,8 +82,8 @@ function runPi(piPath: string, env: NodeJS.ProcessEnv, args: readonly string[], 
     child.on("close", (code) => {
       clearTimeout(timer);
       if (failure) return reject(new PiOnceError(failure));
-      if (code !== 0) return reject(new PiOnceError(`pi exited with code ${code}`));
-      resolve(Buffer.concat(chunks));
+      if (code !== 0 && !anyExit) return reject(new PiOnceError(`pi exited with code ${code}`));
+      resolve({ code: code ?? 1, stdout: Buffer.concat(chunks), stderr });
     });
     if (child.stdin) {
       child.stdin.on("error", () => undefined);
@@ -71,7 +93,7 @@ function runPi(piPath: string, env: NodeJS.ProcessEnv, args: readonly string[], 
 }
 
 export async function runPiOnce(piPath: string, env: NodeJS.ProcessEnv, args: readonly string[], input: string, options: PiOnceOptions): Promise<PiOnceResult> {
-  const stdout = await runPi(piPath, env, ["--mode", "json", "-p", ...args], input, options);
+  const { stdout } = await runPi(piPath, env, ["--mode", "json", "-p", ...args], input, options);
   const events: Record<string, unknown>[] = [];
   for (const line of stdout.toString("utf8").split("\n")) {
     try {
@@ -92,4 +114,10 @@ export async function runPiOnce(piPath: string, env: NodeJS.ProcessEnv, args: re
 export async function exportPiHtml(piPath: string, env: NodeJS.ProcessEnv, sessionFile: string, outputPath: string, options: PiOnceOptions): Promise<void> {
   if (!sessionFile.startsWith("/") || !outputPath.startsWith("/")) throw new PiOnceError("Export paths must be absolute");
   await runPi(piPath, env, ["--export", sessionFile, outputPath], undefined, { maxOutputBytes: 64 * 1024, ...options });
+}
+
+/** A pi CLI command to its end, whatever it exits with. */
+export async function runPiCli(piPath: string, env: NodeJS.ProcessEnv, args: readonly string[], options: PiCliOptions): Promise<PiCliResult> {
+  const { code, stdout, stderr } = await runPi(piPath, { ...env, ...options.env }, args, options.input, { maxOutputBytes: 1024 * 1024, ...options }, true);
+  return { code, stdout: stdout.toString("utf8"), stderr };
 }

@@ -8,7 +8,7 @@ import { ChosenFolders } from "@pi2web/files";
 import { fakePiTestApp } from "@pi2web/server/testing";
 import { importSystemPi, skipWithoutPi } from "../../../packages/web/test-support/system-pi.mjs";
 import { settingsModule } from "./index.ts";
-import { TrustStore } from "./trust-store.ts";
+import { TrustStore } from "@pi2web/pi-config";
 
 type T = { after(fn: () => unknown): void };
 

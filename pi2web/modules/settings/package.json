@@ -2,7 +2,7 @@
   "name": "@pi2web/module-settings",
   "version": "0.0.0",
   "private": true,
-  "description": "Settings routes: project trust (T5.4); models, providers, skills, plugins and MCP follow in phase 6",
+  "description": "Settings routes: project trust, models and models.json; providers, skills, plugins and MCP follow in phase 6",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -10,9 +10,15 @@
   },
   "dependencies": {
     "@pi2web/files": "0.0.0",
+    "@pi2web/pi-config": "0.0.0",
+    "@pi2web/pi-rpc": "0.0.0",
     "@pi2web/server": "0.0.0",
     "@pi2web/session-files": "0.0.0",
+    "@pi2web/shared": "0.0.0",
     "hono": "4.13.18",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@pi2web/module-chat": "0.0.0"
   }
 }

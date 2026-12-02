@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions, type UiRequest } from "@pi2web/pi-rpc";
 import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
-import { PiOnceError, exportPiHtml, runPiOnce, type ExportPiHtml, type PiOnceOptions, type PiOnceResult, type RunPiOnce } from "./pi-once.ts";
+import { PiOnceError, exportPiHtml, runPiCli, runPiOnce, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli, type RunPiOnce } from "./pi-once.ts";
 
 export { ProcessError, piStartError } from "./process-errors.ts";
 export { childEnv } from "./child-env.ts";
@@ -33,6 +33,7 @@ export interface ProcessManagerOptions {
   createClient?: (options: RpcClientOptions) => RpcClient;
   runOnce?: RunPiOnce;
   exportHtml?: ExportPiHtml;
+  runCli?: RunPiCli;
 }
 
 export type OpenTarget =
@@ -72,11 +73,7 @@ export class SessionProcess {
   }
 }
 
-/**
- * Why a process ended: `stopped` by us (idle, limit, shutdown), `exited` on its
- * own and cleanly (an extension called `ctx.shutdown()`), `crashed`, or
- * `failed` before it answered its first command.
- */
+/** Why a process ended: `stopped` by us (idle, limit, shutdown), `exited` cleanly on its own (`ctx.shutdown()`), `crashed`, or `failed` before its first answer. */
 export type ExitReason = "stopped" | "exited" | "crashed" | "failed";
 
 const CONTROL_ID = "control";
@@ -149,6 +146,12 @@ export class ProcessManager {
     return exportHtml ? exportHtml(sessionFile, outputPath, options) : Promise.reject(new PiOnceError("pi is not available"));
   }
 
+  /** A pi CLI command (pi-once.ts); not counted against the process limit. */
+  cli(args: readonly string[], options: PiCliOptions): Promise<PiCliResult> {
+    const { piPath, env, runCli = piPath && !this.stopped ? runPiCli.bind(null, piPath, env) : undefined } = this.options;
+    return runCli ? runCli(args, options) : Promise.reject(new PiOnceError("pi is not available"));
+  }
+
   /** The session's live process; never the control process. */
   get(sessionId: string): SessionProcess | undefined {
     if (sessionId === CONTROL_ID) return undefined;
@@ -184,11 +187,7 @@ export class ProcessManager {
     return () => this.replaceListeners.delete(listener);
   }
 
-  /**
-   * pi switched the process to another session (RPC fork, clone): from now on
-   * it serves `sessionId`, and the session it ran has no process until opened
-   * again. Refused when another process already serves that id.
-   */
+  /** pi switched the process to another session (RPC fork, clone): it serves `sessionId` now; refused when another process does. */
   replaceSession(proc: SessionProcess, sessionId: string, sessionFile: string | undefined): void {
     const previousId = proc.sessionId;
     if (previousId === sessionId) return;

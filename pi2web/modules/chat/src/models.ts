@@ -3,10 +3,9 @@
 // (`get_available_models`, which includes only providers with credentials);
 // the scope and the defaults come from pi's settings, read the way pi reads
 // them. The shape is Pi Web's (lib/models-cache.ts `ModelsData`).
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { getAvailableModels } from "@pi2web/pi-rpc";
 import type { SessionProcess } from "@pi2web/server";
-import { resolveModelScope, supportedThinkingLevels, THINKING_LEVELS, type PiModel, type ScopedModel } from "./model-scope.ts";
+import { resolveModelScope, supportedThinkingLevels, THINKING_LEVELS, type PiModel, type ScopedModel } from "@pi2web/pi-config";
 
 export interface ModelsData {
   models: Record<string, string>;
@@ -30,16 +29,6 @@ export interface PiSettings {
   modelThinkingLevels?: unknown;
 }
 
-/** pi's global settings; none when the file is missing or broken (pi then runs on defaults too). */
-export async function readPiSettings(agentDir: string): Promise<PiSettings> {
-  try {
-    const parsed = JSON.parse((await readFile(join(agentDir, "settings.json"), "utf8")).replace(/^\uFEFF/, "") || "{}") as unknown;
-    return typeof parsed === "object" && parsed !== null ? (parsed as PiSettings) : {};
-  } catch {
-    return {};
-  }
-}
-
 const str = (value: unknown) => (typeof value === "string" && value ? value : undefined);
 const level = (value: unknown) => (typeof value === "string" && (THINKING_LEVELS as readonly string[]).includes(value) ? value : undefined);
 
@@ -50,8 +39,12 @@ function keepWarning(code: string, pattern: string, anyScoped: boolean): boolean
   return colon >= 0 && !level(pattern.slice(colon + 1));
 }
 
-/** The selector's data from pi's available models and its settings. */
-export function buildModelsData(available: PiModel[], settings: PiSettings, scopeAll: boolean): ModelsData {
+/**
+ * The selector's data from pi's available models and its settings (global, and
+ * a trusted project's over them). `providerNames` are models.json's `name`s;
+ * pi's own display names for built-in providers are not reachable over RPC.
+ */
+export function buildModelsData(available: PiModel[], settings: PiSettings, scopeAll: boolean, providerNames: ReadonlyMap<string, string> = new Map()): ModelsData {
   const patterns = Array.isArray(settings.enabledModels)
     ? settings.enabledModels.filter((p): p is string => typeof p === "string").map((p) => p.trim()).filter(Boolean)
     : [];
@@ -82,7 +75,7 @@ export function buildModelsData(available: PiModel[], settings: PiSettings, scop
     const key = `${m.provider}:${m.id}`;
     const name = m.name ?? m.id;
     data.models[key] = name;
-    data.modelList.push({ id: m.id, name, provider: m.provider, providerName: m.provider, ...(m.input ? { input: m.input } : {}) });
+    data.modelList.push({ id: m.id, name, provider: m.provider, providerName: providerNames.get(m.provider) ?? m.provider, ...(m.input ? { input: m.input } : {}) });
     data.thinkingLevels[key] = supportedThinkingLevels(m);
     if (m.thinkingLevelMap) data.thinkingLevelMaps[key] = m.thinkingLevelMap;
   }
@@ -106,11 +99,5 @@ export function buildModelsData(available: PiModel[], settings: PiSettings, scop
 
 /** Asks pi for its available models. */
 export async function availableModels(proc: SessionProcess): Promise<PiModel[]> {
-  const data = (await proc.client.request({ type: "get_available_models" })) as { models?: unknown } | null;
-  return Array.isArray(data?.models)
-    ? (data.models as unknown[]).filter((m): m is PiModel => {
-        const { id, provider } = (m ?? {}) as { id?: unknown; provider?: unknown };
-        return typeof id === "string" && typeof provider === "string";
-      })
-    : [];
+  return getAvailableModels(proc.client);
 }

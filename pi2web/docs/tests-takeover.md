@@ -267,34 +267,31 @@ Not taken over:
 - `lib/session-reader-external-write.test.mjs`: Pi Web kept a `SessionManager` per open session that could fall behind the file. Pi2Web holds none; the file is read as it is, and pi adds only what it has not written.
 - `lib/session-reader-latest-entry.test.mjs`: the latest entry id served Pi Web's in-memory manager check above; the history's revision now comes from the file's size and time, the entry count and the leaf.
 
-### T6.1/T6.2
+### T6.1 (done)
 
-- `app/api/models-config/route.test.mjs`
-- `app/api/models-config/test/route.test.mjs`
-- `app/api/models/route.test.mjs`
-- `lib/default-preferences.test.mjs`
-- `lib/deferred-provider-models.integration.test.mjs`
-- `lib/deferred-provider-models.test.mjs`
-- `lib/enabled-models-runtime.test.mjs`
-- `lib/enabled-models.test.mjs`
-- `lib/llama-cpp.integration.test.mjs`
-- `lib/model-catalog-refresh.integration.test.mjs`
-- `lib/model-catalog-refresh.test.mjs`
-- `lib/model-catalog.test.mjs`
-- `lib/model-discovery.test.mjs`
-- `lib/model-mid-run.integration.test.mjs`
-- `lib/model-provider-check.test.mjs`
-- `lib/model-runtime.integration.test.mjs`
-- `lib/model-scope.test.mjs`
-- `lib/models-cache.test.mjs`
-- `lib/models-config-store.test.mjs`
-- `lib/provider-credential-store.test.mjs`
-- `lib/provider-listing-runtime.integration.test.mjs`
-- `lib/provider-usage.test.mjs`
-- `lib/subagent-model.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/enabled-models.test.mjs` | `modules/settings/src/enabled-models.test.mjs` (unchanged but the imports) |
+| `lib/enabled-models-runtime.test.mjs` | `models.test.ts` (the switches through the route, pi's resolver), `models-settings.integration.test.ts` |
+| `lib/default-preferences.test.mjs` | `models.test.ts` (defaults, project scope) |
+| `lib/model-catalog.test.mjs` | `packages/shared/src/model-catalog.test.mjs` |
+| `lib/model-discovery.test.mjs` | `packages/shared/src/model-discovery.test.mjs` (URL and list parsing); pi's resolution of key and endpoint: `models.test.ts`, `models-settings.integration.test.ts` |
+| `lib/model-provider-check.test.mjs` | `packages/shared/src/model-provider-check.test.mjs`, pi's verdict from `pi --list-models` instead of the SDK |
+| `lib/models-config-store.test.mjs`, `app/api/models-config/route.test.mjs` | `packages/pi-config/src/config-files.test.ts`, `models.test.ts` |
+| `app/api/models-config/test/route.test.mjs` | `models.test.ts`, `models-settings.integration.test.ts` (the real pi against the mock model) |
+| `lib/model-catalog-refresh.test.mjs`, `-refresh.integration` | `models.test.ts` (one pass for presses at once, offline); pi's own command does the fetching |
+| `lib/model-scope.test.mjs` | `packages/pi-config/src/model-scope.test.ts` (since T3.5) |
+| `app/api/models/route.test.mjs` | `modules/chat/src/model-routes.test.ts`, `models-settings.integration.test.ts` (names from models.json) |
+
+Dropped, SDK in-process only: `lib/models-cache.test.mjs` (Pi2Web asks pi each time), `lib/deferred-provider-models.test.mjs`, `-deferred-provider-models.integration`, `lib/llama-cpp.integration.test.mjs`, `lib/model-runtime.integration.test.mjs` (pi composes its runtime itself), `lib/model-mid-run.integration.test.mjs` (pi applies `set_model` itself, T3.5).
+
+Moved: `lib/subagent-model.test.mjs` to T7.3; `lib/provider-credential-store.test.mjs`, `lib/provider-listing-runtime.integration.test.mjs`, `lib/provider-usage.test.mjs` to T6.2.
 
 ### T6.2
 
+- `lib/provider-credential-store.test.mjs`
+- `lib/provider-listing-runtime.integration.test.mjs`
+- `lib/provider-usage.test.mjs`
 - `app/api/web-auth/route.test.mjs`
 - `lib/auth-throttle.test.mjs`
 - `lib/web-auth-proxy.test.mjs`
