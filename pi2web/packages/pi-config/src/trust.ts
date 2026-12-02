@@ -127,6 +127,17 @@ export class TrustStore {
     return key;
   }
 
+  /** Takes back a `true` this server wrote for exactly this folder (a step that failed after trusting); anything else stays. */
+  async untrust(cwd: string): Promise<void> {
+    const key = canonical(cwd);
+    await this.withLock(async () => {
+      const data = await this.read();
+      if (data[key] !== true) return;
+      Reflect.deleteProperty(data, key);
+      await writeFile(this.path, `${JSON.stringify(data, null, 2)}\n`, "utf8");
+    });
+  }
+
   /** The folder's trust as the dialog shows it (Pi Web's `getProjectTrustStatus`). */
   async status(cwd: string, home: string): Promise<TrustStatus> {
     const required = requiresTrust(cwd, home);

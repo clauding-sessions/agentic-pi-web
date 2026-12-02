@@ -46,7 +46,7 @@ export function mcpServerKey(server: Pick<McpServerInfo, "scope" | "name">): str
 
 /**
  * What a row says about an entry, most important first. From the file: an
- * entry pi refuses, one Pi Web refuses because it references PI_WEB_PASSWORD,
+ * entry pi refuses, one Pi Web refuses because it references P2W_PASSWORD,
  * one turned off in the file, a project entry of a project whose servers may
  * not be read, a global entry the trusted project's entry of the same name
  * replaces or overrides, and MCP being off on this server. Only an entry the file lets
@@ -1126,17 +1126,17 @@ function mcpServerSwitchable(server: McpSwitchable): boolean {
   return server.notAnObject !== true;
 }
 
-/** Whether a switch may turn the entry on: the route refuses one that references PI_WEB_PASSWORD. */
+/** Whether a switch may turn the entry on: the route refuses one that references P2W_PASSWORD. */
 function mcpServerCanTurnOn(server: McpSwitchable): boolean {
   return mcpServerSwitchable(server) && server.webPasswordField === undefined;
 }
 
 /**
  * What a group switch sends: the servers not already as asked, as
- * `itemsToSwitch()` picks them, except that one referencing PI_WEB_PASSWORD
+ * `itemsToSwitch()` picks them, except that one referencing P2W_PASSWORD
  * is never turned on (the route refuses it) and an entry that is not an object
  * is never sent (nothing in it can be switched); `keptOff` counts the
- * PI_WEB_PASSWORD ones, for the note under the heading.
+ * P2W_PASSWORD ones, for the note under the heading.
  */
 export function mcpGroupSwitchTargets<T extends McpSwitchable>(servers: readonly T[], enabled: boolean): { targets: T[]; keptOff: number } {
   const sendable = enabled ? mcpServerCanTurnOn : mcpServerSwitchable;
@@ -1150,7 +1150,7 @@ export function mcpGroupSwitchTargets<T extends McpSwitchable>(servers: readonly
  * Whether a group switch reads on: some server is on, and every server it
  * could turn on is. That is the Skills and Plugins rule (on only while every
  * row is) over the servers the switch can change: an entry referencing
- * PI_WEB_PASSWORD that is off, which it never turns on, or one that is not an
+ * P2W_PASSWORD that is off, which it never turns on, or one that is not an
  * object would otherwise keep the group partial for good, so the switch would
  * always read off, every click would ask to turn it on and send nothing, and
  * the group could never be switched off from its heading.
@@ -1236,7 +1236,7 @@ export async function postMcpAction(
  * be refused: MCP off on the server (`mcpWritesOff()`; `-builtin:mcp` still
  * tests, as an explicit action), a project no decision trusts or a trust store
  * that cannot be read, an entry pi refuses, and one that references
- * PI_WEB_PASSWORD. A switched-off entry can be tested before it is turned on.
+ * P2W_PASSWORD. A switched-off entry can be tested before it is turned on.
  */
 export type McpTestBlock = McpWriteBlock | "invalid" | "web-password";
 

@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions, type UiRequest } from "@pi2web/pi-rpc";
 import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
-import { PiOnceError, exportPiHtml, runPiCli, runPiOnce, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli, type RunPiOnce } from "./pi-once.ts";
+import { PiOnceError, exportPiHtml, runPiCli, runPiOnce, spawnPiCli, stopPiCliChildren, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli, type RunPiOnce } from "./pi-once.ts";
 
 export { ProcessError, piStartError } from "./process-errors.ts";
 export { childEnv } from "./child-env.ts";
@@ -152,6 +152,11 @@ export class ProcessManager {
     return runCli ? runCli(args, options) : Promise.reject(new PiOnceError("pi is not available"));
   }
 
+  /** A long-running pi CLI command (`pi mcp login`), followed and stopped by the caller; stopped at shutdown; not counted. */
+  spawnCli(args: readonly string[], options: { cwd: string; env?: Record<string, string> }): ReturnType<typeof spawnPiCli> {
+    return spawnPiCli(this.stopped ? undefined : this.options.piPath, { ...this.options.env, ...options.env }, args, options.cwd);
+  }
+
   /** A short-lived pi in `cwd` for one question (`--no-session`; e.g. the skills a folder loads); not counted against the limit. */
   async inspect<T>(cwd: string, args: readonly string[], work: (client: RpcClient) => Promise<T>): Promise<T> {
     const { piPath, createClient = (o: RpcClientOptions) => new RpcClient(o) } = this.options;
@@ -225,6 +230,7 @@ export class ProcessManager {
   /** Stops every process; called once when the server shuts down. */
   async closeAll(): Promise<void> {
     this.stopped = true;
+    stopPiCliChildren();
     await Promise.allSettled([...this.starting.values()]);
     await Promise.all([...this.procs.keys()].map((id) => this.close(id)));
   }
@@ -358,8 +364,7 @@ export class ProcessManager {
     clearTimeout(proc.idleTimer);
     const { idleTimeoutMs } = this.options;
     if (idleTimeoutMs <= 0 || proc.closing) return;
-    proc.idleTimer = setTimeout(() => void this.reapIfIdle(proc), idleTimeoutMs);
-    proc.idleTimer.unref();
+    proc.idleTimer = setTimeout(() => void this.reapIfIdle(proc), idleTimeoutMs).unref();
   }
 
   private async reapIfIdle(proc: SessionProcess): Promise<void> {
@@ -385,9 +390,7 @@ export class ProcessManager {
 
   private recordCrash(sessionId: string): void {
     const now = Date.now();
-    const recent = (this.crashes.get(sessionId) ?? []).filter((t) => now - t < CRASH_WINDOW_MS);
-    recent.push(now);
-    this.crashes.set(sessionId, recent);
+    this.crashes.set(sessionId, [...(this.crashes.get(sessionId) ?? []).filter((t) => now - t < CRASH_WINDOW_MS), now]);
   }
 
   private isCrashLooping(sessionId: string): boolean {

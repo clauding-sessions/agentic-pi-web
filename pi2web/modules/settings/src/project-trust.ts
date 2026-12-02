@@ -1,5 +1,5 @@
 // GET /api/project-trust?cwd= the folder's trust and what its `.pi/mcp.json`
-// declares; POST { cwd } trusts it in pi's own store (@pi2web/pi-config, trust.ts) and
+// declares (read as Settings › MCP reads it, mcp/describe.ts); POST { cwd } trusts it in pi's own store (@pi2web/pi-config, trust.ts) and
 // stops the folder's pi processes, which load the project's resources when
 // they start again. Refusals are `{ error, reason }`, the reasons the dialog
 // translates.
@@ -8,7 +8,7 @@ import { z } from "zod";
 import { isWithin, localFileScope, type FileScope } from "@pi2web/files";
 import { readJson, readQuery, type App, type ServerContext } from "@pi2web/server";
 import { SessionCatalog } from "@pi2web/session-files";
-import { readProjectMcp } from "./project-mcp.ts";
+import { readProjectMcpListing } from "./mcp/describe.ts";
 import { TrustStore, TrustUnreadableError, canonical } from "@pi2web/pi-config";
 
 const CwdField = z.string().max(4096);
@@ -38,7 +38,8 @@ export function projectTrustRoutes(app: App, ctx: ServerContext): void {
     const checked = await checkCwd(scope, readQuery(c, z.object({ cwd: CwdField.optional() })).cwd);
     if ("status" in checked) return refuse(c, checked);
     // Listed whatever the store says: the dialog shows it even when the status is unknown.
-    const listing = await readProjectMcp(checked.cwd, scope).catch(() => ({ mcpServers: [], mcpError: "The project's MCP file could not be listed" }));
+    const decision = await store.status(checked.cwd, ctx.config.home).then((s) => s.decision === true, () => false);
+    const listing = await readProjectMcpListing(ctx.config.piAgentDir, checked.cwd, scope, decision).catch(() => ({ mcpServers: [], mcpError: "The project's MCP file could not be listed" }));
     try {
       return c.json({ ...(await store.status(checked.cwd, ctx.config.home)), ...listing });
     } catch (error) {

@@ -39,7 +39,6 @@
   "packages/web/components/workflows/parameters/ParameterForm.tsx": 439,
   "packages/web/hooks/useAgentSession.ts": 3704,
   "packages/web/hooks/useGroupDrag.ts": 522,
-  "packages/web/lib/api-types.ts": 913,
   "packages/web/lib/markdown.ts": 904,
   "packages/web/lib/session-tree.ts": 1180,
   "packages/web/lib/types.ts": 411

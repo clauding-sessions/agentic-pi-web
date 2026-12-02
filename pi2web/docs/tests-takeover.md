@@ -315,32 +315,23 @@ Moved to T7.3: `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.
 | `app/api/plugins/route.test.mjs` | `modules/settings/src/plugins.integration.test.ts` against the real pi (top-level extensions, the description from package.json, filters, bulk toggles that keep a filtered entry and refuse an untrusted project), `plugins.test.ts` (bulk toggles, `autoload` kept on enable, a broken settings file reported and left alone) |
 | `lib/plugin-updates.test.mjs` | `plugins.test.ts` (pinned sources, one package's check, npm range, git against the upstream ref, offline); the environment is `childEnv`, tested in the server package |
 
-### T6.5
+### T6.5 (done)
 
-- `lib/project-trust.test.mjs`: the fresh-folder step of adding a project MCP server (moved from T5.4)
-- `lib/mcp-config-file.test.mjs` (moved from T5.1)
-- `lib/regular-file.test.mjs` (moved from T5.1: reading the MCP files)
-- `app/api/mcp/route-add.test.mjs`
-- `app/api/mcp/route-write.test.mjs`
-- `app/api/mcp/route.test.mjs`
-- `app/api/mcp/sign-in/route.test.mjs`
-- `app/api/mcp/test/route.test.mjs`
-- `lib/mcp-add.test.mjs`
-- `lib/mcp-config-key.test.mjs`
-- `lib/mcp-config-read.test.mjs`
-- `lib/mcp-config-values.test.mjs`
-- `lib/mcp-host.integration.test.mjs`
-- `lib/mcp-host.test.mjs`
-- `lib/mcp-import.integration.test.mjs`
-- `lib/mcp-read-only-policy.integration.test.mjs`
-- `lib/mcp-read-only-policy.test.mjs`
-- `lib/mcp-sign-in.integration.test.mjs`
-- `lib/mcp-sign-in.test.mjs`
-- `lib/mcp-status.test.mjs`
-- `lib/mcp-test.test.mjs`
-- `lib/mcp-transport.test.mjs`
-- `lib/mcp-undo.test.mjs`
-- `lib/subagent-mcp.integration.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/mcp-config-file.test.mjs` (moved from T5.1) | `modules/settings/src/mcp/mcp.test.ts` (pi's bytes, defaults, overrides, `__proto__`, a broken file untouched, the link rule) |
+| `lib/regular-file.test.mjs` (moved from T5.1) | `mcp.test.ts`, `project-trust.test.ts` (a link outside, a broken file) |
+| `lib/project-trust.test.mjs` (fresh-folder step, moved from T5.4) | `mcp.test.ts` (root, home, a folder Pi2Web knows, a project below without a decision) |
+| `lib/mcp-undo.test.mjs` | `mcp.test.ts` |
+| `lib/mcp-add.test.mjs`, `app/api/mcp/route-add.test.mjs` | `mcp.test.ts` (secret only global, host variables to confirm, nothing readable); `mcp.integration.test.ts` (add, name taken with a suggestion, P2W_PASSWORD) |
+| `lib/mcp-config-key.test.mjs`, `lib/mcp-config-values.test.mjs` | `mcp.test.ts`; the web app's own tests of the shared walk |
+| `lib/mcp-config-read.test.mjs`, `app/api/mcp/route.test.mjs`, `app/api/mcp/route-write.test.mjs` | `mcp.integration.test.ts` against the real pi (listing, switches, exposure, remove and undo, project trust, override), and its contract test: pi's loader refuses exactly the entries the listing refuses |
+| `lib/mcp-test.test.mjs`, `app/api/mcp/test/route.test.mjs` | `mcp.integration.test.ts` (pi connects a stdio server; a failing one's stderr masked) |
+| `lib/mcp-sign-in.test.mjs`, `lib/mcp-sign-in.integration.test.mjs`, `app/api/mcp/sign-in/route.test.mjs` | `mcp.integration.test.ts`: `pi mcp login` against a local OAuth server, a pasted redirect checked (state, code) and handed to pi's callback, tokens in mcp-auth.json, sign-out |
+| `lib/mcp-status.test.mjs` | `mcp.integration.test.ts` (a test's status shown for the entry as the file holds it) |
+| `lib/mcp-import.integration.test.mjs` | the importer moved to `packages/shared`; the web app's `mcp-import.test.mjs` runs unchanged |
+| `lib/mcp-host.test.mjs`, `lib/mcp-host.integration.test.mjs`, `lib/mcp-transport.test.mjs`, `lib/mcp-read-only-policy*.test.mjs` | Gone with Pi Web's in-process MCP host: pi connects the servers in each session |
+| `lib/subagent-mcp.integration.test.mjs` | Moved to T7.3 (subagents) |
 
 ### T6.6
 

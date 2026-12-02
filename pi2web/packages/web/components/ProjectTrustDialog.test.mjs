@@ -18,7 +18,9 @@ const {
 } = await jiti.import("./ProjectTrustDialog.tsx");
 const { enLocale } = await jiti.import("@/lib/i18n/messages/en.ts");
 const source = await readFile(new URL("./ProjectTrustDialog.tsx", import.meta.url), "utf8");
-const apiTypesSource = await readFile(new URL("../lib/api-types.ts", import.meta.url), "utf8");
+// Project trust and MCP types moved to the shared package; read them with the rest.
+const apiTypesSource = (await Promise.all(["../lib/api-types.ts", "../../shared/src/mcp-api-types.ts", "../../shared/src/mcp-api-responses.ts"]
+  .map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n");
 const settingsCss = await readFile(new URL("../app/settings.css", import.meta.url), "utf8");
 
 const h = React.createElement;
@@ -147,10 +149,10 @@ test("each server shows its transport, what it would run or reach, and why it is
   // The pi CLI shares the trust decision and does not refuse the password, so this is a warning, not a reassurance.
   assert.equal(
     leaky,
-    "leaky stdio node References PI_WEB_PASSWORD. Pi Web refuses to connect it, but the pi CLI reads this file too"
+    "leaky stdio node References P2W_PASSWORD. Pi Web refuses to connect it, but the pi CLI reads this file too"
       + " and would send the password on if that variable is set where the CLI runs: env PASS",
   );
-  assert.match(html, /<p class="project-trust-mcp-line is-warning">References PI_WEB_PASSWORD\./);
+  assert.match(html, /<p class="project-trust-mcp-line is-warning">References P2W_PASSWORD\./);
   assert.equal(off, "off stdio node off.js Turned off in the file, so it does not connect.");
   assert.doesNotMatch(shown, /listed unchecked|declares no servers/);
 });

@@ -31,7 +31,9 @@ const { MCP_SIGN_IN_SUMMARY_KEYS, MCP_TEST_SUMMARY_KEYS, mcpTestSummaryKey } = a
 const { enLocale } = await jiti.import("@/lib/i18n/messages/en.ts");
 const messages = enLocale.messages;
 const source = await readFile(new URL("./mcp-sign-in-helpers.ts", import.meta.url), "utf8");
-const apiTypesSource = await readFile(new URL("../lib/api-types.ts", import.meta.url), "utf8");
+// Project trust and MCP types moved to the shared package; read them with the rest.
+const apiTypesSource = (await Promise.all(["../lib/api-types.ts", "../../shared/src/mcp-api-types.ts", "../../shared/src/mcp-api-responses.ts"]
+  .map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n");
 
 const flow = (phase, extra = {}) => ({ flowId: "f1", scope: "global", name: "docs", configKey: "k", phase, expiresInMs: 60_000, ...extra });
 const connected = { state: "connected", tools: [], toolCount: 1, durationMs: 3, testedAt: 1 };

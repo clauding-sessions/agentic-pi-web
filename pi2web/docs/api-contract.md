@@ -35,7 +35,7 @@ workflow endpoints and the web manifest.
 | `/api/files`: folders chosen to work in (a new session's folder, a worktree, an allowed link target) last across restarts (`file-roots.json`); a single file outside them is readable by path for any request, not only one whose session's transcript names it; `sessionId` is ignored | S7, decided with the user 2026-12-01; PLAN §8 E18 |
 | Git never runs what a repository's config names: no fsmonitor, hooks, repository filter drivers, diff drivers or textconv; submodules are not entered by the changes view | S5; PLAN §8 E19 |
 | `/api/cwd/validate`: a relative path is refused instead of resolved against the server's folder | It meant nothing to the user |
-| `/api/project-trust`: the MCP listing gives names, transport and what a value runs or reads, no command, arguments or URL, and `validated: false` until T6.5 | Decided with the user, 2026-12-01; PLAN §8 E20 |
+| Settings › MCP: an entry that references `P2W_PASSWORD` (Pi Web: `PI_WEB_PASSWORD`) is refused; statuses come from Test and sign-in only until the bridge (T7.1); Code mode's sandbox is `not-checked`; `mcp-off` and `queue-timed-out` never occur | Pi2Web runs no MCP host of its own; PLAN §8 E27 |
 | `/api/worktrees`: errors are short words with a `code`, not git's message (which named server paths) | S11 |
 | `/api/files`: a file body (media, PDF, download) may be framed by the app only (`frame-ancestors 'self'` and P2W_FRAME_ANCESTORS); SVG and the DOCX preview may also run and load nothing | Every other API answer may not be framed at all |
 
@@ -66,10 +66,10 @@ workflow endpoints and the web manifest.
 | `/api/git/status` | GET | `cwd` | git | git CLI (hardened) | T5.2 | Built (PLAN §8 E19); submodules are not entered |
 | `/api/home` | GET |  | files | File / OS | T5.4 | Built |
 | `/api/http-proxy` | GET, PUT |  | settings | File `settings.json` / npm registry | T6.6 |  |
-| `/api/mcp` | GET, POST | `cwd` | settings | `mcp.json`, `pi mcp` | T6.5 |  |
-| `/api/mcp/sign-in` | POST |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
-| `/api/mcp/sign-in/:flowId` | GET, POST, DELETE |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
-| `/api/mcp/test` | POST |  | settings | `mcp.json`, `pi mcp` | T6.5 |  |
+| `/api/mcp` | GET, POST | `cwd` | settings | Files `mcp.json` (read and written as pi does), CLI `pi mcp logout` | T6.5 | Built (PLAN §8 E27); statuses come from Test and sign-in only (no session reports until T7.1); Code mode sandbox always `not-checked`; never `mcp-off` (no operator switch) |
+| `/api/mcp/sign-in` | POST |  | settings | CLI `pi mcp login` | T6.5 | Built; never `queue-timed-out` |
+| `/api/mcp/sign-in/:flowId` | GET, POST, DELETE |  | settings | `pi mcp login`, its loopback callback | T6.5 | Built; a pasted address goes only to pi's own callback |
+| `/api/mcp/test` | POST |  | settings | CLI `pi mcp list --json` in a private agent dir | T6.5 | Built; tools without description, `readOnly` false, no `serverInfo` (pi does not report them) |
 | `/api/models` | GET | `cwd`, `scope` | chat | RPC `get_available_models`, file `settings.json` | T3.5 | Built with T3.5 (the chat's selectors need it); T6.1 added models.json's provider names, a trusted project's settings and models.json's load error (`modelError`). A `cwd` that is gone answers 400 `{ reason: "cwd-missing", cwd }` (T4.3), as Pi Web |
 | `/api/models-config` | GET, PUT |  | settings | File `models.json` (pi-config) | T6.1 | Built. A save restarts the control process; open sessions see it after /reload |
 | `/api/models-config/catalog` | GET | `q`, `provider`, `baseUrl`, `limit` | settings | models.dev, cached an hour | T6.1 | Built; 502 with a short reason when models.dev is unreachable |
@@ -82,7 +82,7 @@ workflow endpoints and the web manifest.
 | `/api/open-in-explorer` | GET, POST |  | files | File / OS | T5.4 | Built: only while the server listens on loopback and the request names a loopback host; only folders in the file scope |
 | `/api/plugins` | GET, POST | `cwd` | settings | CLI `pi list/install/remove/update`, file `settings.json` (switches, pi-config) | T6.4 | Built (PLAN §8 E26); what a package holds is counted from its files by pi's package format; no `workflowNodes` until T9.2 |
 | `/api/plugins/check` | POST |  | settings | pi's `npmCommand` (`npm view`), hardened git in pi's clone | T6.4 | Built; pinned and local packages are `unsupported` |
-| `/api/project-trust` | GET, POST | `cwd` | settings | pi trust files | T5.4 | Built (PLAN §8 E20): pi's `trust.json` with pi's lock; the MCP listing names servers only (T6.5 brings pi's full reading) |
+| `/api/project-trust` | GET, POST | `cwd` | settings | pi trust files | T5.4 | Built (PLAN §8 E20): pi's `trust.json` with pi's lock; the MCP listing is Settings › MCP's (T6.5) |
 | `/api/provider-usage/query` | POST |  | settings | `pi auth` CLI, `auth.json` | T6.2 |  |
 | `/api/push/config` | GET |  | notify | web-push | T10.1 |  |
 | `/api/push/subscribe` | POST |  | notify | web-push | T10.1 | S12: limit endpoints |

@@ -2,7 +2,7 @@
 // -p --no-session …`, e.g. a session's title) and the HTML export
 // (`pi --export <file> <output>`). Input goes through stdin, never the command
 // line (other local users can read a process's arguments). Never agent work.
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 
 export interface PiOnceOptions {
   cwd: string;
@@ -120,4 +120,26 @@ export async function exportPiHtml(piPath: string, env: NodeJS.ProcessEnv, sessi
 export async function runPiCli(piPath: string, env: NodeJS.ProcessEnv, args: readonly string[], options: PiCliOptions): Promise<PiCliResult> {
   const { code, stdout, stderr } = await runPi(piPath, { ...env, ...options.env }, args, options.input, { maxOutputBytes: 1024 * 1024, ...options }, true);
   return { code, stdout: stdout.toString("utf8"), stderr };
+}
+
+const cliChildren = new Set<ChildProcess>();
+
+/** A long-running pi CLI command in its own process group, stdin closed, stopped at shutdown unless it exited. */
+export function spawnPiCli(piPath: string | undefined, env: NodeJS.ProcessEnv, args: readonly string[], cwd: string): ChildProcess {
+  if (!piPath) throw new PiOnceError("pi is not available");
+  const child = spawn(piPath, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  cliChildren.add(child);
+  child.on("close", () => cliChildren.delete(child));
+  return child;
+}
+
+/** Stops every running CLI command's process group (at shutdown). */
+export function stopPiCliChildren(): void {
+  for (const child of cliChildren) {
+    try {
+      if (child.pid) process.kill(-child.pid, "SIGTERM");
+    } catch {
+      child.kill("SIGTERM");
+    }
+  }
 }

@@ -407,11 +407,22 @@ Neue Session starten und schreiben:
     - Abnahme: `modules/settings/src/plugins.integration.test.ts` gegen echtes pi (lokales Paket installieren, Inhalt, aus/an in settings.json, Prüfung, entfernen; Filter, „alle aus“, Projekt erst mit Vertrauen, ersetzt den globalen Eintrag), `plugins.test.ts` (Zählung, Quellen, `pi list`-Text, Update-Prüfung, Schalter).
     - Alte Tests: `pi2web/docs/tests-takeover.md` („T6.4 (done)“).
 
-- [ ] **T6.5 MCP**
+- [x] **T6.5 MCP**
   - **Routen:** `mcp`, `mcp/test`, `mcp/sign-in*`.
   - **Portieren:** Import-Parser und Formulare unverändert.
   - **Weg:** `mcp.json`-Schreiben, Test und Sign-in über `pi mcp …`; Lücken als Liste für pi-Feature-Requests.
   - **Abnahme:** Server hinzufügen, testen, anmelden.
+  - **Ergebnis:** Modul `modules/settings/src/mcp/` (PLAN §8 E27); Formulare und Panel unverändert.
+    - Import-Parser, Maskierung (`mcp-secrets`) und die Werte-Regel liegen jetzt in `packages/shared`, ebenso die API-Typen von Trust und MCP (`mcp-api-types`, `mcp-api-responses`): Seite und Server lesen eine Einfügung mit demselben Code. Das Web-Paket exportiert sie weiter.
+    - Übersicht nur aus Dateien (Pi Webs `mcp-config-read`): beide `mcp.json` einzeln gelesen, die Projektdatei nur über die Link-Regel im Datei-Scope (höchstens 1 MiB, 200 Server), jeder Eintrag mit pi's Validator (portiert, `validate.ts`) und den Ablehnungen des Loaders; Overrides wie pi; keine Werte, Geheimnisse maskiert, die Befehle eines nicht vertrauten Projekts im Klartext (das, was Vertrauen ausführt). Der Trust-Dialog nutzt dieselbe Liste (ersetzt T5.4s einfache Liste).
+    - Schreiben (Pi Webs `mcp-config-file`): pi's Edit-Semantik byte-genau, pi's Sperre, atomar durch Links, `0600` global; ein kaputter Eintrag bleibt unberührt. Schalter einzeln und gesammelt, Exposure, Override im Projekt, Entfernen mit 60 s Undo, Hinzufügen mit erneutem Parsen der Einfügung, Trust eines frischen Ordners im selben Schritt (`trust-fresh.ts`, `TrustStore.untrust` für den Rückweg).
+    - Test: pi verbindet genau den einen Eintrag (`pi mcp list --json` in einem privaten Agent-Ordner mit Links auf `mcp-auth.json`, `auth.json`, `models.json`), im Ordner des Panels; Literale werden in Fehler und stderr maskiert.
+    - Anmelden: `pi mcp login` ohne Terminal; die Anmelde-URL kommt aus pi's Ausgabe, eine eingefügte Redirect-Adresse wird geprüft (Callback, `state`, `code` bzw. Ablehnung) und an pi's eigenen Loopback-Callback gegeben; pi speichert die Tokens. Ein wirkungsloses `xdg-open`/`open` vorn im `PATH`, damit pi keinen Browser auf dem Server öffnet. Abmelden über `pi mcp logout`. Lange CLI-Befehle laufen über `ProcessManager.spawnCli` und werden beim Beenden gestoppt.
+    - Code-mode-Einstellungen (`codemode-settings.ts`) gelesen für die Übersicht; T6.6 schreibt sie.
+    - Lücken für pi: `pi2web/docs/proposals/cli-mcp-json.md` (ein Server testen, Tool-Details, Login mit JSON und ohne Browser, Schalter per CLI, MCP-Status über RPC).
+    - **Abweichungen, offen zur Bestätigung:** (1) Status nur aus Test und Anmeldung; was offene Sessions sehen, kommt erst mit der Bridge (T7.1), `hostInactive` fehlt. (2) Code mode's Sandbox-Status ist immer „nicht geprüft“ (Pi2Web hat keine eigene Sandbox zum Selbsttest). (3) Der Test nennt Tools ohne Beschreibung, `readOnly` und `serverInfo` (pi meldet sie nicht). (4) Die Variable, die nie in einen Eintrag darf, ist `P2W_PASSWORD` statt `PI_WEB_PASSWORD`; einen Betreiber-Schalter `PI_WEB_DISABLE_MCP` gibt es nicht. (5) Keine Warteschlange für Tests mit `!command`, höchstens 4 gleichzeitig. (6) Beim Test liegt pi's Sperre für den Token-Refresh im temporären Agent-Ordner. (7) Die Built-in-Schalter (`-builtin:mcp` usw.) werden mit Node-Globs gelesen, nicht mit pi's Resolver.
+    - Abnahme: `modules/settings/src/mcp/mcp.integration.test.ts` gegen echtes pi (Hinzufügen, Übersicht, Test eines stdio-Servers, Schalter, Exposure, Entfernen und Undo, Projekt nur mit Vertrauen, Override; Anmelden gegen einen lokalen OAuth-Server über eine eingefügte Adresse, Abmelden; Vertragstest: pi's Loader lehnt genau ab, was die Liste ablehnt), `mcp.test.ts`.
+    - Alte Tests: `pi2web/docs/tests-takeover.md` („T6.5 (done)“).
 
 - [ ] **T6.6 Allgemein**
   - **Routen:** `http-proxy`, `queue-modes`, `notices`, `tools/settings`, `subagents/settings`, `web-auth`, `app-update` (eigenes Paket statt agegr, behebt B4).

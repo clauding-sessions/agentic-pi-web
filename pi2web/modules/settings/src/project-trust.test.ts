@@ -123,12 +123,16 @@ test("the dialog's MCP listing names what trusting connects, never a literal val
   assert.equal(body.mcpFile.path, join(project, ".pi", "mcp.json"));
   assert.deepEqual(body.mcpFile.problems, []);
   const [tools, docs, quiet, odd] = body.mcpServers;
-  assert.deepEqual([tools.name, tools.transport, tools.envNames, tools.masked, tools.validated], ["tools", "stdio", ["API_KEY", "RAW"], true, false]);
+  // Nobody trusts the folder yet: its command and arguments are shown as written, since trusting runs them.
+  assert.deepEqual([tools.name, tools.transport, tools.envNames, tools.command, tools.args, tools.masked, tools.validated], ["tools", "stdio", ["API_KEY", "RAW"], "uvx", ["tools-mcp", "--token", "sk-literal"], false, true]);
   assert.deepEqual(tools.variableReferences, [{ kind: "env", name: "API_KEY", variables: ["TOOLS_KEY"] }]);
   assert.deepEqual([docs.transport, docs.usesOAuth, docs.commandFields], ["http", false, [{ kind: "header", name: "Authorization" }]]);
-  assert.deepEqual([quiet.enabled, quiet.override], [false, { keys: ["enabled", "exposure"] }]);
+  // An override of a global server that does not exist: listed, refused as pi refuses it.
+  assert.deepEqual([quiet.enabled, quiet.override, quiet.invalidError], [false, { keys: ["enabled", "exposure"] }, 'server "quiet" needs "command" or "url", or a global server to override']);
   assert.equal(odd.notAnObject, true);
-  assert.doesNotMatch(JSON.stringify(body), /literal|sk-|uvx|gh auth/);
+  // Env and header values are never sent, and a secret in the URL is masked.
+  assert.equal(docs.url, "https://docs.example/mcp?key=•••");
+  assert.doesNotMatch(JSON.stringify(body), /literal-secret|literal-url-secret|gh auth/);
 });
 
 test("the listing reports a broken or outside file instead of reading it", async (t) => {

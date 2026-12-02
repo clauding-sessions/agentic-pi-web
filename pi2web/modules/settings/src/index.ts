@@ -1,6 +1,8 @@
 import type { P2wModule } from "@pi2web/server";
 import { cwdChecker } from "./cwd.ts";
 import { modelRoutes } from "./model-routes.ts";
+import { mcpConnectRoutes } from "./mcp/connect-routes.ts";
+import { mcpRoutes } from "./mcp/routes.ts";
 import { modelsConfigRoutes, type ModelsConfigOptions } from "./models-config-routes.ts";
 import { pluginRoutes } from "./plugin-routes.ts";
 import type { RunCommand } from "./plugin-updates.ts";
@@ -24,6 +26,8 @@ export function createSettingsModule(options: SettingsModuleOptions = {}): P2wMo
       modelRoutes(app, ctx, cwds);
       modelsConfigRoutes(app, ctx, options);
       skillRoutes(app, ctx, cwds, { runCli: options.runSkillsCli ?? runSkillsCli, fetch: options.fetch ?? fetch });
+      mcpRoutes(app, ctx, cwds);
+      mcpConnectRoutes(app, ctx, cwds);
       pluginRoutes(app, ctx, cwds, options.runPluginCommand ? { runCommand: options.runPluginCommand } : {});
     },
   };
