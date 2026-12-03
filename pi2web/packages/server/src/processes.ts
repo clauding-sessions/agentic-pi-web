@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import type { BridgeLink } from "@pi2web/bridge";
 import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
+import { spawnPiInTerminal } from "./pi-terminal.ts";
 import { SessionProcess } from "./session-process.ts";
 import { PiOnceError, exportPiHtml, runPiCli, runPiOnce, spawnPiCli, stopPiCliChildren, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli, type RunPiOnce } from "./pi-once.ts";
 
@@ -129,6 +130,11 @@ export class ProcessManager {
   /** A long-running pi CLI command (`pi mcp login`), followed and stopped by the caller; stopped at shutdown; not counted. */
   spawnCli(args: readonly string[], options: { cwd: string; env?: Record<string, string> }): ReturnType<typeof spawnPiCli> {
     return spawnPiCli(this.stopped ? undefined : this.options.piPath, { ...this.options.env, ...options.env }, args, options.cwd);
+  }
+
+  /** A pi CLI command in a pseudo-terminal (`pi auth login`, pi-terminal.ts), stdin open; stopped at shutdown; not counted. */
+  spawnCliInTerminal(args: readonly string[], options: { cwd: string; env?: Record<string, string> }): ReturnType<typeof spawnPiInTerminal> {
+    return spawnPiInTerminal(this.stopped ? undefined : this.options.piPath, { ...this.options.env, ...options.env }, args, options.cwd);
   }
 
   /** A short-lived pi in `cwd` for one question (`--no-session`; e.g. the skills a folder loads); not counted against the limit. */

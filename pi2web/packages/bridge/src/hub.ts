@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { JsonlDecoder } from "@pi2web/pi-rpc";
 import { BRIDGE_PROTOCOL, ENV_SOCKET, ENV_TOKEN, MAX_BRIDGE_LINE_BYTES, MAX_HELLO_BYTES, type BridgeMethod, type ServerToBridge } from "./protocol.ts";
-import { BridgeLineSchema, HelloSchema, PingResultSchema, SystemPromptResultSchema, type SessionInfo } from "./schemas.ts";
+import { AuthProvidersResultSchema, BridgeLineSchema, HelloSchema, PingResultSchema, SystemPromptResultSchema, UsageAnswerSchema, type ProviderInfo, type SessionInfo, type UsageAnswer } from "./schemas.ts";
 
 /** The extension pi loads with `--extension`. */
 export const BRIDGE_EXTENSION_PATH = fileURLToPath(new URL("./extension.ts", import.meta.url));
@@ -86,6 +86,16 @@ export class BridgeLink {
   /** pi's current system prompt (ctx.getSystemPrompt()). */
   async systemPrompt(timeoutMs?: number): Promise<string> {
     return SystemPromptResultSchema.parse(await this.request("get_system_prompt", undefined, timeoutMs)).systemPrompt;
+  }
+
+  /** The providers pi composed, with their sign-in methods and status; `ids` adds providers the registry lists no model for. */
+  async authProviders(ids: readonly string[], timeoutMs?: number): Promise<ProviderInfo[]> {
+    return AuthProvidersResultSchema.parse(await this.request("get_auth_providers", { ids: [...ids] }, timeoutMs)).providers;
+  }
+
+  /** A provider's usage answer, asked by pi with its own credential (only on the provider's origin). */
+  async providerUsage(query: { providerId: string; url: string; keyPrefixUrl?: { prefix: string; url: string } }): Promise<UsageAnswer> {
+    return UsageAnswerSchema.parse(await this.request("query_provider_usage", query, 20_000));
   }
 
   request(method: BridgeMethod, params?: Record<string, unknown>, timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS): Promise<unknown> {

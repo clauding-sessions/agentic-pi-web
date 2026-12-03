@@ -93,6 +93,13 @@ test("a wrong credential is throttled, and the right one is refused while blocke
   assert.ok(Number(blocked.headers.get("retry-after")) >= 1);
 });
 
+test("attempts sent together get one password check, not one each", async () => {
+  const { request } = setup();
+  const attempt = () => request("/api/web-auth", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "wrong" }) });
+  const statuses = (await Promise.all(Array.from({ length: 5 }, attempt))).map((res) => res.status).sort();
+  assert.deepEqual(statuses, [401, 429, 429, 429, 429]);
+});
+
 test("CSRF: form posts and cross-site requests are refused even with a cookie", async () => {
   const { request } = setup();
   const cookie = await login(request);
@@ -119,6 +126,15 @@ test("Basic auth works for API clients only and shares the throttle", async () =
   assert.equal((await request("/sessions", { headers: { authorization: basic(TOKEN) } })).status, 302);
   assert.equal((await request("/api/status", { headers: { authorization: basic("nope") } })).status, 401);
   assert.equal((await request("/api/status", { headers: { authorization: basic(TOKEN) } })).status, 429);
+});
+
+test("a session keeps working while Basic guesses are blocked", async () => {
+  const { request, ctx } = setup();
+  const cookie = await login(request);
+  assert.equal((await request("/api/status", { headers: { authorization: basic(TOKEN) } })).status, 200);
+  assert.equal((await request("/api/status", { headers: { authorization: basic("nope") } })).status, 401);
+  assert.equal((await request("/api/status", { headers: { cookie, origin: ORIGIN } })).status, 200);
+  assert.ok(ctx.throttle.retryAfterMs() > 0);
 });
 
 test("the startup URL's token logs in and is removed from the address", async () => {

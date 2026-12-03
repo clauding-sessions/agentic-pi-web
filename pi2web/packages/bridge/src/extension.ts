@@ -19,6 +19,7 @@ import {
   type RequestMessage,
   type SessionReason,
 } from "./protocol.ts";
+import { listProviders, queryUsage, type Registry } from "./auth.ts";
 
 // The parts of pi's ExtensionAPI this file uses (pi is not a dependency).
 interface SessionManager {
@@ -28,6 +29,7 @@ interface SessionManager {
 interface Context {
   cwd: string;
   sessionManager: SessionManager;
+  modelRegistry: Registry;
   getSystemPrompt(): string;
 }
 interface Api {
@@ -158,10 +160,24 @@ function run(state: ProcessState, request: RequestMessage): unknown {
       return { sessionId: ctx.sessionManager.getSessionId() };
     case "get_system_prompt":
       return { systemPrompt: ctx.getSystemPrompt() };
+    case "get_auth_providers":
+      return { providers: listProviders(ctx.modelRegistry, stringList(request.params?.ids)) };
+    case "query_provider_usage": {
+      const { providerId, url, keyPrefixUrl } = request.params ?? {};
+      if (typeof providerId !== "string" || typeof url !== "string") throw new Error("Invalid request.");
+      const alternate = keyPrefixUrl as { prefix?: unknown; url?: unknown } | undefined;
+      return queryUsage(ctx.modelRegistry, {
+        providerId,
+        url,
+        ...(typeof alternate?.prefix === "string" && typeof alternate.url === "string" ? { keyPrefixUrl: { prefix: alternate.prefix, url: alternate.url } } : {}),
+      });
+    }
     default:
       throw new Error("Unknown method.");
   }
 }
+
+const stringList = (value: unknown): string[] => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").slice(0, 1000) : []);
 
 function write(socket: Socket, message: BridgeToServer): void {
   if (!socket.destroyed) socket.write(`${JSON.stringify(message)}\n`);

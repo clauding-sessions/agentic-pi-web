@@ -1,16 +1,7 @@
 import assert from "node:assert/strict";
+// Taken over from Pi Web (lib/provider-listing.test.mjs).
 import test from "node:test";
-
-async function loadSubject() {
-  try {
-    const { createJiti } = await import("jiti");
-    return createJiti(import.meta.url).import("./provider-listing.ts");
-  } catch {
-    return import("./provider-listing.ts");
-  }
-}
-
-const { buildApiKeyProviderList, buildOAuthProviderList } = await loadSubject();
+import { buildApiKeyProviderList, buildOAuthProviderList } from "./provider-listing.ts";
 
 const provider = (overrides) => ({
   id: "anthropic",

@@ -370,7 +370,7 @@ Neue Session starten und schreiben:
     - Abnahme: `modules/settings/src/models.test.ts` (Fake-pi: Schalter, Projekt-Scope, Defaults, Refresh, Editor, models.dev, Discovery, Test), `models-settings.integration.test.ts` gegen echtes pi (Modelltest gegen das Mock-Modell, Schlüssel aus pi, gespeicherte models.json in pi's Liste, Schalter im Selector), `packages/pi-config/src/config-files.test.ts`; Pi Webs Regeltests übernommen, der Provider-Check prüft weiter gegen das echte pi (`pi --list-models`).
     - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T6.1 (done)“).
 
-- [ ] **T6.2 Anmeldung bei Providern** (verschoben hinter T7.1, Entscheidung des Nutzers 2026-12-02)
+- [x] **T6.2 Anmeldung bei Providern** (verschoben hinter T7.1, Entscheidung des Nutzers 2026-12-02)
   - **Zuerst:** Machbarkeit prüfen, OAuth- und Gerätecode-Login über `pi auth login --no-browser` zu streamen. ⛳ Bei Lücken dem Nutzer berichten.
   - **Routen:** `auth/api-key`, `auth/login`, `auth/logout`, `auth/providers`, `provider-usage`.
   - **Abnahme:** Login mit API-Key und einem OAuth-Provider.
@@ -380,6 +380,13 @@ Neue Session starten und schreiben:
     - **Lücke:** Kein Befehl listet die Provider mit Anzeigename, Login-Art (OAuth, API-Key, beides) und Status; `pi auth check` antwortet nur je Provider, die IDs stehen nur in einer Fehlermeldung. RPC hat keinen Login.
     - Die Bridge (T7.1) kommt an `ctx.modelRegistry` (Namen, `getProviderAuthStatus`, `getProvider().auth`). Vorschlag an pi: `pi2web/docs/proposals/cli-auth-json.md` (`pi auth providers --json`, `pi auth login --json`).
     - **Entscheidung:** T6.2 direkt nach T7.1 umsetzen (Liste über die Bridge, Login über `pi auth login` im Pseudo-Terminal). Bis dahin antworten `/api/auth/*` mit 404, Settings › Modelle zeigt keine Anmelde-Liste.
+  - **Ergebnis:** Routen im Modul `modules/settings/src/auth` (PLAN §8 E30).
+    - Liste: Bridge des Kontroll-pi (`get_auth_providers` über `ctx.modelRegistry`: Name, Login-Arten, Status, Modellzahl) für die Provider mit Modellen, die von Extensions registrierten, pi's Login-Liste (die IDs nach „Unknown provider“, 5 min gemerkt) und die in `auth.json` gespeicherten; Typen aus `auth.json` (nur `type`); Pi Webs Listenregeln jetzt in `packages/shared/src/provider-listing.ts`.
+    - Login: `pi auth login <provider>` in `script` (`packages/server/src/pi-terminal.ts`), pi's Text in Pi Webs SSE-Ereignisse übersetzt (`login-output.ts`, `login-flow.ts`); Antworten per Token, erst getippt, wenn pi fragt. API-Key: `--api-key`, pi's Fragen aus dem Formular beantwortet (`api-key-login.ts`). Abmelden: `pi auth logout` nach Typprüfung. Danach (und wenn `auth.json` neuer ist als der Kontroll-pi) startet der Kontroll-pi neu; „Erfolg“ kommt erst danach.
+    - Nutzung: Die Abfrage läuft in pi (Bridge `query_provider_usage`, nur an den Origin des Providers), der Server normalisiert mit Pi Webs Regeln (`packages/shared/src/provider-usage.ts`).
+    - **Abweichungen, offen zur Bestätigung:** (1) Provider, die Extensions registrieren (auch pi's llama.cpp), kann Pi2Web nicht anmelden: `pi auth login` lädt keine Extensions; die Seite verweist auf `/login` in pi's Terminal-App, Abmelden geht. (2) Gerätecode ohne Ablaufzeit und Intervall (pi druckt sie nicht). (3) Der Login hängt an pi's englischem Terminaltext; ändert pi ihn, fällt eine Zeile auf „progress“ zurück, der Integrationstest fängt das. (4) Offene Session-Prozesse werden nach einer Anmeldung nicht neu gestartet, nur der Kontroll-pi. (5) Zwischen Typprüfung und `pi auth logout` keine Sperre (Pi Web sperrte die Datei).
+    - Abnahme: `modules/settings/src/auth/auth.integration.test.ts` gegen echtes pi 1.7.0: API-Key (openai) gespeichert und entfernt, Konto-Login (anthropic) bis URL und Einfügefeld samt Abbruch, Extension-Provider abgelehnt, nicht auflösbarer Schlüssel, Nutzungsabfrage. Ein Konto-Login bis zum Ende braucht echte Zugangsdaten und ist nicht automatisiert.
+    - Alte Tests: `pi2web/docs/tests-takeover.md` („T6.2 (done)“).
 
 - [x] **T6.3 Skills**
   - **Routen:** `skills`, `skills/content`, `skills/install` (mit `skills@<feste Version>` und `--` vor der Eingabe, S8), `skills/search`, `skills/update`.
@@ -456,7 +463,7 @@ Neue Session starten und schreiben:
     - Abnahme: `packages/server/src/bridge.integration.test.ts` gegen echtes pi (Verbindung vor der ersten RPC-Antwort, `ping` und System-Prompt mit einer `AGENTS.md`-Markierung, `new_session` meldet den Wechsel, kein Token in einem `!`-Befehl, das Token aus `/proc` wird abgelehnt, Kontrollprozess, Link endet mit dem Prozess), `packages/bridge/src/hub.test.ts` (Einmal-Token, falsche/kaputte/stumme Hellos, Grenzen, Zeitlimit, Rechte des Sockets), `extension.test.ts` (die Extension-Datei mit nachgebildeter API: Reload, Wechsel, `quit`, kein Server), `modules/chat/src/chat.integration.test.ts` (System-Prompt im Zustand, mit und ohne Bridge; Wechsel per Extension-Befehl).
     - Alte Tests: keine (Pi Web hatte keine Bridge).
 
-- [ ] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
+- [x] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 
 - [ ] **T7.2 Tree-Navigation („Edit from here“)**
   - **Umfang:** Bridge-Befehl für `navigate_tree`; UI-Knopf aus T4.3 freischalten.

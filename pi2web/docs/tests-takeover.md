@@ -287,15 +287,20 @@ Dropped, SDK in-process only: `lib/models-cache.test.mjs` (Pi2Web asks pi each t
 
 Moved: `lib/subagent-model.test.mjs` to T7.3; `lib/provider-credential-store.test.mjs`, `lib/provider-listing-runtime.integration.test.mjs`, `lib/provider-usage.test.mjs` to T6.2.
 
-### T6.2
+### T6.2 (done)
 
-- `lib/provider-credential-store.test.mjs`
-- `lib/provider-listing-runtime.integration.test.mjs`
-- `lib/provider-usage.test.mjs`
-- `app/api/web-auth/route.test.mjs`
-- `lib/auth-throttle.test.mjs`
-- `lib/web-auth-proxy.test.mjs`
-- `lib/web-auth.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/provider-credential-store.test.mjs` | pi writes `auth.json` itself (`pi auth login`/`logout`): `modules/settings/src/auth/auth.integration.test.ts` (saved and removed by pi, the other kind's removal refused, nothing stored a no-op), `packages/pi-config/src/auth-json.test.ts` (types only; a byte-order mark and an empty file read as pi reads them). Dropped: the lock race (Pi2Web no longer writes the file; E30 names the window between check and logout) |
+| `lib/provider-listing-runtime.integration.test.mjs` | `auth.integration.test.ts` (a key that does not resolve is listed as such until removed; one that resolves is configured, after an outside change too) |
+| `lib/provider-usage.test.mjs` | `packages/shared/src/provider-usage.test.mjs` (plus MiniMax's endpoint by key); the request in pi: `packages/bridge/src/auth.test.ts` |
+| `lib/provider-listing.test.mjs` | `packages/shared/src/provider-listing.test.mjs` (moved from `packages/web/lib`) |
+| `app/api/web-auth/route.test.mjs` | Built in T1.3: `packages/server/src/app.test.ts` (login, throttle, logout, cross-origin; attempts sent together get one check added) |
+| `lib/auth-throttle.test.mjs` | `packages/server/src/auth.test.ts` (backoff, cap, reset; success clears it added). Dropped: one state across module instances (one server process) |
+| `lib/web-auth-proxy.test.mjs` | `app.test.ts` (pages redirect with the query, Basic for APIs only and throttled, a session works while Basic is blocked added) |
+| `lib/web-auth.test.mjs` | `auth.test.ts` (Basic user and password, malformed headers, sessions signed and expiring; UTF-8 with colons added) |
+
+New: `modules/settings/src/auth/login-output.test.ts` (pi's terminal text, captured from pi 1.7.0), `login-flow.test.ts` (tokens, answers typed once asked, cancel, timeout, the API key form), `packages/server/src/pi-terminal.test.ts`.
 
 ### T6.3 (done)
 

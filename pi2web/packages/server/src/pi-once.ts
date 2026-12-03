@@ -128,9 +128,14 @@ const cliChildren = new Set<ChildProcess>();
 export function spawnPiCli(piPath: string | undefined, env: NodeJS.ProcessEnv, args: readonly string[], cwd: string): ChildProcess {
   if (!piPath) throw new PiOnceError("pi is not available");
   const child = spawn(piPath, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  trackCliChild(child);
+  return child;
+}
+
+/** Counts a CLI child among those stopped at shutdown (stopPiCliChildren). */
+export function trackCliChild(child: ChildProcess): void {
   cliChildren.add(child);
   child.on("close", () => cliChildren.delete(child));
-  return child;
 }
 
 /** Stops every running CLI command's process group (at shutdown). */

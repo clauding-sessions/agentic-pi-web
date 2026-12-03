@@ -25,6 +25,13 @@ test("Basic auth needs user pi and the credential", () => {
   assert.ok(!auth.checkBasic(undefined));
 });
 
+test("a UTF-8 password with colons passes as typed (Pi Web's web-auth.test)", () => {
+  const password = "pässwörd:with:colons";
+  const auth = new Authenticator(password, key);
+  assert.ok(auth.checkBasic(basic("pi", password)));
+  assert.ok(!auth.checkBasic(basic("pi", "pässwörd")));
+});
+
 test("session cookies verify, expire and are bound to key and credential", () => {
   const auth = new Authenticator("s3cret", key);
   const now = Date.now();
@@ -56,5 +63,8 @@ test("throttle backs off exponentially, caps, and resets after quiet time", () =
   assert.equal(throttle.retryAfterMs(t0 + 500), 1_500);
   for (let i = 0; i < 10; i++) throttle.recordFailure(t0);
   assert.equal(throttle.retryAfterMs(t0), 60_000);
+  assert.equal(throttle.recordFailure(t0 + AuthThrottle.RESET_AFTER_MS), 1_000);
+  throttle.recordSuccess();
+  assert.equal(throttle.retryAfterMs(t0 + AuthThrottle.RESET_AFTER_MS), 0);
   assert.equal(throttle.recordFailure(t0 + AuthThrottle.RESET_AFTER_MS), 1_000);
 });

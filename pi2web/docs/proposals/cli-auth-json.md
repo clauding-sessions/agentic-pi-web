@@ -19,6 +19,11 @@ pi's `/login` without pi's SDK in its own process. With pi 1.7:
   type. `pi auth login <unknown>` prints the ids in an error message;
   `pi auth check --provider <id> --json` answers for one provider at a time.
 - RPC mode has no login command either.
+- `pi auth login` and `pi auth logout` compose the providers without
+  extensions, so a provider an extension registers (pi's own llama.cpp
+  included) answers `Unknown provider` to `pi auth login`; only the
+  interactive `/login` reaches it. A client without pi's SDK cannot sign in
+  to it at all. (`pi auth logout` still finds its stored credential by id.)
 
 `pi auth logout`, `pi auth check` and `pi auth print-api-key` already work
 without a terminal.
@@ -44,12 +49,18 @@ without a terminal.
 
    An answer: `{"type":"answer","id":"p1","value":"…"}`. Closing stdin or
    SIGTERM cancels, as Esc does in `/login`.
+3. Both with the extensions pi would load in the folder it runs in (as
+   `/login` does), or with a flag that loads them.
 
 The same two as RPC commands (`get_auth_providers`, `login` with
 `extension_ui_request`-style prompts) would serve RPC clients equally well.
 
 ## Until then
 
-Pi2Web builds Settings › Providers after its bridge extension (T7.1): the
-extension context's `modelRegistry` answers names and auth status, and the
-login runs `pi auth login` in a pseudo-terminal.
+Pi2Web (T6.2) lists the providers through its bridge extension: the
+extension context's `modelRegistry` answers names, sign-in methods and auth
+status for the providers it can name (those with models, those extensions
+registered, and the ids pi prints after `Unknown provider` plus those
+`auth.json` holds). The login runs `pi auth login` in a pseudo-terminal
+(`script`) and reads pi's English lines; a provider an extension registers
+cannot sign in from Pi2Web, and the page says so.

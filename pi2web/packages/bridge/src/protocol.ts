@@ -19,7 +19,7 @@ export const MAX_SERVER_LINE_BYTES = 1024 * 1024;
 /** A hello is short; anything longer before it is accepted ends the connection. */
 export const MAX_HELLO_BYTES = 4096;
 
-export type BridgeMethod = "ping" | "get_system_prompt";
+export type BridgeMethod = "ping" | "get_system_prompt" | "get_auth_providers" | "query_provider_usage";
 
 /** pi's `session_start` reasons, as the bridge reports them. */
 export type SessionReason = "startup" | "reload" | "new" | "resume" | "fork";

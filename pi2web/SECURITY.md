@@ -29,6 +29,10 @@ Only the latest release receives security fixes.
   private directory. Each pi gets its own one-time token, spent when its
   bridge connects at startup, before pi runs any tool; pi's commands never see
   it. The bridge has no more authority than the pi it runs in.
+- Provider credentials stay with pi: sign-in and sign-out run pi's own
+  `pi auth` commands, Pi2Web reads only which kind of credential `auth.json`
+  holds, and a provider's usage quota is fetched by pi through the bridge, so
+  the key never reaches the server.
 - Foreign HTML (session exports, file previews) is served with
   `Content-Security-Policy: sandbox`, so it cannot call the API. A session
   export may also load nothing from the network and cannot be framed.
