@@ -439,12 +439,20 @@ Neue Session starten und schreiben:
 
 ## Phase 7: Bridge-Extension
 
-- [ ] **T7.1 Bridge-Gerüst und Kanal**
+- [x] **T7.1 Bridge-Gerüst und Kanal**
   - **Umfang:**
     - `packages/bridge` als pi-Extension, beim Start per `--extension` geladen.
     - Kanal zum Server über Unix-Socket mit Geheimnis pro Prozess.
     - Nur die öffentliche Extension-API.
   - **Abnahme:** Roundtrip-Test Extension ↔ Server.
+  - **Ergebnis:** `packages/bridge` (Extension, Protokoll, Kanal) und `packages/server/src/bridge-host.ts` (PLAN §8 E29).
+    - Die Extension (`index.ts`) nutzt nur `pi.on("session_start" | "session_shutdown")` und den `ctx` der Session; ihre Typen stehen in `pi-api.ts` (kein pi-Paket als Abhängigkeit). Sie hat keine Abhängigkeiten, pi lädt sie aus dem Quelltext. Ohne die Variablen des Servers tut sie nichts.
+    - Kanal (`channel.ts`, beide Seiten): LF-getrennte JSON-Datensätze, Anfragen mit ID und Zeitlimit in beide Richtungen, Events; Handshake `hello`/`welcome`. Pro Extension-Instanz eine Verbindung: pi ersetzt die Instanz bei neuer, geforkter, fortgesetzter Session und `/reload`, die neue verbindet sich mit demselben Schlüssel neu (geprüft mit `new_session`).
+    - Schlüssel per Datei statt Umgebung (Prototyp: `/proc/<pid>/environ` zeigt die Start-Umgebung jedem Prozess desselben Nutzers, auch einem Bash-Tool). Die Extension liest und löscht die Datei beim Laden.
+    - pi liest RPC erst nach `session_start`, und die Extension wartet dort auf den Handshake: Wenn pi die erste Anfrage beantwortet, steht der Kanal schon.
+    - `ProcessManager` gibt jedem Session- und dem Kontrollprozess einen Schlüssel (`bridge`-Option), `SessionProcess.bridge` ist der Kanal; Prozessende löscht ihn. `status()` meldet `bridge`. `realPiTestApp` lädt die Bridge wie der Server, alle Integrationstests laufen also mit ihr.
+    - Erster Nutzer: der System-Prompt im Session-State (`GET /api/agent/:id`, `get_state`, `/api/sessions/:id/state`), den RPC nicht meldet; damit füllt sich das System-Prompt-Panel der UI wieder (Lücke aus T3.5).
+    - Abnahme: `packages/bridge/src/channel.test.ts`, `config.test.ts`, `packages/server/src/bridge-host.test.ts` (Roundtrip Server → Bridge und Bridge → Server mit dem Code der Extension, falsche/zweite/alte Schlüssel, kaputte Hellos, Zeitlimit), `bridge.integration.test.ts` gegen echtes pi (verbunden bei Bereitschaft, System-Prompt, kein `P2W_*` für `bash`, Neuverbindung nach `new_session`, Kontrollprozess), `chat.integration.test.ts` (System-Prompt im State).
 
 - [ ] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 

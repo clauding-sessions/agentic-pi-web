@@ -1,0 +1,24 @@
+// The part of pi's public extension API the bridge uses (pi's
+// docs/extensions.md). Declared here instead of importing pi's types: Pi2Web
+// does not depend on a pi package, it runs the pi on the system.
+
+export interface SessionStartEvent {
+  type: "session_start";
+  reason: string;
+}
+
+export interface SessionManagerView {
+  getSessionId(): string;
+  getSessionFile(): string | undefined;
+}
+
+export interface ExtensionContext {
+  cwd: string;
+  sessionManager: SessionManagerView;
+  getSystemPrompt(): string;
+}
+
+export interface ExtensionApi {
+  on(event: "session_start", handler: (event: SessionStartEvent, ctx: ExtensionContext) => unknown): void;
+  on(event: "session_shutdown", handler: (event: unknown, ctx: ExtensionContext) => unknown): void;
+}

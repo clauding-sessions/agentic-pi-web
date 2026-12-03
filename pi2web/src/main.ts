@@ -8,6 +8,7 @@ import { serve } from "@hono/node-server";
 import {
   AuthThrottle,
   Authenticator,
+  BridgeHost,
   ConfigError,
   InsecureStateError,
   ProcessManager,
@@ -71,8 +72,11 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
       log.warn(`Listening on ${config.host}. Put a TLS reverse proxy in front; plain HTTP exposes the login on the network.`);
     }
 
+    // Every pi gets the bridge extension and its own key (PLAN §8 E29).
+    const bridge = new BridgeHost({ log });
     const processes = new ProcessManager({
       piPath: pi.ok ? pi.path : undefined,
+      bridge,
       env: childEnv(env),
       idleTimeoutMs: config.idleTimeoutMs,
       maxProcesses: config.maxProcesses,
@@ -102,6 +106,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
     });
     // pi sessions first: their runs end in order and write their session files.
     await processes.closeAll();
+    await bridge.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     return 0;
   } catch (error) {

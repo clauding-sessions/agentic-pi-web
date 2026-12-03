@@ -7,3 +7,4 @@ export { ProcessError, ProcessManager, SessionProcess, childEnv, type ExitReason
 export { PiOnceError, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli } from "./pi-once.ts";
 export { InsecureStateError, loadSecrets, rotateSecrets } from "./secrets.ts";
 export { sse, type SseSink } from "./sse.ts";
+export { BridgeError, BridgeHost, BridgeLink, type BridgeHostOptions } from "./bridge-host.ts";

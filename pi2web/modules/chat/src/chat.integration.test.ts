@@ -85,9 +85,13 @@ test("real pi: a stopped session resumes when a page opens its stream", { skip, 
 
   const page = await stream(call, sessionId);
   await page.until(has("connected"));
-  const state = (await (await call(`/api/agent/${sessionId}?systemPrompt=0`)).json()) as { running: boolean; state: { messageCount: number } };
+  const state = (await (await call(`/api/agent/${sessionId}?systemPrompt=0`)).json()) as { running: boolean; state: { messageCount: number; systemPrompt?: string } };
   assert.equal(state.running, true);
   assert.ok(state.state.messageCount >= 2, "pi reopened the saved conversation");
+  assert.equal(state.state.systemPrompt, undefined, "left out on request");
+  // RPC does not report the system prompt; the bridge does (T7.1).
+  const full = (await (await call(`/api/agent/${sessionId}`)).json()) as { state: { systemPrompt?: string } };
+  assert.match(full.state.systemPrompt ?? "", /\S/);
   await page.close();
 });
 

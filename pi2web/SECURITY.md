@@ -37,6 +37,13 @@ Only the latest release receives security fixes.
 - Git runs hardened: no fsmonitor, hooks, filter drivers of the repository,
   diff drivers or textconv, and no `GIT_*` variable that redirects it. A
   repository's own config makes Pi2Web run nothing.
+- Every pi the server starts loads the bridge extension, which reaches the
+  server over a Unix socket in a private (`0700`) directory. Each process has
+  its own random key, handed over in a file the extension reads once and
+  deletes; nothing pi runs afterwards (bash, tools) sees the key or the
+  variables that name it. One connection per key, and whatever arrives over
+  it is checked like any other untrusted input and concerns only that
+  process's own session.
 - Error responses never contain internal error text or stack traces.
 
 The full threat model follows in `docs/threat-model.md`.

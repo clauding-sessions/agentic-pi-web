@@ -1,0 +1,52 @@
+// The Pi2Web bridge: a pi extension the server loads into every pi it starts
+// (`--extension`). It reaches what pi's RPC mode lacks through pi's public
+// extension API only, and talks to the server over the bridge channel
+// (protocol.ts). Without the server's variables it does nothing, so a pi
+// started by hand with it stays a plain pi.
+import { connect } from "node:net";
+import { Peer } from "./channel.ts";
+import { takeBridgeConfig, type BridgeConfig } from "./config.ts";
+import type { ExtensionApi, ExtensionContext, SessionStartEvent } from "./pi-api.ts";
+import { BRIDGE_PROTOCOL, HANDSHAKE_TIMEOUT_MS, TO_BRIDGE, type BridgeSession } from "./protocol.ts";
+
+export default function bridge(pi: ExtensionApi): void {
+  const config = takeBridgeConfig();
+  if (!config) return;
+  // One channel per extension instance: pi makes a new instance for a new,
+  // forked or resumed session and on /reload, and shuts the old one down.
+  let peer: Peer | undefined;
+
+  pi.on("session_start", async (event, ctx) => {
+    peer?.close();
+    peer = await connectPeer(config, sessionOf(event, ctx));
+    if (!peer) return;
+    peer.handle(TO_BRIDGE.ping, () => ({ pong: true }));
+    peer.handle(TO_BRIDGE.systemPrompt, () => ({ systemPrompt: ctx.getSystemPrompt() }));
+  });
+
+  pi.on("session_shutdown", () => {
+    peer?.close();
+    peer = undefined;
+  });
+}
+
+function sessionOf(event: SessionStartEvent, ctx: ExtensionContext): BridgeSession {
+  const file = ctx.sessionManager.getSessionFile();
+  return { id: ctx.sessionManager.getSessionId(), ...(file ? { file } : {}), cwd: ctx.cwd, reason: String(event.reason) };
+}
+
+/** Connects and says hello; undefined when the server is not there or refuses. pi reads its RPC input only after session_start, so the channel is up before the first command. */
+export async function connectPeer(config: BridgeConfig, session: BridgeSession): Promise<Peer | undefined> {
+  const socket = connect(config.socket);
+  const peer = new Peer(socket);
+  try {
+    peer.send({ t: "hello", v: BRIDGE_PROTOCOL, key: config.key, pid: process.pid, session });
+    const answer = await peer.expect(HANDSHAKE_TIMEOUT_MS);
+    if (answer.t !== "welcome") throw new Error("refused");
+    peer.open();
+    return peer;
+  } catch {
+    peer.close();
+    return undefined;
+  }
+}

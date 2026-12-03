@@ -4,6 +4,7 @@
 // talks to these routes unchanged.
 import { stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
+import { TO_BRIDGE } from "@pi2web/bridge";
 import { RpcCommandError, type RpcCommand } from "@pi2web/pi-rpc";
 import { ProcessError, fail, readJson, readQuery, sse, type App, type ServerContext, type SessionProcess } from "@pi2web/server";
 import { HTTPException } from "hono/http-exception";
@@ -20,6 +21,16 @@ import { expandSessionReferences, resolveSessionReferenceForSend } from "./sessi
 
 /** Larger session files are named as unreadable in a # quote instead of parsed whole. */
 export const MAX_QUOTED_SESSION_BYTES = 64 * 1024 * 1024;
+const SystemPromptSchema = z.object({ systemPrompt: z.string() });
+
+/** pi's current system prompt, which RPC does not report: from the bridge, or absent without one. */
+function systemPromptOf(proc: SessionProcess): Promise<string | undefined> {
+  if (!proc.bridge?.connected) return Promise.resolve(undefined);
+  return proc.bridge.request(TO_BRIDGE.systemPrompt, undefined, SystemPromptSchema, 3_000).then(
+    (answer) => answer.systemPrompt,
+    () => undefined,
+  );
+}
 
 export function chatRoutes(app: App, ctx: ServerContext): void {
   /** The composer's # session references, quoted from their files at send time. */
@@ -120,10 +131,11 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
   };
 
   /** pi's state plus what Pi Web's state also carried: context use, active time, queue, extension statuses and widgets. */
-  const liveState = async (proc: SessionProcess): Promise<Record<string, unknown>> => {
-    const [state, stats] = await Promise.all([
+  const liveState = async (proc: SessionProcess, withSystemPrompt = true): Promise<Record<string, unknown>> => {
+    const [state, stats, systemPrompt] = await Promise.all([
       proc.client.request({ type: "get_state" }) as Promise<Record<string, unknown>>,
       proc.client.request({ type: "get_session_stats" }).catch(() => null) as Promise<{ contextUsage?: unknown } | null>,
+      withSystemPrompt ? systemPromptOf(proc) : undefined,
     ]);
     const adapter = adapterOf(proc);
     const file = typeof state.sessionFile === "string" ? state.sessionFile : proc.sessionFile;
@@ -133,14 +145,14 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       totalActiveMs: (await sessionTotalActiveMs(file)) ?? 0,
       ...adapter.liveState(),
       ...adapter.display.state(),
+      ...(systemPrompt === undefined ? {} : { systemPrompt }),
     };
   };
 
   app.get("/api/agent/:id", async (c) => {
     const proc = ctx.processes.get(parseId(c.req.param("id")));
     if (!proc) return c.json({ running: false });
-    const state = await liveState(proc);
-    if (c.req.query("systemPrompt") === "0") delete state.systemPrompt;
+    const state = await liveState(proc, c.req.query("systemPrompt") !== "0");
     return c.json({ running: true, state });
   });
 

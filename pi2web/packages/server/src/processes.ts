@@ -6,6 +6,8 @@
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions, type UiRequest } from "@pi2web/pi-rpc";
+import type { BridgeLink } from "./bridge-host.ts";
+import { CrashLog } from "./crash-log.ts";
 import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
 import { PiOnceError, exportPiHtml, runPiCli, runPiOnce, spawnPiCli, stopPiCliChildren, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli, type RunPiOnce } from "./pi-once.ts";
 
@@ -21,6 +23,8 @@ export interface ProcessManagerOptions {
   piPath: string | undefined;
   /** Arguments for every pi process, before the session arguments (e.g. `--extension`). */
   baseArgs?: readonly string[];
+  /** Gives every session and control process its bridge (bridge-host.ts); without it pi runs without the bridge. */
+  bridge?: { issue(): BridgeLink | undefined };
   /** Environment for pi, already cleaned (see childEnv). */
   env: NodeJS.ProcessEnv;
   /** Idle time before a session process stops; 0 keeps it running. */
@@ -60,6 +64,8 @@ export class SessionProcess {
   closing = false;
   /** Set once pi answered its first command; a failed start is not a crash. */
   ready = false;
+  /** The channel to the bridge extension in this pi, when it has one. */
+  bridge: BridgeLink | undefined;
 
   constructor(sessionId: string, cwd: string, client: RpcClient, created = false) {
     this.sessionId = sessionId;
@@ -77,14 +83,12 @@ export class SessionProcess {
 export type ExitReason = "stopped" | "exited" | "crashed" | "failed";
 
 const CONTROL_ID = "control";
-const CRASH_WINDOW_MS = 60_000;
-const MAX_CRASHES = 3;
 
 export class ProcessManager {
   private readonly options: ProcessManagerOptions;
   private readonly procs = new Map<string, SessionProcess>();
   private readonly starting = new Map<string, Promise<SessionProcess>>();
-  private readonly crashes = new Map<string, number[]>();
+  private readonly crashes = new CrashLog();
   private readonly startListeners = new Set<(proc: SessionProcess) => void>();
   private readonly exitListeners = new Set<(proc: SessionProcess, reason: ExitReason) => void>();
   private readonly replaceListeners = new Set<(proc: SessionProcess, previousId: string) => void>();
@@ -235,13 +239,14 @@ export class ProcessManager {
     await Promise.all([...this.procs.keys()].map((id) => this.close(id)));
   }
 
-  status(): { sessionId: string; pid: number | undefined; cwd: string; busy: boolean; dialogs: number; startedAt: number; lastActivityAt: number }[] {
+  status(): { sessionId: string; pid: number | undefined; cwd: string; busy: boolean; dialogs: number; bridge: boolean; startedAt: number; lastActivityAt: number }[] {
     return [...this.procs.values()].map((p) => ({
       sessionId: p.sessionId,
       pid: p.client.pid,
       cwd: p.cwd,
       busy: p.busy,
       dialogs: p.dialogs.size,
+      bridge: p.bridge?.connected === true,
       startedAt: p.startedAt,
       lastActivityAt: p.lastActivityAt,
     }));
@@ -258,18 +263,20 @@ export class ProcessManager {
     const { piPath } = this.options;
     if (this.stopped) throw new ProcessError("The server is shutting down.");
     if (!piPath) throw new ProcessError("pi is not available. See the status message for how to install it.");
-    if (this.isCrashLooping(sessionId)) throw new ProcessError("pi keeps crashing for this session; try again in a minute.");
+    if (this.crashes.isLooping(sessionId)) throw new ProcessError("pi keeps crashing for this session; try again in a minute.");
     if (sessionId !== CONTROL_ID) await this.makeRoom();
 
+    const bridge = this.options.bridge?.issue();
     const create = this.options.createClient ?? ((o: RpcClientOptions) => new RpcClient(o));
     const client = create({
       command: piPath,
-      args: ["--mode", "rpc", ...(this.options.baseArgs ?? []), ...sessionArgs],
+      args: ["--mode", "rpc", ...(bridge?.args ?? []), ...(this.options.baseArgs ?? []), ...sessionArgs],
       cwd,
-      env: this.options.env,
+      env: bridge ? { ...this.options.env, ...bridge.env } : this.options.env,
       processGroup: true,
     });
     const proc = new SessionProcess(sessionId, cwd, client, sessionArgs[0] === "--session-id");
+    proc.bridge = bridge;
     this.track(proc);
     try {
       await this.started(proc);
@@ -334,13 +341,14 @@ export class ProcessManager {
     });
     void client.exited.then((exit) => {
       clearTimeout(proc.idleTimer);
+      proc.bridge?.dispose();
       // The group may outlive pi when a tool left a command behind.
       client.kill("SIGKILL");
       if (this.procs.get(proc.sessionId) === proc) this.procs.delete(proc.sessionId);
       const clean = exit.code === 0 && exit.signal === null;
       const reason: ExitReason = !proc.ready ? "failed" : proc.closing ? "stopped" : clean ? "exited" : "crashed";
       if (reason === "crashed") {
-        this.recordCrash(proc.sessionId);
+        this.crashes.record(proc.sessionId);
         this.options.log.warn(`pi for session ${proc.sessionId} exited unexpectedly`);
       }
       this.notify(this.exitListeners, (listener) => listener(proc, reason));
@@ -386,15 +394,5 @@ export class ProcessManager {
     const idle = sessions.filter((p) => !p.busy).sort((a, b) => a.lastActivityAt - b.lastActivityAt)[0];
     if (!idle) throw new ProcessError("Too many sessions are busy. Stop one or wait until one finishes.");
     await this.close(idle.sessionId);
-  }
-
-  private recordCrash(sessionId: string): void {
-    const now = Date.now();
-    this.crashes.set(sessionId, [...(this.crashes.get(sessionId) ?? []).filter((t) => now - t < CRASH_WINDOW_MS), now]);
-  }
-
-  private isCrashLooping(sessionId: string): boolean {
-    const now = Date.now();
-    return (this.crashes.get(sessionId) ?? []).filter((t) => now - t < CRASH_WINDOW_MS).length >= MAX_CRASHES;
   }
 }
