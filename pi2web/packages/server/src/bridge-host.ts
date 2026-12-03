@@ -109,10 +109,11 @@ export class BridgeLink {
   /** @internal BridgeHost: binds a connection that proved this link's key; `welcome` opens it before anyone hears of it. */
   attach(peer: Peer, session: BridgeSession, welcome: () => void): boolean {
     if (this.disposed || this.peer?.alive) return false;
+    // Handlers before the welcome opens the channel, as on the bridge's side.
+    peer.handle(TO_SERVER.ping, () => ({ pong: true }));
     welcome();
     this.peer = peer;
     this.current = session;
-    peer.handle(TO_SERVER.ping, () => ({ pong: true }));
     peer.onClose(() => {
       if (this.peer !== peer) return;
       this.peer = undefined;

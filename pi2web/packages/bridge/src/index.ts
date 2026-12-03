@@ -4,7 +4,8 @@
 // (protocol.ts). Without the server's variables it does nothing, so a pi
 // started by hand with it stays a plain pi.
 import { connect } from "node:net";
-import { Peer } from "./channel.ts";
+import { listProviders, queryUsage } from "./auth.ts";
+import { BridgeError, Peer } from "./channel.ts";
 import { takeBridgeConfig, type BridgeConfig } from "./config.ts";
 import type { ExtensionApi, ExtensionContext, SessionStartEvent } from "./pi-api.ts";
 import { BRIDGE_PROTOCOL, HANDSHAKE_TIMEOUT_MS, TO_BRIDGE, type BridgeSession } from "./protocol.ts";
@@ -18,10 +19,16 @@ export default function bridge(pi: ExtensionApi): void {
 
   pi.on("session_start", async (event, ctx) => {
     peer?.close();
-    peer = await connectPeer(config, sessionOf(event, ctx));
-    if (!peer) return;
-    peer.handle(TO_BRIDGE.ping, () => ({ pong: true }));
-    peer.handle(TO_BRIDGE.systemPrompt, () => ({ systemPrompt: ctx.getSystemPrompt() }));
+    peer = await connectPeer(config, sessionOf(event, ctx), (channel) => {
+      channel.handle(TO_BRIDGE.ping, () => ({ pong: true }));
+      channel.handle(TO_BRIDGE.systemPrompt, () => ({ systemPrompt: ctx.getSystemPrompt() }));
+      channel.handle(TO_BRIDGE.authProviders, () => ({ providers: listProviders(ctx.modelRegistry) }));
+      channel.handle(TO_BRIDGE.providerUsage, (params) => {
+        const providerId = (params as { providerId?: unknown } | undefined)?.providerId;
+        if (typeof providerId !== "string") throw new BridgeError("bad_request", "Unsupported provider.");
+        return queryUsage(ctx.modelRegistry, providerId);
+      });
+    });
   });
 
   pi.on("session_shutdown", () => {
@@ -35,14 +42,19 @@ function sessionOf(event: SessionStartEvent, ctx: ExtensionContext): BridgeSessi
   return { id: ctx.sessionManager.getSessionId(), ...(file ? { file } : {}), cwd: ctx.cwd, reason: String(event.reason) };
 }
 
-/** Connects and says hello; undefined when the server is not there or refuses. pi reads its RPC input only after session_start, so the channel is up before the first command. */
-export async function connectPeer(config: BridgeConfig, session: BridgeSession): Promise<Peer | undefined> {
+/**
+ * Connects and says hello; undefined when the server is not there or refuses. pi reads its RPC input only after
+ * session_start, so the channel is up before the first command. `register` adds the handlers before the channel
+ * opens: a request the server sends right after its welcome can arrive with it and is read on open().
+ */
+export async function connectPeer(config: BridgeConfig, session: BridgeSession, register: (peer: Peer) => void = () => undefined): Promise<Peer | undefined> {
   const socket = connect(config.socket);
   const peer = new Peer(socket);
   try {
     peer.send({ t: "hello", v: BRIDGE_PROTOCOL, key: config.key, pid: process.pid, session });
     const answer = await peer.expect(HANDSHAKE_TIMEOUT_MS);
     if (answer.t !== "welcome") throw new Error("refused");
+    register(peer);
     peer.open();
     return peer;
   } catch {

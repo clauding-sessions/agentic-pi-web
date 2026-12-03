@@ -370,7 +370,7 @@ Neue Session starten und schreiben:
     - Abnahme: `modules/settings/src/models.test.ts` (Fake-pi: Schalter, Projekt-Scope, Defaults, Refresh, Editor, models.dev, Discovery, Test), `models-settings.integration.test.ts` gegen echtes pi (Modelltest gegen das Mock-Modell, Schlüssel aus pi, gespeicherte models.json in pi's Liste, Schalter im Selector), `packages/pi-config/src/config-files.test.ts`; Pi Webs Regeltests übernommen, der Provider-Check prüft weiter gegen das echte pi (`pi --list-models`).
     - Alte Tests: übernommen oder zugeordnet in `pi2web/docs/tests-takeover.md` („T6.1 (done)“).
 
-- [ ] **T6.2 Anmeldung bei Providern** (verschoben hinter T7.1, Entscheidung des Nutzers 2026-12-02)
+- [x] **T6.2 Anmeldung bei Providern** (verschoben hinter T7.1, Entscheidung des Nutzers 2026-12-02)
   - **Zuerst:** Machbarkeit prüfen, OAuth- und Gerätecode-Login über `pi auth login --no-browser` zu streamen. ⛳ Bei Lücken dem Nutzer berichten.
   - **Routen:** `auth/api-key`, `auth/login`, `auth/logout`, `auth/providers`, `provider-usage`.
   - **Abnahme:** Login mit API-Key und einem OAuth-Provider.
@@ -380,6 +380,15 @@ Neue Session starten und schreiben:
     - **Lücke:** Kein Befehl listet die Provider mit Anzeigename, Login-Art (OAuth, API-Key, beides) und Status; `pi auth check` antwortet nur je Provider, die IDs stehen nur in einer Fehlermeldung. RPC hat keinen Login.
     - Die Bridge (T7.1) kommt an `ctx.modelRegistry` (Namen, `getProviderAuthStatus`, `getProvider().auth`). Vorschlag an pi: `pi2web/docs/proposals/cli-auth-json.md` (`pi auth providers --json`, `pi auth login --json`).
     - **Entscheidung:** T6.2 direkt nach T7.1 umsetzen (Liste über die Bridge, Login über `pi auth login` im Pseudo-Terminal). Bis dahin antworten `/api/auth/*` mit 404, Settings › Modelle zeigt keine Anmelde-Liste.
+  - **Ergebnis:** `modules/settings/src/auth/` und `packages/bridge/src/auth.ts` (PLAN §8 E30).
+    - Liste (`/api/auth/providers`): Bridge-Methode `auth.providers` im Kontrollprozess. pi's `ModelRegistry` hat keine Provider-Liste; die Bridge nimmt die Provider aller Modelltypen (Chat, Classifier, Bild) und die von Extensions registrierten, je mit Anzeigename, Login-Arten, OAuth-Name und Auth-Status. Die Art der gespeicherten Zugangsangabe kommt aus auth.json (nur `type`). Die Listen baut Pi Webs `provider-listing` (jetzt in `packages/shared`, das Web-Paket exportiert sie weiter).
+    - Konto-Login (`GET/POST /api/auth/login/:provider`): `pi auth login <id>` unter `script` (`spawnCli` mit `terminal`); `login-output.ts` liest pi's Text als Pi Webs Ereignisse (`auth` mit URL und Hinweisen, `device_code`, `prompt_request`, `select_request`, `progress`, Ende aus Exit-Code und „Logged in …“); eine Frage gilt erst als vollständig, wenn die Ausgabe 200 ms ruht. Die eingefügte Antwort geht als eine Zeile in pi's Frage; pi prüft sie selbst (Test: „OAuth state mismatch“ kommt als Fehler an).
+    - API-Key (`POST/DELETE /api/auth/api-key/:provider`): `pi auth login <id> --api-key`, der Schlüssel in pi's verdeckte Eingabe; fragt pi nach der Methode, wird „API key“/„Bearer token“ gewählt; jede weitere Frage bricht mit dem Hinweis auf das Terminal ab. Entfernen und Abmelden über `pi auth logout` nach Prüfung des Typs (409 wie in Pi Web).
+    - Nutzung (`/api/provider-usage/query`): Bridge-Methode `auth.usage`, die Anfrage läuft in pi (Zugang verlässt pi nicht), Pi Webs Normalisierer unverändert in `usage-normalize.ts`.
+    - **Abweichungen, offen zur Bestätigung:** (1) Provider, die weder Modelle haben noch von einer Extension registriert sind (z. B. ein dynamischer Katalog, der vor dem Login leer ist), fehlen in der Liste. (2) Der Login liest pi's Menschentext; ändert pi ihn, passt `login-output.ts` (Vorschlag an pi bleibt `cli-auth-json.md`). (3) llama.cpp lässt sich hier nicht einrichten (pi's CLI hat keinen API-Key-Login dafür, Pi Web rief den SDK-Login mit der Router-URL); es bleibt models.json. (4) Der Gerätecode kommt ohne Intervall und Ablaufzeit (pi druckt sie nicht). (5) Braucht `script` auf dem Server (README).
+    - Nach einer Änderung der Zugangsangaben startet der Kontrollprozess neu; Liste und Nutzung warten bis zu 10 s auf seine Bridge statt sofort 503. Dabei fiel ein Wettlauf in T7.1 auf: eine Anfrage direkt nach dem `welcome` konnte im selben Datenblock ankommen und vor den Handlern gelesen werden („Unknown bridge request“). Die Bridge registriert ihre Handler jetzt vor dem Öffnen des Kanals (`connectPeer(…, register)`), der Server ebenso; Test in `bridge-host.test.ts`.
+    - Abnahme: E2E „Settings › Models“ in `src/settings.e2e.test.ts` (gespeicherter Schlüssel in der Liste, Konto-Provider im Hinzufügen-Dialog); `modules/settings/src/auth/auth.integration.test.ts` gegen echtes pi (Listen, API-Key von pi gespeichert und entfernt, abgelehnte Eingaben, Konto-Login bis zur URL und pi's Antwort auf eine falsche Adresse, Abbruch beim Schließen, Nutzung ohne Zugang), `login-output.test.ts` (aufgezeichnete Ausgaben von pi 1.7), `packages/bridge/src/auth.test.ts`, `usage-normalize.test.mjs`.
+    - Alte Tests: `pi2web/docs/tests-takeover.md` („T6.2 (done)“).
 
 - [x] **T6.3 Skills**
   - **Routen:** `skills`, `skills/content`, `skills/install` (mit `skills@<feste Version>` und `--` vor der Eingabe, S8), `skills/search`, `skills/update`.
@@ -454,7 +463,7 @@ Neue Session starten und schreiben:
     - Erster Nutzer: der System-Prompt im Session-State (`GET /api/agent/:id`, `get_state`, `/api/sessions/:id/state`), den RPC nicht meldet; damit füllt sich das System-Prompt-Panel der UI wieder (Lücke aus T3.5).
     - Abnahme: `packages/bridge/src/channel.test.ts`, `config.test.ts`, `packages/server/src/bridge-host.test.ts` (Roundtrip Server → Bridge und Bridge → Server mit dem Code der Extension, falsche/zweite/alte Schlüssel, kaputte Hellos, Zeitlimit), `bridge.integration.test.ts` gegen echtes pi (verbunden bei Bereitschaft, System-Prompt, kein `P2W_*` für `bash`, Neuverbindung nach `new_session`, Kontrollprozess), `chat.integration.test.ts` (System-Prompt im State).
 
-- [ ] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
+- [x] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 
 - [ ] **T7.2 Tree-Navigation („Edit from here“)**
   - **Umfang:** Bridge-Befehl für `navigate_tree`; UI-Knopf aus T4.3 freischalten.

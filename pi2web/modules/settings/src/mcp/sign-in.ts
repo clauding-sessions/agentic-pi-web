@@ -60,7 +60,7 @@ function end(flow: Flow, phase: McpSignInPhase, extra: Partial<McpSignInFlowInfo
 }
 
 /** A `PATH` whose `xdg-open` and `open` do nothing, for pi's attempt to open a browser on this machine. */
-async function quietBrowserDir(): Promise<string> {
+export async function quietBrowserDir(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "p2w-noopen-"));
   for (const name of ["xdg-open", "open"]) {
     await writeFile(join(dir, name), "#!/bin/sh\nexit 0\n", { mode: 0o700 });

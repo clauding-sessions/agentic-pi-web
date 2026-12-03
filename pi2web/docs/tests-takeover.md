@@ -287,15 +287,14 @@ Dropped, SDK in-process only: `lib/models-cache.test.mjs` (Pi2Web asks pi each t
 
 Moved: `lib/subagent-model.test.mjs` to T7.3; `lib/provider-credential-store.test.mjs`, `lib/provider-listing-runtime.integration.test.mjs`, `lib/provider-usage.test.mjs` to T6.2.
 
-### T6.2
+### T6.2 (done)
 
-- `lib/provider-credential-store.test.mjs`
-- `lib/provider-listing-runtime.integration.test.mjs`
-- `lib/provider-usage.test.mjs`
-- `app/api/web-auth/route.test.mjs`
-- `lib/auth-throttle.test.mjs`
-- `lib/web-auth-proxy.test.mjs`
-- `lib/web-auth.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/provider-usage.test.mjs` | `modules/settings/src/auth/usage-normalize.test.mjs` (the normalizers unchanged; the origin check now lives in the bridge, `packages/bridge/src/auth.ts`), `packages/bridge/src/auth.test.ts` (only the official endpoint, pi's credential, small object answers) |
+| `lib/provider-listing-runtime.integration.test.mjs` | `modules/settings/src/auth/auth.integration.test.ts` (the lists from the real pi through the bridge), `packages/bridge/src/auth.test.ts` (every model type, extension registrations) |
+| `lib/provider-credential-store.test.mjs` | Dropped: pi stores and removes credentials itself (`pi auth login`, `pi auth logout`); `auth.integration.test.ts` checks what lands in auth.json |
+| `app/api/web-auth/route.test.mjs`, `lib/web-auth.test.mjs`, `lib/web-auth-proxy.test.mjs`, `lib/auth-throttle.test.mjs` | Covered since T1.3 by `packages/server/src/auth.test.ts` (credential, Basic, signed sessions, throttle) and `app.test.ts` (login, throttle with the right password, Basic for APIs only, CSRF) |
 
 ### T6.3 (done)
 

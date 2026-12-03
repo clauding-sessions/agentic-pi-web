@@ -1,7 +1,8 @@
 // Phase 6 in the real UI: Settings › Plugins lists an installed package with
 // what it holds; Settings › MCP adds a server from a
 // paste and tests it (pi connects it); Settings › General picks the model of
-// automatic titles. Skipped without pi, Playwright or a build.
+// automatic titles; Settings › Models lists the providers pi can sign in to.
+// Skipped without pi, Playwright or a build.
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -26,7 +27,7 @@ after(async () => {
 const openSettings = async (section: string) => {
   const { page, errors } = await ui.openComposer();
   await page.locator("button[aria-label='Settings']").first().click();
-  await page.locator(`button:has-text("${section}")`).first().click();
+  await page.locator(`[role="dialog"][aria-label="Settings"] button:has-text("${section}")`).first().click();
   return { page, errors };
 };
 
@@ -70,5 +71,16 @@ test("Settings › General: the model of automatic titles", { skip, timeout: 60_
     await new Promise((r) => setTimeout(r, 50));
   }
   assert.equal(`${saved.model?.provider}/${saved.model?.modelId}`, value);
+  assert.deepEqual(errors, []);
+});
+
+test("Settings › Models: pi's providers to sign in to, and an API key saved through pi", { skip, timeout: 90_000 }, async () => {
+  const saved = await ui.api("/api/auth/api-key/deepseek", { body: { apiKey: "sk-e2e" } });
+  assert.equal(saved.status, 200);
+  const { page, errors } = await openSettings("Models");
+  await waitFor(page, (t) => t.includes("DeepSeek"), "the provider with the saved key");
+  // The providers still to sign in to are in the add picker.
+  await page.locator('[role="dialog"][aria-label="Settings"] button:has-text("Add provider")').first().click();
+  await waitFor(page, (t) => t.includes("Claude Pro/Max"), "an account provider to sign in to");
   assert.deepEqual(errors, []);
 });

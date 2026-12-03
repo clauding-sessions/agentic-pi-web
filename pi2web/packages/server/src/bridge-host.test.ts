@@ -38,6 +38,23 @@ test("a pi process gets the extension, a private socket and a key file only it c
   assert.notEqual(credentials(other).key, credentials(link).key);
 });
 
+test("a request sent the moment the bridge connects is answered", async (t) => {
+  const { host: bridgeHost } = host(t);
+  const link = bridgeHost.issue()!;
+  t.after(() => link.dispose());
+  // A route waiting for a restarting pi asks as soon as the link connects: that request
+  // can arrive in the same chunk as the welcome, before connectPeer returns.
+  const answered = new Promise((resolve, reject) => {
+    link.onChange((connected) => {
+      if (connected) link.request(TO_BRIDGE.ping, undefined, z.object({ pong: z.literal(true) })).then(resolve, reject);
+    });
+  });
+  const peer = await connectPeer(credentials(link), SESSION, (channel) => channel.handle(TO_BRIDGE.ping, () => ({ pong: true })));
+  assert.ok(peer);
+  t.after(() => peer.close());
+  assert.deepEqual(await answered, { pong: true });
+});
+
 test("roundtrip: the server asks the bridge and the bridge asks the server", async (t) => {
   const { host: bridgeHost } = host(t);
   const link = bridgeHost.issue()!;

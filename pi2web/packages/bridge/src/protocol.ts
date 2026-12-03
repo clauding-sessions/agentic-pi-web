@@ -66,7 +66,25 @@ export const TO_BRIDGE = {
   ping: "ping",
   /** `{ systemPrompt: string }`: pi's current system prompt (ctx.getSystemPrompt()). */
   systemPrompt: "session.systemPrompt",
+  /** `{ providers: ProviderInfo[] }`: every provider pi's model registry knows, with its login methods and auth status. */
+  authProviders: "auth.providers",
+  /** `{ providerId }` → UsageAnswer: the provider's own usage endpoint, asked with pi's credential inside pi. */
+  providerUsage: "auth.usage",
 } as const;
+
+export interface ProviderInfo {
+  id: string;
+  name: string;
+  hasApiKeyLogin: boolean;
+  hasOAuth: boolean;
+  oauthName?: string;
+  status: { configured: boolean; source?: string };
+  modelCount: number;
+}
+
+export type UsageAnswer =
+  | { status: "ready"; payload: Record<string, unknown> }
+  | { status: "auth-unavailable" | "query-failed" };
 
 /** Requests the extension sends to the server. */
 export const TO_SERVER = {

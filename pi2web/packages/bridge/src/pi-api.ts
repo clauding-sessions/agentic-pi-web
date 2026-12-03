@@ -12,9 +12,32 @@ export interface SessionManagerView {
   getSessionFile(): string | undefined;
 }
 
+export interface ProviderView {
+  id: string;
+  name: string;
+  baseUrl?: string;
+  auth: { apiKey?: { name?: string; login?: unknown }; oauth?: { name?: string } };
+  getModels(): readonly { baseUrl?: string }[];
+}
+
+/** pi-ai's AuthResult: what a request to the provider carries. */
+export interface ProviderAuthResult {
+  auth: { apiKey?: string; headers?: Record<string, string | null>; baseUrl?: string };
+}
+
+export interface ModelRegistryView {
+  getAll(): readonly { provider: string }[];
+  getModelsOfType(type: string): readonly { provider: string }[];
+  getRegisteredProviderIds(): readonly string[];
+  getProvider(id: string): ProviderView | undefined;
+  getProviderAuthStatus(id: string): { configured: boolean; source?: string };
+  getProviderAuth(id: string): Promise<ProviderAuthResult | undefined>;
+}
+
 export interface ExtensionContext {
   cwd: string;
   sessionManager: SessionManagerView;
+  modelRegistry: ModelRegistryView;
   getSystemPrompt(): string;
 }
 

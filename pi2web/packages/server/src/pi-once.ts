@@ -124,13 +124,26 @@ export async function runPiCli(piPath: string, env: NodeJS.ProcessEnv, args: rea
 
 const cliChildren = new Set<ChildProcess>();
 
-/** A long-running pi CLI command in its own process group, stdin closed, stopped at shutdown unless it exited. */
-export function spawnPiCli(piPath: string | undefined, env: NodeJS.ProcessEnv, args: readonly string[], cwd: string): ChildProcess {
+/**
+ * A long-running pi CLI command in its own process group, stopped at shutdown unless it exited. stdin is closed;
+ * with `terminal`, pi runs under a pseudo-terminal (`script`) for the commands that refuse to run without one
+ * (`pi auth login`), and stdin stays open for the answers to its questions.
+ */
+export function spawnPiCli(piPath: string | undefined, env: NodeJS.ProcessEnv, args: readonly string[], cwd: string, terminal = false): ChildProcess {
   if (!piPath) throw new PiOnceError("pi is not available");
-  const child = spawn(piPath, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const child = terminal
+    ? spawn(...terminalCommand(piPath, args), { cwd, env: { ...env, TERM: "dumb", SHELL: "/bin/sh" }, stdio: ["pipe", "pipe", "pipe"], detached: true })
+    : spawn(piPath, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"], detached: true });
   cliChildren.add(child);
   child.on("close", () => cliChildren.delete(child));
   return child;
+}
+
+/** `script` gives pi a terminal: BSD's takes the command as arguments, util-linux's as one shell line (quoted for `/bin/sh`). */
+function terminalCommand(piPath: string, args: readonly string[]): [string, string[]] {
+  if (process.platform === "darwin") return ["/usr/bin/script", ["-q", "/dev/null", piPath, ...args]];
+  const line = [piPath, ...args].map((word) => `'${word.replaceAll("'", "'\\''")}'`).join(" ");
+  return ["script", ["-q", "-e", "-E", "never", "-c", line, "/dev/null"]];
 }
 
 /** Stops every running CLI command's process group (at shutdown). */

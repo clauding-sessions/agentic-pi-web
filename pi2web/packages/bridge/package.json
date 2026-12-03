@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/protocol.ts",
     "./channel": "./src/channel.ts",
-    "./extension": "./src/index.ts"
+    "./extension": "./src/index.ts",
+    "./auth": "./src/auth.ts"
   }
 }

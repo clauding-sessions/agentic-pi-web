@@ -25,6 +25,7 @@ A secure, auditable web UI for the [pi coding agent](https://github.com/earendil
 - Linux or macOS
 - Node.js 22.19 or newer
 - `pi` on your `PATH` (or set `P2W_PI_BIN`)
+- `script` (util-linux on Linux, part of macOS) for provider logins in Settings › Models
 
 ## Development
 
