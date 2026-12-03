@@ -1,4 +1,5 @@
 export { RpcClient, type RpcClientOptions, type RequestOptions, type RpcResponseInfo } from "./client.ts";
+export { JsonlDecoder } from "./jsonl.ts";
 export { RpcCommandError, RpcExitError, RpcTimeoutError, type ExitInfo } from "./errors.ts";
 export {
   DIALOG_METHODS,

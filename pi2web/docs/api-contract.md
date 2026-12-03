@@ -35,7 +35,7 @@ workflow endpoints and the web manifest.
 | `/api/files`: folders chosen to work in (a new session's folder, a worktree, an allowed link target) last across restarts (`file-roots.json`); a single file outside them is readable by path for any request, not only one whose session's transcript names it; `sessionId` is ignored | S7, decided with the user 2026-12-01; PLAN §8 E18 |
 | Git never runs what a repository's config names: no fsmonitor, hooks, repository filter drivers, diff drivers or textconv; submodules are not entered by the changes view | S5; PLAN §8 E19 |
 | `/api/cwd/validate`: a relative path is refused instead of resolved against the server's folder | It meant nothing to the user |
-| Settings › MCP: an entry that references `P2W_PASSWORD` (Pi Web: `PI_WEB_PASSWORD`) is refused; statuses come from Test and sign-in only until the bridge (T7.1); Code mode's sandbox is `not-checked`; `mcp-off` and `queue-timed-out` never occur | Pi2Web runs no MCP host of its own; PLAN §8 E27 |
+| Settings › MCP: an entry that references `P2W_PASSWORD` (Pi Web: `PI_WEB_PASSWORD`) is refused; statuses come from Test and sign-in only (open sessions do not report theirs yet; the bridge channel exists since T7.1, the report is not scheduled); Code mode's sandbox is `not-checked`; `mcp-off` and `queue-timed-out` never occur | Pi2Web runs no MCP host of its own; PLAN §8 E27 |
 | `/api/worktrees`: errors are short words with a `code`, not git's message (which named server paths) | S11 |
 | `/api/files`: a file body (media, PDF, download) may be framed by the app only (`frame-ancestors 'self'` and P2W_FRAME_ANCESTORS); SVG and the DOCX preview may also run and load nothing | Every other API answer may not be framed at all |
 
@@ -45,7 +45,7 @@ workflow endpoints and the web manifest.
 
 | Route | Methods | Query | Module | Backend | Task | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `/api/agent/:id` | POST, GET | `systemPrompt` | chat | RPC | T3.1 |  |
+| `/api/agent/:id` | POST, GET | `systemPrompt` | chat | RPC; the system prompt from the Bridge | T3.1 | System prompt since T7.1 (left out when the bridge is not connected) |
 | `/api/agent/:id/bash-output` | GET | `path`, `download` | chat | File (pi's bash output file) | T3.4 | Built: only a log the session's `bashExecution` entry names |
 | `/api/agent/:id/events` | GET | `holder` | chat | RPC | T3.1 | Built: the session adapter ([event-adapter.md](event-adapter.md)) |
 | `/api/agent/:id/lease` | POST |  | chat | RPC | T3.1 |  |
@@ -66,7 +66,7 @@ workflow endpoints and the web manifest.
 | `/api/git/status` | GET | `cwd` | git | git CLI (hardened) | T5.2 | Built (PLAN §8 E19); submodules are not entered |
 | `/api/home` | GET |  | files | File / OS | T5.4 | Built |
 | `/api/http-proxy` | GET, PUT |  | settings | File `settings.json` (pi-config) | T6.6 | Built: pi's `httpProxy`, which pi applies to its own HTTP clients; Pi2Web's own few requests use the server's environment |
-| `/api/mcp` | GET, POST | `cwd` | settings | Files `mcp.json` (read and written as pi does), CLI `pi mcp logout` | T6.5 | Built (PLAN §8 E27); statuses come from Test and sign-in only (no session reports until T7.1); Code mode sandbox always `not-checked`; never `mcp-off` (no operator switch) |
+| `/api/mcp` | GET, POST | `cwd` | settings | Files `mcp.json` (read and written as pi does), CLI `pi mcp logout` | T6.5 | Built (PLAN §8 E27); statuses come from Test and sign-in only (no session reports yet, see T7.1); Code mode sandbox always `not-checked`; never `mcp-off` (no operator switch) |
 | `/api/mcp/sign-in` | POST |  | settings | CLI `pi mcp login` | T6.5 | Built; never `queue-timed-out` |
 | `/api/mcp/sign-in/:flowId` | GET, POST, DELETE |  | settings | `pi mcp login`, its loopback callback | T6.5 | Built; a pasted address goes only to pi's own callback |
 | `/api/mcp/test` | POST |  | settings | CLI `pi mcp list --json` in a private agent dir | T6.5 | Built; tools without description, `readOnly` false, no `serverInfo` (pi does not report them) |
@@ -94,7 +94,7 @@ workflow endpoints and the web manifest.
 | `/api/sessions/:id/entries/:entryId/tool-result-image` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/export` | GET | `inline` | sessions | CLI `pi --export` | T4.4 | S3: always `Content-Security-Policy: sandbox`; 503 while four exports run, 409 before pi saved the session |
 | `/api/sessions/:id/fork` | POST |  | sessions | CLI `pi --fork <file> --session-id <new>` (the copy's pi), RPC `set_session_name` | T4.3 | Copies the whole file (all branches), not only the current one; `{ side: true }` answers 501 `side-unavailable` until T7.3; a source whose folder is gone answers 409 `cwd-missing` with `reason`/`cwd`. Fork from a message and /clone are `POST /api/agent/:id` commands |
-| `/api/sessions/:id/state` | GET |  | chat | RPC `get_state` | T3.1 |  |
+| `/api/sessions/:id/state` | GET |  | chat | RPC `get_state`; the system prompt from the Bridge | T3.1 | System prompt since T7.1 |
 | `/api/sessions/delete` | POST |  | sessions | Files; pi processes of deleted sessions stop | T4.2 |  |
 | `/api/sessions/search` | GET | `q` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/stats` | POST |  | sessions | File, RPC `get_entries` while pi runs it | T4.2 |  |

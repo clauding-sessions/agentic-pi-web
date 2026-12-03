@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
+import { BridgeHub } from "@pi2web/bridge";
 import {
   AuthThrottle,
   Authenticator,
@@ -71,9 +72,15 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
       log.warn(`Listening on ${config.host}. Put a TLS reverse proxy in front; plain HTTP exposes the login on the network.`);
     }
 
+    // Without the bridge pi still works; only the extras that need it are missing.
+    const bridge = await BridgeHub.open({ log }).catch((error: unknown) => {
+      log.warn(`the bridge is off: ${error instanceof Error ? error.message : "its socket could not be opened"}`);
+      return undefined;
+    });
     const processes = new ProcessManager({
       piPath: pi.ok ? pi.path : undefined,
       env: childEnv(env),
+      bridge,
       idleTimeoutMs: config.idleTimeoutMs,
       maxProcesses: config.maxProcesses,
       log,
@@ -102,6 +109,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
     });
     // pi sessions first: their runs end in order and write their session files.
     await processes.closeAll();
+    await bridge?.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     return 0;
   } catch (error) {

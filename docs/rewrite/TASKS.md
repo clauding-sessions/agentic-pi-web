@@ -439,12 +439,22 @@ Neue Session starten und schreiben:
 
 ## Phase 7: Bridge-Extension
 
-- [ ] **T7.1 Bridge-Gerüst und Kanal**
+- [x] **T7.1 Bridge-Gerüst und Kanal**
   - **Umfang:**
     - `packages/bridge` als pi-Extension, beim Start per `--extension` geladen.
     - Kanal zum Server über Unix-Socket mit Geheimnis pro Prozess.
     - Nur die öffentliche Extension-API.
   - **Abnahme:** Roundtrip-Test Extension ↔ Server.
+  - **Ergebnis:** Paket `packages/bridge` (PLAN §8 E29).
+    - `src/extension.ts`: die pi-Extension, nur Node-Built-ins und pi's öffentliche API (eigene Strukturtypen, pi ist keine Abhängigkeit). Liest und löscht Socket und Token beim Laden, verbindet sich in `session_start` (pi wartet darauf, bevor es RPC liest), meldet jede `session_start` (Grund, ID, Datei, Ordner) und beantwortet Anfragen des Servers: `ping`, `get_system_prompt`. Die Verbindung gilt prozessweit, über Reloads und Session-Wechsel hinweg; ohne Pi2Webs Umgebung tut die Extension nichts, ohne Server startet pi trotzdem.
+    - `src/hub.ts`: die Server-Seite, ein Socket für den ganzen Server, ein `BridgeLink` pro pi-Prozess mit Einmal-Token (`ping()`, `systemPrompt()`, `request()`, `onSession()`, `session`); `src/protocol.ts` (JSON-Zeilen, beide Seiten), `src/schemas.ts` (Zod).
+    - `ProcessManager` (Option `bridge`): jeder Session- und Kontroll-pi bekommt einen Link, Token nur in seiner Umgebung, Link endet mit dem Prozess; einmalige Läufe (`inspect`, `runOnce`, CLI) bekommen keinen. `/api/agent/debug` zeigt pro Prozess `bridge`. `main.ts` öffnet den Hub; ohne ihn läuft Pi2Web weiter (Warnung). `SessionProcess` liegt jetzt in `session-process.ts` (processes.ts stand an der Zeilengrenze).
+    - Erste Nutzung (PLAN §5): der System-Prompt im Live-Zustand (`GET /api/agent/:id`, `/api/sessions/:id/state`, Befehl `get_state`), nicht mit `?systemPrompt=0`, weggelassen ohne Bridge.
+    - Session-Wechsel durch Extension-Befehle (`ctx.newSession`, `ctx.fork`, `ctx.switchSession`; offener Punkt aus T4.3): der Prozess wird wie nach einem Fork unter der neuen ID geführt, die Seiten der alten Session verbinden sich neu (`followExtensionSwitch` in `modules/chat/src/fork.ts`).
+    - **Abweichungen, offen zur Bestätigung:** (1) Pi Web lehnte Session-Wechsel durch Extension-Befehle ab (`{ cancelled: true }`); unter RPC führt pi sie aus, Pi2Web folgt ihnen, die Seite wechselt aber nicht mit (die neue Session steht als laufend in der Sidebar). Ein Wechsel in eine Session, die schon ein anderer Prozess führt, beendet diesen pi. (2) Das Token ist für denselben Nutzer in der Anfangsumgebung von pi lesbar (`/proc`, `ps eww`); es ist deshalb einmalig und beim Start verbraucht (E29). (3) MCP-Status offener Sessions über die Bridge ist nicht Teil von T7.1 und noch keiner Task zugeordnet (Settings › MCP zeigt weiter nur Test und Anmeldung).
+    - Für später notiert: T11.2 muss die Bridge als `.ts` mitliefern oder eigens bauen (pi lädt sie über jiti, Node strippt keine Typen in `node_modules`); T8.1 muss den Socket in die Sandbox reichen.
+    - Abnahme: `packages/server/src/bridge.integration.test.ts` gegen echtes pi (Verbindung vor der ersten RPC-Antwort, `ping` und System-Prompt mit einer `AGENTS.md`-Markierung, `new_session` meldet den Wechsel, kein Token in einem `!`-Befehl, das Token aus `/proc` wird abgelehnt, Kontrollprozess, Link endet mit dem Prozess), `packages/bridge/src/hub.test.ts` (Einmal-Token, falsche/kaputte/stumme Hellos, Grenzen, Zeitlimit, Rechte des Sockets), `extension.test.ts` (die Extension-Datei mit nachgebildeter API: Reload, Wechsel, `quit`, kein Server), `modules/chat/src/chat.integration.test.ts` (System-Prompt im Zustand, mit und ohne Bridge; Wechsel per Extension-Befehl).
+    - Alte Tests: keine (Pi Web hatte keine Bridge).
 
 - [ ] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 

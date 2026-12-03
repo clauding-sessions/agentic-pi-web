@@ -6,6 +6,7 @@
 // until its first message, like any new session, so the process must stay.
 import { existsSync } from "node:fs";
 import { RpcCommandError } from "@pi2web/pi-rpc";
+import type { SessionInfo } from "@pi2web/bridge";
 import { fail, type ProcessManager, type SessionProcess } from "@pi2web/server";
 import { z } from "zod";
 import type { SessionAdapter } from "./session-adapter.ts";
@@ -76,6 +77,29 @@ async function followSwitch(adapter: SessionAdapter, processes: ProcessManager):
   processes.replaceSession(proc, id.data, file);
   adapter.detachPages();
   return id.data;
+}
+
+/**
+ * An extension command switched pi to another session (`ctx.newSession`,
+ * `ctx.switchSession`, `ctx.fork`), which pi's RPC mode does not report; the
+ * bridge does. As after a fork, the process now serves the other session and
+ * the old one's pages reconnect to a pi of their own. A switch to a session
+ * another process serves would put two pi on one file: that pi is stopped.
+ * During a page's own fork or clone this finds the switch done or does it
+ * first; followSwitch then finds nothing left to do.
+ */
+export function followExtensionSwitch(adapter: SessionAdapter, processes: ProcessManager, session: SessionInfo, warn: (message: string) => void): void {
+  const proc = adapter.proc;
+  const id = SessionIdSchema.safeParse(session.sessionId);
+  if (!id.success || id.data === proc.sessionId || proc.closing) return;
+  try {
+    processes.replaceSession(proc, id.data, session.sessionFile);
+  } catch {
+    warn(`pi for session ${proc.sessionId} switched to a session that is open elsewhere; stopping it`);
+    void processes.close(proc.sessionId);
+    return;
+  }
+  adapter.detachPages();
 }
 
 /**

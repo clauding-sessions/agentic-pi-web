@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
-import { has, realPiApp, skipWithoutPi as skip, stream, textDeltas } from "./test-support.ts";
+import { has, realPiApp, realPiAppWithBridge, skipWithoutPi as skip, stream, textDeltas } from "./test-support.ts";
 
 let llm: MockLlm;
 let home: string;
@@ -164,4 +164,53 @@ test("real pi: a dialog asked in session_start fails the start with the reason, 
   assert.ok(Date.now() - started < 15_000, "no wait for the start timeout");
   assert.equal(res.status, 500);
   assert.match(((await res.json()) as { error: string }).error, /asks a question while the session starts \("Trust\?"\)/);
+});
+
+test("real pi: the live state carries pi's system prompt, asked through the bridge", { skip, timeout: 60_000 }, async (t) => {
+  const project = join(home, "prompt-project");
+  mkdirSync(project, { recursive: true });
+  writeFileSync(join(project, "AGENTS.md"), "Marker: system-prompt-c41e\n");
+  const { call } = await realPiAppWithBridge(t, home, join(home, "agent"));
+  const { sessionId } = (await (await call("/api/agent/new", { cwd: project, type: "ensure_session" })).json()) as { sessionId: string };
+
+  const live = (await (await call(`/api/agent/${sessionId}`)).json()) as { state: { systemPrompt?: string } };
+  assert.match(live.state.systemPrompt ?? "", /Marker: system-prompt-c41e/);
+  const lean = (await (await call(`/api/agent/${sessionId}?systemPrompt=0`)).json()) as { state: Record<string, unknown> };
+  assert.equal("systemPrompt" in lean.state, false);
+  const state = (await (await call(`/api/sessions/${sessionId}/state`)).json()) as { state: { systemPrompt?: string } };
+  assert.match(state.state.systemPrompt ?? "", /Marker: system-prompt-c41e/);
+  const command = (await (await call(`/api/agent/${sessionId}`, { type: "get_state" })).json()) as { data: { systemPrompt?: string } };
+  assert.match(command.data.systemPrompt ?? "", /Marker: system-prompt-c41e/);
+});
+
+test("real pi: without the bridge the live state has no system prompt", { skip, timeout: 60_000 }, async (t) => {
+  const { call } = setup(t);
+  const { sessionId } = (await (await call("/api/agent/new", { cwd: home, type: "ensure_session" })).json()) as { sessionId: string };
+  const live = (await (await call(`/api/agent/${sessionId}`)).json()) as { state: Record<string, unknown> };
+  assert.equal("systemPrompt" in live.state, false);
+});
+
+test("real pi: a session switch made by an extension command moves the process to the new session", { skip, timeout: 60_000 }, async (t) => {
+  // RPC does not report it; the bridge does. Without following, the old id would keep naming a pi that writes the new session.
+  const agentDir = join(home, "agent-switch");
+  cpSync(join(home, "agent"), agentDir, { recursive: true });
+  mkdirSync(join(agentDir, "extensions"), { recursive: true });
+  writeFileSync(
+    join(agentDir, "extensions", "switch.ts"),
+    'export default function (pi: any) { pi.registerCommand("p2w-new", { description: "test", handler: async (_args: string, ctx: any) => { await ctx.newSession(); } }); }\n',
+  );
+  const { call, processes } = await realPiAppWithBridge(t, home, agentDir);
+  const { sessionId } = (await (await call("/api/agent/new", { cwd: home, type: "ensure_session" })).json()) as { sessionId: string };
+  const proc = processes.get(sessionId)!;
+  const page = await stream(call, sessionId);
+  await page.until(has("connected"));
+  await call(`/api/agent/${sessionId}`, { type: "prompt", message: "/p2w-new" });
+
+  const deadline = Date.now() + 10_000;
+  while (proc.sessionId === sessionId && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.notEqual(proc.sessionId, sessionId);
+  assert.equal(proc.bridge?.session?.reason, "new");
+  assert.equal(processes.get(proc.sessionId), proc);
+  assert.equal(processes.get(sessionId), undefined, "the old session's pages reconnect to a pi of its own");
+  await page.close();
 });

@@ -346,6 +346,13 @@ Moved to T7.3: `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.
 | `lib/transcript-notices.test.mjs` | `packages/session-files/src/notices.test.ts` (cache misses and their cause, compaction, cache warming, summary costs, dropped reasoning, the live tracker), `modules/sessions/src/routes.test.ts` (history pages carry them, the switch changes the snapshot) |
 | `lib/chat-only.test.mjs`, `lib/codemode-workers.test.mjs`, `lib/subagent-codemode-scope.integration.test.mjs` | Moved to T7.4 (tool presets, Chat only) and T7.3 (subagents): they need the bridge |
 
+### T7.1 (done)
+
+Pi Web had no bridge, so there is nothing to take over. New tests:
+`packages/bridge/src/hub.test.ts`, `packages/bridge/src/extension.test.ts`,
+`packages/server/src/bridge.integration.test.ts`, and the system prompt and
+extension switch cases in `modules/chat/src/chat.integration.test.ts`.
+
 ### T7.3
 
 - `lib/subagent-project-trust.integration.test.mjs` (moved from T5.4)

@@ -10,7 +10,7 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { cwdMissingBody } from "@pi2web/shared/missing-cwd";
 import { HEARTBEAT_MS, isDroppableEvent } from "./events.ts";
-import { CloneCommandSchema, copySession, ForkCommandSchema } from "./fork.ts";
+import { CloneCommandSchema, copySession, followExtensionSwitch, ForkCommandSchema } from "./fork.ts";
 import { validateAgentImages } from "./images.ts";
 import { CommandSchema, NewSessionSchema, SessionIdSchema, UNBOUNDED_COMMANDS, UiResponseSchema } from "./schemas.ts";
 import { trackLiveNotices } from "./live-notices.ts";
@@ -40,7 +40,9 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
   const adapters = new WeakMap<SessionProcess, SessionAdapter>();
   ctx.processes.onStart((proc) => {
     if (proc.sessionId !== "control") trackLiveNotices(proc, ctx);
-    adapters.set(proc, new SessionAdapter(proc, ctx.processes, { expandReferences }));
+    const adapter = new SessionAdapter(proc, ctx.processes, { expandReferences });
+    adapters.set(proc, adapter);
+    if (proc.sessionId !== "control") proc.bridge?.onSession((session) => followExtensionSwitch(adapter, ctx.processes, session, (message) => ctx.log.warn(message)));
   });
   ctx.processes.onExit((proc, reason) => {
     adapters.get(proc)?.end(reason);
@@ -92,7 +94,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       await adapterOf(proc).respondUi(requestId, response);
       return c.json({ success: true, data: null });
     }
-    // Extension argument completions need the bridge (T7.1); until then there are none.
+    // pi offers argument completions neither over RPC nor to extensions (docs/proposals/rpc-argument-completions.md).
     if (body.type === "get_argument_completions") return c.json({ success: true, data: null });
     const proc = await sessionProcess(id, body.type).catch((error: unknown) => rejectPrompt(error, body.type));
     if (body.type === "fork" || body.type === "clone") {
@@ -119,16 +121,22 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     );
   };
 
-  /** pi's state plus what Pi Web's state also carried: context use, active time, queue, extension statuses and widgets. */
-  const liveState = async (proc: SessionProcess): Promise<Record<string, unknown>> => {
-    const [state, stats] = await Promise.all([
+  /**
+   * pi's state plus what Pi Web's state also carried: context use, active time,
+   * queue, extension statuses and widgets, and the system prompt, which only
+   * the bridge can ask pi for (left out when the bridge is not connected).
+   */
+  const liveState = async (proc: SessionProcess, withPrompt = true): Promise<Record<string, unknown>> => {
+    const [state, stats, systemPrompt] = await Promise.all([
       proc.client.request({ type: "get_state" }) as Promise<Record<string, unknown>>,
       proc.client.request({ type: "get_session_stats" }).catch(() => null) as Promise<{ contextUsage?: unknown } | null>,
+      withPrompt && proc.bridge?.connected ? proc.bridge.systemPrompt(5_000).catch(() => undefined) : undefined,
     ]);
     const adapter = adapterOf(proc);
     const file = typeof state.sessionFile === "string" ? state.sessionFile : proc.sessionFile;
     return {
       ...state,
+      ...(systemPrompt !== undefined ? { systemPrompt } : {}),
       contextUsage: stats?.contextUsage ?? null,
       totalActiveMs: (await sessionTotalActiveMs(file)) ?? 0,
       ...adapter.liveState(),
@@ -139,8 +147,9 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
   app.get("/api/agent/:id", async (c) => {
     const proc = ctx.processes.get(parseId(c.req.param("id")));
     if (!proc) return c.json({ running: false });
-    const state = await liveState(proc);
-    if (c.req.query("systemPrompt") === "0") delete state.systemPrompt;
+    const withPrompt = c.req.query("systemPrompt") !== "0";
+    const state = await liveState(proc, withPrompt);
+    if (!withPrompt) delete state.systemPrompt;
     return c.json({ running: true, state });
   });
 

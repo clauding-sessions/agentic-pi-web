@@ -4,6 +4,7 @@
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
+import { BridgeHub } from "@pi2web/bridge";
 import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { FAKE_PI } from "@pi2web/pi-rpc/testing";
 import { createApp, type P2wModule } from "./app.ts";
@@ -47,11 +48,19 @@ export function fakePiTestApp(
   return testApp(modules, { HOME: "/home/u", P2W_AUTH: "none", ...env }, processes);
 }
 
-/** The modules on the system pi with its own agent dir; every pi stops after the test. */
-export function realPiTestApp(t: { after(fn: () => unknown): void }, modules: P2wModule[], home: string, agentDir: string) {
+/** A bridge hub (packages/bridge) for one test, closed after it. */
+export async function testBridge(t: { after(fn: () => unknown): void }): Promise<BridgeHub> {
+  const hub = await BridgeHub.open({ log });
+  t.after(() => hub.close());
+  return hub;
+}
+
+/** The modules on the system pi with its own agent dir, with the bridge when given one; every pi stops after the test. */
+export function realPiTestApp(t: { after(fn: () => unknown): void }, modules: P2wModule[], home: string, agentDir: string, bridge?: BridgeHub) {
   const processes = new ProcessManager({
     piPath: systemPi,
     env: { PATH: process.env.PATH, HOME: home, PI_CODING_AGENT_DIR: agentDir, PI_OFFLINE: "1" },
+    bridge,
     idleTimeoutMs: 0,
     maxProcesses: 4,
     log,
