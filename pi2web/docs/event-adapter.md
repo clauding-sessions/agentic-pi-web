@@ -46,7 +46,7 @@ shape the UI expects since Pi Web stripped it too (finding of T0.3).
 | `prompt_error` `{ errorMessage }` | pi refused the prompt | the prompt's failed response |
 | `user_message_entry` `{ entryId, timestamp }` | a user message was written | pi does not announce the id; the adapter asks `get_fork_messages` after the user `message_end` |
 | `bash_output` `{ command, output }` | while a `!` command runs | the tail of the `bash_execution_update` deltas |
-| `extension_ui_closed` `{ id }` | a dialog was answered elsewhere, or its timeout ran out | the adapter: `respondUi` from any page, or the request's `timeout` |
+| `extension_ui_closed` `{ id }` | a dialog was answered elsewhere, its timeout ran out, or pi closed it alone (Stop ends a dialog opened with the run's abort signal, and pi tells RPC nothing) | the adapter: `respondUi` from any page, the request's `timeout`, or `ProcessManager.dismissUi` (the permission gate's dialogs, T7.4) |
 | `session_ended` `{ sessionId }` | the session's pi stopped | the process manager's exit event (today `process_exit`) |
 | `startup_error` `{ errorMessage }` | the stream asked for a session whose pi failed to start | `ProcessError` from `open()` |
 

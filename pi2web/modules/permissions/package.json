@@ -1,0 +1,18 @@
+{
+  "name": "@pi2web/module-permissions",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tool permissions: rules that allow, ask about or deny each tool call, checked through the bridge",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pi2web/bridge": "0.0.0",
+    "@pi2web/pi-rpc": "0.0.0",
+    "@pi2web/server": "0.0.0",
+    "hono": "4.13.18",
+    "zod": "4.6.7"
+  }
+}

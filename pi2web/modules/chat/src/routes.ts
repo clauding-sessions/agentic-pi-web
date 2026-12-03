@@ -58,6 +58,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
   ctx.processes.onExit((proc, reason) => {
     adapters.get(proc)?.end(reason);
   });
+  ctx.processes.onUiDismissed((proc, id) => void adapters.get(proc)?.respondUi(id));
   const adapterOf = (proc: SessionProcess) => {
     const adapter = adapters.get(proc);
     if (!adapter) fail(503, "Session is not ready");

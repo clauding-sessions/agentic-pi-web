@@ -157,4 +157,25 @@ export const TO_SERVER = {
   subagentCall: "subagent.call",
   /** `{ toolCallId }` → `{}`: the call was stopped (the parent's Stop): a foreground run it waits for is stopped, a wait ends. */
   subagentCancel: "subagent.cancel",
+  /** PermissionCheck → PermissionAnswer: may this tool call run (T7.4)? Asked for every call, nested ones included. */
+  permissionCheck: "permission.check",
+  /** `{ token, remember }` → `{}`: an asked call's dialog ended (answered, closed or stopped); `remember`: allowed for the rest of the session. */
+  permissionSettled: "permission.settled",
 } as const;
+
+/** One tool call as the permission rules see it: its name, and the shell command or file path its input names. */
+export interface PermissionCheck {
+  toolCallId: string;
+  toolName: string;
+  command?: string;
+  path?: string;
+}
+
+export type PermissionAnswer =
+  | { action: "allow" }
+  | { action: "deny"; reason: string }
+  /** Ask the user, with `title` as the dialog's text; `token` lets the answer be remembered for the session. */
+  | { action: "ask"; title: string; token: string };
+
+/** The choices of the permission dialog, in order. */
+export const PERMISSION_CHOICES = { allow: "Allow", allowSession: "Allow in this session", deny: "Deny" } as const;

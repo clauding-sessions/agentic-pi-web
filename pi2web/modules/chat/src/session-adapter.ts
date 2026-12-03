@@ -245,9 +245,9 @@ export class SessionAdapter {
     return { isPromptRunning: this.promptsRunning > 0, isBashRunning: this.bash !== undefined, queuedMessages: this.parked.merged() };
   }
 
-  /** Answers a dialog; every other page that shows it closes it. */
-  async respondUi(id: string, response: UiResponse): Promise<void> {
-    await this.processes.respondUi(this.proc, id, response);
+  /** Answers a dialog, or (no response) one pi closed by itself; every other page that shows it closes it. */
+  async respondUi(id: string, response?: UiResponse): Promise<void> {
+    if (response) await this.processes.respondUi(this.proc, id, response);
     this.emit({ type: "extension_ui_closed", id });
   }
 

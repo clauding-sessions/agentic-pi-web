@@ -2173,6 +2173,69 @@
   font-size: 11px;
 }
 
+/* Settings › Permissions: one rule per row, its tool, pattern and action. */
+.permissions-rules {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.permissions-rule {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) minmax(0, 2.4fr) auto auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.permissions-rule input,
+.permissions-rule select {
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.permissions-rule .permissions-rule-pattern {
+  font-family: var(--font-mono);
+}
+
+.permissions-rule input:disabled {
+  opacity: 0.45;
+}
+
+.permissions-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.permissions-actions > :last-child {
+  margin-left: auto;
+}
+
+@media (max-width: 640px) {
+  .permissions-rule {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .permissions-rule .permissions-rule-pattern {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  /* iOS zooms into a field whose text is under 16px. */
+  .permissions-rule input,
+  .permissions-rule select {
+    font-size: 16px;
+  }
+}
+
 @media (max-width: 640px) {
   .config-add-source-example.has-label {
     grid-template-columns: minmax(0, 1fr);

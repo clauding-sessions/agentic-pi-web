@@ -34,8 +34,31 @@ export interface ModelRegistryView {
   getProviderAuth(id: string): Promise<ProviderAuthResult | undefined>;
 }
 
+/** pi's dialog options, as far as the bridge sets them. */
+export interface DialogOptions {
+  signal?: AbortSignal;
+  blockedKind?: "permission" | "question" | "auth";
+}
+
+export interface ExtensionUi {
+  select(title: string, options: string[], opts?: DialogOptions): Promise<string | undefined>;
+}
+
+/** Fired before a tool runs; a nested call (a codemode script's) carries `parentToolCallId`. */
+export interface ToolCallEvent {
+  type: "tool_call";
+  toolCallId: string;
+  parentToolCallId?: string;
+  toolName: string;
+  input: unknown;
+}
+
 export interface ExtensionContext {
   cwd: string;
+  hasUI: boolean;
+  ui: ExtensionUi;
+  /** The run's abort signal; undefined while the agent is not streaming. */
+  signal: AbortSignal | undefined;
   sessionManager: SessionManagerView;
   modelRegistry: ModelRegistryView;
   getSystemPrompt(): string;
@@ -80,4 +103,5 @@ export interface ExtensionApi {
   registerCommand(name: string, options: { description?: string; handler: (args: string, ctx: ExtensionCommandContext) => Promise<void> }): void;
   on(event: "session_start", handler: (event: SessionStartEvent, ctx: ExtensionContext) => unknown): void;
   on(event: "session_shutdown", handler: (event: unknown, ctx: ExtensionContext) => unknown): void;
+  on(event: "tool_call", handler: (event: ToolCallEvent, ctx: ExtensionContext) => Promise<{ block: true; reason: string } | undefined>): void;
 }

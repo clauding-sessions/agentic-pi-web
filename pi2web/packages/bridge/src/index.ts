@@ -7,6 +7,7 @@ import { connect } from "node:net";
 import { listProviders, queryUsage } from "./auth.ts";
 import { BridgeError, Peer } from "./channel.ts";
 import { CommandRunner } from "./commands.ts";
+import { registerPermissionGate } from "./permissions.ts";
 import { setupSide } from "./side.ts";
 import { appendSubagentEntries, deliverSubagentReport, registerSubagentTools } from "./subagents.ts";
 import { takeBridgeConfig, type BridgeConfig } from "./config.ts";
@@ -21,6 +22,7 @@ export default function bridge(pi: ExtensionApi): void {
   let peer: Peer | undefined;
   const commands = new CommandRunner(() => pi.getCommands());
   pi.registerCommand(BRIDGE_COMMAND, { description: "Pi2Web (internal)", handler: (args, ctx) => commands.run(args, ctx) });
+  registerPermissionGate(pi, () => peer);
 
   pi.on("session_start", async (event, ctx) => {
     peer?.close();

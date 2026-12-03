@@ -514,6 +514,12 @@ Neue Session starten und schreiben:
     - Einstellungsseite.
     - Presets (Read-only, Chat-only, MCP-Read-only) per Startoptionen bzw. Bridge.
   - **Abnahme:** `rm -rf` wird je nach Regel abgefragt oder blockiert.
+  - **Stand (Teil 1, Regeln):** neues Modul `modules/permissions/` (Regeln, Datei, Route, Prüfung), `packages/bridge/src/permissions.ts`, Settings › Freigaben (`packages/web/components/PermissionsConfig.tsx`) (PLAN §8 E34).
+    - Regeln in `<state>/tool-permissions.json`: Werkzeug (mit `*`), für `bash` und pi's Dateiwerkzeuge ein Befehls- oder Pfadmuster, Aktion erlauben/nachfragen/verbieten; Verbieten vor Nachfragen vor Erlauben; Standard für Aufrufe ohne Regel: erlauben oder nachfragen. Ab Werk an, mit Nachfragen für rekursives `rm`, `sudo`, `git push --force`, `git reset --hard`, `git clean -f`.
+    - Die Bridge prüft jeden Aufruf beim Server (`tool_call`, auch Codemode-Aufrufe); „nachfragen“ ist pi's `select`-Dialog (Erlauben, In dieser Session erlauben, Verbieten), im Browser wie jeder Extension-Dialog. Ohne Antwort des Servers wird blockiert.
+    - Nebenbei: pi schließt einen Dialog mit Abort-Signal bei Stop, ohne es RPC zu sagen; `ProcessManager.dismissUi` schließt ihn auf allen Seiten (`extension_ui_closed`). Die Abschnitts-Icons der Einstellungen stehen in einer eigenen Datei (Zeilenbudget).
+    - **Abweichungen, offen zur Bestätigung:** (1) Die Regeln gelten global für alle Projekte, nicht je Projekt. (2) Pfadregeln gelten nur für pi's Dateiwerkzeuge; was `bash` liest oder schreibt, sehen nur Befehlsregeln (Grenzen erst mit der Sandbox, T8.1). (3) „In dieser Session erlauben“ gilt, bis der Server neu startet, und nur für genau diesen Befehl oder Pfad. (4) T7.4 kommt in zwei Commits (Regeln, dann Presets).
+    - Abnahme: `src/permissions.integration.test.ts` (echtes pi: `rm -rf` nachgefragt, Verbieten/Erlauben, Verbots-Regel ohne Dialog, In dieser Session erlauben, Stop), `src/permissions.e2e.test.ts` (echte UI: Dialog, Regel in den Einstellungen).
 
 ## Phase 8: Sandbox (Unterscheidungsmerkmal)
 

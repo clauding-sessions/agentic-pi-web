@@ -64,6 +64,7 @@ export class ProcessManager {
   private readonly startListeners = new Set<(proc: SessionProcess) => void>();
   private readonly exitListeners = new Set<(proc: SessionProcess, reason: ExitReason) => void>();
   private readonly replaceListeners = new Set<(proc: SessionProcess, previousId: string) => void>();
+  private readonly dismissListeners = new Set<(proc: SessionProcess, id: string) => void>();
   private stopped = false;
   /** Subagent runs going (queued or running); the subagents module answers it, the session routes report it. */
   activeSubagents: () => readonly { sessionId: string; parentSessionId: string }[] = () => [];
@@ -226,6 +227,19 @@ export class ProcessManager {
       startedAt: p.startedAt,
       lastActivityAt: p.lastActivityAt,
     }));
+  }
+
+  /** Called when a dialog pi closed by itself is forgotten (dismissUi). */
+  onUiDismissed(listener: (proc: SessionProcess, id: string) => void): () => void {
+    this.dismissListeners.add(listener);
+    return () => this.dismissListeners.delete(listener);
+  }
+
+  /** Forgets a dialog pi closed without telling RPC (one with an abort signal, after Stop), so pages close it too. */
+  dismissUi(proc: SessionProcess, id: string): void {
+    if (!proc.dialogs.delete(id)) return;
+    this.touch(proc);
+    this.notify(this.dismissListeners, (listener) => listener(proc, id));
   }
 
   /** Answers a dialog and forgets it, so idle shutdown can proceed. */

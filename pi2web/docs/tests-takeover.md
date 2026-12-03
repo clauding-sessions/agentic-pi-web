@@ -376,6 +376,10 @@ Subagents:
 
 Dropped with the features TASKS T7.3 lists as not ported: `app/api/subagents/runtime-route.test.mjs` (route dropped), `lib/subagent-input.test.mjs` (`input_files`), `lib/subagent-isolation.test.mjs` (worktrees), `lib/subagent-extension-scope.integration.test.mjs`, `lib/subagent-late-tools.integration.test.mjs`, `lib/subagent-package-scope.integration.test.mjs` (extension scoping: a profile loads all of pi's extensions or none), `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.test.mjs` (named skills: all or none), `lib/subagent-mcp.integration.test.mjs` (`mcp: on` starts pi without `--no-mcp`; read-only MCP policy and Code mode come with T7.4 or not at all), `lib/subagent-codemode-scope.integration.test.mjs` (no Code mode in children), `lib/subagent-manual-compaction.integration.test.mjs` (reports are pi follow-ups, not steered in at `turn_end`).
 
+### T7.4 (part 1: tool permissions, new)
+
+No Pi Web test covers it; new: `modules/permissions/src/rules.test.ts` (command splits, the defaults, precedence, strict allow, path patterns and links), `modules/permissions/src/permissions.test.ts` (the route, an unreadable file, the gate's tokens and closed dialogs), `packages/bridge/src/permissions.test.ts`, `src/permissions.integration.test.ts` and `src/permissions.e2e.test.ts` (`rm -rf` asked, denied, allowed, a deny rule, allowed in the session, Stop). The presets' tests listed above for T7.4 follow with part 2.
+
 ### T9.1–T9.6
 
 - `lib/workflows/agent-profiles.integration.test.mjs`

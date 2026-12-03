@@ -112,6 +112,7 @@ workflow endpoints and the web manifest.
 | `/api/terminal` | POST |  | — | — | dropped | Terminal removed |
 | `/api/terminal/:id` | GET, POST, DELETE |  | — | — | dropped | Terminal removed |
 | `/api/terminal/:id/events` | GET | `after` | — | — | dropped | Terminal removed |
+| `/api/tool-permissions` | GET, PUT |  | permissions | Pi2Web state file `tool-permissions.json` | T7.4 | New: `{ settings: { version, enabled, defaultAction, rules: [{ tool, pattern?, action }] }, defaults, unreadable? }`; every tool call is checked against it through the bridge (`permission.check`) |
 | `/api/tools/settings` | GET, PUT |  | settings | File `settings.json` (pi-config) | T6.6 | Built; PowerShell switch drops (Linux/macOS only): `isWindows` and `powerShellEnabled` are always false |
 | `/api/web-auth` | GET, POST, DELETE |  | server | Server auth | T1.3 |  |
 
