@@ -18,6 +18,7 @@ import { trackLiveNotices } from "./live-notices.ts";
 import { SessionAdapter } from "./session-adapter.ts";
 import { isBridgeCommand, NavigateTreeSchema, navigateTree, withoutBridgeCommand } from "./tree.ts";
 import { nameSideChat } from "./side-name.ts";
+import { GetToolsSchema, getTools, pinTools, SetToolsSchema, setTools } from "./tools.ts";
 import { findSessionFile, readSessionFile, sessionTotalActiveMs, sessionsDir } from "@pi2web/session-files";
 import { expandSessionReferences, resolveSessionReferenceForSend } from "./session-reference.ts";
 
@@ -84,12 +85,13 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
 
   app.post("/api/agent/new", async (c) => {
     const body = await readJson(c, NewSessionSchema);
-    const { cwd, type, provider, modelId, thinkingLevel, toolNames: _toolNames, ...rest } = body;
+    const { cwd, type, provider, modelId, thinkingLevel, toolNames, ...rest } = body;
     if (!isAbsolute(cwd) || !(await isDirectory(cwd))) {
       return c.json({ error: "Folder not found", cwdMissing: true, ...promptRejected(type) }, 400);
     }
-    const proc = await ctx.processes.open({ cwd });
+    const proc = await ctx.processes.open({ cwd, chatOnly: toolNames?.length === 0 });
     await applyModelChoice(proc, { provider, modelId, thinkingLevel }, type);
+    if (toolNames !== undefined) await pinTools(proc, toolNames);
     const state = await stateSummary(proc);
     if (type === "ensure_session") return c.json({ success: true, sessionId: proc.sessionId, data: null, ...state });
     const data = await forward(adapterOf(proc), { ...rest, type });
@@ -98,7 +100,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
 
   app.post("/api/agent/:id", async (c) => {
     const id = parseId(c.req.param("id"));
-    const body = await readJson(c, z.union([UiResponseSchema, ForkCommandSchema, CloneCommandSchema, NavigateTreeSchema, CommandSchema]));
+    const body = await readJson(c, z.union([UiResponseSchema, ForkCommandSchema, CloneCommandSchema, NavigateTreeSchema, GetToolsSchema, SetToolsSchema, CommandSchema]));
     if (body.type === "extension_ui_response") {
       const proc = ctx.processes.get(id);
       if (!proc) fail(404, "Session not found");
@@ -118,6 +120,8 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       return c.json({ success: true, data: null });
     }
     if (body.type === "get_state") return c.json({ success: true, data: await liveState(proc) });
+    if (body.type === "get_tools") return c.json({ success: true, data: await getTools(proc) });
+    if (body.type === "set_tools") return c.json({ success: true, data: await setTools(ctx.processes, proc, body.toolNames, isFile) });
     const data = await forward(adapterOf(proc), body);
     if (body.type === "prompt") void nameSideChat(proc, body.message).catch(() => undefined);
     return c.json({ success: true, data });

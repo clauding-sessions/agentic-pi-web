@@ -486,7 +486,7 @@ Neue Session starten und schreiben:
     - Jeder Start einer Session liest ihre Beziehung aus der eigenen Datei: ein Side-Chat läuft mit `--tools` aus seinem Eintrag und `--no-mcp`. Pi Web las die Werkzeuge aus dem Transkript; hier stehen sie im Side-Eintrag (zusätzliches Feld `tools`, Pi Webs Leser ignorieren es).
     - Die erste Frage benennt den Side-Chat (Chat-Modul, `side-name.ts`). Web unverändert bis auf die gemeinsamen Konstanten (`session-family.ts` exportiert sie aus `packages/shared`).
     - Nebenbei: `SessionProcess` in eigener Datei (Zeilenbudget); `makeRoom` zählt die startende Session nicht mehr mit (das Lesen der Beziehung verschiebt den Start um einen Tick).
-    - **Abweichungen, offen zur Bestätigung:** (1) Die Kopie enthält alle Zweige der Datei (`--fork`), nicht nur den aktiven, wie beim Sidebar-Fork (T4.3). (2) Werkzeug-Pins des Eltern-pi (Read-only, Chat only) gibt es erst mit T7.4; bis dahin zählen seine aktiven Werkzeuge. (3) T7.3 wird in zwei Commits geliefert (Side-Chats, dann Subagents), weil der Subagent-Teil groß ist.
+    - **Abweichungen, offen zur Bestätigung:** (1) Die Kopie enthält alle Zweige der Datei (`--fork`), nicht nur den aktiven, wie beim Sidebar-Fork (T4.3). (2) ~~Werkzeug-Pins des Eltern-pi (Read-only, Chat only) gibt es erst mit T7.4; bis dahin zählen seine aktiven Werkzeuge.~~ Mit T7.4 erledigt: Die aktiven Werkzeuge des Eltern-pi spiegeln seinen Pin; ein Side-Chat eines Chat-only-Elternteils ist Chat only. (3) T7.3 wird in zwei Commits geliefert (Side-Chats, dann Subagents), weil der Subagent-Teil groß ist.
     - Abnahme: `src/side.integration.test.ts` (echtes pi), `src/side.e2e.test.ts` (echte UI: `/side`).
   - **Ergebnis (Teil 2, Subagents):** neues Modul `modules/subagents/` (Profile, Läufe, Werkzeug-Aufrufe), `packages/bridge/src/subagents.ts`, `packages/shared/src/subagent.ts`, `packages/server/src/prompt-files.ts` (PLAN §8 E33).
     - Ein Subagent ist eine eigene Session mit eigenem `pi --mode rpc`, gestartet vom ProcessManager: er zählt gegen das Prozesslimit, steht in der Sidebar und öffnet als Chat. Der Server schreibt seine Datei vor dem Start (Kopf mit `parentSession`, Name, `pi-web:subagent` mit Ressourcen-Snapshot, Status `queued`), im Ordner der Eltern-Datei, `wx`, 0600.
@@ -507,7 +507,7 @@ Neue Session starten und schreiben:
       8. Der Ergebnistext hat keine `context_edit`-Projektion.
     - Abnahme: `modules/subagents/src/*.test.ts`, `packages/bridge/src/subagents.test.ts`, `packages/shared/src/subagent.test.ts`, `packages/server/src/session-relation.test.ts`, `src/subagents.integration.test.ts` (echtes pi: Schalter aus, Vordergrund mit Profil-Werkzeugen und Ergebnis, Hintergrund-Bericht und Abholen, fremde Session, Stop, Schlange), `src/subagents.e2e.test.ts` (echte UI: Seitenleiste des Subagenten).
 
-- [ ] **T7.4 Werkzeug-Freigabe (neu, Unterscheidungsmerkmal)**
+- [x] **T7.4 Werkzeug-Freigabe (neu, Unterscheidungsmerkmal)**
   - **Umfang:**
     - Regeln pro Werkzeug und Befehlsmuster: erlauben, nachfragen, verbieten.
     - Nachfragen als Dialog im Browser.
@@ -520,6 +520,13 @@ Neue Session starten und schreiben:
     - Nebenbei: pi schließt einen Dialog mit Abort-Signal bei Stop, ohne es RPC zu sagen; `ProcessManager.dismissUi` schließt ihn auf allen Seiten (`extension_ui_closed`). Die Abschnitts-Icons der Einstellungen stehen in einer eigenen Datei (Zeilenbudget).
     - **Abweichungen, offen zur Bestätigung:** (1) Die Regeln gelten global für alle Projekte, nicht je Projekt. (2) Pfadregeln gelten nur für pi's Dateiwerkzeuge; was `bash` liest oder schreibt, sehen nur Befehlsregeln (Grenzen erst mit der Sandbox, T8.1). (3) „In dieser Session erlauben“ gilt, bis der Server neu startet, und nur für genau diesen Befehl oder Pfad. (4) T7.4 kommt in zwei Commits (Regeln, dann Presets).
     - Abnahme: `src/permissions.integration.test.ts` (echtes pi: `rm -rf` nachgefragt, Verbieten/Erlauben, Verbots-Regel ohne Dialog, In dieser Session erlauben, Stop), `src/permissions.e2e.test.ts` (echte UI: Dialog, Regel in den Einstellungen).
+  - **Ergebnis (Teil 2, Presets):** `packages/bridge/src/tools.ts`, `packages/bridge/src/tool-selection.ts`, `modules/chat/src/tools.ts`, Chat-only-Start in `packages/server/src/session-relation.ts` (PLAN §8 E35).
+    - Read-only, Default, Full und Chat only des Composers heften die eingebauten Werkzeuge an, als `pi-web:tool-selection`-Eintrag in der Session (Pi Webs Format, also mit Pi-Web-Sessions verträglich). Die Bridge setzt den Pin bei jedem Start und nach `navigate_tree` über die eingebauten Werkzeuge; Extension-, MCP- und Code-mode-Werkzeuge bleiben. `get_tools`/`set_tools` gehen über die Bridge; ohne Pin gilt pi's `defaultTools`.
+    - Chat only startet pi ohne Werkzeuge, Extensions (außer der Bridge), Skills, Vorlagen, Themes und MCP; jeder Lauf bekommt nur die Kontextdateien als System-Prompt. Ein Wechsel hinein oder heraus startet pi auf derselben Datei neu, die Seite verbindet sich wieder (`recreated`). Kopien und Side-Chats einer Chat-only-Session sind Chat only.
+    - Ein Read-only-Pin oder ein Subagent mit nur lesenden Profil-Werkzeugen blockiert MCP-Werkzeuge ohne `readOnlyHint` (Pi Webs Read-only-MCP-Regel, jetzt in der Bridge vor der Freigabe-Prüfung).
+    - `GET /api/sessions/:id` nennt den Pin (`toolNames`), `/api/agent/new` nimmt ihn an.
+    - **Abweichungen, offen zur Bestätigung:** (5) In Chat only gibt es kein Modell, das nur eine Extension anbietet (pi startet ohne Extensions); pi's eigene Fehlermeldung erreicht den Benutzer, Pi Webs eigene Meldung (#804) entfällt. (6) Die PowerShell-Fälle der Presets entfallen (nur Linux/macOS). (7) `PI_CODEMODE_MAX_WORKERS` bekommt keinen eigenen Pi2Web-Standard mehr; es gilt pi's.
+    - Abnahme: `packages/bridge/src/tools.test.ts`, `src/tool-presets.integration.test.ts` (echtes pi: Read-only bei neuer Session, nach Neustart und Aufheben; Chat only ohne Werkzeuge mit `AGENTS.md` als Prompt und zurück; frische Session vor der ersten Nachricht; Side-Chats von Read-only- und Chat-only-Eltern; Pin nach `navigate_tree`), `src/tool-presets.e2e.test.ts` (echte UI: Read-only, dann Chat only).
 
 ## Phase 8: Sandbox (Unterscheidungsmerkmal)
 

@@ -60,7 +60,7 @@ shape the UI expects since Pi Web stripped it too (finding of T0.3).
 | `abort_compaction` | withdraws a `/compact` still waiting for the run; otherwise `abort`, which stops a running compaction (pi's `abort()` calls `abortCompaction()`) | T3.2 |
 | `get_argument_completions` | **none**, and the bridge cannot help: `pi.getCommands()` does not expose `getArgumentCompletions`. Answered with `null` (no completions) until pi has it ([proposal](proposals/rpc-argument-completions.md)) | T3.2 |
 | `reload` | **none**: a new pi on the session's file, which loads extensions, skills and settings afresh; refused during a run, as pi refuses `reload()` | T3.2 |
-| `get_tools`, `set_tools` | **none**: tool presets become `--tools` at start, a change restarts pi | T7.4 |
+| `get_tools`, `set_tools` | **none**: the bridge's `tools.get`/`tools.set` (`packages/bridge/src/tools.ts`, `modules/chat/src/tools.ts`): the pin is a `pi-web:tool-selection` entry, applied live with `setActiveTools` over the built-ins only; into or out of Chat only, pi starts again on the same file (`--no-tools --no-extensions --no-skills --no-prompt-templates --no-themes --no-mcp`) and the answer says `recreated` | T7.4 |
 | `navigate_tree` | **none**: the bridge's command `/pi2web-bridge <token>` sent as a `prompt`, after the action was prepared over the bridge channel; its handler runs `ctx.navigateTree()` (`modules/chat/src/tree.ts`, `packages/bridge/src/commands.ts`). Refused while the session works; `get_commands` does not list the command | T7.2 |
 | `extension_ui_input` | **none**: input for `ctx.ui.custom()`, which RPC does not support ([proposal](proposals/rpc-custom-ui.md)) | — |
 

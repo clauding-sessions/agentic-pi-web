@@ -23,6 +23,7 @@ import {
   type SessionEntry,
 } from "@pi2web/session-files";
 import { fail, readQuery, type App, type ServerContext } from "@pi2web/server";
+import { latestToolSelection } from "@pi2web/bridge/tool-selection";
 import { readLiveSession, type LiveSession } from "./live.ts";
 import { BlockQuery, ContextQuery, DetailQuery, EntryIdSchema, SessionIdSchema } from "./schemas.ts";
 
@@ -82,6 +83,7 @@ export function detailRoutes(app: App, ctx: ServerContext, catalog: SessionCatal
     }), sessionTranscriptNotices(entries, notices, leafId));
     const own = sideOwnEntries(entries);
     const stats = computeSessionStats(own);
+    const toolNames = latestToolSelection(entries);
     const row = session.path ? await catalog.row(session.path) : null;
     // The header names its parent by path; only a session of the list answers for it,
     // never whatever file the path points to.
@@ -108,6 +110,8 @@ export function detailRoutes(app: App, ctx: ServerContext, catalog: SessionCatal
       context,
       stats,
       totalActiveMs: computeSessionTotalActiveMs(own),
+      // The composer's tool preset when the session pins one (T7.4).
+      ...(toolNames ? { toolNames } : {}),
     });
   });
 

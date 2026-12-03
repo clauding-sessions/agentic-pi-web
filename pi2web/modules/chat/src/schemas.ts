@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ToolNamesSchema } from "./tools.ts";
 
 /**
  * pi RPC commands the browser may send (docs/rpc-commands.md). fork and clone
@@ -65,4 +66,6 @@ export const NewSessionSchema = z.looseObject({
   provider: z.string().min(1).max(200).optional(),
   modelId: z.string().min(1).max(500).optional(),
   thinkingLevel: z.enum(["off", "minimal", "low", "medium", "high", "xhigh", "max"]).optional(),
+  // The composer's tool preset (T7.4): `[]` starts the session as Chat only.
+  toolNames: ToolNamesSchema.optional(),
 });

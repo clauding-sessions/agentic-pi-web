@@ -11,7 +11,7 @@ import { CrashLog } from "./crash-log.ts";
 import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
 import { SessionProcess } from "./session-process.ts";
 import { writePromptFiles } from "./prompt-files.ts";
-import { sessionRelation, type SessionRelation } from "./session-relation.ts";
+import { CHAT_ONLY_RELATION, sessionRelation, type SessionRelation } from "./session-relation.ts";
 import { PiOnceError, exportPiHtml, runPiCli, runPiOnce, spawnPiCli, stopPiCliChildren, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli, type RunPiOnce } from "./pi-once.ts";
 
 export { ProcessError, piStartError } from "./process-errors.ts";
@@ -49,7 +49,8 @@ export type OpenTarget =
   | { sessionFile: string; cwd: string; sessionId: string; args?: readonly string[] }
   /** A new session `sessionId` in `cwd`, a copy of the whole file `forkFrom` (pi's `--fork`). */
   | { forkFrom: string; cwd: string; sessionId: string }
-  | { cwd: string; sessionId?: string };
+  /** `chatOnly`: a new session pinned to Chat only, started without tools (session-relation.ts). */
+  | { cwd: string; sessionId?: string; chatOnly?: boolean };
 
 /** Why a process ended: `stopped` by us (idle, limit, shutdown), `exited` cleanly on its own (`ctx.shutdown()`), `crashed`, or `failed` before its first answer. */
 export type ExitReason = "stopped" | "exited" | "crashed" | "failed";
@@ -91,8 +92,14 @@ export class ProcessManager {
         : "forkFrom" in target
           ? ["--fork", target.forkFrom, "--session-id", sessionId]
           : ["--session-id", sessionId];
-    // A side chat's or subagent's file says how pi runs it, every time it opens.
-    const relation = "sessionFile" in target ? sessionRelation(target.sessionFile) : Promise.resolve(undefined);
+    // A side chat's, subagent's or Chat-only session's file says how pi runs it, every time it opens.
+    // A copy of a Chat-only session is Chat only from its first start.
+    const relation =
+      "sessionFile" in target
+        ? sessionRelation(target.sessionFile)
+        : "forkFrom" in target
+          ? sessionRelation(target.forkFrom).then((r) => (r?.kind === "chat-only" ? r : undefined), () => undefined)
+          : Promise.resolve(target.chatOnly ? CHAT_ONLY_RELATION : undefined);
     const start = relation.then((r) => this.start(sessionId, target.cwd, args, r)).finally(() => this.starting.delete(sessionId));
     this.starting.set(sessionId, start);
     return start;

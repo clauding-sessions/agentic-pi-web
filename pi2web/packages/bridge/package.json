@@ -9,6 +9,7 @@
     ".": "./src/protocol.ts",
     "./channel": "./src/channel.ts",
     "./extension": "./src/index.ts",
-    "./auth": "./src/auth.ts"
+    "./auth": "./src/auth.ts",
+    "./tool-selection": "./src/tool-selection.ts"
   }
 }

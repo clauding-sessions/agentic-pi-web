@@ -9,6 +9,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@pi2web/bridge": "0.0.0",
     "@pi2web/pi-config": "0.0.0",
     "@pi2web/server": "0.0.0",
     "@pi2web/session-files": "0.0.0",

@@ -10,6 +10,24 @@ export interface SessionStartEvent {
 export interface SessionManagerView {
   getSessionId(): string;
   getSessionFile(): string | undefined;
+  /** Every entry of the session, in file order. */
+  getEntries(): readonly unknown[];
+}
+
+/** A tool as pi lists it (`getAllTools`). */
+export interface ToolInfoView {
+  name: string;
+  description: string;
+  parameters?: unknown;
+  promptGuidelines?: readonly string[];
+  exposure: "direct" | "model-only" | "codemode" | "deferred" | "hidden";
+  annotations?: { readOnlyHint?: boolean };
+}
+
+/** Fired before a run starts; returning `systemPrompt` replaces the run's whole system prompt. */
+export interface BeforeAgentStartEvent {
+  type: "before_agent_start";
+  systemPromptOptions: { contextFiles: readonly { path: string; content: string }[] };
 }
 
 export interface ProviderView {
@@ -98,10 +116,17 @@ export interface ExtensionApi {
   registerTool(tool: ToolDefinitionView): void;
   setSessionName(name: string): void;
   getActiveTools(): string[];
+  getAllTools(): ToolInfoView[];
+  /** Unknown and hidden tools are ignored. */
+  setActiveTools(toolNames: string[]): void;
+  getSettings(): { defaultTools?: unknown };
   /** Every command with the name it is invoked by (clashing names get a suffix). */
   getCommands(): readonly { name: string }[];
   registerCommand(name: string, options: { description?: string; handler: (args: string, ctx: ExtensionCommandContext) => Promise<void> }): void;
   on(event: "session_start", handler: (event: SessionStartEvent, ctx: ExtensionContext) => unknown): void;
   on(event: "session_shutdown", handler: (event: unknown, ctx: ExtensionContext) => unknown): void;
+  /** After navigate_tree moved the leaf (and pi restored the branch's recorded tools). */
+  on(event: "session_tree", handler: () => void): void;
+  on(event: "before_agent_start", handler: (event: BeforeAgentStartEvent, ctx: ExtensionContext) => { systemPrompt: string } | undefined): void;
   on(event: "tool_call", handler: (event: ToolCallEvent, ctx: ExtensionContext) => Promise<{ block: true; reason: string } | undefined>): void;
 }

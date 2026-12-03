@@ -109,7 +109,7 @@ Moved to the task that ports their code:
 | T7.1 | `lib/session-liveness.test.mjs` (the registry extensions use) |
 | T7.2 | `lib/rpc-manager-branch-model.integration.test.mjs` (the model on a resent branch) |
 | T7.3 | `lib/rpc-manager-side.integration.test.mjs`, `-subagent-idle` |
-| T7.4 | `lib/builtin-extensions.test.mjs`, `builtin-extensions.integration`, `lib/exact-system-prompt.test.mjs`, `lib/rpc-manager-chat-only.integration.test.mjs`, `-tool-exposure`, `-tool-exposure.integration`, `lib/session-tool-selection.test.mjs` |
+| T7.4 | `lib/builtin-extensions.test.mjs`, `builtin-extensions.integration`, `lib/exact-system-prompt.test.mjs`, `lib/rpc-manager-chat-only.integration.test.mjs`, `-tool-exposure`, `-tool-exposure.integration`, `lib/session-tool-selection.test.mjs` (done: see "T7.4 (part 2)") |
 | T10.1 | `app/api/agent/debug-route.integration.test.mjs`, `lib/rpc-manager-debug.test.mjs`, `lib/stream-client.test.mjs`, `lib/page-stream-registry.test.mjs` |
 
 Dropped: `lib/pi-offline.test.mjs` (pi reads `PI_OFFLINE` itself; Pi2Web
@@ -343,7 +343,7 @@ Moved to T7.3: `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.
 | `lib/powershell-settings.test.mjs` | `general.test.ts` for the built-in tools; the PowerShell switch is gone (Linux and macOS only) |
 | `app/api/subagents/settings/route.test.mjs`, `lib/subagent-settings.test.mjs` | `general.test.ts` (the switch and the limit, 0600, other keys kept); the per-profile switch moves to T7.3 |
 | `lib/transcript-notices.test.mjs` | `packages/session-files/src/notices.test.ts` (cache misses and their cause, compaction, cache warming, summary costs, dropped reasoning, the live tracker), `modules/sessions/src/routes.test.ts` (history pages carry them, the switch changes the snapshot) |
-| `lib/chat-only.test.mjs`, `lib/codemode-workers.test.mjs`, `lib/subagent-codemode-scope.integration.test.mjs` | Moved to T7.4 (tool presets, Chat only) and T7.3 (subagents): they need the bridge |
+| `lib/chat-only.test.mjs`, `lib/codemode-workers.test.mjs`, `lib/subagent-codemode-scope.integration.test.mjs` | Moved to T7.4 (tool presets, Chat only; see there) and T7.3 (subagents): they need the bridge |
 
 ### T7.2 (done)
 
@@ -356,8 +356,8 @@ Moved to T7.3: `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.
 
 | Pi Web | Pi2Web |
 | --- | --- |
-| `lib/side-session.test.mjs` | `src/side.integration.test.ts` against the real pi: the parent's active branch (a moved leaf too), the side entry with the tools, the boundary as the leaf, a name from the selection, the first question names it, refused nesting and fork, damaged metadata refused (409). The bounded head read is gone: pi2web's scan folds every entry. Usage of own entries: `packages/session-files` (`sideOwnEntries`, since T4.1). Tool pins (Read-only, Chat only) come with T7.4 |
-| `lib/rpc-manager-side.integration.test.mjs` | `src/side.integration.test.ts`: no edit, write or extension tool (pi's `--tools` allow-list from the side entry, `--no-mcp`), the boundary text reaches the model, the first prompt names it once; Read-only and Chat-only parents with T7.4 |
+| `lib/side-session.test.mjs` | `src/side.integration.test.ts` against the real pi: the parent's active branch (a moved leaf too), the side entry with the tools, the boundary as the leaf, a name from the selection, the first question names it, refused nesting and fork, damaged metadata refused (409). The bounded head read is gone: pi2web's scan folds every entry. Usage of own entries: `packages/session-files` (`sideOwnEntries`, since T4.1). Read-only and Chat-only parents: `src/tool-presets.integration.test.ts` (T7.4) |
+| `lib/rpc-manager-side.integration.test.mjs` | `src/side.integration.test.ts`: no edit, write or extension tool (pi's `--tools` allow-list from the side entry, `--no-mcp`), the boundary text reaches the model, the first prompt names it once; Read-only and Chat-only parents in `src/tool-presets.integration.test.ts` (T7.4) |
 | `/side` in the UI | `src/side.e2e.test.ts` (the tab, the answer, the name, the main chat unchanged) |
 
 Subagents:
@@ -378,7 +378,19 @@ Dropped with the features TASKS T7.3 lists as not ported: `app/api/subagents/run
 
 ### T7.4 (part 1: tool permissions, new)
 
-No Pi Web test covers it; new: `modules/permissions/src/rules.test.ts` (command splits, the defaults, precedence, strict allow, path patterns and links), `modules/permissions/src/permissions.test.ts` (the route, an unreadable file, the gate's tokens and closed dialogs), `packages/bridge/src/permissions.test.ts`, `src/permissions.integration.test.ts` and `src/permissions.e2e.test.ts` (`rm -rf` asked, denied, allowed, a deny rule, allowed in the session, Stop). The presets' tests listed above for T7.4 follow with part 2.
+No Pi Web test covers it; new: `modules/permissions/src/rules.test.ts` (command splits, the defaults, precedence, strict allow, path patterns and links), `modules/permissions/src/permissions.test.ts` (the route, an unreadable file, the gate's tokens and closed dialogs), `packages/bridge/src/permissions.test.ts`, `src/permissions.integration.test.ts` and `src/permissions.e2e.test.ts` (`rm -rf` asked, denied, allowed, a deny rule, allowed in the session, Stop).
+
+### T7.4 (part 2: tool presets, done)
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/session-tool-selection.test.mjs` | `packages/bridge/src/tools.test.ts` (the newest valid entry wins, built-ins only, a cleared entry returns to `defaultTools`, the written entries), `packages/server/src/session-relation.ts` read through `src/tool-presets.integration.test.ts` |
+| `lib/rpc-manager-tool-exposure.test.mjs`, `-tool-exposure.integration` | `packages/bridge/src/tools.test.ts` (a pin replaces only the built-ins and keeps extension tools, hidden tools not listed), `src/tool-presets.integration.test.ts` (pin at start and after a restart, `set_tools` live, clearing, the pin over a branch's recorded tools after `navigate_tree`). The PowerShell cases are gone (Linux and macOS only); Code mode's description and request projection are pi's own (`get_tools` lists what pi reports) |
+| `lib/exact-system-prompt.test.mjs`, `lib/chat-only.test.mjs` | `packages/bridge/src/tools.test.ts` (the context files alone, in pi's order, joined by a blank line), `src/tool-presets.integration.test.ts` (no tools and the `AGENTS.md` text as the request's system prompt; leaving Chat only gives pi's prompt again) |
+| `lib/rpc-manager-chat-only.integration.test.mjs` | Dropped: a model only an extension provides is not there in Chat only (pi starts without extensions), and pi's own refusal reaches the user (TASKS T7.4, offen zur Bestätigung) |
+| `lib/builtin-extensions.test.mjs`, `builtin-extensions.integration` | Dropped: pi 1.7 loads Code mode, `tool_search` and MCP itself; their switches are pi settings (`general.test.ts`, T6.x). The read-only MCP policy moved into the bridge: `packages/bridge/src/tools.test.ts` |
+| `lib/codemode-workers.test.mjs` | Dropped: pi's own default for `PI_CODEMODE_MAX_WORKERS` applies |
+| New | `src/tool-presets.e2e.test.ts` (real UI: Read-only in a new composer, then Chat only: no tools, `AGENTS.md` alone) |
 
 ### T9.1–T9.6
 

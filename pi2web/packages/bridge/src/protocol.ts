@@ -83,6 +83,10 @@ export const TO_BRIDGE = {
   subagentEntries: "subagent.entries",
   /** SubagentReport → `{}`: a background run's report, delivered to the parent as a custom message that starts a turn. */
   subagentReport: "subagent.report",
+  /** → ToolEntryView[]: every tool pi has (hidden ones left out), with whether it is active (the composer's Tools panel). */
+  toolsGet: "tools.get",
+  /** `{ toolNames? }` → `{}`: pin the session's built-in tools (a preset), or clear the pin; recorded as `pi-web:tool-selection` and applied. */
+  toolsSet: "tools.set",
 } as const;
 
 /** A background subagent's report for its parent (pi's sendMessage). */

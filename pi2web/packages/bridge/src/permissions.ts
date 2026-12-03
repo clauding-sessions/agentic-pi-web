@@ -4,7 +4,7 @@
 // extension's; Stop closes it, and a closed dialog denies. Without the
 // server's answer nothing runs: a gate that cannot ask must not open.
 import type { Peer } from "./channel.ts";
-import type { ExtensionApi, ExtensionContext, ToolCallEvent } from "./pi-api.ts";
+import type { ExtensionContext, ToolCallEvent } from "./pi-api.ts";
 import { PERMISSION_CHOICES, TO_SERVER, type PermissionAnswer } from "./protocol.ts";
 
 const UNCHECKED = "Pi2Web could not check this tool call against its permission rules, so it was blocked.";
@@ -41,9 +41,4 @@ export async function checkToolCall(peer: Peer | undefined, event: ToolCallEvent
   await peer.request(TO_SERVER.permissionSettled, { token: answer.token, remember: choice === PERMISSION_CHOICES.allowSession }).catch(() => undefined);
   if (choice === PERMISSION_CHOICES.allow || choice === PERMISSION_CHOICES.allowSession) return undefined;
   return { block: true, reason: DENIED };
-}
-
-/** Registered when the bridge loads, before any session starts: no call runs unchecked. */
-export function registerPermissionGate(pi: ExtensionApi, peer: () => Peer | undefined): void {
-  pi.on("tool_call", (event, ctx) => checkToolCall(peer(), event, ctx));
 }

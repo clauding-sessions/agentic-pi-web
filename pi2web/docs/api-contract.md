@@ -45,12 +45,12 @@ workflow endpoints and the web manifest.
 
 | Route | Methods | Query | Module | Backend | Task | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `/api/agent/:id` | POST, GET | `systemPrompt` | chat | RPC; the state's `systemPrompt` from the bridge (`session.systemPrompt`, T7.1); `navigate_tree` through the bridge's command (T7.2) | T3.1 | `systemPrompt` is absent when the process has no connected bridge; `navigate_tree` answers 409 while the session works, 503 without a bridge |
+| `/api/agent/:id` | POST, GET | `systemPrompt` | chat | RPC; the state's `systemPrompt` from the bridge (`session.systemPrompt`, T7.1); `navigate_tree` through the bridge's command (T7.2); `get_tools`/`set_tools` through the bridge (`tools.get`/`tools.set`, T7.4) | T3.1 | `systemPrompt` is absent when the process has no connected bridge; `navigate_tree` answers 409 while the session works, 503 without a bridge; `set_tools { toolNames? }` answers `{ sessionId, recreated? }` (`recreated`: pi started again into or out of Chat only), 409 during a run and for a side chat or subagent, 400 for a name that is not a built-in |
 | `/api/agent/:id/bash-output` | GET | `path`, `download` | chat | File (pi's bash output file) | T3.4 | Built: only a log the session's `bashExecution` entry names |
 | `/api/agent/:id/events` | GET | `holder` | chat | RPC | T3.1 | Built: the session adapter ([event-adapter.md](event-adapter.md)) |
 | `/api/agent/:id/lease` | POST |  | chat | RPC | T3.1 |  |
 | `/api/agent/debug` | GET | `session` | server | Server status | T10.1 |  |
-| `/api/agent/new` | POST |  | chat | RPC (new process) | T3.1 |  |
+| `/api/agent/new` | POST |  | chat | RPC (new process) | T3.1 | `toolNames` (T7.4): the preset recorded through the bridge before the first command; `[]` starts pi as Chat only |
 | `/api/agent/running` | GET |  | sessions | Process manager, session list | T3.1, T4.1 | Owned by the sessions module since T4.1: its `sessionListVersion` is the list's own |
 | `/api/app-update` | GET |  | settings | npm registry, Pi2Web's own package | T6.6 | Built (B4): Pi2Web's own package by its package.json; no request while it is private (unpublished), with PI_OFFLINE or P2W_SKIP_VERSION_CHECK; `releaseUrl` is the npm page |
 | `/api/auth/api-key/:provider` | POST, DELETE |  | settings | POST `pi auth login <id> --api-key` in a terminal (`script`), the key typed into pi's hidden prompt; DELETE `pi auth logout <id>` after checking the type in auth.json | T6.2 | llama.cpp's router URL (`serverUrl`) is not taken: pi's CLI has no API key login for it; an API key setup that asks more than a method and the key answers 400 with the command to run in a terminal |
@@ -88,7 +88,7 @@ workflow endpoints and the web manifest.
 | `/api/push/subscribe` | POST |  | notify | web-push | T10.1 | S12: limit endpoints |
 | `/api/queue-modes` | GET, PUT |  | chat | File `settings.json` (read), RPC `set_steering_mode`/`set_follow_up_mode` (write) | T3.4 | Built with T3.4, where TASKS.md lists queue modes |
 | `/api/sessions` | GET | `force`, `summary` | sessions | File (session reader) | T4.1 |  |
-| `/api/sessions/:id` | GET, PATCH, DELETE | `force`, `tree`, `tail` | sessions | File (session reader), RPC `get_entries` while pi runs it; PATCH: RPC `set_session_name` (pi started for it when not running); DELETE: files | T4.1 (GET), T4.2 | PATCH answers 409 for a session whose folder is gone (pi will not open it) |
+| `/api/sessions/:id` | GET, PATCH, DELETE | `force`, `tree`, `tail` | sessions | File (session reader), RPC `get_entries` while pi runs it; PATCH: RPC `set_session_name` (pi started for it when not running); DELETE: files | T4.1 (GET), T4.2 | PATCH answers 409 for a session whose folder is gone (pi will not open it); GET carries `toolNames` when the session pins a preset (T7.4) |
 | `/api/sessions/:id/context` | GET | `leafId`, `tail`, `before` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/entries/:entryId/thinking` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/entries/:entryId/tool-result-image` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
