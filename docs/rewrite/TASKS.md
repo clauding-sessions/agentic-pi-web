@@ -439,12 +439,18 @@ Neue Session starten und schreiben:
 
 ## Phase 7: Bridge-Extension
 
-- [ ] **T7.1 Bridge-Gerüst und Kanal**
+- [x] **T7.1 Bridge-Gerüst und Kanal**
   - **Umfang:**
     - `packages/bridge` als pi-Extension, beim Start per `--extension` geladen.
     - Kanal zum Server über Unix-Socket mit Geheimnis pro Prozess.
     - Nur die öffentliche Extension-API.
   - **Abnahme:** Roundtrip-Test Extension ↔ Server.
+  - **Ergebnis:** Paket `packages/bridge` mit beiden Enden (PLAN §8 E29, Beschreibung in `pi2web/docs/bridge.md`).
+    - Extension (`extension.ts`): nur Node-Bordmittel und pi's öffentliche API (`session_start`, `session_shutdown`, `ctx.getSystemPrompt()`, `ctx.sessionManager`), die genutzten Typen als eigene Schnittstellen (`pi-api.ts`). Entfernt Socket-Pfad und Token beim Laden aus `process.env` (pi's `bash` liest die Umgebung je Befehl, geprüft gegen pi 1.7.0), verbindet sich erst in `session_start`. Die Verbindung gehört dem Prozess und überlebt den Wechsel der Session-Laufzeit (new, resume, fork, reload); der jeweils aktuelle `ctx` wird gesetzt und bei `session_shutdown` verworfen. Ohne die Variablen tut sie nichts.
+    - Kanal (`peer.ts`, `protocol.ts`): JSONL wie pi's RPC, Anfrage/Antwort in beide Richtungen, Ereignisse der Bridge. Server-Ende (`host.ts`): ein Socket in einem `mkdtemp`-Ordner (`0700`), pro pi-Prozess ein Token (`BridgeHost.issue`), Hello binnen 5 s und 4 KiB, ein Token für höchstens eine offene Verbindung, Widerruf beim Prozessende; Antworten und Ereignisse per Zod je Methode (`host-schemas.ts`).
+    - Erste Methoden: `ping`, `systemPrompt`, Ereignis `session`. `GET /api/agent/:id` (und `get_state` über POST, `/api/sessions/:id/state`) trägt jetzt `systemPrompt` aus der Bridge, ohne Antwort binnen 3 s fehlt das Feld; `?systemPrompt=0` fragt nicht.
+    - Server: `ProcessManager` mit Option `bridge` lädt die Bridge als erste Extension in Session- und Kontrollprozess (nicht in Einmal-Läufe wie Titel, Skills-Liste, Modelltest); `status()` (Debug) nennt den Zustand `waiting`/`connected`/`closed`/`off`. `main.ts` startet den Host; scheitert er, läuft Pi2Web ohne Bridge weiter. `SessionProcess` liegt jetzt in `session-process.ts`.
+    - Abnahme: `packages/bridge/src/host.test.ts` (echte Extension gegen echten Host mit nachgebildeter pi-API: Roundtrip, Laufzeitwechsel, falsches/widerrufenes/zweites Token, kein Hello, zu großer Frame, ungültiges JSON, falsche Antwortform, Anfragen der Bridge an den Server), `packages/server/src/bridge.integration.test.ts` gegen echtes pi (Verbindung, System-Prompt gleich dem an das Modell gesendeten, kein `P2W_*` in der Umgebung von `bash`, `new_session` bleibt verbunden, Widerruf, Kontrollprozess), `modules/chat/src/chat.integration.test.ts` (System-Prompt im State, mit und ohne Bridge).
 
 - [ ] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 

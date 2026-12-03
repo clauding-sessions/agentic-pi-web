@@ -1,6 +1,7 @@
 // For the tests of the chat routes: the app with the fake pi or with the real
 // system pi (and a mock model), and a page's event stream read in the background.
 import assert from "node:assert/strict";
+import type { BridgeHost } from "@pi2web/bridge";
 import { fakePiTestApp, realPiTestApp, skipWithoutPi, type Call } from "@pi2web/server/testing";
 import { chatModule } from "./index.ts";
 
@@ -8,7 +9,8 @@ export { skipWithoutPi, type Call };
 export type Event = { type: string } & Record<string, unknown>;
 
 /** The chat module on the system pi with `agentDir`. */
-export const realPiApp = (t: { after(fn: () => unknown): void }, home: string, agentDir: string) => realPiTestApp(t, [chatModule], home, agentDir);
+export const realPiApp = (t: { after(fn: () => unknown): void }, home: string, agentDir: string, bridge?: BridgeHost) =>
+  realPiTestApp(t, [chatModule], home, agentDir, bridge);
 
 /** The chat module on the fake pi. */
 export const fakePiApp = (env: Record<string, string> = {}, path?: string) => fakePiTestApp([chatModule], env, path);

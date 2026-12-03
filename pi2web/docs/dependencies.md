@@ -4,7 +4,7 @@ Every package Pi2Web declares, and why. Rule: as few as possible. A new
 package needs a reason here; what a few lines of our own code can do does not
 get a package. Versions are exact; `package-lock.json` holds the whole tree.
 
-## Server (`packages/server`, `packages/pi-rpc`, `modules/*`)
+## Server (`packages/server`, `packages/pi-rpc`, `packages/bridge`, `modules/*`)
 
 | Package | Why |
 | --- | --- |
@@ -14,6 +14,9 @@ get a package. Versions are exact; `package-lock.json` holds the whole tree.
 | `mammoth` (`modules/files`) | The DOCX preview (T5.1, decided with the user 2026-12-01): Word's format is a ZIP of XML that only a real converter turns into readable HTML. Taken over from Pi Web at its version; used without access to files the document links to, images inlined, the page served with `default-src 'none'`. Brings `jszip`, `@xmldom/xmldom`, `lop`, `bluebird`, `underscore`, `xmlbuilder` and a few small ones |
 
 pi itself is not a dependency: Pi2Web runs the `pi` installed on the system.
+The bridge extension (`packages/bridge/src/extension.ts`) runs inside pi and
+imports nothing but Node built-ins and its own files; `zod` is used only by its
+server end.
 
 ## Web app (`packages/web`)
 

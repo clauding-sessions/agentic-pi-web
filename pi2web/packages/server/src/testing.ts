@@ -2,6 +2,7 @@
 // the fake pi (`@pi2web/pi-rpc/testing`) or the real system pi. Not part of the
 // running server.
 import { randomBytes } from "node:crypto";
+import type { BridgeHost } from "@pi2web/bridge";
 import { spawnSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
@@ -47,10 +48,11 @@ export function fakePiTestApp(
   return testApp(modules, { HOME: "/home/u", P2W_AUTH: "none", ...env }, processes);
 }
 
-/** The modules on the system pi with its own agent dir; every pi stops after the test. */
-export function realPiTestApp(t: { after(fn: () => unknown): void }, modules: P2wModule[], home: string, agentDir: string) {
+/** The modules on the system pi with its own agent dir; every pi stops after the test. With `bridge`, pi loads the bridge extension as in the server. */
+export function realPiTestApp(t: { after(fn: () => unknown): void }, modules: P2wModule[], home: string, agentDir: string, bridge?: BridgeHost) {
   const processes = new ProcessManager({
     piPath: systemPi,
+    bridge,
     env: { PATH: process.env.PATH, HOME: home, PI_CODING_AGENT_DIR: agentDir, PI_OFFLINE: "1" },
     idleTimeoutMs: 0,
     maxProcesses: 4,

@@ -5,6 +5,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
+import { BridgeHost } from "@pi2web/bridge";
 import { startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
 import { has, realPiApp, skipWithoutPi as skip, stream, textDeltas } from "./test-support.ts";
 
@@ -164,4 +165,24 @@ test("real pi: a dialog asked in session_start fails the start with the reason, 
   assert.ok(Date.now() - started < 15_000, "no wait for the start timeout");
   assert.equal(res.status, 500);
   assert.match(((await res.json()) as { error: string }).error, /asks a question while the session starts \("Trust\?"\)/);
+});
+
+test("real pi: the state carries pi's system prompt from the bridge, unless the page leaves it out", { skip, timeout: 60_000 }, async (t) => {
+  const bridge = await BridgeHost.listen({ log: { warn: () => {} } });
+  t.after(() => bridge.close());
+  const { call } = realPiApp(t, home, join(home, "agent"), bridge);
+  const created = (await (await call("/api/agent/new", { cwd: home, type: "ensure_session" })).json()) as { sessionId: string };
+  const full = (await (await call(`/api/agent/${created.sessionId}`)).json()) as { state: { systemPrompt?: string } };
+  assert.match(full.state.systemPrompt ?? "", /^You are/);
+  const lean = (await (await call(`/api/agent/${created.sessionId}?systemPrompt=0`)).json()) as { state: { systemPrompt?: string } };
+  assert.equal("systemPrompt" in lean.state, false);
+  const viaCommand = (await (await call(`/api/agent/${created.sessionId}`, { type: "get_state" })).json()) as { data: { systemPrompt?: string } };
+  assert.equal(viaCommand.data.systemPrompt, full.state.systemPrompt);
+});
+
+test("real pi: without the bridge the state has no system prompt", { skip, timeout: 60_000 }, async (t) => {
+  const { call } = setup(t);
+  const created = (await (await call("/api/agent/new", { cwd: home, type: "ensure_session" })).json()) as { sessionId: string };
+  const state = (await (await call(`/api/agent/${created.sessionId}`)).json()) as { state: Record<string, unknown> };
+  assert.equal("systemPrompt" in state.state, false);
 });

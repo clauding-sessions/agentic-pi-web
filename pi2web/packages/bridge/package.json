@@ -1,0 +1,15 @@
+{
+  "name": "@pi2web/bridge",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pi2Web's pi extension and the server end of its channel",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./extension": "./src/extension.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}
