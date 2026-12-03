@@ -67,7 +67,7 @@ export class SessionAdapter {
   private readonly compactWaits = new Set<(go: boolean) => void>();
   private ended = false;
   /** A fork or clone is under way: pi may switch sessions. */
-  private holding = false;
+  private holding: string | undefined; // what exclusive() is doing, as a refusal says it
   private readonly expandReferences: (text: string) => Promise<string>;
   /** Prompts go to pi in the order they came, however long their expansion takes. */
   private admission: Promise<void> = Promise.resolve();
@@ -112,7 +112,7 @@ export class SessionAdapter {
 
   /** Sends a command from a page and keeps the books that need its answer. */
   async send(command: RpcCommand, timeoutMs: number): Promise<unknown> {
-    if (this.holding) throw new RpcCommandError(command.type, "The session is being copied; try again in a moment.");
+    if (this.holding) throw new RpcCommandError(command.type, `The session is being ${this.holding}; try again in a moment.`);
     switch (command.type) {
       case "compact":
         return this.compact(command);
@@ -251,14 +251,14 @@ export class SessionAdapter {
     this.emit({ type: "extension_ui_closed", id });
   }
 
-  /** Runs a fork or clone with page commands held off; dialog answers (`session_before_fork`) still pass. */
-  async exclusive<T>(work: () => Promise<T>): Promise<T> {
-    if (this.holding) throw new RpcCommandError("fork", "The session is being copied already.");
-    this.holding = true;
+  /** Runs a fork, clone or branch move with page commands held off; dialog answers (`session_before_*`) still pass. */
+  async exclusive<T>(work: () => Promise<T>, doing = "copied"): Promise<T> {
+    if (this.holding) throw new RpcCommandError("fork", `The session is being ${this.holding} already.`);
+    this.holding = doing;
     try {
       return await work();
     } finally {
-      this.holding = false;
+      this.holding = undefined;
     }
   }
 

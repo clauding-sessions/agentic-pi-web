@@ -9,7 +9,6 @@ import { splitSessionReferences } from "@/lib/session-reference-block";
 import { ImagePreview } from "./ImagePreview";
 import { ThinkingIcon } from "./ThinkingIcon";
 import { copyText } from "@/lib/clipboard";
-import { TREE_NAVIGATION } from "@/lib/tree-navigation";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { parseCompactionSummary } from "@/lib/compaction-summary";
@@ -541,18 +540,19 @@ function UserMessageView({ message, cwd, onOpenFile, entryId, onFork, forkEntryI
               {canEdit && !canCancelEdit && (
                 <button
                   onClick={() => onEditContent!(editTarget, entryId!)}
-                  /* Shown but off until pi's leaf can move (T7.2); its title says why. */
-                  disabled={!TREE_NAVIGATION} title={t(TREE_NAVIGATION ? "i18n.editFromHereTitle" : "i18n.editFromHereUnavailable")}
+                   title={t("i18n.editFromHereTitle")}
                   style={{
                     display: "flex", alignItems: "center", gap: 4,
-                    padding: "3px 8px", height: 22, background: "none", border: "none", borderRadius: 5,
-                    color: "var(--text-dim)", opacity: TREE_NAVIGATION ? 1 : 0.5,
-                    cursor: TREE_NAVIGATION ? "pointer" : "not-allowed",
+                    padding: "3px 8px", height: 22,
+                    background: "none", border: "none",
+                    borderRadius: 5,
+                    color: "var(--text-dim)",
+                    cursor: "pointer",
                     fontSize: 11, fontWeight: 400,
                     whiteSpace: "nowrap",
                     transition: "color 0.12s",
                   }}
-                  onMouseEnter={(e) => { if (TREE_NAVIGATION) e.currentTarget.style.color = "var(--accent)"; }}
+                  onMouseEnter={(e) => { e.currentTarget.style.color = "var(--accent)"; }}
                   onMouseLeave={(e) => { e.currentTarget.style.color = "var(--text-dim)"; }}
                 >
                   <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

@@ -70,7 +70,31 @@ export const TO_BRIDGE = {
   authProviders: "auth.providers",
   /** `{ providerId }` → UsageAnswer: the provider's own usage endpoint, asked with pi's credential inside pi. */
   providerUsage: "auth.usage",
+  /**
+   * `{ action: "navigate_tree", targetId }` → `{ token }`: a session action pi gives only to commands, prepared to run
+   * when the server sends the prompt `/${BRIDGE_COMMAND} <token>` (commands.ts).
+   */
+  prepareCommand: "command.prepare",
+  /** `{ token }` → CommandOutcome: how the prepared action ended; asked after pi answered the prompt. */
+  commandOutcome: "command.outcome",
 } as const;
+
+/**
+ * The bridge's command. Session control such as navigateTree is only in a command's context (ExtensionCommandContext),
+ * so the server runs it as a prompt; the server hides it from the command list.
+ */
+export const BRIDGE_COMMAND = "pi2web-bridge";
+export const COMMAND_TOKEN_PATTERN = /^[0-9a-f]{32}$/;
+export const COMMAND_TOKEN_TTL_MS = 30_000;
+
+export type BridgeAction = { action: "navigate_tree"; targetId: string };
+
+export type CommandOutcome =
+  | { status: "done"; result: { cancelled: boolean } }
+  /** pi refused or failed; `message` is pi's, at most 300 characters. */
+  | { status: "failed"; message: string }
+  /** No command ran with the token (never sent, expired, or already asked). */
+  | { status: "unknown" };
 
 export interface ProviderInfo {
   id: string;

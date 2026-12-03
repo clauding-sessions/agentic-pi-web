@@ -53,11 +53,9 @@ test("updates a reused message when its written files change", () => {
 test("on a narrow phone a message's actions drop their labels and keep their titles", () => {
   const html = renderMessage({ role: "user", content: "Hi", timestamp: 1 }, { entryId: "entry", onFork: () => {}, onEditContent: () => {} });
   assert.equal(html.match(/class="message-action-label"/g)?.length, 3);
-  // Edit from here stays off until pi's leaf can move (lib/tree-navigation.ts, T7.2): its title says why.
-  for (const title of ["Copy message", "Not available yet: pi cannot switch branches within a session over RPC", "New session — creates an independent copy from here"]) {
+  for (const title of ["Copy message", "Edit from here — branches within this session", "New session — creates an independent copy from here"]) {
     assert.ok(html.includes(`title="${title}"`), title);
   }
-  assert.match(html, /disabled="" title="Not available yet/);
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /@media \(max-width: 380px\) \{\s*\.message-action-label \{\s*display: none;\s*\}\s*\}/);
 });

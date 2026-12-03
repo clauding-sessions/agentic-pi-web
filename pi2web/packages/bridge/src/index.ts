@@ -6,9 +6,10 @@
 import { connect } from "node:net";
 import { listProviders, queryUsage } from "./auth.ts";
 import { BridgeError, Peer } from "./channel.ts";
+import { CommandRunner } from "./commands.ts";
 import { takeBridgeConfig, type BridgeConfig } from "./config.ts";
 import type { ExtensionApi, ExtensionContext, SessionStartEvent } from "./pi-api.ts";
-import { BRIDGE_PROTOCOL, HANDSHAKE_TIMEOUT_MS, TO_BRIDGE, type BridgeSession } from "./protocol.ts";
+import { BRIDGE_COMMAND, BRIDGE_PROTOCOL, HANDSHAKE_TIMEOUT_MS, TO_BRIDGE, type BridgeSession } from "./protocol.ts";
 
 export default function bridge(pi: ExtensionApi): void {
   const config = takeBridgeConfig();
@@ -16,6 +17,8 @@ export default function bridge(pi: ExtensionApi): void {
   // One channel per extension instance: pi makes a new instance for a new,
   // forked or resumed session and on /reload, and shuts the old one down.
   let peer: Peer | undefined;
+  const commands = new CommandRunner(() => pi.getCommands());
+  pi.registerCommand(BRIDGE_COMMAND, { description: "Pi2Web (internal)", handler: (args, ctx) => commands.run(args, ctx) });
 
   pi.on("session_start", async (event, ctx) => {
     peer?.close();
@@ -28,6 +31,8 @@ export default function bridge(pi: ExtensionApi): void {
         if (typeof providerId !== "string") throw new BridgeError("bad_request", "Unsupported provider.");
         return queryUsage(ctx.modelRegistry, providerId);
       });
+      channel.handle(TO_BRIDGE.prepareCommand, (params) => commands.prepare(params));
+      channel.handle(TO_BRIDGE.commandOutcome, (params) => commands.outcome(params));
     });
   });
 

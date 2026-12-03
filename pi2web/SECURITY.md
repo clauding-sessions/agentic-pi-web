@@ -44,6 +44,10 @@ Only the latest release receives security fixes.
   variables that name it. One connection per key, and whatever arrives over
   it is checked like any other untrusted input and concerns only that
   process's own session.
+- Session control that pi gives only to commands (moving in the session
+  tree) runs through the bridge's one command, and only with a random,
+  single-use token the server prepared over that channel; typed by hand it
+  does nothing, and the server neither lists it nor sends it from a page.
 - Error responses never contain internal error text or stack traces.
 
 The full threat model follows in `docs/threat-model.md`.

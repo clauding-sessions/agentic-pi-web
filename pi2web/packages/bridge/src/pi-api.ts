@@ -41,7 +41,15 @@ export interface ExtensionContext {
   getSystemPrompt(): string;
 }
 
+/** The context pi gives a command's handler: session control only safe in a command the user started. */
+export interface ExtensionCommandContext extends ExtensionContext {
+  navigateTree(targetId: string, options?: { summarize?: boolean }): Promise<{ cancelled: boolean }>;
+}
+
 export interface ExtensionApi {
+  /** Every command with the name it is invoked by (clashing names get a suffix). */
+  getCommands(): readonly { name: string }[];
+  registerCommand(name: string, options: { description?: string; handler: (args: string, ctx: ExtensionCommandContext) => Promise<void> }): void;
   on(event: "session_start", handler: (event: SessionStartEvent, ctx: ExtensionContext) => unknown): void;
   on(event: "session_shutdown", handler: (event: unknown, ctx: ExtensionContext) => unknown): void;
 }

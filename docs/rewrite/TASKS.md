@@ -465,9 +465,18 @@ Neue Session starten und schreiben:
 
 - [x] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 
-- [ ] **T7.2 Tree-Navigation („Edit from here“)**
+- [x] **T7.2 Tree-Navigation („Edit from here“)**
   - **Umfang:** Bridge-Befehl für `navigate_tree`; UI-Knopf aus T4.3 freischalten.
   - **Abnahme:** In-Session-Zweig wie in Pi Web.
+  - **Ergebnis:** `modules/chat/src/tree.ts`, `packages/bridge/src/commands.ts` (PLAN §8 E31).
+    - pi gibt `navigateTree` nur dem Kontext eines Befehls. Die Bridge registriert deshalb einen Befehl `/pi2web-bridge`. `navigate_tree` an `POST /api/agent/:id` bereitet den Wechsel über den Kanal vor (Token), schickt den Befehl mit dem Token als RPC-Prompt (pi antwortet erst, wenn der Befehl fertig ist) und liest das Ergebnis über den Kanal. Antwort wie in Pi Web: `{ cancelled }`; pi's Ablehnung (z. B. „Entry … not found“) geht als 400 an die Seite.
+    - Abgelehnt, solange die Session arbeitet (409); während des Wechsels hält der Adapter andere Befehle an. Ohne verbundene Bridge 503.
+    - Der Befehl steht nicht in `get_commands` und lässt sich aus dem Composer nicht senden. Vorbereitet wird nur, wenn pi den Namen eindeutig auflöst, damit der Token-Prompt nie beim Modell landet.
+    - Web: der Schalter aus T4.3 (`lib/tree-navigation.ts`) ist entfernt, Pi Webs Code wieder hergestellt („Edit from here“, Weiterschreiben eines anderen Zweigs über den Branch-Navigator).
+    - #1715 (Modell auf einem neu gesendeten Zweig): pi 1.7 hält das Modell mit jeder Antwort fest und liest es beim Fortsetzen von dort; Pi Webs eigenes `model_change` vor dem Lauf entfällt (Test).
+    - **Abweichung, offen zur Bestätigung:** Wie in Pi Web ohne Zusammenfassung des verlassenen Zweigs (`summarize` sendet die Seite nicht).
+    - Abnahme: `src/tree.integration.test.ts` gegen echtes pi (Wechsel, neuer Zweig, zurück, unbekannter Eintrag, `session_before_tree` sagt ab, Modell nach dem Fortsetzen, Befehl versteckt und abgelehnt), `src/tree.e2e.test.ts` im echten UI („Edit from here“ verzweigt in derselben Session, der alte Zweig bleibt), `packages/bridge/src/commands.test.ts`.
+    - Alte Tests: `pi2web/docs/tests-takeover.md` („T7.2 (done)“).
 
 - [ ] **T7.3 Subagents und Side-Chats**
   - **Portieren:** `lib/subagent*.ts` und `lib/side-session.ts` in die Bridge; Agents-Streifen und Subagent-Tab bekommen Events über den Kanal.

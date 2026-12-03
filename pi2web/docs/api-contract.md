@@ -45,7 +45,7 @@ workflow endpoints and the web manifest.
 
 | Route | Methods | Query | Module | Backend | Task | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| `/api/agent/:id` | POST, GET | `systemPrompt` | chat | RPC; the state's `systemPrompt` from the bridge (`session.systemPrompt`, T7.1) | T3.1 | `systemPrompt` is absent when the process has no connected bridge |
+| `/api/agent/:id` | POST, GET | `systemPrompt` | chat | RPC; the state's `systemPrompt` from the bridge (`session.systemPrompt`, T7.1); `navigate_tree` through the bridge's command (T7.2) | T3.1 | `systemPrompt` is absent when the process has no connected bridge; `navigate_tree` answers 409 while the session works, 503 without a bridge |
 | `/api/agent/:id/bash-output` | GET | `path`, `download` | chat | File (pi's bash output file) | T3.4 | Built: only a log the session's `bashExecution` entry names |
 | `/api/agent/:id/events` | GET | `holder` | chat | RPC | T3.1 | Built: the session adapter ([event-adapter.md](event-adapter.md)) |
 | `/api/agent/:id/lease` | POST |  | chat | RPC | T3.1 |  |

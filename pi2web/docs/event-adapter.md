@@ -61,7 +61,7 @@ shape the UI expects since Pi Web stripped it too (finding of T0.3).
 | `get_argument_completions` | **none**, and the bridge cannot help: `pi.getCommands()` does not expose `getArgumentCompletions`. Answered with `null` (no completions) until pi has it ([proposal](proposals/rpc-argument-completions.md)) | T3.2 |
 | `reload` | **none**: a new pi on the session's file, which loads extensions, skills and settings afresh; refused during a run, as pi refuses `reload()` | T3.2 |
 | `get_tools`, `set_tools` | **none**: tool presets become `--tools` at start, a change restarts pi | T7.4 |
-| `navigate_tree` | **none**: the bridge's hidden command (prototype in T1.6) | T7.2 |
+| `navigate_tree` | **none**: the bridge's command `/pi2web-bridge <token>` sent as a `prompt`, after the action was prepared over the bridge channel; its handler runs `ctx.navigateTree()` (`modules/chat/src/tree.ts`, `packages/bridge/src/commands.ts`). Refused while the session works; `get_commands` does not list the command | T7.2 |
 | `extension_ui_input` | **none**: input for `ctx.ui.custom()`, which RPC does not support ([proposal](proposals/rpc-custom-ui.md)) | — |
 
 ## Consequences for T3.1
@@ -230,7 +230,7 @@ process to it, as `/fork` and `/clone` do in its TUI (`fork.ts`):
   session pi has not written yet is `{ cancelled: true }` (Pi Web's check).
 - **Clone and the branch shown**: RPC clones the branch pi is on. A page that
   shows another branch (the branch navigator) is refused with 409; moving pi's
-  leaf is `navigate_tree`, which comes with the bridge (T7.2). Fork from a
+  leaf is `navigate_tree` (through the bridge since T7.2). Fork from a
   message works on any branch: pi forks from the entry named.
 - **Open:** an extension command can switch sessions itself
   (`ctx.newSession`, `ctx.fork`, `ctx.switchSession`); pi's RPC mode says

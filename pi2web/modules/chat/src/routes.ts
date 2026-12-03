@@ -16,6 +16,7 @@ import { validateAgentImages } from "./images.ts";
 import { CommandSchema, NewSessionSchema, SessionIdSchema, UNBOUNDED_COMMANDS, UiResponseSchema } from "./schemas.ts";
 import { trackLiveNotices } from "./live-notices.ts";
 import { SessionAdapter } from "./session-adapter.ts";
+import { isBridgeCommand, NavigateTreeSchema, navigateTree, withoutBridgeCommand } from "./tree.ts";
 import { findSessionFile, readSessionFile, sessionTotalActiveMs, sessionsDir } from "@pi2web/session-files";
 import { expandSessionReferences, resolveSessionReferenceForSend } from "./session-reference.ts";
 
@@ -95,7 +96,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
 
   app.post("/api/agent/:id", async (c) => {
     const id = parseId(c.req.param("id"));
-    const body = await readJson(c, z.union([UiResponseSchema, ForkCommandSchema, CloneCommandSchema, CommandSchema]));
+    const body = await readJson(c, z.union([UiResponseSchema, ForkCommandSchema, CloneCommandSchema, NavigateTreeSchema, CommandSchema]));
     if (body.type === "extension_ui_response") {
       const proc = ctx.processes.get(id);
       if (!proc) fail(404, "Session not found");
@@ -109,6 +110,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     if (body.type === "fork" || body.type === "clone") {
       return c.json({ success: true, data: await copySession(adapterOf(proc), ctx.processes, body) });
     }
+    if (body.type === "navigate_tree") return c.json({ success: true, data: await navigateTree(adapterOf(proc), body.targetId) });
     if (body.type === "reload") {
       await reload(proc);
       return c.json({ success: true, data: null });
@@ -225,10 +227,12 @@ async function forward(adapter: SessionAdapter, command: RpcCommand): Promise<un
   if (command.type === "prompt" || command.type === "steer" || command.type === "follow_up") {
     const imageError = validateAgentImages(command.images);
     if (imageError) throw new HTTPException(400, { res: Response.json({ error: imageError, ...promptRejected(command.type) }, { status: 400 }) });
+    if (isBridgeCommand(command.message)) fail(400, "This command is Pi2Web's own.");
   }
   const timeoutMs = UNBOUNDED_COMMANDS.has(command.type) ? 0 : 30_000;
   try {
-    return await adapter.send(command, timeoutMs);
+    const data = await adapter.send(command, timeoutMs);
+    return command.type === "get_commands" ? withoutBridgeCommand(data) : data;
   } catch (error) {
     // pi's own refusal ("Model not found") is meant for the user; anything else is internal.
     if (error instanceof RpcCommandError) {

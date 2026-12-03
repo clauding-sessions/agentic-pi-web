@@ -1,11 +1,11 @@
 // Acceptance of T4.3: Fork and Clone in the real UI on the real server and the
 // system pi with a mock model, as in Pi Web: the sidebar's Fork (named copy,
 // source untouched), Fork from a message (the copy's composer holds the
-// message), /clone, and Edit from here shown but off until T7.2. Skipped
+// message) and /clone; Edit from here is in tree.e2e.test.ts. Skipped
 // without pi, Playwright or a build.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { countUntil, skipE2e as skip, startUi, waitFor, type Page, type Ui } from "./e2e-support.ts";
+import { skipE2e as skip, startUi, waitFor, type Page, type Ui } from "./e2e-support.ts";
 
 let ui: Ui;
 
@@ -61,10 +61,6 @@ test("Fork and Clone as in Pi Web, in the real UI", { skip, timeout: 180_000 }, 
   const { page, errors } = await ui.openComposer();
   await page.goto(new URL(`/?session=${source}`, ui.origin).href);
   await waitFor(page, (t) => t.includes("and the second step"), "the session's transcript");
-
-  // Edit from here: shown, off, with its reason.
-  await userMessage(page, "and the second step").hover();
-  assert.equal(await countUntil(page, '.pw-user-msg button[disabled][title^="Not available yet"]', (n) => n > 0) > 0, true);
 
   // The sidebar's Fork: a named copy beside the source, opened.
   await rowAction(page, "Kettle plan", "Fork");
