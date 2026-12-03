@@ -47,6 +47,16 @@ export function listRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog
     );
   };
 
+  /** A child whose file says queued or running but that no run will finish any more (a restart cut it off) reads `interrupted`, per answer: no cache keeps it. */
+  const settleSubagents = (listed: SessionInfo[]): SessionInfo[] => {
+    const live = new Set(ctx.processes.activeSubagents().map((run) => run.sessionId));
+    return listed.map((s) =>
+      s.relation?.kind === "subagent" && (s.relation.status === "running" || s.relation.status === "queued") && !live.has(s.id)
+        ? { ...s, relation: { ...s.relation, status: "interrupted" } }
+        : s,
+    );
+  };
+
   app.get("/api/agent/running", async (c) => {
     c.header("Cache-Control", "no-store");
     // Sessions another pi process created or deleted move the version too.
@@ -54,7 +64,7 @@ export function listRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog
     return c.json({
       sessionListVersion: catalog.version,
       ...running(),
-      subagentsActiveSessionIds: [],
+      subagentsActiveSessionIds: [...new Set(ctx.processes.activeSubagents().map((run) => run.parentSessionId))],
       // The sidebar reloads pins and archive when another tab or device changed them.
       sessionUiStateRevision: await store.revision(),
       serverNow: Date.now(),
@@ -66,7 +76,7 @@ export function listRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog
     // Read before the scan: a change during it still asks for a later refresh.
     const sessionListVersion = catalog.version;
     const listed = summary === "1" ? await catalog.summaries() : await catalog.list({ force: force === "1" });
-    const sessions = [...(await unsaved(listed)), ...listed].sort((a, b) => b.modified.localeCompare(a.modified));
+    const sessions = [...(await unsaved(listed)), ...settleSubagents(listed)].sort((a, b) => b.modified.localeCompare(a.modified));
     c.header("Cache-Control", "no-store");
     return c.json({ sessions, sessionListVersion, ...running() });
   });

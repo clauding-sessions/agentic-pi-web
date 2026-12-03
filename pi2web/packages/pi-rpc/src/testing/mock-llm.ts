@@ -12,9 +12,14 @@ export interface MockLlm {
   close(): Promise<void>;
 }
 
+/** A reply that calls tools instead of answering with text. */
+export interface MockToolCalls {
+  toolCalls: { name: string; arguments: Record<string, unknown> }[];
+}
+
 export interface MockLlmOptions {
-  /** Text pieces streamed as separate deltas. */
-  reply?: (request: unknown) => string[];
+  /** Text pieces streamed as separate deltas, or tool calls. */
+  reply?: (request: unknown) => string[] | MockToolCalls;
   /** Delay before each delta, to make runs abortable. */
   delayMs?: number;
   /** An HTTP error status to answer the request with instead, e.g. 503 to make pi retry. */
@@ -24,6 +29,7 @@ export interface MockLlmOptions {
 export async function startMockLlm(options: MockLlmOptions = {}): Promise<MockLlm> {
   const reply = options.reply ?? (() => ["Hello", " world"]);
   const requests: unknown[] = [];
+  let callCount = 0;
   const server = createServer((req, res) => {
     void readJson(req).then(async (body) => {
       requests.push(body);
@@ -36,15 +42,23 @@ export async function startMockLlm(options: MockLlmOptions = {}): Promise<MockLl
       res.writeHead(200, { "content-type": "text/event-stream" });
       const base = { id: "mock", object: "chat.completion.chunk", created: 0, model: "mock-1" };
       const send = (chunk: unknown) => res.write(`data: ${JSON.stringify(chunk)}\n\n`);
-      for (const [i, piece] of reply(body).entries()) {
+      const answer = reply(body);
+      if (Array.isArray(answer)) {
+        for (const [i, piece] of answer.entries()) {
+          if (options.delayMs) await new Promise((r) => setTimeout(r, options.delayMs));
+          if (res.destroyed) return;
+          const delta = i === 0 ? { role: "assistant", content: piece } : { content: piece };
+          send({ ...base, choices: [{ index: 0, delta, finish_reason: null }] });
+        }
+      } else {
         if (options.delayMs) await new Promise((r) => setTimeout(r, options.delayMs));
         if (res.destroyed) return;
-        const delta = i === 0 ? { role: "assistant", content: piece } : { content: piece };
-        send({ ...base, choices: [{ index: 0, delta, finish_reason: null }] });
+        const tool_calls = answer.toolCalls.map((call, index) => ({ index, id: `call_${++callCount}`, type: "function", function: { name: call.name, arguments: JSON.stringify(call.arguments) } }));
+        send({ ...base, choices: [{ index: 0, delta: { role: "assistant", tool_calls }, finish_reason: null }] });
       }
       send({
         ...base,
-        choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
+        choices: [{ index: 0, delta: {}, finish_reason: Array.isArray(answer) ? "stop" : "tool_calls" }],
         usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
       });
       res.end("data: [DONE]\n\n");

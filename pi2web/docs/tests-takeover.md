@@ -352,7 +352,7 @@ Moved to T7.3: `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.
 | `lib/rpc-manager-branch-model.integration.test.mjs` (#1715) | `src/tree.integration.test.ts`: pi 1.7 records the model with each response and resumes from it, so the resent message's branch continues on the model the session ran; the bridge's command records nothing. Pi Web's own `model_change` before the run is not needed |
 | Edit from here (`navigate_tree` in `rpc-manager`) | `src/tree.integration.test.ts` (move, branch, back, unknown entry, `session_before_tree` says no, the command hidden and refused), `src/tree.e2e.test.ts` (the real UI), `packages/bridge/src/commands.test.ts` |
 
-### T7.3 (side chats done; subagents open)
+### T7.3 (done)
 
 | Pi Web | Pi2Web |
 | --- | --- |
@@ -360,26 +360,21 @@ Moved to T7.3: `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.
 | `lib/rpc-manager-side.integration.test.mjs` | `src/side.integration.test.ts`: no edit, write or extension tool (pi's `--tools` allow-list from the side entry, `--no-mcp`), the boundary text reaches the model, the first prompt names it once; Read-only and Chat-only parents with T7.4 |
 | `/side` in the UI | `src/side.e2e.test.ts` (the tab, the answer, the name, the main chat unchanged) |
 
-Still to take over for subagents:
+Subagents:
 
-- `lib/subagent-project-trust.integration.test.mjs` (moved from T5.4)
-- `app/api/subagents/profiles/route.test.mjs` (moved from T5.1)
-- `app/api/subagents/runtime-route.test.mjs`
-- `lib/subagent-extension-scope.integration.test.mjs`
-- `lib/subagent-extension.integration.test.mjs`
-- `lib/subagent-extension.test.mjs`
-- `lib/subagent-input.test.mjs`
-- `lib/subagent-isolation.test.mjs`
-- `lib/subagent-late-tools.integration.test.mjs`
-- `lib/subagent-manual-compaction.integration.test.mjs`
-- `lib/subagent-package-scope.integration.test.mjs`
-- `lib/subagent-parent-completion.integration.test.mjs`
-- `lib/subagent-prompt.test.mjs`
-- `lib/subagent-queue.test.mjs`
-- `lib/subagent-runtime.integration.test.mjs`
-- `lib/subagent-runtime.test.mjs`
-- `lib/subagent-wait.test.mjs`
-- `lib/subagents.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `app/api/subagents/profiles/route.test.mjs`, the profile parts of `lib/subagents.test.mjs` | `modules/subagents/src/profiles.test.ts`: list (built-ins, global, project), save 0600 and read back, delete, foreign keys and `ext:` selectors kept, a broken frontmatter never overwritten, built-ins switched by name in `agents/settings.json`, bad names, folders outside, a `.pi` leading out, project profiles only in trusted folders, lenient reading. Code mode, skill and extension selectors are kept as written but not applied (TASKS T7.3) |
+| `lib/subagent-prompt.test.mjs` | `packages/shared/src/subagent.test.ts` (an exact prompt for tool-free and replace-mode profiles, an appended one otherwise, the pi options per snapshot) |
+| `lib/subagent-extension.test.mjs`, `lib/subagent-extension.integration.test.mjs` | `packages/bridge/src/subagents.test.ts` (three `model-only` tools, the request per call, cancel on abort, entries limited to the subagent types), `src/subagents.integration.test.ts` (no `Agent` with the switch off, the description lists the profiles). The legacy extension removal is dropped (TASKS T7.3) |
+| `lib/subagent-runtime.test.mjs`, `lib/subagent-runtime.integration.test.mjs`, `lib/subagent-wait.test.mjs`, `lib/subagent-parent-completion.integration.test.mjs` | `src/subagents.integration.test.ts` against the real pi: foreground result, entries `queued`, `running`, `completed`, a background report that starts the parent's turn, collecting with `get_subagent_result`, another session's child not found, Stop reaching the child, a reopened child keeping its limits; `modules/subagents/src/run-text.test.ts` (outcome from `stopReason`, the texts). Turn limits, worktrees and Code mode are not ported |
+| `lib/subagent-queue.test.mjs` | `src/subagents.integration.test.ts` (`maxConcurrent` 1: the second waits queued, never both running) |
+| `lib/rpc-manager-subagent-idle.integration.test.mjs` | `modules/sessions/src/routes.test.ts` (a child left `running` without a run reads `interrupted`), the lease's `subagentsActive` |
+| `lib/subagent-model.test.mjs` | pi's `--model` resolves `provider/id` and bare ids itself; the order call, profile, parent is in `tool-setup.ts` |
+| `lib/subagent-project-trust.integration.test.mjs` | A child is a session of its folder and runs on its trust decision (T5.4 tests); project profiles only in trusted folders (`profiles.test.ts`) |
+| `src/subagents.e2e.test.ts` | New: the child's work opens in the side panel from the parent's tool card |
+
+Dropped with the features TASKS T7.3 lists as not ported: `app/api/subagents/runtime-route.test.mjs` (route dropped), `lib/subagent-input.test.mjs` (`input_files`), `lib/subagent-isolation.test.mjs` (worktrees), `lib/subagent-extension-scope.integration.test.mjs`, `lib/subagent-late-tools.integration.test.mjs`, `lib/subagent-package-scope.integration.test.mjs` (extension scoping: children load none), `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.test.mjs` (children load no skills), `lib/subagent-mcp.integration.test.mjs` (`--no-mcp`), `lib/subagent-codemode-scope.integration.test.mjs` (no Code mode in children), `lib/subagent-manual-compaction.integration.test.mjs` (reports are pi follow-ups, not steered in at `turn_end`).
 
 ### T9.1–T9.6
 

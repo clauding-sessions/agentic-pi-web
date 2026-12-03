@@ -6,7 +6,9 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./cwd": "./src/cwd.ts",
+    "./subagent-settings": "./src/subagent-settings.ts"
   },
   "dependencies": {
     "@pi2web/bridge": "0.0.0",

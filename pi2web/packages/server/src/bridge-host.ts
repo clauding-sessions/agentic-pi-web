@@ -10,7 +10,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BridgeError, Peer } from "@pi2web/bridge/channel";
+import { BridgeError, Peer, type Handler } from "@pi2web/bridge/channel";
 import { BRIDGE_PROTOCOL, ENV_KEY_FILE, ENV_SOCKET, HANDSHAKE_TIMEOUT_MS, KEY_PATTERN, TO_SERVER, type BridgeSession } from "@pi2web/bridge";
 import { z } from "zod";
 
@@ -47,6 +47,7 @@ export class BridgeLink {
   private current: BridgeSession | undefined;
   private disposed = false;
   private readonly listeners = new Set<(connected: boolean) => void>();
+  private readonly handlers = new Map<string, Handler>();
 
   constructor(args: readonly string[], env: Record<string, string>, keyFile: string, forget: () => void) {
     this.args = args;
@@ -71,6 +72,12 @@ export class BridgeLink {
     const parsed = schema.safeParse(await peer.request(method, params, timeoutMs));
     if (!parsed.success) throw new BridgeError("bad_answer", "The bridge sent an unexpected answer.");
     return parsed.data;
+  }
+
+  /** Answers the bridge's requests of `method` (TO_SERVER), on this connection and any later one. Its params are untrusted input. */
+  handle(method: string, handler: Handler): void {
+    this.handlers.set(method, handler);
+    this.peer?.handle(method, handler);
   }
 
   /** Called with true when a bridge connects, false when it goes away. */
@@ -111,6 +118,7 @@ export class BridgeLink {
     if (this.disposed || this.peer?.alive) return false;
     // Handlers before the welcome opens the channel, as on the bridge's side.
     peer.handle(TO_SERVER.ping, () => ({ pong: true }));
+    for (const [method, handler] of this.handlers) peer.handle(method, handler);
     welcome();
     this.peer = peer;
     this.current = session;

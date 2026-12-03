@@ -10,6 +10,7 @@ import type { BridgeLink } from "./bridge-host.ts";
 import { CrashLog } from "./crash-log.ts";
 import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
 import { SessionProcess } from "./session-process.ts";
+import { writePromptFiles } from "./prompt-files.ts";
 import { sessionRelation, type SessionRelation } from "./session-relation.ts";
 import { PiOnceError, exportPiHtml, runPiCli, runPiOnce, spawnPiCli, stopPiCliChildren, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli, type RunPiOnce } from "./pi-once.ts";
 
@@ -44,7 +45,8 @@ export interface ProcessManagerOptions {
 }
 
 export type OpenTarget =
-  | { sessionFile: string; cwd: string; sessionId: string }
+  /** `args`: pi options for this start only (a new subagent's model), ignored when the session runs already. */
+  | { sessionFile: string; cwd: string; sessionId: string; args?: readonly string[] }
   /** A new session `sessionId` in `cwd`, a copy of the whole file `forkFrom` (pi's `--fork`). */
   | { forkFrom: string; cwd: string; sessionId: string }
   | { cwd: string; sessionId?: string };
@@ -63,6 +65,8 @@ export class ProcessManager {
   private readonly exitListeners = new Set<(proc: SessionProcess, reason: ExitReason) => void>();
   private readonly replaceListeners = new Set<(proc: SessionProcess, previousId: string) => void>();
   private stopped = false;
+  /** Subagent runs going (queued or running); the subagents module answers it, the session routes report it. */
+  activeSubagents: () => readonly { sessionId: string; parentSessionId: string }[] = () => [];
 
   constructor(options: ProcessManagerOptions) {
     this.options = options;
@@ -82,7 +86,7 @@ export class ProcessManager {
     // Paths come from pi's session directory, always absolute: never read as an option.
     const args =
       "sessionFile" in target
-        ? ["--session", target.sessionFile]
+        ? ["--session", target.sessionFile, ...(target.args ?? [])]
         : "forkFrom" in target
           ? ["--fork", target.forkFrom, "--session-id", sessionId]
           : ["--session-id", sessionId];
@@ -238,15 +242,17 @@ export class ProcessManager {
     if (this.crashes.isLooping(sessionId)) throw new ProcessError("pi keeps crashing for this session; try again in a minute.");
     if (sessionId !== CONTROL_ID) await this.makeRoom(sessionId);
 
+    const prompts = writePromptFiles(relation?.systemPrompt, relation?.appendSystemPrompt);
     const bridge = this.options.bridge?.issue();
     const create = this.options.createClient ?? ((o: RpcClientOptions) => new RpcClient(o));
     const client = create({
       command: piPath,
-      args: ["--mode", "rpc", ...(bridge?.args ?? []), ...(this.options.baseArgs ?? []), ...sessionArgs, ...(relation?.args ?? [])],
+      args: ["--mode", "rpc", ...(bridge?.args ?? []), ...(this.options.baseArgs ?? []), ...sessionArgs, ...(relation?.args ?? []), ...prompts.args],
       cwd,
       env: bridge ? { ...this.options.env, ...bridge.env } : this.options.env,
       processGroup: true,
     });
+    void client.exited.then(prompts.remove, prompts.remove);
     const proc = new SessionProcess(sessionId, cwd, client, sessionArgs[0] === "--session-id", relation?.kind);
     proc.bridge = bridge;
     this.track(proc);

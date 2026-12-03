@@ -478,7 +478,7 @@ Neue Session starten und schreiben:
     - Abnahme: `src/tree.integration.test.ts` gegen echtes pi (Wechsel, neuer Zweig, zurück, unbekannter Eintrag, `session_before_tree` sagt ab, Modell nach dem Fortsetzen, Befehl versteckt und abgelehnt), `src/tree.e2e.test.ts` im echten UI („Edit from here“ verzweigt in derselben Session, der alte Zweig bleibt), `packages/bridge/src/commands.test.ts`.
     - Alte Tests: `pi2web/docs/tests-takeover.md` („T7.2 (done)“).
 
-- [ ] **T7.3 Subagents und Side-Chats**
+- [x] **T7.3 Subagents und Side-Chats**
   - **Portieren:** `lib/subagent*.ts` und `lib/side-session.ts` in die Bridge; Agents-Streifen und Subagent-Tab bekommen Events über den Kanal.
   - **Abnahme:** übernommene Subagent-Tests grün.
   - **Stand (Teil 1, Side-Chats):** `modules/sessions/src/side.ts`, `packages/bridge/src/side.ts`, `packages/server/src/session-relation.ts`, `packages/shared/src/side-chat.ts` (PLAN §8 E32).
@@ -488,6 +488,24 @@ Neue Session starten und schreiben:
     - Nebenbei: `SessionProcess` in eigener Datei (Zeilenbudget); `makeRoom` zählt die startende Session nicht mehr mit (das Lesen der Beziehung verschiebt den Start um einen Tick).
     - **Abweichungen, offen zur Bestätigung:** (1) Die Kopie enthält alle Zweige der Datei (`--fork`), nicht nur den aktiven, wie beim Sidebar-Fork (T4.3). (2) Werkzeug-Pins des Eltern-pi (Read-only, Chat only) gibt es erst mit T7.4; bis dahin zählen seine aktiven Werkzeuge. (3) T7.3 wird in zwei Commits geliefert (Side-Chats, dann Subagents), weil der Subagent-Teil groß ist.
     - Abnahme: `src/side.integration.test.ts` (echtes pi), `src/side.e2e.test.ts` (echte UI: `/side`).
+  - **Ergebnis (Teil 2, Subagents):** neues Modul `modules/subagents/` (Profile, Läufe, Werkzeug-Aufrufe), `packages/bridge/src/subagents.ts`, `packages/shared/src/subagent.ts`, `packages/server/src/prompt-files.ts` (PLAN §8 E33).
+    - Ein Subagent ist eine eigene Session mit eigenem `pi --mode rpc`, gestartet vom ProcessManager: er zählt gegen das Prozesslimit, steht in der Sidebar und öffnet als Chat. Der Server schreibt seine Datei vor dem Start (Kopf mit `parentSession`, Name, `pi-web:subagent` mit Ressourcen-Snapshot, Status `queued`), im Ordner der Eltern-Datei, `wx`, 0600.
+    - Jeder Start liest den Snapshot (Beziehungs-Hook aus Teil 1) und macht daraus pi-Optionen: `--tools`/`--no-builtin-tools`/`--no-tools`, `--exclude-tools` der drei Steuer-Werkzeuge, `--no-skills`, `--no-extensions`, `--no-mcp`, Prompt-Dateien für `--system-prompt`/`--append-system-prompt` (Ordner 0700, Dateien 0600, beim Prozessende gelöscht). Ein wieder geöffneter Child behält so seine Grenzen.
+    - Die Bridge registriert `Agent`, `get_subagent_result` und `steer_subagent` (`model-only`), wenn der Server es erlaubt (Settings-Schalter an, kein Side-Chat oder Subagent, nicht der Control-Prozess). Jeder Aufruf ist eine Anfrage an den Server; Stop im Eltern-Chat schickt `subagent.cancel`.
+    - Status- und Ergebnis-Einträge schreibt die Bridge des Childs; ein Hintergrund-Ergebnis geht als pi-Follow-up mit `triggerTurn` an den Eltern-pi (ein gestoppter Eltern-pi wird dafür gestartet). Höchstens `maxConcurrent` Läufe gleichzeitig, der Rest wartet in einer Schlange.
+    - Profile: `GET/PUT/PATCH/DELETE /api/subagents/profiles` (Built-ins general-purpose, explore, plan; global `<agent dir>/agents/*.md`, Projekt `.pi/agents/*.md` nur in vertrauten Ordnern). Ein Speichern ist eine minimale Änderung: fremde Schlüssel und `ext:`-Selektoren bleiben, kaputte Frontmatter wird nie überschrieben. Built-ins werden per Name in `agents/settings.json` (`disabledBuiltIns`) abgeschaltet.
+    - Sidebar: ein Child mit Status `running`/`queued` ohne laufenden Lauf liest sich `interrupted`; laufende Children halten ihren Eltern-Chat beschäftigt (Liste, Lease).
+    - Test-LLM: `startMockLlm` kann Werkzeug-Aufrufe antworten (`{ toolCalls }`).
+    - **Abweichungen, offen zur Bestätigung:**
+      1. Nicht portiert: Worktree-Isolation, `input_files`, Code mode in Children, `ext:`-Selektoren, `skills:`/`extensions:`-Listen (Vorladen, Eingrenzen), `mcp: on`, das `max_turns`-Limit, `inherit_context`, `persist_session`. Profile lesen und speichern diese Felder, Läufe ignorieren sie (Children laden keine Skills, Extensions oder MCP).
+      2. Ein Bericht an einen laufenden Eltern-pi kommt als pi-Follow-up nach dessen Lauf, nicht bei `turn_end` hineingesteuert.
+      3. Ein Child läuft mit der Vertrauensentscheidung seines Ordners (wie jede Session); Projekt-Profile nur in vertrauten Ordnern.
+      4. Die Kandidaten im „not found“-Text kommen aus der Session-Liste.
+      5. Eine Aufgabe, die mit `/` beginnt, bekommt das Präfix `Task: ` (nie ein Befehl oder eine Vorlage).
+      6. Die Behandlung einer Alt-Extension `pi-subagents` mit denselben Werkzeugnamen fehlt (pi meldet den Namenskonflikt selbst).
+      7. `/api/subagents/:id` (GET Zustand, POST steer/abort) entfällt: kein Client ruft es auf; der Child-Chat nutzt `/api/agent/:id`.
+      8. Der Ergebnistext hat keine `context_edit`-Projektion.
+    - Abnahme: `modules/subagents/src/*.test.ts`, `packages/bridge/src/subagents.test.ts`, `packages/shared/src/subagent.test.ts`, `packages/server/src/session-relation.test.ts`, `src/subagents.integration.test.ts` (echtes pi: Schalter aus, Vordergrund mit Profil-Werkzeugen und Ergebnis, Hintergrund-Bericht und Abholen, fremde Session, Stop, Schlange), `src/subagents.e2e.test.ts` (echte UI: Seitenleiste des Subagenten).
 
 - [ ] **T7.4 Werkzeug-Freigabe (neu, Unterscheidungsmerkmal)**
   - **Umfang:**

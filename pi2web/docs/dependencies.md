@@ -10,7 +10,7 @@ get a package. Versions are exact; `package-lock.json` holds the whole tree.
 | --- | --- |
 | `hono`, `@hono/node-server` | HTTP server (plan: Hono replaces Next's API routes) |
 | `zod` | Schema at every boundary (plan) |
-| `js-yaml` | `modules/settings`: a skill's YAML frontmatter, read and edited line by line (Pi Web's code; the web app already ships it) |
+| `js-yaml` | `modules/settings`, `modules/subagents`: the YAML frontmatter of a skill or an agent profile, read and edited line by line (Pi Web's code; the web app already ships it) |
 | `mammoth` (`modules/files`) | The DOCX preview (T5.1, decided with the user 2026-12-01): Word's format is a ZIP of XML that only a real converter turns into readable HTML. Taken over from Pi Web at its version; used without access to files the document links to, images inlined, the page served with `default-src 'none'`. Brings `jszip`, `@xmldom/xmldom`, `lop`, `bluebird`, `underscore`, `xmlbuilder` and a few small ones |
 
 pi itself is not a dependency: Pi2Web runs the `pi` installed on the system.

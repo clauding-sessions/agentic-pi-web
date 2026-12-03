@@ -1,0 +1,24 @@
+{
+  "name": "@pi2web/module-subagents",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Subagents: profiles, and child pi sessions started for the bridge's Agent tool",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pi2web/bridge": "0.0.0",
+    "@pi2web/files": "0.0.0",
+    "@pi2web/module-settings": "0.0.0",
+    "@pi2web/pi-config": "0.0.0",
+    "@pi2web/pi-rpc": "0.0.0",
+    "@pi2web/server": "0.0.0",
+    "@pi2web/session-files": "0.0.0",
+    "@pi2web/shared": "0.0.0",
+    "hono": "4.13.18",
+    "js-yaml": "5.4.3",
+    "zod": "4.6.7"
+  }
+}

@@ -178,7 +178,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       success: true,
       running: alive && Boolean(proc?.running || proc?.compacting),
       awaitingInput: alive && (proc?.dialogs.size ?? 0) > 0,
-      subagentsActive: false,
+      subagentsActive: ctx.processes.activeSubagents().some((run) => run.parentSessionId === id),
     });
   });
 

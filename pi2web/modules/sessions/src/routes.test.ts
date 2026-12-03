@@ -179,3 +179,17 @@ test("pi's notices settings put cache-miss notices on the history's messages and
   const page = await json<any>(call("/api/sessions/ddd/context"));
   assert.equal(page.context.messages.at(-1).transcriptNotices?.[0]?.kind, "cache_miss");
 });
+
+test("a subagent whose file says running reads interrupted while no run is going, running while one is", async (t) => {
+  const { root, write, dir } = sessions(t);
+  write("ddd", [
+    { type: "custom", id: "m1", parentId: null, timestamp: at(10), customType: "pi-web:subagent", data: { version: 1, parentSessionId: "aaa", parentSessionPath: join(dir, "a"), profile: "explore", description: "Cut off" } },
+    { type: "custom", id: "m2", parentId: "m1", timestamp: at(11), customType: "pi-web:subagent-status", data: { version: 1, status: "running" } },
+  ], { parentSession: join(dir, "2026-01-01T00-00-00-000Z_aaa.jsonl") });
+  const { call, processes } = app(t, root);
+  const status = async () => (await json<{ sessions: { id: string; relation?: { status?: string } }[] }>(call("/api/sessions"))).sessions.find((s) => s.id === "ddd")?.relation?.status;
+  assert.equal(await status(), "interrupted");
+  processes.activeSubagents = () => [{ sessionId: "ddd", parentSessionId: "aaa" }];
+  assert.equal(await status(), "running");
+  assert.deepEqual((await json<{ subagentsActiveSessionIds: string[] }>(call("/api/agent/running"))).subagentsActiveSessionIds, ["aaa"]);
+});

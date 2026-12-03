@@ -79,7 +79,32 @@ export const TO_BRIDGE = {
   commandOutcome: "command.outcome",
   /** SideSetup → `{ tools }`: makes this new copy a side chat (its name, its entry, the boundary message). */
   sideSetup: "side.setup",
+  /** `{ entries: { customType, data }[], name? }` → `{}`: a subagent's lifecycle entries (`pi-web:subagent*`), written by pi into its own file. */
+  subagentEntries: "subagent.entries",
+  /** SubagentReport → `{}`: a background run's report, delivered to the parent as a custom message that starts a turn. */
+  subagentReport: "subagent.report",
 } as const;
+
+/** A background subagent's report for its parent (pi's sendMessage). */
+export interface SubagentReport {
+  customType: string;
+  content: string;
+  details: Record<string, unknown>;
+}
+
+/** What the server answers a subagent tool call with: the tool's result, as the model and the page see it. */
+export interface SubagentToolAnswer {
+  text: string;
+  details?: Record<string, unknown>;
+  isError?: boolean;
+}
+
+/** The subagent tools' descriptions; `enabled: false` registers none. */
+export interface SubagentToolConfig {
+  enabled: boolean;
+  agentDescription: string;
+  subagentTypeDescription: string;
+}
 
 /** What the server asks a new copy of a session to become a side chat with. */
 export interface SideSetup {
@@ -126,4 +151,10 @@ export type UsageAnswer =
 /** Requests the extension sends to the server. */
 export const TO_SERVER = {
   ping: "ping",
+  /** → SubagentToolConfig: whether this session gets the subagent tools, and their descriptions. */
+  subagentTools: "subagent.tools",
+  /** `{ tool, toolCallId, params }` → SubagentToolAnswer: one call of `Agent`, `get_subagent_result` or `steer_subagent`. */
+  subagentCall: "subagent.call",
+  /** `{ toolCallId }` → `{}`: the call was stopped (the parent's Stop): a foreground run it waits for is stopped, a wait ends. */
+  subagentCancel: "subagent.cancel",
 } as const;

@@ -4,6 +4,7 @@
 // another (a subagent's run, a side chat, a workflow's agent node). The
 // relation entries are the ones Pi Web wrote (`pi-web:*` custom entries); the
 // bridge (T7.3) writes the same, so old and new sessions read alike.
+import { SUBAGENT_META_TYPE, SUBAGENT_RESULT_TYPE, SUBAGENT_STATUS_TYPE } from "@pi2web/shared/subagent";
 
 export interface RelationMeta {
   subagent?: { parentSessionId: string; profile: string; description: string; status: SubagentStatus };
@@ -36,9 +37,7 @@ export interface ScanTotals {
   meta?: RelationMeta | undefined;
 }
 
-export const SUBAGENT_META_TYPE = "pi-web:subagent";
-export const SUBAGENT_STATUS_TYPE = "pi-web:subagent-status";
-export const SUBAGENT_RESULT_TYPE = "pi-web:subagent-result";
+export { SUBAGENT_META_TYPE, SUBAGENT_RESULT_TYPE, SUBAGENT_STATUS_TYPE };
 export const SIDE_META_TYPE = "pi-web:side";
 export const WORKFLOW_RUN_META_TYPE = "pi-web:workflow-run";
 export const WORKFLOW_BUILDER_META_TYPE = "pi-web:workflow-builder";

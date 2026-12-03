@@ -1,0 +1,241 @@
+// The server's side of the bridge's subagent tools (packages/bridge/src/
+// subagents.ts): one request per tool call, its answer the tool's result.
+// Whatever pi sends is untrusted: the parent is the process whose bridge
+// asks, and a call reaches only that session's own children.
+import { stat } from "node:fs/promises";
+import { BridgeError } from "@pi2web/bridge/channel";
+import { readSubagentSettings } from "@pi2web/module-settings/subagent-settings";
+import { TrustStore } from "@pi2web/pi-config";
+import { getState } from "@pi2web/pi-rpc";
+import type { ServerContext, SessionProcess } from "@pi2web/server";
+import { findSessionFile, SessionCatalog, sessionsDir } from "@pi2web/session-files";
+import type { SubagentToolAnswer, SubagentToolConfig } from "@pi2web/bridge";
+import { z } from "zod";
+import { createChildFile, readChildFile } from "./child-file.ts";
+import { profileSource } from "./profile-routes.ts";
+import { listProfiles, type SubagentProfile } from "./profiles.ts";
+import { backgroundText, finalText, notFoundText, runDetails, TERMINAL, waitTimeoutText, type RunInfo } from "./run-text.ts";
+import { newChildId, type Run, type SubagentRuns } from "./runs.ts";
+import { agentDescription, launchOf, modelArgs, typeDescription } from "./tool-setup.ts";
+
+const DEFAULT_WAIT_S = 1800;
+const MAX_WAIT_S = Math.floor(2_147_483_647 / 1000);
+const Id = z.string().trim().min(1).max(200);
+const WaitTimeout = z.number().int().min(1).max(MAX_WAIT_S).optional();
+
+const CallSchema = z.object({ tool: z.enum(["Agent", "get_subagent_result", "steer_subagent"]), toolCallId: z.string().min(1).max(200), params: z.unknown() });
+const AgentArgs = z.object({
+  subagent_type: z.string().max(128).optional(),
+  prompt: z.string().min(1).max(200_000),
+  resume: z.string().max(200).optional(),
+  description: z.string().max(500),
+  run_in_background: z.boolean().optional(),
+  wait_timeout: WaitTimeout,
+  model: z.string().max(300).regex(/^[^-\s][^\s]*$/).optional(),
+});
+const ResultArgs = z.object({ agent_id: Id, wait: z.boolean().optional(), wait_timeout: WaitTimeout });
+const SteerArgs = z.object({ agent_id: Id, message: z.string().min(1).max(100_000) });
+
+const error = (text: string): SubagentToolAnswer => ({ text, isError: true });
+const answer = (run: RunInfo): SubagentToolAnswer => ({ text: finalText(run), details: runDetails(run), ...(run.status === "failed" ? { isError: true } : {}) });
+
+export class SubagentTools {
+  private readonly ctx: ServerContext;
+  private readonly runs: SubagentRuns;
+  /** Open calls by process and tool call id: Stop in the parent cancels them. */
+  private readonly calls = new WeakMap<SessionProcess, Map<string, AbortController>>();
+
+  constructor(ctx: ServerContext, runs: SubagentRuns) {
+    this.ctx = ctx;
+    this.runs = runs;
+  }
+
+  /** Whether a session gets the tools: the Settings switch is on, and it is no child, side chat or control process. */
+  async config(proc: SessionProcess): Promise<SubagentToolConfig> {
+    const settings = await readSubagentSettings(this.ctx.config.piAgentDir).catch(() => undefined);
+    if (!settings?.builtInEnabled || proc.relation !== undefined || proc.sessionId === "control") return { enabled: false, agentDescription: "", subagentTypeDescription: "" };
+    const profiles = (await this.profiles(proc.cwd)).filter((p) => p.enabled);
+    return { enabled: true, agentDescription: agentDescription(profiles), subagentTypeDescription: typeDescription(profiles) };
+  }
+
+  async call(proc: SessionProcess, raw: unknown): Promise<SubagentToolAnswer> {
+    const parsed = CallSchema.safeParse(raw);
+    if (!parsed.success) throw new BridgeError("bad_request", "Invalid subagent call.");
+    const { tool, toolCallId, params } = parsed.data;
+    const controller = new AbortController();
+    const open = this.calls.get(proc) ?? new Map<string, AbortController>();
+    this.calls.set(proc, open);
+    open.set(toolCallId, controller);
+    try {
+      if (tool === "Agent") return await this.agent(proc, toolCallId, params, controller.signal);
+      if (tool === "get_subagent_result") return await this.result(proc, params, controller.signal);
+      return await this.steer(proc, params);
+    } finally {
+      if (open.get(toolCallId) === controller) open.delete(toolCallId);
+    }
+  }
+
+  cancel(proc: SessionProcess, raw: unknown): Record<string, never> {
+    const toolCallId = z.object({ toolCallId: z.string().max(200) }).safeParse(raw);
+    if (toolCallId.success) this.calls.get(proc)?.get(toolCallId.data.toolCallId)?.abort();
+    return {};
+  }
+
+  private async profiles(cwd: string): Promise<SubagentProfile[]> {
+    const trusted = await new TrustStore(this.ctx.config.piAgentDir).status(cwd, this.ctx.config.home).then((s) => s.trusted, () => false);
+    return listProfiles(await profileSource(this.ctx.config.piAgentDir), cwd, trusted);
+  }
+
+  private async agent(proc: SessionProcess, toolCallId: string, raw: unknown, signal: AbortSignal): Promise<SubagentToolAnswer> {
+    const parsed = AgentArgs.safeParse(raw);
+    if (!parsed.success) return error(`Invalid Agent arguments: ${parsed.error.issues[0]?.path.join(".") || "input"}`);
+    const args = parsed.data;
+    const settings = await readSubagentSettings(this.ctx.config.piAgentDir).catch(() => undefined);
+    if (!settings?.builtInEnabled) return error("Subagents are switched off in Settings.");
+    const parentFile = proc.sessionFile;
+    if (!parentFile) return error("This session has no file yet, so it cannot start a subagent.");
+    const resume = args.resume?.trim();
+    let run: Run;
+    if (resume) {
+      if (args.model?.trim()) return error("model only applies to new subagents. Omit it to resume the existing session, or start a new subagent.");
+      const child = await this.findChild(proc, resume);
+      if (!child) return error(notFoundText(resume, await this.candidates(proc.sessionId)));
+      if (this.runs.live(resume) || this.ctx.processes.get(resume)?.busy) return error(`Subagent ${resume} is still running. Steer it with steer_subagent or wait for its result.`);
+      if (!(await stat(child.cwd).then((s) => s.isDirectory(), () => false))) return error(`Subagent ${resume} cannot be resumed: its folder no longer exists. Start a new subagent instead.`);
+      const description = args.description.trim();
+      run = this.runs.launch({
+        info: { sessionId: resume, sessionPath: child.path, parentSessionId: proc.sessionId, parentToolCallId: toolCallId, profile: child.meta.profile, description: description || child.meta.description, task: args.prompt, runInBackground: args.run_in_background ?? child.meta.runInBackground, status: "queued", createdAt: new Date().toISOString(), resumed: true },
+        cwd: child.cwd,
+        parentFile,
+        ...(description && description !== child.meta.description ? { name: description } : {}),
+      });
+    } else {
+      const profiles = (await this.profiles(proc.cwd)).filter((p) => p.enabled);
+      const named = args.subagent_type?.trim();
+      const profile = named ? profiles.find((p) => p.name.toLowerCase() === named.toLowerCase()) : profiles.find((p) => p.name === "general-purpose");
+      const available = profiles.map((p) => p.name).join(", ") || "none";
+      if (!profile) return error(named ? `Unknown subagent type: ${named}. Available types: ${available}.` : `subagent_type is required: general-purpose is not enabled. Available types: ${available}.`);
+      const state = await getState(proc.client, { timeoutMs: 5_000 }).catch(() => undefined);
+      const sessionId = newChildId();
+      const createdAt = new Date().toISOString();
+      const description = args.description.trim() || profile.displayName;
+      const runInBackground = args.run_in_background ?? profile.runInBackground;
+      const meta = { version: 1 as const, parentSessionId: proc.sessionId, parentSessionPath: parentFile, parentToolCallId: toolCallId, profile: profile.name, description, task: args.prompt, runInBackground, createdAt, resourceSnapshot: launchOf(profile) };
+      let sessionPath: string;
+      try {
+        sessionPath = await createChildFile(sessionId, proc.cwd, parentFile, description, meta);
+      } catch {
+        return error("The subagent's session file could not be written.");
+      }
+      run = this.runs.launch({
+        info: { sessionId, sessionPath, parentSessionId: proc.sessionId, parentToolCallId: toolCallId, profile: profile.name, description, task: args.prompt, runInBackground, status: "queued", createdAt },
+        cwd: proc.cwd,
+        parentFile,
+        firstArgs: modelArgs(args.model, profile, state),
+      });
+    }
+    if (run.info.runInBackground) return { text: backgroundText(run.info), details: runDetails(run.info) };
+    // Stop in the parent stops a foreground child; once its wait expired, the child is on its own.
+    const onCancel = () => run.stop();
+    signal.addEventListener("abort", onCancel, { once: true });
+    const timeoutMs = (args.wait_timeout ?? DEFAULT_WAIT_S) * 1000;
+    const done = await within(run.completion, timeoutMs);
+    signal.removeEventListener("abort", onCancel);
+    if (done) return answer(done);
+    run.report = true;
+    return { text: `${waitTimeoutText(run.info, timeoutMs)} Its completion report will arrive automatically.`, details: runDetails(run.info) };
+  }
+
+  private async result(proc: SessionProcess, raw: unknown, signal: AbortSignal): Promise<SubagentToolAnswer> {
+    const parsed = ResultArgs.safeParse(raw);
+    if (!parsed.success) return error(`Invalid get_subagent_result arguments: ${parsed.error.issues[0]?.path.join(".") || "input"}`);
+    const { agent_id: id, wait, wait_timeout } = parsed.data;
+    let info = await this.lookup(proc, id);
+    if (!info) return error(notFoundText(id, await this.candidates(proc.sessionId)));
+    const live = this.runs.live(id);
+    if (wait && live && !TERMINAL.has(info.status)) {
+      const timeoutMs = (wait_timeout ?? DEFAULT_WAIT_S) * 1000;
+      const done = await within(live.completion, timeoutMs, signal);
+      if (!done) return { text: waitTimeoutText(live.info, timeoutMs), details: runDetails(live.info) };
+      info = done;
+    }
+    this.runs.markConsumed(info);
+    return answer(info);
+  }
+
+  private async steer(proc: SessionProcess, raw: unknown): Promise<SubagentToolAnswer> {
+    const parsed = SteerArgs.safeParse(raw);
+    if (!parsed.success) return error(`Invalid steer_subagent arguments: ${parsed.error.issues[0]?.path.join(".") || "input"}`);
+    const { agent_id: id, message } = parsed.data;
+    const live = this.runs.live(id);
+    const child = live?.info.parentSessionId === proc.sessionId ? this.ctx.processes.get(id) : undefined;
+    if (!live || live.info.status !== "running" || !child) return error(`Subagent ${id} is not running.`);
+    try {
+      await child.client.request({ type: "steer", message });
+    } catch {
+      return error(`Subagent ${id} did not take the message.`);
+    }
+    return { text: `Steering message sent to ${id}.` };
+  }
+
+  /** A run of this parent: live, else read from the child's file (a run nothing finishes any more reads `interrupted`). */
+  private async lookup(proc: SessionProcess, id: string): Promise<RunInfo | undefined> {
+    const live = this.runs.live(id);
+    if (live) return live.info.parentSessionId === proc.sessionId ? live.info : undefined;
+    const child = await this.findChild(proc, id);
+    if (!child) return undefined;
+    const { meta, result } = child;
+    return {
+      sessionId: id,
+      sessionPath: child.path,
+      parentSessionId: meta.parentSessionId,
+      parentToolCallId: meta.parentToolCallId,
+      profile: meta.profile,
+      description: meta.description,
+      task: meta.task,
+      runInBackground: meta.runInBackground,
+      createdAt: meta.createdAt,
+      status: result?.status ?? "interrupted",
+      ...(result?.completedAt ? { completedAt: result.completedAt } : {}),
+      ...(result?.result ? { result: result.result } : {}),
+      ...(result?.error ? { error: result.error } : {}),
+    };
+  }
+
+  private async findChild(proc: SessionProcess, id: string) {
+    if (!/^[\w-]{1,128}$/.test(id)) return undefined;
+    const found = await findSessionFile(await sessionsDir(this.ctx.config), id).catch(() => undefined);
+    if (!found) return undefined;
+    const { meta, result } = await readChildFile(found.path).catch(() => ({ meta: undefined, result: undefined }));
+    if (meta?.parentSessionId !== proc.sessionId) return undefined;
+    return { path: found.path, cwd: found.cwd, meta, result };
+  }
+
+  private async candidates(parentId: string): Promise<{ id: string; description: string }[]> {
+    const sessions = await SessionCatalog.shared(this.ctx.config).list({ allowStale: true }).catch(() => []);
+    return sessions
+      .filter((s) => s.relation?.kind === "subagent" && s.relation.parentSessionId === parentId)
+      .sort((a, b) => b.created.localeCompare(a.created))
+      .slice(0, 10)
+      .map((s) => ({ id: s.id, description: s.relation?.kind === "subagent" ? s.relation.description : "" }));
+  }
+}
+
+/** The promise's value, or undefined once `timeoutMs` passed or `signal` aborted. */
+async function within<T>(promise: Promise<T>, timeoutMs: number, signal?: AbortSignal): Promise<T | undefined> {
+  let timer: NodeJS.Timeout | undefined;
+  let onAbort = () => {};
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), timeoutMs);
+        onAbort = () => resolve(undefined);
+        signal?.addEventListener("abort", onAbort, { once: true });
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", onAbort);
+  }
+}

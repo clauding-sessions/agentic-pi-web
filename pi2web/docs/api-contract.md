@@ -106,9 +106,9 @@ workflow endpoints and the web manifest.
 | `/api/skills/install` | POST |  | settings | `npx skills@1.9.0` | T6.3 | Built. S8: pinned version, `--` before the source |
 | `/api/skills/search` | POST |  | settings | skills.sh API | T6.3 | Built; no `npx skills find` fallback |
 | `/api/skills/update` | POST |  | settings | `npx skills@1.9.0` | T6.3 | Built; source after `--` |
-| `/api/subagents/:id` | GET, POST |  | chat | Bridge | T7.3 |  |
-| `/api/subagents/profiles` | GET, PUT, PATCH, DELETE | `cwd` | chat | Bridge | T7.3 |  |
-| `/api/subagents/settings` | GET, PUT |  | settings | File `<agent dir>/agents/settings.json` (Pi Web's) | T6.6 | Built; the subagents themselves come with T7.3 |
+| `/api/subagents/:id` | GET, POST |  | — | — | dropped | No client calls it; a child's chat uses `/api/agent/:id` (TASKS T7.3, offen zur Bestätigung) |
+| `/api/subagents/profiles` | GET, PUT, PATCH, DELETE | `cwd` | subagents | Files `<agent dir>/agents/*.md`, `<cwd>/.pi/agents/*.md` (trusted folders), built-ins switched in `agents/settings.json` | T7.3 | Built. A save is a minimal edit (foreign keys and `ext:` selectors kept, a broken frontmatter refused), files 0600 |
+| `/api/subagents/settings` | GET, PUT |  | settings | File `<agent dir>/agents/settings.json` (Pi Web's) | T6.6 | Built; `disabledBuiltIns` is written by the profiles route (T7.3) |
 | `/api/terminal` | POST |  | — | — | dropped | Terminal removed |
 | `/api/terminal/:id` | GET, POST, DELETE |  | — | — | dropped | Terminal removed |
 | `/api/terminal/:id/events` | GET | `after` | — | — | dropped | Terminal removed |
