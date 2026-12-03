@@ -497,7 +497,7 @@ Neue Session starten und schreiben:
     - Sidebar: ein Child mit Status `running`/`queued` ohne laufenden Lauf liest sich `interrupted`; laufende Children halten ihren Eltern-Chat beschäftigt (Liste, Lease).
     - Test-LLM: `startMockLlm` kann Werkzeug-Aufrufe antworten (`{ toolCalls }`).
     - **Abweichungen, offen zur Bestätigung:**
-      1. Nicht portiert: Worktree-Isolation, `input_files`, Code mode in Children, `ext:`-Selektoren, `skills:`/`extensions:`-Listen (Vorladen, Eingrenzen), `mcp: on`, das `max_turns`-Limit, `inherit_context`, `persist_session`. Profile lesen und speichern diese Felder, Läufe ignorieren sie (Children laden keine Skills, Extensions oder MCP).
+      1. Nicht portiert: Worktree-Isolation, `input_files`, Code mode in Children, das Eingrenzen per `ext:`-Selektor und per `skills:`/`extensions:`-Liste (samt Vorladen benannter Skills), das `max_turns`-Limit, `inherit_context`, `persist_session`. Profile lesen und speichern diese Felder, Läufe ignorieren sie: Ein Profil schaltet Skills, Extensions und MCP nur ganz an oder aus (`mcp: on` geht); mit `ext:`-Selektoren bekommt ein Child keine Werkzeuge seiner Extensions.
       2. Ein Bericht an einen laufenden Eltern-pi kommt als pi-Follow-up nach dessen Lauf, nicht bei `turn_end` hineingesteuert.
       3. Ein Child läuft mit der Vertrauensentscheidung seines Ordners (wie jede Session); Projekt-Profile nur in vertrauten Ordnern.
       4. Die Kandidaten im „not found“-Text kommen aus der Session-Liste.
