@@ -204,8 +204,10 @@ Around them:
   state plus what Pi Web's carried: `contextUsage` (from pi's
   `get_session_stats`), `totalActiveMs` (from the session file,
   `session-timing.ts`), `isPromptRunning`, `isBashRunning`, `queuedMessages`.
-  pi's RPC state has no system prompt; the panel that shows it stays empty
-  until the bridge (T7.1) can provide it.
+  pi's RPC state has no system prompt: the bridge asks pi for it
+  (`ctx.getSystemPrompt()`, `docs/bridge.md`); `?systemPrompt=0` skips it.
+  Without a connected bridge the field is left out and the panel keeps what
+  it showed.
 
 ## Fork and clone (T4.3)
 

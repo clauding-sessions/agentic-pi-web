@@ -5,9 +5,11 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serve } from "@hono/node-server";
+import { BRIDGE_EXTENSION_PATH } from "@pi2web/bridge";
 import {
   AuthThrottle,
   Authenticator,
+  BridgeHub,
   ConfigError,
   InsecureStateError,
   ProcessManager,
@@ -71,8 +73,10 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
       log.warn(`Listening on ${config.host}. Put a TLS reverse proxy in front; plain HTTP exposes the login on the network.`);
     }
 
+    const bridge = await BridgeHub.start(log);
     const processes = new ProcessManager({
       piPath: pi.ok ? pi.path : undefined,
+      bridge: { hub: bridge, extensionPath: BRIDGE_EXTENSION_PATH },
       env: childEnv(env),
       idleTimeoutMs: config.idleTimeoutMs,
       maxProcesses: config.maxProcesses,
@@ -102,6 +106,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
     });
     // pi sessions first: their runs end in order and write their session files.
     await processes.closeAll();
+    await bridge.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     return 0;
   } catch (error) {

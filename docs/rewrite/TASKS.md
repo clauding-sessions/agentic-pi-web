@@ -439,12 +439,20 @@ Neue Session starten und schreiben:
 
 ## Phase 7: Bridge-Extension
 
-- [ ] **T7.1 Bridge-Gerüst und Kanal**
+- [x] **T7.1 Bridge-Gerüst und Kanal**
   - **Umfang:**
     - `packages/bridge` als pi-Extension, beim Start per `--extension` geladen.
     - Kanal zum Server über Unix-Socket mit Geheimnis pro Prozess.
     - Nur die öffentliche Extension-API.
   - **Abnahme:** Roundtrip-Test Extension ↔ Server.
+  - **Ergebnis:** `packages/bridge` (Extension, Protokoll, Kanal), `packages/server/src/bridge-hub.ts`, Doku `pi2web/docs/bridge.md` (PLAN §8 E29).
+    - Kanal: JSONL über einen Unix-Socket des Servers in einem privaten Ordner; Hello mit dem Token des Prozesses, danach Anfragen, Antworten und Events in beide Richtungen. Der Kanal-Code (`channel.ts`) ist für Server und Bridge derselbe und hat keine Abhängigkeiten, damit pi die Bridge von überall laden kann (auch später als pi-Paket für den Remote-Runner, `pi`-Manifest in package.json).
+    - `ProcessManager` (Option `bridge`) gibt jeder Session und dem Kontrollprozess ein eigenes Token und `--extension <bridge>`; `SessionProcess.bridge` ist die Verbindung des Prozesses (`request`, `onEvent`, `onConnect`), mit dem Prozessende widerrufen. `SessionProcess` liegt dafür jetzt in `session-process.ts`. `inspect`, Einmal-Läufe und CLI-Befehle laden die Bridge nicht.
+    - Die Bridge verbindet sich in `session_start`, das pi abwartet, bevor es RPC-Eingaben liest: Nach dem Start einer Session ist sie verbunden (oder nach 2 s gescheitert). Nach /reload, Fork und Clone lädt pi sie neu; die neue Instanz verbindet sich mit demselben Token und ersetzt die alte Verbindung.
+    - Erste Nutzung: der System-Prompt im Live-State (`GET /api/agent/:id`, `get_state`, `/api/sessions/:id/state`; mit `?systemPrompt=0` nicht gefragt). Methoden: `ping`, `system_prompt`; serverseitige Handler für Anfragen der Bridge (`BridgeHub.handle`) und Events stehen für T7.3 bereit.
+    - Abnahme: `packages/server/src/bridge.integration.test.ts` gegen echtes pi (verbunden nach dem Start, Ping und System-Prompt für Session und Kontrollprozess, `env` über `!` ohne Token, Wiederverbinden nach Clone, widerrufenes Token), `bridge-hub.test.ts` (Roundtrip in beide Richtungen, Events, Schema der Antwort, falsches/widerrufenes Token, Protokollversion, Schweigen, übergroßes Hello, Neuladen der Extension), `packages/bridge/src/channel.test.ts` (Framing, Grenzen, Hülle, Zeitlimit, Begrenzung), `modules/chat/src/chat.integration.test.ts` (System-Prompt im Live-State). Die E2E-Tests laufen mit geladener Bridge.
+    - Keine Abweichungen vom Plan; keine alten Tests betroffen (die Bridge ist neu).
+    - **Offen aus T6.5 (Abweichung 1):** Den MCP-Verbindungsstatus offener Sessions kann auch die Bridge nicht liefern: pi's Extension-API nennt nur die von Extensions registrierten Server (`pi.getMcpServers()`), nicht deren Verbindung. Settings › MCP zeigt weiter nur Test und Anmeldung; gehört in den Vorschlag `pi2web/docs/proposals/cli-mcp-json.md` (MCP-Status über RPC).
 
 - [ ] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 

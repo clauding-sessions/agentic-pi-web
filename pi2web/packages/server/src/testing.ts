@@ -4,10 +4,12 @@
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
+import { BRIDGE_EXTENSION_PATH } from "@pi2web/bridge";
 import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { FAKE_PI } from "@pi2web/pi-rpc/testing";
 import { createApp, type P2wModule } from "./app.ts";
 import { AuthThrottle, Authenticator } from "./auth.ts";
+import type { BridgeHub } from "./bridge-hub.ts";
 import { loadConfig } from "./config.ts";
 import { resolvePiPath } from "./pi-binary.ts";
 import { ProcessManager, type ProcessManagerOptions } from "./processes.ts";
@@ -47,10 +49,11 @@ export function fakePiTestApp(
   return testApp(modules, { HOME: "/home/u", P2W_AUTH: "none", ...env }, processes);
 }
 
-/** The modules on the system pi with its own agent dir; every pi stops after the test. */
-export function realPiTestApp(t: { after(fn: () => unknown): void }, modules: P2wModule[], home: string, agentDir: string) {
+/** The modules on the system pi with its own agent dir; every pi stops after the test. With a hub, each pi loads the bridge. */
+export function realPiTestApp(t: { after(fn: () => unknown): void }, modules: P2wModule[], home: string, agentDir: string, bridge?: BridgeHub) {
   const processes = new ProcessManager({
     piPath: systemPi,
+    ...(bridge ? { bridge: { hub: bridge, extensionPath: BRIDGE_EXTENSION_PATH } } : {}),
     env: { PATH: process.env.PATH, HOME: home, PI_CODING_AGENT_DIR: agentDir, PI_OFFLINE: "1" },
     idleTimeoutMs: 0,
     maxProcesses: 4,

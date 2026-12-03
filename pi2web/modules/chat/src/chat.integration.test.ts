@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
+import { BridgeHub } from "@pi2web/server";
 import { has, realPiApp, skipWithoutPi as skip, stream, textDeltas } from "./test-support.ts";
 
 let llm: MockLlm;
@@ -89,6 +90,21 @@ test("real pi: a stopped session resumes when a page opens its stream", { skip, 
   assert.equal(state.running, true);
   assert.ok(state.state.messageCount >= 2, "pi reopened the saved conversation");
   await page.close();
+});
+
+test("real pi: the live state carries pi's system prompt, asked through the bridge", { skip, timeout: 60_000 }, async (t) => {
+  const hub = await BridgeHub.start({ warn: () => {} });
+  t.after(() => hub.close());
+  const { call } = realPiApp(t, home, join(home, "agent"), hub);
+  const { sessionId } = (await (await call("/api/agent/new", { cwd: home, type: "ensure_session" })).json()) as { sessionId: string };
+  type State = { running: boolean; state: { systemPrompt?: string } };
+  const full = (await (await call(`/api/agent/${sessionId}`)).json()) as State;
+  assert.match(full.state.systemPrompt ?? "", /\S/);
+  const viaCommand = (await (await call(`/api/agent/${sessionId}`, { type: "get_state" })).json()) as { data: { systemPrompt?: string } };
+  assert.equal(viaCommand.data.systemPrompt, full.state.systemPrompt);
+  const without = (await (await call(`/api/agent/${sessionId}?systemPrompt=0`)).json()) as State;
+  assert.equal(without.running, true);
+  assert.equal("systemPrompt" in without.state, false);
 });
 
 test("real pi: /compact during a run waits for it, and a prompt during the compaction follows it", { skip, timeout: 90_000 }, async (t) => {

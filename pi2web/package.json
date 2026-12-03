@@ -30,11 +30,12 @@
     "test:web": "npm test -w @pi2web/web"
   },
   "dependencies": {
+    "@pi2web/bridge": "0.0.0",
     "@pi2web/module-chat": "0.0.0",
     "@pi2web/module-files": "0.0.0",
     "@pi2web/module-git": "0.0.0",
-    "@pi2web/module-settings": "0.0.0",
     "@pi2web/module-sessions": "0.0.0",
+    "@pi2web/module-settings": "0.0.0",
     "@pi2web/server": "0.0.0"
   },
   "devDependencies": {

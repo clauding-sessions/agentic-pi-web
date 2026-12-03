@@ -92,7 +92,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       await adapterOf(proc).respondUi(requestId, response);
       return c.json({ success: true, data: null });
     }
-    // Extension argument completions need the bridge (T7.1); until then there are none.
+    // pi offers extension argument completions neither over RPC nor to extensions, the bridge included (PLAN §5).
     if (body.type === "get_argument_completions") return c.json({ success: true, data: null });
     const proc = await sessionProcess(id, body.type).catch((error: unknown) => rejectPrompt(error, body.type));
     if (body.type === "fork" || body.type === "clone") {
@@ -120,10 +120,12 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
   };
 
   /** pi's state plus what Pi Web's state also carried: context use, active time, queue, extension statuses and widgets. */
-  const liveState = async (proc: SessionProcess): Promise<Record<string, unknown>> => {
-    const [state, stats] = await Promise.all([
+  const liveState = async (proc: SessionProcess, withSystemPrompt = true): Promise<Record<string, unknown>> => {
+    const [state, stats, prompt] = await Promise.all([
       proc.client.request({ type: "get_state" }) as Promise<Record<string, unknown>>,
       proc.client.request({ type: "get_session_stats" }).catch(() => null) as Promise<{ contextUsage?: unknown } | null>,
+      // RPC's state has no system prompt; the bridge asks pi (T7.1). Without one the panel keeps what it showed.
+      withSystemPrompt ? proc.bridge?.request("system_prompt", 3_000).catch(() => undefined) : undefined,
     ]);
     const adapter = adapterOf(proc);
     const file = typeof state.sessionFile === "string" ? state.sessionFile : proc.sessionFile;
@@ -133,15 +135,14 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       totalActiveMs: (await sessionTotalActiveMs(file)) ?? 0,
       ...adapter.liveState(),
       ...adapter.display.state(),
+      ...(prompt ? { systemPrompt: prompt.systemPrompt } : {}),
     };
   };
 
   app.get("/api/agent/:id", async (c) => {
     const proc = ctx.processes.get(parseId(c.req.param("id")));
     if (!proc) return c.json({ running: false });
-    const state = await liveState(proc);
-    if (c.req.query("systemPrompt") === "0") delete state.systemPrompt;
-    return c.json({ running: true, state });
+    return c.json({ running: true, state: await liveState(proc, c.req.query("systemPrompt") !== "0") });
   });
 
   app.get("/api/sessions/:id/state", async (c) => {
