@@ -8,3 +8,5 @@ export { PiOnceError, type ExportPiHtml, type PiCliOptions, type PiCliResult, ty
 export { InsecureStateError, loadSecrets, rotateSecrets } from "./secrets.ts";
 export { sse, type SseSink } from "./sse.ts";
 export { BridgeError, BridgeHost, BridgeLink, type BridgeHostOptions } from "./bridge-host.ts";
+export { BridgeActionError, runBridgeAction } from "./bridge-action.ts";
+export { sessionRelation, type RelationKind, type SessionRelation } from "./session-relation.ts";

@@ -1,25 +1,8 @@
+import { SIDE_SESSION_NAME } from "@pi2web/shared/side-chat";
 import type { SessionInfo } from "./types";
 
-/** The hidden message at the end of a side chat's inherited history; the chat draws its line there. */
-export const SIDE_BOUNDARY_MESSAGE_TYPE = "pi-web:side-boundary";
-
-/** The name a side chat starts with, until its first question replaces it. */
-export const SIDE_SESSION_NAME = "Side chat";
-
-const SIDE_NAME_MAX_LENGTH = 40;
-
-/** Text as a side chat's name: its first line, shortened. */
-export function sideChatNameFromText(text: string): string | null {
-  const line = text.trim().split("\n")[0].trim();
-  if (!line) return null;
-  return line.length > SIDE_NAME_MAX_LENGTH ? `${line.slice(0, SIDE_NAME_MAX_LENGTH).trimEnd()}…` : line;
-}
-
-/** A side chat's name from a message it is sent. Commands name nothing. */
-export function sideChatNameFrom(message: string): string | null {
-  const text = message.trim();
-  return text.startsWith("/") || text.startsWith("!") ? null : sideChatNameFromText(text);
-}
+// Moved to the shared package: the server names and makes side chats with the same rules.
+export { SIDE_BOUNDARY_MESSAGE_TYPE, SIDE_SESSION_NAME, sideChatNameFrom, sideChatNameFromText } from "@pi2web/shared/side-chat";
 
 /** An unnamed side chat has the same number in the tab and the Agents family. */
 export function sideChatTitle(session: Pick<SessionInfo, "id" | "name">, untitled: string, family: readonly SessionInfo[]): string {

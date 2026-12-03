@@ -77,7 +77,20 @@ export const TO_BRIDGE = {
   prepareCommand: "command.prepare",
   /** `{ token }` → CommandOutcome: how the prepared action ended; asked after pi answered the prompt. */
   commandOutcome: "command.outcome",
+  /** SideSetup → `{ tools }`: makes this new copy a side chat (its name, its entry, the boundary message). */
+  sideSetup: "side.setup",
 } as const;
+
+/** What the server asks a new copy of a session to become a side chat with. */
+export interface SideSetup {
+  parentSessionId: string;
+  createdAt: string;
+  name: string;
+  /** The tools a side chat may keep; the entry names those of them pi has active now. */
+  allowedTools: string[];
+  boundary: { customType: string; content: string };
+  metaType: string;
+}
 
 /**
  * The bridge's command. Session control such as navigateTree is only in a command's context (ExtensionCommandContext),

@@ -13,6 +13,7 @@
     "@hono/node-server": "2.1.8",
     "@pi2web/bridge": "0.0.0",
     "@pi2web/pi-rpc": "0.0.0",
+    "@pi2web/shared": "0.0.0",
     "hono": "4.13.18",
     "zod": "4.6.7"
   }

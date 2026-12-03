@@ -4,8 +4,8 @@ import type { UiRequest } from "@pi2web/pi-rpc";
 
 export class ProcessError extends Error {
   override name = "ProcessError";
-  readonly status: 400 | 500 | 503;
-  constructor(message: string, status: 400 | 500 | 503 = 503) {
+  readonly status: 400 | 409 | 500 | 503;
+  constructor(message: string, status: 400 | 409 | 500 | 503 = 503) {
     super(message);
     this.status = status;
   }

@@ -7,6 +7,7 @@ import { connect } from "node:net";
 import { listProviders, queryUsage } from "./auth.ts";
 import { BridgeError, Peer } from "./channel.ts";
 import { CommandRunner } from "./commands.ts";
+import { setupSide } from "./side.ts";
 import { takeBridgeConfig, type BridgeConfig } from "./config.ts";
 import type { ExtensionApi, ExtensionContext, SessionStartEvent } from "./pi-api.ts";
 import { BRIDGE_COMMAND, BRIDGE_PROTOCOL, HANDSHAKE_TIMEOUT_MS, TO_BRIDGE, type BridgeSession } from "./protocol.ts";
@@ -33,6 +34,7 @@ export default function bridge(pi: ExtensionApi): void {
       });
       channel.handle(TO_BRIDGE.prepareCommand, (params) => commands.prepare(params));
       channel.handle(TO_BRIDGE.commandOutcome, (params) => commands.outcome(params));
+      channel.handle(TO_BRIDGE.sideSetup, (params) => setupSide(pi, params));
     });
   });
 

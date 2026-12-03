@@ -17,6 +17,7 @@ import { CommandSchema, NewSessionSchema, SessionIdSchema, UNBOUNDED_COMMANDS, U
 import { trackLiveNotices } from "./live-notices.ts";
 import { SessionAdapter } from "./session-adapter.ts";
 import { isBridgeCommand, NavigateTreeSchema, navigateTree, withoutBridgeCommand } from "./tree.ts";
+import { nameSideChat } from "./side-name.ts";
 import { findSessionFile, readSessionFile, sessionTotalActiveMs, sessionsDir } from "@pi2web/session-files";
 import { expandSessionReferences, resolveSessionReferenceForSend } from "./session-reference.ts";
 
@@ -116,7 +117,9 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       return c.json({ success: true, data: null });
     }
     if (body.type === "get_state") return c.json({ success: true, data: await liveState(proc) });
-    return c.json({ success: true, data: await forward(adapterOf(proc), body) });
+    const data = await forward(adapterOf(proc), body);
+    if (body.type === "prompt") void nameSideChat(proc, body.message).catch(() => undefined);
+    return c.json({ success: true, data });
   });
 
   /**

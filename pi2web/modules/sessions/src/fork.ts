@@ -4,7 +4,7 @@
 // is named after the source plus a short random suffix (shared
 // session-fork-name.ts); pi writes the name, over RPC, never on the command
 // line. `{ cwd }` is pi's Fork of a session whose folder is gone, into
-// another folder. Side chats come with the bridge (T7.3). See PLAN §8 E15.
+// another folder; `{ side: true }` a side chat (side.ts). See PLAN §8 E15.
 import { randomBytes, randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
@@ -16,6 +16,7 @@ import type { Context } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import { SessionIdSchema } from "./schemas.ts";
+import { createSideChat, SideChatError } from "./side.ts";
 
 const ForkBody = z.object({
   side: z.boolean().optional(),
@@ -71,9 +72,8 @@ export function forkRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog
     const id = parsedId.data;
     const body = await readJson(c, ForkBody);
     c.header("Cache-Control", "no-store");
-    if (body.side) return refusal(c, 501, "side-unavailable", "Side chats are not available yet.");
     const target = body.cwd?.trim();
-    if (body.cwd !== undefined && (!target || !isAbsolute(target))) return refusal(c, 400, "cwd-invalid", "cwd must be an absolute path");
+    if (body.cwd !== undefined && (body.side || !target || !isAbsolute(target))) return refusal(c, 400, "cwd-invalid", "cwd must be an absolute path");
 
     const file = await findSessionFile(await sessionsDir(ctx.config), id);
     if (!file) {
@@ -89,6 +89,21 @@ export function forkRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog
     if (source.relation?.kind === "side") return refusal(c, 409, "side", "A side chat cannot be forked");
     if (source.messageCount === 0) return refusal(c, 409, "empty", "Nothing to fork: the session has no messages");
 
+    if (body.side) {
+      if (!file.cwd || !(await isDirectory(file.cwd))) return refusal(c, 409, "cwd-missing", cwdMissingBody(file.cwd).error, { reason: "cwd-missing", cwd: file.cwd });
+      let sessionId: string;
+      try {
+        sessionId = await createSideChat(ctx, id, file.path, file.cwd, body.name);
+      } catch (error) {
+        if (error instanceof SideChatError) return refusal(c, 409, "side-failed", error.message);
+        throw error;
+      }
+      catalog.invalidate();
+      const made = await findSessionFile(await sessionsDir(ctx.config), sessionId);
+      const row = made ? await catalog.row(made.path) : null;
+      if (!row) fail(500, "The side chat could not be read");
+      return c.json({ sessionId, session: { ...row, parentSessionId: id, relation: { kind: "side", parentSessionId: id } } satisfies SessionInfo });
+    }
     let made;
     if (target !== undefined) {
       // Offered only where pi offers it: for a session whose own folder is gone.

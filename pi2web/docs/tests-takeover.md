@@ -352,12 +352,19 @@ Moved to T7.3: `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.
 | `lib/rpc-manager-branch-model.integration.test.mjs` (#1715) | `src/tree.integration.test.ts`: pi 1.7 records the model with each response and resumes from it, so the resent message's branch continues on the model the session ran; the bridge's command records nothing. Pi Web's own `model_change` before the run is not needed |
 | Edit from here (`navigate_tree` in `rpc-manager`) | `src/tree.integration.test.ts` (move, branch, back, unknown entry, `session_before_tree` says no, the command hidden and refused), `src/tree.e2e.test.ts` (the real UI), `packages/bridge/src/commands.test.ts` |
 
-### T7.3
+### T7.3 (side chats done; subagents open)
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/side-session.test.mjs` | `src/side.integration.test.ts` against the real pi: the parent's active branch (a moved leaf too), the side entry with the tools, the boundary as the leaf, a name from the selection, the first question names it, refused nesting and fork, damaged metadata refused (409). The bounded head read is gone: pi2web's scan folds every entry. Usage of own entries: `packages/session-files` (`sideOwnEntries`, since T4.1). Tool pins (Read-only, Chat only) come with T7.4 |
+| `lib/rpc-manager-side.integration.test.mjs` | `src/side.integration.test.ts`: no edit, write or extension tool (pi's `--tools` allow-list from the side entry, `--no-mcp`), the boundary text reaches the model, the first prompt names it once; Read-only and Chat-only parents with T7.4 |
+| `/side` in the UI | `src/side.e2e.test.ts` (the tab, the answer, the name, the main chat unchanged) |
+
+Still to take over for subagents:
 
 - `lib/subagent-project-trust.integration.test.mjs` (moved from T5.4)
 - `app/api/subagents/profiles/route.test.mjs` (moved from T5.1)
 - `app/api/subagents/runtime-route.test.mjs`
-- `lib/side-session.test.mjs`
 - `lib/subagent-extension-scope.integration.test.mjs`
 - `lib/subagent-extension.integration.test.mjs`
 - `lib/subagent-extension.test.mjs`

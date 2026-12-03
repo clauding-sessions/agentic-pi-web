@@ -93,7 +93,7 @@ workflow endpoints and the web manifest.
 | `/api/sessions/:id/entries/:entryId/thinking` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/entries/:entryId/tool-result-image` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/export` | GET | `inline` | sessions | CLI `pi --export` | T4.4 | S3: always `Content-Security-Policy: sandbox`; 503 while four exports run, 409 before pi saved the session |
-| `/api/sessions/:id/fork` | POST |  | sessions | CLI `pi --fork <file> --session-id <new>` (the copy's pi), RPC `set_session_name` | T4.3 | Copies the whole file (all branches), not only the current one; `{ side: true }` answers 501 `side-unavailable` until T7.3; a source whose folder is gone answers 409 `cwd-missing` with `reason`/`cwd`. Fork from a message and /clone are `POST /api/agent/:id` commands |
+| `/api/sessions/:id/fork` | POST |  | sessions | CLI `pi --fork <file> --session-id <new>` (the copy's pi), RPC `set_session_name` | T4.3 | Copies the whole file (all branches), not only the current one; `{ side: true, name? }` makes a side chat (T7.3: pi's `--fork`, moved to the parent's active entry, the copy's bridge writes the side entry and the boundary; 409 `side-failed` without a bridge); a source whose folder is gone answers 409 `cwd-missing` with `reason`/`cwd`. Fork from a message and /clone are `POST /api/agent/:id` commands |
 | `/api/sessions/:id/state` | GET |  | chat | RPC `get_state` | T3.1 |  |
 | `/api/sessions/delete` | POST |  | sessions | Files; pi processes of deleted sessions stop | T4.2 |  |
 | `/api/sessions/search` | GET | `q` | sessions | File (session reader) | T4.1 |  |

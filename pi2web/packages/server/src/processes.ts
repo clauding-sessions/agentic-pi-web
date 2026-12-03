@@ -5,13 +5,16 @@
 // keeps crashing.
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions, type UiRequest } from "@pi2web/pi-rpc";
+import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions } from "@pi2web/pi-rpc";
 import type { BridgeLink } from "./bridge-host.ts";
 import { CrashLog } from "./crash-log.ts";
 import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
+import { SessionProcess } from "./session-process.ts";
+import { sessionRelation, type SessionRelation } from "./session-relation.ts";
 import { PiOnceError, exportPiHtml, runPiCli, runPiOnce, spawnPiCli, stopPiCliChildren, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli, type RunPiOnce } from "./pi-once.ts";
 
 export { ProcessError, piStartError } from "./process-errors.ts";
+export { SessionProcess } from "./session-process.ts";
 export { childEnv } from "./child-env.ts";
 
 export interface ProcessLogger {
@@ -45,39 +48,6 @@ export type OpenTarget =
   /** A new session `sessionId` in `cwd`, a copy of the whole file `forkFrom` (pi's `--fork`). */
   | { forkFrom: string; cwd: string; sessionId: string }
   | { cwd: string; sessionId?: string };
-
-export class SessionProcess {
-  /** Changes when pi switches the process to another session (fork, clone: ProcessManager.replaceSession). */
-  sessionId: string;
-  readonly cwd: string;
-  readonly client: RpcClient;
-  /** Started for a new session (`--session-id`), not to open an existing file. */
-  readonly created: boolean;
-  readonly startedAt = Date.now();
-  sessionFile: string | undefined;
-  lastActivityAt = Date.now();
-  running = false;
-  compacting = false;
-  /** Open extension dialogs by request id: the session waits for the user. */
-  readonly dialogs = new Map<string, UiRequest>();
-  idleTimer: NodeJS.Timeout | undefined;
-  closing = false;
-  /** Set once pi answered its first command; a failed start is not a crash. */
-  ready = false;
-  /** The channel to the bridge extension in this pi, when it has one. */
-  bridge: BridgeLink | undefined;
-
-  constructor(sessionId: string, cwd: string, client: RpcClient, created = false) {
-    this.sessionId = sessionId;
-    this.cwd = cwd;
-    this.client = client;
-    this.created = created;
-  }
-
-  get busy(): boolean {
-    return this.running || this.compacting || this.dialogs.size > 0;
-  }
-}
 
 /** Why a process ended: `stopped` by us (idle, limit, shutdown), `exited` cleanly on its own (`ctx.shutdown()`), `crashed`, or `failed` before its first answer. */
 export type ExitReason = "stopped" | "exited" | "crashed" | "failed";
@@ -116,7 +86,9 @@ export class ProcessManager {
         : "forkFrom" in target
           ? ["--fork", target.forkFrom, "--session-id", sessionId]
           : ["--session-id", sessionId];
-    const start = this.start(sessionId, target.cwd, args).finally(() => this.starting.delete(sessionId));
+    // A side chat's or subagent's file says how pi runs it, every time it opens.
+    const relation = "sessionFile" in target ? sessionRelation(target.sessionFile) : Promise.resolve(undefined);
+    const start = relation.then((r) => this.start(sessionId, target.cwd, args, r)).finally(() => this.starting.delete(sessionId));
     this.starting.set(sessionId, start);
     return start;
   }
@@ -259,23 +231,23 @@ export class ProcessManager {
     await proc.client.respondUi(id, response);
   }
 
-  private async start(sessionId: string, cwd: string, sessionArgs: string[]): Promise<SessionProcess> {
+  private async start(sessionId: string, cwd: string, sessionArgs: string[], relation?: SessionRelation): Promise<SessionProcess> {
     const { piPath } = this.options;
     if (this.stopped) throw new ProcessError("The server is shutting down.");
     if (!piPath) throw new ProcessError("pi is not available. See the status message for how to install it.");
     if (this.crashes.isLooping(sessionId)) throw new ProcessError("pi keeps crashing for this session; try again in a minute.");
-    if (sessionId !== CONTROL_ID) await this.makeRoom();
+    if (sessionId !== CONTROL_ID) await this.makeRoom(sessionId);
 
     const bridge = this.options.bridge?.issue();
     const create = this.options.createClient ?? ((o: RpcClientOptions) => new RpcClient(o));
     const client = create({
       command: piPath,
-      args: ["--mode", "rpc", ...(bridge?.args ?? []), ...(this.options.baseArgs ?? []), ...sessionArgs],
+      args: ["--mode", "rpc", ...(bridge?.args ?? []), ...(this.options.baseArgs ?? []), ...sessionArgs, ...(relation?.args ?? [])],
       cwd,
       env: bridge ? { ...this.options.env, ...bridge.env } : this.options.env,
       processGroup: true,
     });
-    const proc = new SessionProcess(sessionId, cwd, client, sessionArgs[0] === "--session-id");
+    const proc = new SessionProcess(sessionId, cwd, client, sessionArgs[0] === "--session-id", relation?.kind);
     proc.bridge = bridge;
     this.track(proc);
     try {
@@ -386,10 +358,10 @@ export class ProcessManager {
     await this.close(proc.sessionId);
   }
 
-  /** At the limit, stops the least recently used idle session; refuses when all are busy. */
-  private async makeRoom(): Promise<void> {
+  /** At the limit, stops the least recently used idle session; refuses when all are busy. `starting`, the one starting now, does not count. */
+  private async makeRoom(starting: string): Promise<void> {
     const sessions = [...this.procs.values()].filter((p) => p.sessionId !== CONTROL_ID && !p.closing);
-    const startingSessions = [...this.starting.keys()].filter((id) => id !== CONTROL_ID).length;
+    const startingSessions = [...this.starting.keys()].filter((id) => id !== CONTROL_ID && id !== starting).length;
     if (sessions.length + startingSessions < this.options.maxProcesses) return;
     const idle = sessions.filter((p) => !p.busy).sort((a, b) => a.lastActivityAt - b.lastActivityAt)[0];
     if (!idle) throw new ProcessError("Too many sessions are busy. Stop one or wait until one finishes.");

@@ -3,8 +3,8 @@
 // navigateTree to commands only. The route prepares the move through the
 // bridge, sends the bridge's command with the token as a prompt, and reads the
 // outcome (packages/bridge/src/commands.ts, PLAN §8 E31).
-import { BRIDGE_COMMAND, TO_BRIDGE } from "@pi2web/bridge";
-import { fail } from "@pi2web/server";
+import { BRIDGE_COMMAND } from "@pi2web/bridge";
+import { BridgeActionError, fail, runBridgeAction } from "@pi2web/server";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import type { SessionAdapter } from "./session-adapter.ts";
@@ -12,30 +12,18 @@ import { EntryIdSchema } from "./schemas.ts";
 
 export const NavigateTreeSchema = z.object({ type: z.literal("navigate_tree"), targetId: EntryIdSchema });
 
-const Prepared = z.object({ token: z.string().regex(/^[0-9a-f]{32}$/) });
-const Outcome = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("done"), result: z.object({ cancelled: z.boolean() }) }),
-  z.object({ status: z.literal("failed"), message: z.string().max(300) }),
-  z.object({ status: z.literal("unknown") }),
-]);
-/** A pi that starts again (reload, crash) brings its bridge back within this. */
-const CONNECT_WAIT_MS = 5_000;
-
 /** Moves pi's leaf to `targetId`; `{ cancelled: true }` when a `session_before_tree` handler said no. */
 export async function navigateTree(adapter: SessionAdapter, targetId: string): Promise<{ cancelled: boolean }> {
   const proc = adapter.proc;
   // A run, a dialog or a `!` command appends to the leaf being moved.
   if (proc.busy || adapter.liveState().isBashRunning) fail(409, "Wait for the current response to finish before moving to another branch.");
-  const bridge = proc.bridge && (await proc.bridge.waitConnected(CONNECT_WAIT_MS)) ? proc.bridge : undefined;
-  if (!bridge) fail(503, "Moving to another branch needs pi's bridge, which is not connected.");
   return adapter.exclusive(async () => {
-    const { token } = await bridge.request(TO_BRIDGE.prepareCommand, { action: "navigate_tree", targetId }, Prepared);
-    // pi answers a command's prompt once the command returned; a `session_before_tree` handler may ask the user first.
-    await proc.client.request({ type: "prompt", message: `/${BRIDGE_COMMAND} ${token}` }, { timeoutMs: 0 });
-    const outcome = await bridge.request(TO_BRIDGE.commandOutcome, { token }, Outcome);
-    if (outcome.status === "done") return outcome.result;
-    const message = outcome.status === "failed" && outcome.message ? outcome.message : "pi could not move to that entry.";
-    throw new HTTPException(400, { res: Response.json({ error: message }, { status: 400 }) });
+    try {
+      return await runBridgeAction(proc, { action: "navigate_tree", targetId });
+    } catch (error) {
+      if (!(error instanceof BridgeActionError)) throw error;
+      throw new HTTPException(400, { res: Response.json({ error: error.message }, { status: 400 }) });
+    }
   }, "moved to another branch");
 }
 

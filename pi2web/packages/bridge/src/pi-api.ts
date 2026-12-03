@@ -47,6 +47,10 @@ export interface ExtensionCommandContext extends ExtensionContext {
 }
 
 export interface ExtensionApi {
+  appendEntry(customType: string, data?: unknown): void;
+  sendMessage(message: { customType: string; content: string; display: boolean }, options?: { triggerTurn?: boolean }): unknown;
+  setSessionName(name: string): void;
+  getActiveTools(): string[];
   /** Every command with the name it is invoked by (clashing names get a suffix). */
   getCommands(): readonly { name: string }[];
   registerCommand(name: string, options: { description?: string; handler: (args: string, ctx: ExtensionCommandContext) => Promise<void> }): void;

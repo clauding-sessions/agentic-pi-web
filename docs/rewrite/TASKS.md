@@ -481,6 +481,13 @@ Neue Session starten und schreiben:
 - [ ] **T7.3 Subagents und Side-Chats**
   - **Portieren:** `lib/subagent*.ts` und `lib/side-session.ts` in die Bridge; Agents-Streifen und Subagent-Tab bekommen Events über den Kanal.
   - **Abnahme:** übernommene Subagent-Tests grün.
+  - **Stand (Teil 1, Side-Chats):** `modules/sessions/src/side.ts`, `packages/bridge/src/side.ts`, `packages/server/src/session-relation.ts`, `packages/shared/src/side-chat.ts` (PLAN §8 E32).
+    - `{ side: true, name? }` an `POST /api/sessions/:id/fork`: pi kopiert die Session (`--fork`), die Kopie wird auf den aktiven Eintrag des Eltern-pi bewegt, wenn der nicht das Dateiende ist (Bridge-Aktion aus T7.2, jetzt `packages/server/src/bridge-action.ts`), dann schreibt ihre Bridge Name, Side-Eintrag und Grenz-Nachricht; ihr pi wird gestoppt.
+    - Jeder Start einer Session liest ihre Beziehung aus der eigenen Datei: ein Side-Chat läuft mit `--tools` aus seinem Eintrag und `--no-mcp`. Pi Web las die Werkzeuge aus dem Transkript; hier stehen sie im Side-Eintrag (zusätzliches Feld `tools`, Pi Webs Leser ignorieren es).
+    - Die erste Frage benennt den Side-Chat (Chat-Modul, `side-name.ts`). Web unverändert bis auf die gemeinsamen Konstanten (`session-family.ts` exportiert sie aus `packages/shared`).
+    - Nebenbei: `SessionProcess` in eigener Datei (Zeilenbudget); `makeRoom` zählt die startende Session nicht mehr mit (das Lesen der Beziehung verschiebt den Start um einen Tick).
+    - **Abweichungen, offen zur Bestätigung:** (1) Die Kopie enthält alle Zweige der Datei (`--fork`), nicht nur den aktiven, wie beim Sidebar-Fork (T4.3). (2) Werkzeug-Pins des Eltern-pi (Read-only, Chat only) gibt es erst mit T7.4; bis dahin zählen seine aktiven Werkzeuge. (3) T7.3 wird in zwei Commits geliefert (Side-Chats, dann Subagents), weil der Subagent-Teil groß ist.
+    - Abnahme: `src/side.integration.test.ts` (echtes pi), `src/side.e2e.test.ts` (echte UI: `/side`).
 
 - [ ] **T7.4 Werkzeug-Freigabe (neu, Unterscheidungsmerkmal)**
   - **Umfang:**
