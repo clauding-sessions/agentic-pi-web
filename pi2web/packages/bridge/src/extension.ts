@@ -1,11 +1,13 @@
 // The bridge: a pi extension that Pi2Web loads into every pi process it starts
 // (`--extension`). It connects to the server's socket and answers what RPC
-// cannot: the system prompt, the providers and their usage. Only pi's public
+// cannot: the system prompt, the providers and their usage, moves in the
+// session tree (tree.ts). Only pi's public
 // extension API; no dependencies, so pi can load it from anywhere.
 import { connect } from "node:net";
 import { Peer, RecordSocket } from "./channel.ts";
 import { authProviders, providerUsage, type BridgeModelRegistry } from "./providers.ts";
-import { ENV_SOCKET, ENV_TOKEN, HELLO_TIMEOUT_MS, MAX_HELLO_BYTES, MAX_RECORD_BYTES, PROTOCOL_VERSION, type BridgeMethods, type Hello } from "./protocol.ts";
+import { TREE_COMMAND, TreeJobs, type TreeCommandContext } from "./tree.ts";
+import { ENV_SOCKET, ENV_TOKEN, HELLO_TIMEOUT_MS, MAX_HELLO_BYTES, MAX_RECORD_BYTES, PROTOCOL_VERSION, type BridgeMethods, type Hello, type TreeNavigation } from "./protocol.ts";
 
 /** The part of pi's ExtensionContext the bridge uses. */
 export interface BridgeContext {
@@ -17,6 +19,7 @@ export interface BridgeContext {
 /** The part of pi's ExtensionAPI the bridge uses. */
 export interface BridgeApi {
   on(event: "session_start" | "session_shutdown", handler: (event: unknown, ctx: BridgeContext) => unknown): void;
+  registerCommand(name: string, options: { description?: string; handler: (args: string, ctx: TreeCommandContext) => Promise<void> }): void;
 }
 
 interface Credentials {
@@ -72,6 +75,8 @@ export default function bridge(pi: BridgeApi): void {
   if (!credentials) return;
   let ctx: BridgeContext | undefined;
   let peer: Peer | undefined;
+  const trees = new TreeJobs();
+  pi.registerCommand(TREE_COMMAND, { description: "Pi2Web: moves the session's leaf (internal)", handler: (args, commandCtx) => trees.run(args, commandCtx) });
 
   const current = (): BridgeContext => {
     if (!ctx) throw new Error("The session is not ready.");
@@ -96,6 +101,15 @@ export default function bridge(pi: BridgeApi): void {
       if (typeof providerId !== "string") throw new Error("providerId is required.");
       return providerUsage(current().modelRegistry, providerId);
     });
+    peer.handle("tree_arm", (params): Result<"tree_arm"> => {
+      const navigation = treeNavigation(params);
+      return { command: `/${TREE_COMMAND} ${trees.arm(navigation)}` };
+    });
+    peer.handle("tree_outcome", (params): Result<"tree_outcome"> => {
+      const nonce = (params as { nonce?: unknown } | undefined)?.nonce;
+      if (typeof nonce !== "string") throw new Error("nonce is required.");
+      return trees.outcome(nonce);
+    });
   });
 
   // The context goes stale when pi tears this runtime down; the next load connects anew.
@@ -104,4 +118,17 @@ export default function bridge(pi: BridgeApi): void {
     peer?.close();
     peer = undefined;
   });
+}
+
+/** The server's navigation, taken field by field: nothing else reaches pi. */
+function treeNavigation(params: unknown): TreeNavigation {
+  const p = (typeof params === "object" && params !== null ? params : {}) as Record<string, unknown>;
+  if (typeof p.targetId !== "string" || !p.targetId) throw new Error("targetId is required.");
+  return {
+    targetId: p.targetId,
+    ...(typeof p.summarize === "boolean" ? { summarize: p.summarize } : {}),
+    ...(typeof p.customInstructions === "string" ? { customInstructions: p.customInstructions } : {}),
+    ...(typeof p.replaceInstructions === "boolean" ? { replaceInstructions: p.replaceInstructions } : {}),
+    ...(typeof p.label === "string" ? { label: p.label } : {}),
+  };
 }

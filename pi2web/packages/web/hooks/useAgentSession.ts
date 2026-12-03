@@ -19,7 +19,6 @@ import { AgentCommandError, agentStatusUrl, EXTENSION_REPORTED_CODE, isPromptRej
 import { createSideChat, SIDE_REFUSAL_MESSAGES } from "@/lib/side-chat-client";
 import { missingCwdFromBody } from "@/lib/missing-cwd";
 import { useSessionFork } from "@/hooks/useSessionFork";
-import { showsOtherBranch, TREE_NAVIGATION } from "@/lib/tree-navigation";
 import {
   deleteSessionViewSnapshot,
   getSessionViewSnapshot,
@@ -2337,12 +2336,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       restoreSubmission(message, images, composerDraftKey);
       return;
     }
-    // pi continues the branch it is on: another one shown is read only until T7.2.
-    if (!editEntryId && showsOtherBranch(data?.leafId, activeLeafId)) {
-      addNotice({ type: "warning", message: translate("chat.otherBranchReadOnly") });
-      restoreSubmission(message, images, composerDraftKey);
-      return;
-    }
     if (editEntryId) {
       // Navigate and prompt are two RPCs: a prompt rejected after navigating
       // keeps the new leaf until the server can apply both atomically.
@@ -2506,7 +2499,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       setAgentPhase(null);
       dispatch({ type: "end" });
     }
-  }, [isNew, newSessionCwd, newSessionModel, session, ensureNewSession, ensureEventsConnected, promoteNewSession, waitForPromptSettlement, addNotice, releaseUnconfirmedSend, cancelEventStreamGrace, closeEvents, composerDraftKey, dispatch, reconcileAgentState, restoreSubmission, editEntryId, setEdit, translate, data?.leafId, activeLeafId]);
+  }, [isNew, newSessionCwd, newSessionModel, session, ensureNewSession, ensureEventsConnected, promoteNewSession, waitForPromptSettlement, addNotice, releaseUnconfirmedSend, cancelEventStreamGrace, closeEvents, composerDraftKey, dispatch, reconcileAgentState, restoreSubmission, editEntryId, setEdit, translate]);
 
   const executeBash = useCallback(async (command: string, excludeFromContext: boolean) => {
     if (bashRunningRef.current) return;
@@ -2632,7 +2625,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     const sid = sessionIdRef.current;
     if (!sid) return;
     await loadContext(sid, leafId);
-    if (leafId && TREE_NAVIGATION) sendAgentCommand(sid, { type: "navigate_tree", targetId: leafId }).catch(() => {});
+    if (leafId) sendAgentCommand(sid, { type: "navigate_tree", targetId: leafId }).catch(() => {});
   }, [isCompacting, loadContext]);
 
   const handleModelChange = useCallback(async (provider: string, modelId: string) => {

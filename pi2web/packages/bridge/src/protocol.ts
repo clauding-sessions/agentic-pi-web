@@ -63,6 +63,16 @@ export interface AuthProviderInfo {
 }
 
 export type ProviderUsageAnswer = { status: "ready"; payload: Record<string, unknown> } | { status: "auth-unavailable" | "query-failed" };
+/** A move of pi's leaf, as `ctx.navigateTree()` takes it (T7.2). */
+export interface TreeNavigation {
+  targetId: string;
+  summarize?: boolean;
+  customInstructions?: string;
+  replaceInstructions?: boolean;
+  label?: string;
+}
+
+export type TreeOutcome = { cancelled: boolean } | { error: string };
 
 /** What the server may ask the bridge. */
 export interface BridgeMethods {
@@ -71,4 +81,8 @@ export interface BridgeMethods {
   auth_providers: { params: undefined; result: { providers: AuthProviderInfo[] } };
   /** The provider's usage endpoint, asked inside pi with pi's own credentials: they never leave the pi process. */
   provider_usage: { params: { providerId: string }; result: ProviderUsageAnswer };
+  /** Arms a navigation; the server then sends `/<TREE_COMMAND> <nonce>` as a prompt. */
+  tree_arm: { params: TreeNavigation; result: { command: string } };
+  /** The navigation's outcome once that prompt was handled. */
+  tree_outcome: { params: { nonce: string }; result: TreeOutcome };
 }

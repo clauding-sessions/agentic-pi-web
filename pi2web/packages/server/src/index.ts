@@ -1,6 +1,6 @@
 export { createApp, type App, type AppEnv, type Logger, type P2wModule, type ServerContext } from "./app.ts";
 export { AuthThrottle, Authenticator } from "./auth.ts";
-export { BridgeHub, BridgeLink, type BridgeHandler } from "./bridge-hub.ts";
+export { BridgeHub, BridgeLink, TREE_COMMAND_LINE, type BridgeHandler } from "./bridge-hub.ts";
 export { ConfigError, expandHome, isLoopbackHost, loadConfig, type Config } from "./config.ts";
 export { contentDisposition, fail, jsonError, readJson, readQuery } from "./http.ts";
 export { checkPi, resolvePiPath, MIN_PI_VERSION, type PiCheck } from "./pi-binary.ts";

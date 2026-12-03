@@ -12,6 +12,7 @@ import { cwdMissingBody } from "@pi2web/shared/missing-cwd";
 import { HEARTBEAT_MS, isDroppableEvent } from "./events.ts";
 import { CloneCommandSchema, copySession, ForkCommandSchema } from "./fork.ts";
 import { validateAgentImages } from "./images.ts";
+import { NavigateTreeSchema, navigateTree, withoutBridgeCommands } from "./tree.ts";
 import { CommandSchema, NewSessionSchema, SessionIdSchema, UNBOUNDED_COMMANDS, UiResponseSchema } from "./schemas.ts";
 import { trackLiveNotices } from "./live-notices.ts";
 import { SessionAdapter } from "./session-adapter.ts";
@@ -84,7 +85,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
 
   app.post("/api/agent/:id", async (c) => {
     const id = parseId(c.req.param("id"));
-    const body = await readJson(c, z.union([UiResponseSchema, ForkCommandSchema, CloneCommandSchema, CommandSchema]));
+    const body = await readJson(c, z.union([UiResponseSchema, ForkCommandSchema, CloneCommandSchema, NavigateTreeSchema, CommandSchema]));
     if (body.type === "extension_ui_response") {
       const proc = ctx.processes.get(id);
       if (!proc) fail(404, "Session not found");
@@ -98,12 +99,14 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     if (body.type === "fork" || body.type === "clone") {
       return c.json({ success: true, data: await copySession(adapterOf(proc), ctx.processes, body) });
     }
+    if (body.type === "navigate_tree") return c.json({ success: true, data: await navigateTree(adapterOf(proc), body) });
     if (body.type === "reload") {
       await reload(proc);
       return c.json({ success: true, data: null });
     }
     if (body.type === "get_state") return c.json({ success: true, data: await liveState(proc) });
-    return c.json({ success: true, data: await forward(adapterOf(proc), body) });
+    const data = await forward(adapterOf(proc), body);
+    return c.json({ success: true, data: body.type === "get_commands" ? withoutBridgeCommands(data) : data });
   });
 
   /**

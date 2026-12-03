@@ -35,6 +35,20 @@ test("starts pi with --session-id for a new session and reuses the process", asy
   assert.deepEqual(m.status().map((s) => s.sessionId).sort(), ["s1", "s2"]);
 });
 
+test("a process still starting is not served: get() and lease() see none, open() waits for its start", async (t) => {
+  const { m } = manager();
+  t.after(() => m.closeAll());
+  const starting = m.open({ cwd: "/tmp", sessionId: "s1" });
+  await sleep(0);
+  assert.equal(m.get("s1"), undefined, "before pi's first answer its bridge may not be connected yet");
+  assert.equal(m.lease("s1"), false);
+  const again = m.open({ cwd: "/tmp", sessionId: "s1" });
+  const proc = await starting;
+  assert.equal(await again, proc);
+  assert.equal(proc.ready, true);
+  assert.equal(m.get("s1"), proc);
+});
+
 test("a new session without an id gets a fresh UUID", async (t) => {
   const { m } = manager();
   t.after(() => m.closeAll());

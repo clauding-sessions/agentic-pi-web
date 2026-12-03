@@ -18,6 +18,7 @@ import {
   PROTOCOL_VERSION,
   Peer,
   RecordSocket,
+  TREE_COMMAND,
   type BridgeMethods,
   type Event,
   type Welcome,
@@ -52,6 +53,9 @@ const authProvider = z.object({
   extension: z.boolean(),
 });
 
+/** `/p2w-navigate-tree <nonce>`: the prompt that runs an armed tree navigation. */
+export const TREE_COMMAND_LINE = new RegExp(`^/${TREE_COMMAND} ([0-9a-f]{32})$`);
+
 const RESULTS = {
   ping: z.object({ pid: z.number().int(), sessionId: shortText.optional() }),
   system_prompt: z.object({ systemPrompt: z.string() }),
@@ -60,6 +64,9 @@ const RESULTS = {
     z.object({ status: z.literal("ready"), payload: z.record(z.string(), z.unknown()) }),
     z.object({ status: z.enum(["auth-unavailable", "query-failed"]) }),
   ]),
+  // Sent to pi as a prompt: only the bridge's own command with a nonce.
+  tree_arm: z.object({ command: z.string().regex(TREE_COMMAND_LINE) }),
+  tree_outcome: z.union([z.object({ cancelled: z.boolean() }), z.object({ error: z.string().max(300) })]),
 } satisfies { [M in keyof BridgeMethods]: z.ZodType<BridgeMethods[M]["result"]> };
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");

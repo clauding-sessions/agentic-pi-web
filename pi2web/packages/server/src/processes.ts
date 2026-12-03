@@ -72,8 +72,8 @@ export class ProcessManager {
   open(target: OpenTarget): Promise<SessionProcess> {
     const sessionId = target.sessionId ?? randomUUID();
     if (sessionId === CONTROL_ID) return Promise.reject(new ProcessError("Invalid session id.", 400));
-    const existing = this.procs.get(sessionId);
-    if (existing && existing.client.running && !existing.closing) {
+    const existing = this.get(sessionId);
+    if (existing) {
       this.touch(existing);
       return Promise.resolve(existing);
     }
@@ -94,7 +94,7 @@ export class ProcessManager {
   /** The control process for questions that need no session (models, commands). */
   control(): Promise<SessionProcess> {
     const existing = this.procs.get(CONTROL_ID);
-    if (existing?.client.running && !existing.closing) {
+    if (existing?.ready && existing.client.running && !existing.closing) {
       this.touch(existing);
       return Promise.resolve(existing);
     }
@@ -149,10 +149,11 @@ export class ProcessManager {
   }
 
   /** The session's live process; never the control process. */
+  /** A started session's process: one pi is still starting is not served yet (open() waits for it), so its bridge is connected or has failed. */
   get(sessionId: string): SessionProcess | undefined {
     if (sessionId === CONTROL_ID) return undefined;
     const proc = this.procs.get(sessionId);
-    return proc?.client.running && !proc.closing ? proc : undefined;
+    return proc?.ready && proc.client.running && !proc.closing ? proc : undefined;
   }
 
   /** Every live session process (the control process is none). */
@@ -214,13 +215,15 @@ export class ProcessManager {
     await Promise.all([...this.procs.keys()].map((id) => this.close(id)));
   }
 
-  status(): { sessionId: string; pid: number | undefined; cwd: string; busy: boolean; dialogs: number; startedAt: number; lastActivityAt: number }[] {
+  status(): { sessionId: string; pid: number | undefined; cwd: string; busy: boolean; dialogs: number; bridge: boolean | null; startedAt: number; lastActivityAt: number }[] {
     return [...this.procs.values()].map((p) => ({
       sessionId: p.sessionId,
       pid: p.client.pid,
       cwd: p.cwd,
       busy: p.busy,
       dialogs: p.dialogs.size,
+      // null: started without the bridge; false: it did not (or no longer) connect.
+      bridge: p.bridge ? p.bridge.connected : null,
       startedAt: p.startedAt,
       lastActivityAt: p.lastActivityAt,
     }));

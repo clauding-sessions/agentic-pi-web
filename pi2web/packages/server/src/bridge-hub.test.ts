@@ -108,7 +108,8 @@ test("the extension takes its secret out of the environment and serves pi's cont
   const link = h.issue();
   Object.assign(process.env, link.env);
   const handlers = new Map<string, (event: unknown, ctx: BridgeContext) => unknown>();
-  const api: BridgeApi = { on: (event, handler) => void handlers.set(event, handler) };
+  const commands = new Map<string, Parameters<BridgeApi["registerCommand"]>[1]>();
+  const api: BridgeApi = { on: (event, handler) => void handlers.set(event, handler), registerCommand: (name, options) => void commands.set(name, options) };
   bridge(api);
   assert.equal(process.env[ENV_TOKEN], undefined);
   assert.equal(process.env[ENV_SOCKET], undefined);
@@ -117,11 +118,20 @@ test("the extension takes its secret out of the environment and serves pi's cont
   assert.deepEqual(await link.request("system_prompt", undefined), { systemPrompt: "You are pi." });
   assert.deepEqual(await link.request("ping", undefined), { pid: process.pid, sessionId: "abc" });
 
+  // A tree navigation: armed over the channel, run by the command pi gets as a prompt, its outcome read once.
+  const { command } = await link.request("tree_arm", { targetId: "e1", summarize: false });
+  const [name, nonce] = command.slice(1).split(" ");
+  const moves: unknown[] = [];
+  await commands.get(name!)!.handler(nonce!, { navigateTree: (targetId, options) => (moves.push([targetId, options]), Promise.resolve({ cancelled: false })) });
+  assert.deepEqual(moves, [["e1", { summarize: false }]]);
+  assert.deepEqual(await link.request("tree_outcome", { nonce: nonce! }), { cancelled: false });
+  assert.deepEqual(await link.request("tree_outcome", { nonce: nonce! }), { error: "pi did not run the navigation." }, "read once");
+
   // pi loads the extension again on /reload: the secret is gone from the environment, the new load still connects.
   await handlers.get("session_shutdown")!({ reason: "reload" }, ctx);
   while (link.connected) await new Promise((resolve) => setTimeout(resolve, 5));
   const reloaded = new Map<string, (event: unknown, ctx: BridgeContext) => unknown>();
-  bridge({ on: (event, handler) => void reloaded.set(event, handler) });
+  bridge({ on: (event, handler) => void reloaded.set(event, handler), registerCommand: () => {} });
   await reloaded.get("session_start")!({ reason: "reload" }, { ...ctx, getSystemPrompt: () => "Reloaded." });
   assert.deepEqual(await link.request("system_prompt", undefined), { systemPrompt: "Reloaded." });
   await reloaded.get("session_shutdown")!({ reason: "quit" }, ctx);

@@ -40,6 +40,16 @@ Pi2Web server ── BridgeHub (packages/server/src/bridge-hub.ts)
   provider's credential with `getProviderAuth` and asks only the fixed
   official endpoint (`USAGE_ENDPOINTS` in `providers.ts`): no redirect,
   15 s, at most 64 KiB. The key never leaves pi.
+- **Command (T7.2):** pi gives `ctx.navigateTree()` only to extension
+  commands, so the bridge registers `/p2w-navigate-tree`. `tree_arm`
+  (`{ targetId, summarize?, customInstructions?, replaceInstructions?,
+  label? }`) keeps the move and answers the prompt line with a one-time nonce;
+  the server sends that line as an RPC `prompt` (pi runs extension commands
+  before anything else: no run, no input hooks) and then asks `tree_outcome`
+  (`{ nonce }` → `{ cancelled }` or `{ error }`). A nonce is valid for 60 s,
+  runs once and is read once; at most 8 wait. Typed by hand the command finds
+  nothing to run. The server hides it from `get_commands` and sends a line
+  only if it is exactly the command and a nonce.
 - **Lifecycle:** pi awaits the bridge's `session_start` handler, and reads
   its RPC input only after it, so the bridge is connected (or has failed,
   after 2 s) before the server's first answer from pi. pi loads extensions

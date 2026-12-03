@@ -107,7 +107,6 @@ Moved to the task that ports their code:
 | T6.1 | `lib/rpc-manager-model-config.integration.test.mjs` (a saved models.json edit on reselect), `lib/refreshing-cache.test.mjs` (catalog refresh) |
 | T6.6 | `lib/http-dispatcher.test.mjs` |
 | T7.1 | `lib/session-liveness.test.mjs` (the registry extensions use) |
-| T7.2 | `lib/rpc-manager-branch-model.integration.test.mjs` (the model on a resent branch) |
 | T7.3 | `lib/rpc-manager-side.integration.test.mjs`, `-subagent-idle` |
 | T7.4 | `lib/builtin-extensions.test.mjs`, `builtin-extensions.integration`, `lib/exact-system-prompt.test.mjs`, `lib/rpc-manager-chat-only.integration.test.mjs`, `-tool-exposure`, `-tool-exposure.integration`, `lib/session-tool-selection.test.mjs` |
 | T10.1 | `app/api/agent/debug-route.integration.test.mjs`, `lib/rpc-manager-debug.test.mjs`, `lib/stream-client.test.mjs`, `lib/page-stream-registry.test.mjs` |
@@ -351,6 +350,16 @@ Moved to T7.3: `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.
 | `app/api/subagents/settings/route.test.mjs`, `lib/subagent-settings.test.mjs` | `general.test.ts` (the switch and the limit, 0600, other keys kept); the per-profile switch moves to T7.3 |
 | `lib/transcript-notices.test.mjs` | `packages/session-files/src/notices.test.ts` (cache misses and their cause, compaction, cache warming, summary costs, dropped reasoning, the live tracker), `modules/sessions/src/routes.test.ts` (history pages carry them, the switch changes the snapshot) |
 | `lib/chat-only.test.mjs`, `lib/codemode-workers.test.mjs`, `lib/subagent-codemode-scope.integration.test.mjs` | Moved to T7.4 (tool presets, Chat only) and T7.3 (subagents): they need the bridge |
+
+### T7.2 (done)
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/rpc-manager-branch-model.integration.test.mjs` | `src/tree.integration.test.ts`: pi 1.7 records the model on the resent branch itself; the reopened session runs it |
+| `lib/rpc-manager.test.mjs`: an earlier Stop does not answer a `session_before_tree` dialog | `src/tree.integration.test.ts` (the dialog reaches the page after a Stop; No cancels, Yes moves) |
+| (new) | `src/tree.integration.test.ts` (Edit from here, back to the other branch, an extension's no, pi's refusal, the command hidden and inert, without the bridge); `src/fork.e2e.test.ts` (Edit from here in the real UI); `packages/bridge/src/tree.test.ts`; `packages/server/src/processes.test.ts` (a process still starting is not served) |
+
+The tool selection Pi Web kept across a move (`navigateTreeKeepingToolSelection`) moves with tool presets to T7.4 (`lib/rpc-manager-tool-exposure*.test.mjs` are listed there).
 
 ### T7.3
 

@@ -1,11 +1,12 @@
-// Acceptance of T4.3: Fork and Clone in the real UI on the real server and the
-// system pi with a mock model, as in Pi Web: the sidebar's Fork (named copy,
-// source untouched), Fork from a message (the copy's composer holds the
-// message), /clone, and Edit from here shown but off until T7.2. Skipped
-// without pi, Playwright or a build.
+// Acceptance of T4.3 and T7.2: Fork, Clone and Edit from here in the real UI
+// on the real server and the system pi with a mock model, as in Pi Web: the
+// sidebar's Fork (named copy, source untouched), Fork from a message (the
+// copy's composer holds the message), /clone, and Edit from here (a new branch
+// in the same session, through the bridge). Skipped without pi, Playwright or
+// a build.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import { countUntil, skipE2e as skip, startUi, waitFor, type Page, type Ui } from "./e2e-support.ts";
+import { skipE2e as skip, startUi, waitFor, type Page, type Ui } from "./e2e-support.ts";
 
 let ui: Ui;
 
@@ -25,12 +26,13 @@ async function sessions(): Promise<Row[]> {
 }
 
 async function until<T>(read: () => Promise<T>, ok: (value: T) => boolean, what: string): Promise<T> {
+  let value: T | undefined;
   for (let i = 0; i < 150; i++) {
-    const value = await read();
+    value = await read();
     if (ok(value)) return value;
     await new Promise((r) => setTimeout(r, 100));
   }
-  assert.fail(`timed out waiting for ${what}`);
+  assert.fail(`timed out waiting for ${what}: ${JSON.stringify(value)?.slice(0, 500)}`);
 }
 
 async function messageCount(id: string): Promise<number> {
@@ -62,10 +64,6 @@ test("Fork and Clone as in Pi Web, in the real UI", { skip, timeout: 180_000 }, 
   await page.goto(new URL(`/?session=${source}`, ui.origin).href);
   await waitFor(page, (t) => t.includes("and the second step"), "the session's transcript");
 
-  // Edit from here: shown, off, with its reason.
-  await userMessage(page, "and the second step").hover();
-  assert.equal(await countUntil(page, '.pw-user-msg button[disabled][title^="Not available yet"]', (n) => n > 0) > 0, true);
-
   // The sidebar's Fork: a named copy beside the source, opened.
   await rowAction(page, "Kettle plan", "Fork");
   await waitFor(page, (t) => /Forked “Kettle plan · [0-9a-f]{4}”/.test(t), "the Fork's toast");
@@ -95,5 +93,21 @@ test("Fork and Clone as in Pi Web, in the real UI", { skip, timeout: 180_000 }, 
   const clone = await until(sessions, (rows) => rows.some((r) => r.parentSessionId === messageFork.id), "the clone").then((rows) => rows.find((r) => r.parentSessionId === messageFork.id)!);
   await until(() => Promise.resolve(page.url()), (url) => url.includes(clone.id), "the clone opened");
   assert.equal(await messageCount(clone.id), 2);
+
+  // Edit from here in the source: the message goes to the composer, sent it continues from before it.
+  await page.goto(new URL(`/?session=${source}`, ui.origin).href);
+  await waitFor(page, (t) => t.includes("and the second step"), "the source once more");
+  await userMessage(page, "and the second step").hover();
+  await userMessage(page, "and the second step").locator('button[title="Edit from here — branches within this session"]').click();
+  await until(() => composer.inputValue(), (value) => value === "and the second step", "the message in the composer");
+  await composer.fill("and the other step");
+  await composer.press("Enter");
+  await waitFor(page, (t) => t.includes("and the other step"), "the edited message");
+  const texts = async () => {
+    const detail = (await (await ui.api(`/api/sessions/${source}`)).json()) as { context: { messages: { content: unknown }[] } };
+    return detail.context.messages.map((m) => (typeof m.content === "string" ? m.content : (m.content as { text?: string }[])[0]?.text));
+  };
+  await until(texts, (list) => list.length === 4 && list[2] === "and the other step" && list[3] === "Sure", "the new branch");
+  await idle(source);
   assert.deepEqual(errors, []);
 });

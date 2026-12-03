@@ -465,9 +465,17 @@ Neue Session starten und schreiben:
 
 - [x] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1: erledigt.
 
-- [ ] **T7.2 Tree-Navigation („Edit from here“)**
+- [x] **T7.2 Tree-Navigation („Edit from here“)**
   - **Umfang:** Bridge-Befehl für `navigate_tree`; UI-Knopf aus T4.3 freischalten.
   - **Abnahme:** In-Session-Zweig wie in Pi Web.
+  - **Ergebnis:** `navigate_tree` an `POST /api/agent/:id` wie in Pi Web (`modules/chat/src/tree.ts`, `packages/bridge/src/tree.ts`; PLAN §8 E31).
+    - `ctx.navigateTree()` gibt pi nur Extension-Kommandos. Die Bridge registriert dafür `/p2w-navigate-tree`. Der Server legt die Navigation über den Kanal an (`tree_arm`, Antwort: die Kommandozeile mit einer Einmal-Nonce), schickt sie als RPC-`prompt` (pi führt Extension-Kommandos vor allem anderen aus: kein Lauf, keine Input-Hooks) und holt danach das Ergebnis (`tree_outcome`: `cancelled` oder pi's Ablehnung, einzeilig).
+    - Abgelehnt während eines Laufs oder `!`-Befehls (409), ohne Bridge 503. Ein `session_before_tree`-Handler darf fragen (der Dialog erreicht die Seite) oder ablehnen. Das Kommando steht nicht in `get_commands`; von Hand getippt findet es keine Navigation und tut nichts.
+    - Oberfläche wie Pi Web: „Edit from here“ ist an, der Branch-Navigator bewegt pi's Blatt mit; der Schalter `lib/tree-navigation.ts` und der Nur-Lesen-Hinweis sind weg.
+    - Nebenbei behoben: `ProcessManager.get()`/`open()` gaben einen Prozess schon heraus, während pi noch startete (vor seiner ersten Antwort, also auch bevor die Bridge verbunden war). Jetzt erst nach dem Start; `open()` wartet auf den laufenden Start. Die Debug-Übersicht zeigt den Bridge-Zustand je Prozess.
+    - **Abweichung, offen zur Bestätigung:** Ein Zweigwechsel ohne Nachricht danach liegt nur in pi's Speicher. Startet der Prozess neu (Leerlauf, Absturz, Reload), setzt pi am letzten Eintrag der Datei fort, wie pi's eigenes `--session`. Pi Web hielt das Blatt, solange sein Wrapper offen war: dasselbe Verhalten, nur endet ein Prozess hier eher.
+    - Abnahme: `src/tree.integration.test.ts` gegen echtes pi (Edit from here, Zurückwechseln, Ablehnung durch eine Extension, Dialog vor dem Wechsel nach einem Stop, pi's Fehler, Modell auf dem neuen Zweig nach Neustart, ohne Bridge), `src/fork.e2e.test.ts` im echten UI (Edit from here legt einen neuen Zweig an), `packages/bridge/src/tree.test.ts`, `bridge-hub.test.ts`, `processes.test.ts`.
+    - Alte Tests: `pi2web/docs/tests-takeover.md` („T7.2 (done)“).
 
 - [ ] **T7.3 Subagents und Side-Chats**
   - **Portieren:** `lib/subagent*.ts` und `lib/side-session.ts` in die Bridge; Agents-Streifen und Subagent-Tab bekommen Events über den Kanal.
