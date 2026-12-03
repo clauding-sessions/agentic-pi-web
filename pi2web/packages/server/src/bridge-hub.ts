@@ -40,9 +40,26 @@ const helloSchema = z.object({
   pid: z.number().int().positive(),
 });
 
+const shortText = z.string().max(200);
+const authProvider = z.object({
+  id: shortText,
+  name: shortText,
+  apiKeyLogin: z.boolean(),
+  oauthName: shortText.optional(),
+  status: z.object({ configured: z.boolean(), source: shortText.optional() }),
+  credentialType: z.enum(["api_key", "oauth"]).optional(),
+  modelCount: z.number().int().nonnegative(),
+  extension: z.boolean(),
+});
+
 const RESULTS = {
-  ping: z.object({ pid: z.number().int(), sessionId: z.string().max(200).optional() }),
+  ping: z.object({ pid: z.number().int(), sessionId: shortText.optional() }),
   system_prompt: z.object({ systemPrompt: z.string() }),
+  auth_providers: z.object({ providers: z.array(authProvider).max(1000) }),
+  provider_usage: z.union([
+    z.object({ status: z.literal("ready"), payload: z.record(z.string(), z.unknown()) }),
+    z.object({ status: z.enum(["auth-unavailable", "query-failed"]) }),
+  ]),
 } satisfies { [M in keyof BridgeMethods]: z.ZodType<BridgeMethods[M]["result"]> };
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -63,10 +80,10 @@ export class BridgeLink {
   }
 
   /** Asks the bridge; the answer is checked against the method's schema. */
-  async request<M extends keyof BridgeMethods>(method: M, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<BridgeMethods[M]["result"]> {
+  async request<M extends keyof BridgeMethods>(method: M, params: BridgeMethods[M]["params"], timeoutMs = DEFAULT_TIMEOUT_MS): Promise<BridgeMethods[M]["result"]> {
     const peer = this.peer;
     if (!peer?.open) throw new ChannelError("The bridge is not connected.");
-    const parsed = RESULTS[method].safeParse(await peer.request(method, undefined, timeoutMs));
+    const parsed = RESULTS[method].safeParse(await peer.request(method, params, timeoutMs));
     if (!parsed.success) throw new ChannelError(`The bridge sent an invalid answer to ${method}.`);
     return parsed.data as BridgeMethods[M]["result"];
   }

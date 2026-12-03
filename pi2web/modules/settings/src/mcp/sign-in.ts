@@ -10,12 +10,13 @@
 // its PATH, since the panel opens the page in the user's own browser.
 import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import type { McpServerRef, McpSignInFailure, McpSignInFlowInfo, McpSignInPhase } from "@pi2web/shared/mcp-api-responses";
 import type { McpTestResult } from "@pi2web/shared/mcp-api-types";
 import type { McpServerConfig } from "@pi2web/shared/mcp-types";
+import { quietBrowserDir } from "../quiet-browser.ts";
 import { maskLiterals } from "./test.ts";
 
 export const SIGN_IN_TIMEOUT_MS = 300_000;
@@ -57,16 +58,6 @@ function end(flow: Flow, phase: McpSignInPhase, extra: Partial<McpSignInFlowInfo
   if (ENDED.includes(flow.info.phase)) return;
   Object.assign(flow.info, { phase, ...extra });
   setTimeout(() => flows.delete(flow.info.flowId), KEEP_ENDED_MS).unref();
-}
-
-/** A `PATH` whose `xdg-open` and `open` do nothing, for pi's attempt to open a browser on this machine. */
-async function quietBrowserDir(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "p2w-noopen-"));
-  for (const name of ["xdg-open", "open"]) {
-    await writeFile(join(dir, name), "#!/bin/sh\nexit 0\n", { mode: 0o700 });
-    await chmod(join(dir, name), 0o700);
-  }
-  return dir;
 }
 
 /** Starts a sign-in, or joins the one under way for the same server and URL. */

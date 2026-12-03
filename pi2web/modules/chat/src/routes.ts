@@ -125,7 +125,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       proc.client.request({ type: "get_state" }) as Promise<Record<string, unknown>>,
       proc.client.request({ type: "get_session_stats" }).catch(() => null) as Promise<{ contextUsage?: unknown } | null>,
       // RPC's state has no system prompt; the bridge asks pi (T7.1). Without one the panel keeps what it showed.
-      withSystemPrompt ? proc.bridge?.request("system_prompt", 3_000).catch(() => undefined) : undefined,
+      withSystemPrompt ? proc.bridge?.request("system_prompt", undefined, 3_000).catch(() => undefined) : undefined,
     ]);
     const adapter = adapterOf(proc);
     const file = typeof state.sessionFile === "string" ? state.sessionFile : proc.sessionFile;

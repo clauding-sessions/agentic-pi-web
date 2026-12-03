@@ -1,15 +1,17 @@
 // The bridge: a pi extension that Pi2Web loads into every pi process it starts
 // (`--extension`). It connects to the server's socket and answers what RPC
-// cannot (T7.1: the system prompt). Only pi's public extension API; no
-// dependencies, so pi can load it from anywhere.
+// cannot: the system prompt, the providers and their usage. Only pi's public
+// extension API; no dependencies, so pi can load it from anywhere.
 import { connect } from "node:net";
 import { Peer, RecordSocket } from "./channel.ts";
+import { authProviders, providerUsage, type BridgeModelRegistry } from "./providers.ts";
 import { ENV_SOCKET, ENV_TOKEN, HELLO_TIMEOUT_MS, MAX_HELLO_BYTES, MAX_RECORD_BYTES, PROTOCOL_VERSION, type BridgeMethods, type Hello } from "./protocol.ts";
 
 /** The part of pi's ExtensionContext the bridge uses. */
 export interface BridgeContext {
   getSystemPrompt(): string;
   sessionManager: { getSessionId(): string };
+  modelRegistry: BridgeModelRegistry;
 }
 
 /** The part of pi's ExtensionAPI the bridge uses. */
@@ -88,6 +90,12 @@ export default function bridge(pi: BridgeApi): void {
     }
     peer.handle("ping", (): Result<"ping"> => ({ pid: process.pid, sessionId: ctx?.sessionManager.getSessionId() }));
     peer.handle("system_prompt", (): Result<"system_prompt"> => ({ systemPrompt: current().getSystemPrompt() }));
+    peer.handle("auth_providers", (): Result<"auth_providers"> => ({ providers: authProviders(current().modelRegistry) }));
+    peer.handle("provider_usage", (params): Promise<Result<"provider_usage">> => {
+      const providerId = (params as { providerId?: unknown } | undefined)?.providerId;
+      if (typeof providerId !== "string") throw new Error("providerId is required.");
+      return providerUsage(current().modelRegistry, providerId);
+    });
   });
 
   // The context goes stale when pi tears this runtime down; the next load connects anew.

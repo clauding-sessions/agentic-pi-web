@@ -287,15 +287,21 @@ Dropped, SDK in-process only: `lib/models-cache.test.mjs` (Pi2Web asks pi each t
 
 Moved: `lib/subagent-model.test.mjs` to T7.3; `lib/provider-credential-store.test.mjs`, `lib/provider-listing-runtime.integration.test.mjs`, `lib/provider-usage.test.mjs` to T6.2.
 
-### T6.2
+### T6.2 (done)
 
-- `lib/provider-credential-store.test.mjs`
-- `lib/provider-listing-runtime.integration.test.mjs`
-- `lib/provider-usage.test.mjs`
-- `app/api/web-auth/route.test.mjs`
-- `lib/auth-throttle.test.mjs`
-- `lib/web-auth-proxy.test.mjs`
-- `lib/web-auth.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/provider-listing.test.mjs` | `modules/settings/src/auth/provider-listing.test.mjs` (unchanged but the imports) |
+| `lib/provider-listing-runtime.integration.test.mjs` | `packages/server/src/bridge.integration.test.ts` (the bridge's `auth_providers` in the real pi), `modules/settings/src/auth/auth.integration.test.ts` (the lists through the route) |
+| `lib/provider-usage.test.mjs` | `modules/settings/src/auth/provider-usage.test.mjs` (normalizing); the fetch: `packages/bridge/src/providers.test.ts` (fixed endpoints, no redirect, size cap), `routes.test.ts` |
+| `app/api/web-auth/route.test.mjs` | `packages/server/src/app.test.ts` (login, throttle with the right password refused while blocked, logout, cross-origin refused; checks run without an await between test and record, so attempts sent together share one check) |
+| `lib/auth-throttle.test.mjs` | `packages/server/src/auth.test.ts` (backoff, cap, reset; one shared throttle per server) |
+| `lib/web-auth-proxy.test.mjs` | `app.test.ts` (pages redirect, Basic for the API only and throttled, the session works) |
+| `lib/web-auth.test.mjs` | `auth.test.ts` (credential, Basic user `pi`, signed expiring sessions, disabled) |
+
+Dropped: `lib/provider-credential-store.test.mjs` (pi stores credentials itself; Pi2Web never writes `auth.json`).
+
+New: `modules/settings/src/auth/login.test.ts` (pi's terminal output read step by step; a fake `pi auth login` for an account sign-in, a device code, a choice, cancel and timeout).
 
 ### T6.3 (done)
 

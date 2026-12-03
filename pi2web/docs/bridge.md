@@ -32,6 +32,14 @@ Pi2Web server ── BridgeHub (packages/server/src/bridge-hub.ts)
 - **Methods (T7.1):** `ping` → `{ pid, sessionId }`, `system_prompt` →
   `{ systemPrompt }` (pi's `ctx.getSystemPrompt()`; shown in the live state,
   `GET /api/agent/:id` unless `?systemPrompt=0`).
+- **Methods (T6.2), asked of the control process:** `auth_providers` →
+  `{ providers }` (pi's model registry: name, API key and account login,
+  auth status, the stored credential's kind, model count, whether an
+  extension registers it); `provider_usage` `{ providerId }` → the usage
+  endpoint's JSON, `auth-unavailable` or `query-failed`. The bridge resolves the
+  provider's credential with `getProviderAuth` and asks only the fixed
+  official endpoint (`USAGE_ENDPOINTS` in `providers.ts`): no redirect,
+  15 s, at most 64 KiB. The key never leaves pi.
 - **Lifecycle:** pi awaits the bridge's `session_start` handler, and reads
   its RPC input only after it, so the bridge is connected (or has failed,
   after 2 s) before the server's first answer from pi. pi loads extensions

@@ -53,12 +53,26 @@ test("real pi: the bridge is connected when the session has started and answers 
   const sessionId = "5f0c2a9e-0000-4000-8000-0000000000b1";
   const proc = await processes.open({ cwd: home, sessionId });
   assert.equal(proc.bridge?.connected, true, "connected before pi's first answer");
-  assert.deepEqual(await proc.bridge.request("ping"), { pid: proc.client.pid, sessionId });
-  const { systemPrompt } = await proc.bridge.request("system_prompt");
+  assert.deepEqual(await proc.bridge.request("ping", undefined), { pid: proc.client.pid, sessionId });
+  const { systemPrompt } = await proc.bridge.request("system_prompt", undefined);
   assert.match(systemPrompt, /\S/);
 
   const control = await processes.control();
-  assert.equal((await control.bridge?.request("ping"))?.pid, control.client.pid);
+  assert.equal((await control.bridge?.request("ping", undefined))?.pid, control.client.pid);
+});
+
+test("real pi: the bridge lists pi's providers with their auth facts", { skip }, async (t) => {
+  const { processes } = await setup(t);
+  const control = await processes.control();
+  const { providers } = await control.bridge!.request("auth_providers", undefined);
+  const byId = new Map(providers.map((p) => [p.id, p]));
+  assert.equal(byId.get("anthropic")?.name, "Anthropic");
+  assert.ok(byId.get("anthropic")?.oauthName && byId.get("anthropic")?.apiKeyLogin);
+  assert.equal(byId.get("openai-codex")?.apiKeyLogin, false);
+  assert.equal(byId.get("llama.cpp")?.extension, true, "a provider of a built-in extension, unknown to `pi auth`");
+  assert.equal(byId.get("anthropic")?.extension, false);
+  // The mock model's provider from the test's models.json.
+  assert.ok(providers.some((p) => p.modelCount > 0 && p.status.configured));
 });
 
 test("real pi: commands the agent runs do not inherit the bridge's secret", { skip }, async (t) => {
@@ -77,10 +91,10 @@ test("real pi: after a clone pi reloads the bridge, which reconnects with the sa
   await prompt(proc.client, { message: "hello" });
   await settled;
   const reconnected = new Promise<void>((resolve) => proc.bridge?.onConnect(resolve));
-  const before = await proc.bridge!.request("ping");
+  const before = await proc.bridge!.request("ping", undefined);
   await proc.client.request({ type: "clone" }, { timeoutMs: 20_000 });
   await reconnected;
-  const after = await proc.bridge!.request("ping");
+  const after = await proc.bridge!.request("ping", undefined);
   assert.equal(after.pid, before.pid);
   assert.notEqual(after.sessionId, before.sessionId, "the new load sees the copy");
 });
@@ -92,5 +106,5 @@ test("real pi: a stopped process's secret no longer opens the channel", { skip }
   await processes.close(proc.sessionId);
   await proc.client.exited;
   assert.equal(link.connected, false);
-  await assert.rejects(link.request("ping"), /not connected/);
+  await assert.rejects(link.request("ping", undefined), /not connected/);
 });

@@ -45,7 +45,7 @@ test("roundtrip: the server asks the bridge, the bridge asks the server, events 
   const peer = await connectBridge(credentials(link));
   peer.handle("ping", () => ({ pid: 7, sessionId: "s" }));
   assert.equal(link.connected, true);
-  assert.deepEqual(await link.request("ping"), { pid: 7, sessionId: "s" });
+  assert.deepEqual(await link.request("ping", undefined), { pid: 7, sessionId: "s" });
   assert.deepEqual(await peer.request("echo", [1, 2], 1_000), { echo: [1, 2] });
   assert.deepEqual(asked, [link], "the handler learns which process asked");
   const event = new Promise((resolve) => link.onEvent(resolve));
@@ -58,7 +58,7 @@ test("an answer that does not fit the method's schema is refused", async (t) => 
   const link = h.issue();
   const peer = await connectBridge(credentials(link));
   peer.handle("system_prompt", () => ({ systemPrompt: 42 }));
-  await assert.rejects(link.request("system_prompt"), /invalid answer to system_prompt/);
+  await assert.rejects(link.request("system_prompt", undefined), /invalid answer to system_prompt/);
 });
 
 test("an unknown, revoked or malformed secret gets no welcome", async (t) => {
@@ -100,7 +100,7 @@ test("a second load of the bridge in the same process replaces the first connect
   second.handle("ping", () => ({ pid: 2 }));
   await first.records.closed;
   assert.equal(connects, 1);
-  assert.deepEqual(await link.request("ping"), { pid: 2 });
+  assert.deepEqual(await link.request("ping", undefined), { pid: 2 });
 });
 
 test("the extension takes its secret out of the environment and serves pi's context", async (t) => {
@@ -112,10 +112,10 @@ test("the extension takes its secret out of the environment and serves pi's cont
   bridge(api);
   assert.equal(process.env[ENV_TOKEN], undefined);
   assert.equal(process.env[ENV_SOCKET], undefined);
-  const ctx: BridgeContext = { getSystemPrompt: () => "You are pi.", sessionManager: { getSessionId: () => "abc" } };
+  const ctx: BridgeContext = { getSystemPrompt: () => "You are pi.", sessionManager: { getSessionId: () => "abc" }, modelRegistry: {} as BridgeContext["modelRegistry"] };
   await handlers.get("session_start")!({ reason: "startup" }, ctx);
-  assert.deepEqual(await link.request("system_prompt"), { systemPrompt: "You are pi." });
-  assert.deepEqual(await link.request("ping"), { pid: process.pid, sessionId: "abc" });
+  assert.deepEqual(await link.request("system_prompt", undefined), { systemPrompt: "You are pi." });
+  assert.deepEqual(await link.request("ping", undefined), { pid: process.pid, sessionId: "abc" });
 
   // pi loads the extension again on /reload: the secret is gone from the environment, the new load still connects.
   await handlers.get("session_shutdown")!({ reason: "reload" }, ctx);
@@ -123,6 +123,6 @@ test("the extension takes its secret out of the environment and serves pi's cont
   const reloaded = new Map<string, (event: unknown, ctx: BridgeContext) => unknown>();
   bridge({ on: (event, handler) => void reloaded.set(event, handler) });
   await reloaded.get("session_start")!({ reason: "reload" }, { ...ctx, getSystemPrompt: () => "Reloaded." });
-  assert.deepEqual(await link.request("system_prompt"), { systemPrompt: "Reloaded." });
+  assert.deepEqual(await link.request("system_prompt", undefined), { systemPrompt: "Reloaded." });
   await reloaded.get("session_shutdown")!({ reason: "quit" }, ctx);
 });

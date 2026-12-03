@@ -28,6 +28,9 @@ Only the latest release receives security fixes.
 - pi talks back to the server only through the bridge channel: a Unix socket
   in a private folder, a secret per pi process, and every message checked and
   bounded (`docs/bridge.md`).
+- Provider credentials stay pi's: Pi2Web never reads `auth.json`. A key is
+  typed into `pi auth login` in a pseudo-terminal, never put on a command
+  line; provider usage is fetched inside pi, from fixed official endpoints.
 - Foreign HTML (session exports, file previews) is served with
   `Content-Security-Policy: sandbox`, so it cannot call the API. A session
   export may also load nothing from the network and cannot be framed.

@@ -9,7 +9,7 @@ import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions } from "@pi2
 import type { BridgeHub } from "./bridge-hub.ts";
 import { SessionProcess } from "./session-process.ts";
 import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
-import { PiOnceError, exportPiHtml, runPiCli, runPiOnce, spawnPiCli, stopPiCliChildren, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli, type RunPiOnce } from "./pi-once.ts";
+import { PiOnceError, exportPiHtml, runPiCli, runPiOnce, spawnPiCli, spawnPiTerminal, stopPiCliChildren, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli, type RunPiOnce } from "./pi-once.ts";
 
 export { ProcessError, piStartError } from "./process-errors.ts";
 export { childEnv } from "./child-env.ts";
@@ -129,6 +129,11 @@ export class ProcessManager {
   /** A long-running pi CLI command (`pi mcp login`), followed and stopped by the caller; stopped at shutdown; not counted. */
   spawnCli(args: readonly string[], options: { cwd: string; env?: Record<string, string> }): ReturnType<typeof spawnPiCli> {
     return spawnPiCli(this.stopped ? undefined : this.options.piPath, { ...this.options.env, ...options.env }, args, options.cwd);
+  }
+
+  /** A pi CLI command in a pseudo-terminal (`pi auth login`, pi-once.ts), followed, answered and stopped by the caller; stopped at shutdown; not counted. */
+  spawnTerminal(args: readonly string[], options: { cwd: string; env?: Record<string, string> }): ReturnType<typeof spawnPiTerminal> {
+    return spawnPiTerminal(this.stopped ? undefined : this.options.piPath, { ...this.options.env, ...options.env }, args, options.cwd);
   }
 
   /** A short-lived pi in `cwd` for one question (`--no-session`; e.g. the skills a folder loads); not counted against the limit. */

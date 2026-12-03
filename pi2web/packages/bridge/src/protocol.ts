@@ -45,8 +45,30 @@ export interface Event {
 
 export type Message = Request | Response | Event;
 
-/** What the server may ask the bridge (T7.1). */
+/** A provider of pi's model runtime as Settings › Models lists it (T6.2). */
+export interface AuthProviderInfo {
+  id: string;
+  name: string;
+  /** The provider declares an API-key login. */
+  apiKeyLogin: boolean;
+  /** The label of its account sign-in, when it has one. */
+  oauthName?: string;
+  /** pi's `getProviderAuthStatus()`. */
+  status: { configured: boolean; source?: string };
+  /** What auth.json holds for it, when its credential comes from there. */
+  credentialType?: "api_key" | "oauth";
+  modelCount: number;
+  /** Registered by an extension: `pi auth login` (which loads none) does not know it. */
+  extension: boolean;
+}
+
+export type ProviderUsageAnswer = { status: "ready"; payload: Record<string, unknown> } | { status: "auth-unavailable" | "query-failed" };
+
+/** What the server may ask the bridge. */
 export interface BridgeMethods {
   ping: { params: undefined; result: { pid: number; sessionId?: string } };
   system_prompt: { params: undefined; result: { systemPrompt: string } };
+  auth_providers: { params: undefined; result: { providers: AuthProviderInfo[] } };
+  /** The provider's usage endpoint, asked inside pi with pi's own credentials: they never leave the pi process. */
+  provider_usage: { params: { providerId: string }; result: ProviderUsageAnswer };
 }

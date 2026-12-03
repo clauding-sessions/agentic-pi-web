@@ -143,3 +143,26 @@ export function stopPiCliChildren(): void {
     }
   }
 }
+
+const shellWord = (word: string) => `'${word.replaceAll("'", `'\\''`)}'`;
+
+/**
+ * How `script` runs pi in a pseudo-terminal, for the commands that refuse to
+ * run without one (`pi auth login`). util-linux runs its `-c` through a
+ * shell, so every word is quoted; BSD script (macOS) takes the words as they are.
+ */
+export function terminalCommand(piPath: string, args: readonly string[], platform: NodeJS.Platform = process.platform): { command: string; args: string[] } {
+  if (platform === "darwin") return { command: "script", args: ["-q", "/dev/null", piPath, ...args] };
+  return { command: "script", args: ["-q", "-e", "-c", ["exec", piPath, ...args].map(shellWord).join(" "), "/dev/null"] };
+}
+
+/** A pi CLI command in a pseudo-terminal: stdin and the terminal's output (stdout and stderr merged) as pipes; own process group, stopped at shutdown. */
+export function spawnPiTerminal(piPath: string | undefined, env: NodeJS.ProcessEnv, args: readonly string[], cwd: string): ChildProcess {
+  if (!piPath) throw new PiOnceError("pi is not available");
+  const { command, args: scriptArgs } = terminalCommand(piPath, args);
+  // A dumb terminal: no colours, no cursor movement around questions.
+  const child = spawn(command, scriptArgs, { cwd, env: { ...env, SHELL: "/bin/sh", TERM: "dumb", NO_COLOR: "1", FORCE_COLOR: "0" }, stdio: ["pipe", "pipe", "pipe"], detached: true });
+  cliChildren.add(child);
+  child.on("close", () => cliChildren.delete(child));
+  return child;
+}
