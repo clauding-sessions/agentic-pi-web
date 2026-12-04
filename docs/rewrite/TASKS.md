@@ -705,7 +705,7 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
     - `npm test` in `pi2web/` 1 099 Tests (975 bestanden, 124 übersprungen, 0 fehlgeschlagen): In dieser Session ist pi nicht installiert, die 118 pi-Integrationstests liefen deshalb nicht (sie berührt diese Task nicht). Typecheck, Lint und LOC-Budget grün. Web-Tests und `test:slow` nicht gelaufen: kein Code außerhalb des neuen Pakets geändert, die Wurzel ist unverändert (nur `docs/rewrite`).
     - **Abweichungen, offen zur Bestätigung:** T12.1/1–7 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
-- [ ] **T12.2 Kopplung und Sicherheit**
+- [x] **T12.2 Kopplung und Sicherheit**
   - **Umfang:**
     - Orchestrator-CA, Server-Zertifikat, Settings-Schalter „Orchestrator-Modus“ (aus).
     - Einladung (Einmal-Code, ≤ 10 min, Fingerprint, Text und QR), Kopplung mit Prüfcode, Gerätezertifikat, mTLS.
@@ -713,6 +713,14 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
     - Widerruf, Zertifikatsrotation, Audit auf beiden Seiten.
     - Remote-Listener getrennt vom Admin-UI und vom öffentlichen Listener, nur an LAN- oder WireGuard-Adressen.
   - **Abnahme:** Ein nicht eingeladener, abgelaufener oder gesperrter Runner kommt nicht über den TLS-Handshake hinaus (Tests).
+  - **Ergebnis:** Abnahme erfüllt. F1–F3 beantwortet (2026-12-04, PLAN §7.11).
+    - Neues Paket `packages/remote-tls` (`zod`, `@pi2web/remote-protocol`): X.509-Zertifikate mit Ed25519 aus einem eigenen DER-Schreiber (CA nur für Geräte, Listener-Zertifikat mit EKU serverAuth, Gerätezertifikate mit EKU clientAuth, 30 Tage); Schlüssel und Zustand in `0600`-Dateien; Geräteliste als Sperrliste; Einladungen (128-Bit-Code nur als Hash, ≤ 10 min, einmalig, fünf falsche Codes machen offene Einladungen ungültig); Kopplungs-Listener nur bei offener Einladung; Haupt-Listener mit `rejectUnauthorized: true`, Geräteprüfung direkt nach dem Handshake, Widerruf schließt offene Verbindungen; Prüfcode (8 Ziffern) und Besitznachweis über den TLS-Exporter; Runner-Seite (`RunnerIdentity`, `pairRunner`): angehefteter Listener-Schlüssel, genau ein Orchestrator, Erneuerung, Pins, Entkoppeln; Audit-Log auf beiden Seiten.
+    - Protokoll 1.1: Kopplungsnachrichten (`pair`, `pending`, `paired`, `refuse`) und die Kontrollmethoden `device.key`, `device.certificate`, `listener.pins`.
+    - Neues Modul `modules/remote`: Schalter „Orchestrator-Modus“ (ab Werk aus; Schlüssel entstehen erst beim ersten Einschalten), Adresse nur LAN/WireGuard, Ports getrennt von Web-UI und öffentlichem Listener; Routen für Einladungen, Bestätigen/Ablehnen, Geräte, Widerruf, Audit; der Kontrollkanal antwortet auf `hello` und `ping` (Sessions und Transfers ab T12.3).
+    - Beschreibung: `pi2web/docs/remote-protocol.md` (Kopplung, 1.1), `threat-model-remote.md` §5.2/§5.3 umgesetzt.
+    - Tests: `packages/remote-tls/src/listener.test.ts` (Abnahme: ohne Zertifikat, fremde CA, selbst signiert mit dem Namen der CA, abgelaufen, TLS 1.2 und Listener-Zertifikat als Client-Zertifikat scheitern im Handshake; unbekanntes oder gesperrtes Gerät wird nach dem Handshake geschlossen, bevor ein Byte gelesen oder geschrieben ist; offene Verbindungen eines gesperrten Geräts schließen sofort; falscher Pin: der Runner sendet nichts), `pairing.test.ts` (Kopplung mit gleichem Prüfcode auf beiden Seiten, falscher Code, fünf Fehlversuche, einmalig, abgelehnt, abgelaufen, fremder Pin, fehlender oder fremder Besitznachweis, fremde Version, zweiter Orchestrator, Erneuerung, Schlüsselwechsel des Listeners), `units.test.ts`, `modules/remote/src/remote.test.ts` (Schalter aus, Adressen und Ports, Kopplung über die Routen, Kontrollkanal, Widerruf, Audit).
+    - `npm test` in `pi2web/` 1 134 Tests (1 010 bestanden, 124 übersprungen, 0 fehlgeschlagen; übersprungen: pi fehlt im Container). Typecheck, Lint und LOC-Budget grün. Web-Tests und `test:slow` nicht gelaufen: kein Code der Web-App geändert; das neue Modul ist registriert und startet nur, wenn der Modus an ist (`src/modules.test.ts` lief mit).
+    - **Abweichungen, offen zur Bestätigung:** T12.2/1–10 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
 - [ ] **T12.3 Runner**
   - **Umfang:**

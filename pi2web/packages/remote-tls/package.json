@@ -1,0 +1,15 @@
+{
+  "name": "@pi2web/remote-tls",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pairing and mTLS between a Pi2Web orchestrator and pi2web-runner: certificates without a dependency, invitations, the remote and pairing listeners, the runner's identity",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pi2web/remote-protocol": "0.0.0",
+    "zod": "4.6.7"
+  }
+}

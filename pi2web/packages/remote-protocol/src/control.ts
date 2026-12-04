@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { MessageTextSchema, ReceivedSchema, RemotePathSchema, SessionIdSchema, SoftwareSchema, TokenIdSchema, ByeSchema, PingSchema, PongSchema } from "./common.ts";
 import { LIMITS } from "./limits.ts";
+import { CertificatePemSchema, KeyPinSchema, PublicKeySchema, SignatureSchema } from "./pairing.ts";
 
 const ModelFields = {
   provider: z.string().min(1).max(200).optional(),
@@ -49,11 +50,17 @@ export const RunnerStatusSchema = z.strictObject({
 
 const Empty = z.strictObject({});
 
-/** Each method's parameters and result. */
+/** Each method's parameters and result, and the minor version that added it. */
 export const METHODS = {
-  "status.get": { params: Empty, result: RunnerStatusSchema },
-  "session.start": { params: SessionStartParamsSchema, result: z.strictObject({ sessionId: SessionIdSchema }) },
-  "session.stop": { params: z.strictObject({ sessionId: SessionIdSchema }), result: Empty },
+  "status.get": { since: 0, params: Empty, result: RunnerStatusSchema },
+  "session.start": { since: 0, params: SessionStartParamsSchema, result: z.strictObject({ sessionId: SessionIdSchema }) },
+  "session.stop": { since: 0, params: z.strictObject({ sessionId: SessionIdSchema }), result: Empty },
+  // Renewing the device certificate (T12.2): the runner makes a new key and signs this connection's
+  // TLS exporter value with it; the orchestrator sends the certificate the CA signed for that key.
+  "device.key": { since: 1, params: Empty, result: z.strictObject({ publicKey: PublicKeySchema, proof: SignatureSchema }) },
+  "device.certificate": { since: 1, params: z.strictObject({ certificate: CertificatePemSchema }), result: Empty },
+  // The listener keys the runner accepts: the current one, and the next one while the listener's key changes.
+  "listener.pins": { since: 1, params: z.strictObject({ pins: z.array(KeyPinSchema).min(1).max(2) }), result: Empty },
 } as const;
 
 export type Method = keyof typeof METHODS;
@@ -62,6 +69,11 @@ export type MethodResult<M extends Method> = z.infer<(typeof METHODS)[M]["result
 
 export function isMethod(name: string): name is Method {
   return Object.hasOwn(METHODS, name);
+}
+
+/** Whether a method may be sent on a connection with this negotiated minor version. */
+export function methodAvailable(method: Method, minor: number): boolean {
+  return METHODS[method].since <= minor;
 }
 
 /** A request whose method may be unknown to this side; `parseParams` checks the parameters. */

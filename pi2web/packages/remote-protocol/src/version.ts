@@ -5,7 +5,8 @@
 // to an older major version.
 import { z } from "zod";
 
-export const PROTOCOL_VERSION = { major: 1, minor: 0 } as const;
+// 1.1 (T12.2): device.key, device.certificate, listener.pins.
+export const PROTOCOL_VERSION = { major: 1, minor: 1 } as const;
 
 export const ProtocolVersionSchema = z.strictObject({
   major: z.number().int().min(0).max(65535),

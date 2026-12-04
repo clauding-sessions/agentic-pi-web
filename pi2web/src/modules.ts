@@ -6,6 +6,7 @@ import { filesModule } from "@pi2web/module-files";
 import { gitModule } from "@pi2web/module-git";
 import { notifyModule, pushNotifier } from "@pi2web/module-notify";
 import { permissionsModule } from "@pi2web/module-permissions";
+import { remoteModule } from "@pi2web/module-remote";
 import { sandboxModule } from "@pi2web/module-sandbox";
 import { settingsModule } from "@pi2web/module-settings";
 import { PluginLister } from "@pi2web/module-settings/plugin-list";
@@ -67,4 +68,5 @@ export const MODULES: readonly P2wModule[] = [
   sandboxModule,
   notifyModule,
   workflowsModule,
+  remoteModule,
 ];

@@ -4,7 +4,7 @@ Every package Pi2Web declares, and why. Rule: as few as possible. A new
 package needs a reason here; what a few lines of our own code can do does not
 get a package. Versions are exact; `package-lock.json` holds the whole tree.
 
-## Server (`packages/server`, `packages/pi-rpc`, `packages/remote-protocol`, `modules/*`)
+## Server (`packages/server`, `packages/pi-rpc`, `packages/remote-protocol`, `packages/remote-tls`, `modules/*`)
 
 | Package | Why |
 | --- | --- |
@@ -17,6 +17,11 @@ Not taken over: `web-push` (Pi Web's push sender). `modules/notify` encrypts and
 signs with `node:crypto` (RFC 8291 aes128gcm, RFC 8292 VAPID, about 150 lines,
 tested against the RFC's own vector), since the package brings `http_ece`,
 `asn1.js`, `jws` and `https-proxy-agent` for that.
+
+Remote runners (Phase 12) need neither `ws` nor an X.509 library: the
+transport is `node:tls` with our own length framing (decision Q1), and
+`packages/remote-tls` writes its few certificates with a DER writer of about
+70 lines. OpenSSL verifies everything it writes.
 
 pi itself is not a dependency: Pi2Web runs the `pi` installed on the system.
 

@@ -7,10 +7,12 @@ import {
   LIMITS,
   METHODS,
   OrchestratorHelloSchema,
+  PROTOCOL_VERSION,
   RefuseSchema,
   RunnerHelloSchema,
   WelcomeSchema,
   isNumbered,
+  methodAvailable,
   parseMessage,
   parseParams,
   parseResult,
@@ -191,11 +193,23 @@ test("request ids and nonces are short tokens", () => {
   }
 });
 
+const CERT = "-----BEGIN CERTIFICATE-----\nMIIBAA==\n-----END CERTIFICATE-----\n";
+
+test("methods added after 1.0 are sent only when the negotiated minor has them", () => {
+  assert.equal(methodAvailable("status.get", 0), true);
+  assert.equal(methodAvailable("device.key", 0), false);
+  assert.equal(methodAvailable("device.key", 1), true);
+  assert.equal(methodAvailable("listener.pins", PROTOCOL_VERSION.minor), true);
+});
+
 test("every method checks its parameters and its result", () => {
   const cases: Record<keyof typeof METHODS, { params: unknown; result: unknown; badParams: unknown; badResult: unknown }> = {
     "status.get": { params: {}, result: status, badParams: { verbose: true }, badResult: { ...status, platform: "win32" } },
     "session.start": { params: { cwd: "/srv" }, result: { sessionId: "s1" }, badParams: {}, badResult: { sessionId: "../s" } },
     "session.stop": { params: { sessionId: "s1" }, result: {}, badParams: { sessionId: 1 }, badResult: { stopped: true } },
+    "device.key": { params: {}, result: { publicKey: "A".repeat(59), proof: "B".repeat(86) }, badParams: { force: true }, badResult: { publicKey: "A".repeat(59), proof: "short" } },
+    "device.certificate": { params: { certificate: CERT }, result: {}, badParams: { certificate: "-----BEGIN PRIVATE KEY-----\nAA\n-----END PRIVATE KEY-----\n" }, badResult: { ok: 1 } },
+    "listener.pins": { params: { pins: ["p".repeat(43)] }, result: {}, badParams: { pins: ["a", "b", "c"].map((c) => c.repeat(43)) }, badResult: { pins: [] } },
   };
   assert.deepEqual(Object.keys(cases).sort(), Object.keys(METHODS).sort());
   for (const [method, c] of Object.entries(cases) as [keyof typeof METHODS, (typeof cases)[keyof typeof METHODS]][]) {

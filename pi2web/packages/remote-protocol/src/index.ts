@@ -3,6 +3,7 @@ export * from "./control.ts";
 export * from "./frame.ts";
 export * from "./handshake.ts";
 export * from "./limits.ts";
+export * from "./pairing.ts";
 export * from "./parse.ts";
 export * from "./sequence.ts";
 export * from "./session.ts";

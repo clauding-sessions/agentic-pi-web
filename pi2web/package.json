@@ -36,6 +36,7 @@
     "@pi2web/module-git": "0.0.0",
     "@pi2web/module-notify": "0.0.0",
     "@pi2web/module-permissions": "0.0.0",
+    "@pi2web/module-remote": "0.0.0",
     "@pi2web/module-sandbox": "0.0.0",
     "@pi2web/module-sessions": "0.0.0",
     "@pi2web/module-settings": "0.0.0",

@@ -4,8 +4,10 @@ Draft from T12.0 (2026-12-04). It covers Phase 12: a Pi2Web **orchestrator**
 that drives pi on other machines through `pi2web-runner`. The plan's design is
 in `docs/rewrite/PLAN.md` §7 (outside `pi2web/`); this file is the part that
 ships with the product, and T11.1 reviews it together with the local threat
-model (`threat-model.md`). Items marked **(proposed)** wait for the user's
-decision at the T12.0 checkpoint.
+model (`threat-model.md`). The user answered the checkpoint's questions on
+2026-12-04 (§7); pairing, certificates and the listeners are implemented in
+T12.2 (`packages/remote-tls`, `modules/remote`). Items still marked
+**(proposed)** are open deviations in `docs/rewrite/ABWEICHUNGEN.md`.
 
 ## 1. Scope and roles
 
@@ -100,7 +102,7 @@ server resets). The orchestrator therefore speaks first: it sends its
 `hello` only after it has checked the device, and the runner sends nothing
 before that `hello`.
 
-### 5.2 Certificates without a dependency (proposed)
+### 5.2 Certificates without a dependency (implemented in T12.2)
 
 Node can create keys but not X.509 certificates. A minimal DER encoder for
 the few fields we need (version 3, serial, Ed25519, names, validity, basic
@@ -130,7 +132,7 @@ handshake the server looks the certificate's fingerprint up in its device
 list and closes the connection unless the device is active. Revoking a device
 closes all its connections at once.
 
-### 5.3 Pairing (proposed)
+### 5.3 Pairing (implemented in T12.2)
 
 1. The admin creates an invitation: listener addresses, the listener's key
    pin, a 128-bit one-time code, expiry ≤ 10 minutes. Shown as text and QR.
@@ -171,8 +173,9 @@ closes all its connections at once.
 
 ### 5.5 Network placement
 
-The remote listener binds to a chosen LAN or WireGuard address, never to
-`0.0.0.0` without explicit confirmation. It is separate from the admin UI
+The remote listener binds to one chosen LAN or WireGuard address (an IP
+literal in 10/8, 172.16/12, 192.168/16, 100.64/10, fc00::/7, or loopback),
+never to `0.0.0.0`, `::` or a public address. It is separate from the admin UI
 and the public workflow listener, speaks no HTTP and reads no cookies.
 WireGuard keys of a remote PC are created on that PC (X25519 in `node:crypto`);
 only public keys are exchanged (decided 2026-12-04, Q3; PLAN §7.5 first had

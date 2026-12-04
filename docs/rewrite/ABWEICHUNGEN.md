@@ -51,7 +51,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T10.2 | 4 |  |  |
 | T12.0 | 5 | 2 |  |
 | T12.1 | 6 |  | 1 |
-| **Summe** | **131** | **10** | **10** |
+| T12.2 | 10 |  |  |
+| **Summe** | **141** | **10** | **10** |
 
 ---
 
@@ -299,3 +300,15 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T12.1/5** · offen · Alle Objekte sind strikt (unbekannte Felder werden abgelehnt), nur der pi-Datensatz in `rpc.frame` wird bis auf `type` unverändert durchgereicht. Neue Felder einer Nebenversion sendet eine Seite nur, wenn die ausgehandelte Nebenversion (die kleinere beider) sie kennt.
 - **T12.1/6** · offen · Rahmengrenzen: Kontrollkanal 1 MiB, Session 64 MiB, Transfer 2 MiB (Stücke von 1 MiB), vor dem `welcome` 16 KiB. Ein pi-Datensatz über 64 MiB kommt als `dropped` (Größe) beim Orchestrator an; lokal liest Pi2Web Zeilen bis 256 MiB. Grund: Ein gekoppeltes, aber übernommenes Gerät soll den Orchestrator nicht mit 256-MiB-Frames belasten können.
 - **T12.1/7** · offen · Der Wiederholungspuffer pro Strom hält 64 MiB im Speicher; was darüber hinaus fehlt, meldet der Sender mit `resync`, und der Orchestrator lädt das Transkript aus der Session-Datei nach (PLAN §7.9). Den Puffer auf der Festplatte (Neustart des Runners) baut T12.3. Ein abgebrochener Transfer wird nicht fortgesetzt, sondern neu begonnen.
+
+### T12.2 Kopplung und Sicherheit
+- **T12.2/1** · offen · Die Oberfläche von Settings › Remote (Schalter, Einladung mit QR-Code, Prüfcode bestätigen, Geräteliste) kommt mit T12.4. T12.2 liefert die Routen, die gespeicherte Einstellung und die Einladung als Text; den QR-Code zeichnet die Web-App aus diesem Text.
+- **T12.2/2** · offen · Ein gesperrtes Gerät scheitert nicht im TLS-Handshake selbst (dafür bräuchte es eine CRL), sondern unmittelbar danach an der Geräteliste: Der Orchestrator schließt die Verbindung, bevor er ein Byte liest oder schreibt. Für den Runner sieht das aus wie eine Ablehnung im Handshake (in TLS 1.3 meldet auch OpenSSL ein abgelehntes Client-Zertifikat erst nach dem Handshake des Clients). Nicht eingeladen, abgelaufen, TLS 1.2: Ablehnung durch OpenSSL im Handshake.
+- **T12.2/3** · offen · Einladungen liegen nur im Speicher; ein Neustart des Orchestrators macht offene Einladungen ungültig. Ein falscher Code zählt gegen alle offenen Einladungen, weil er keiner zuzuordnen ist; nach fünf ist jede ungültig. Ein richtiger Code mit falschem Besitznachweis macht die Einladung ebenfalls ungültig.
+- **T12.2/4** · offen · Der Runner vertraut dem Listener nur über den angehefteten Schlüssel: `rejectUnauthorized: false` und eine eigene Prüfung des Schlüssels, bevor er etwas sendet. OpenSSL prüft dabei weiter die Handshake-Signatur, also den Besitz des angehefteten Schlüssels, nur keine Kette. Das Listener-Zertifikat ist selbst signiert und 20 Jahre gültig; seine Laufzeit spielt für Runner keine Rolle. Ein Schlüsselwechsel läuft in zwei Schritten über `listener.pins`; ein Runner nimmt neue Pins nur an, wenn der Schlüssel der laufenden Verbindung darin bleibt.
+- **T12.2/5** · offen · Erlaubte Adressen des Listeners: nur IP-Literale aus 10/8, 172.16/12, 192.168/16, 100.64/10 (Tailscale/Headscale), fc00::/7 und Loopback (SSH-Tunnel, Tests). `0.0.0.0`, `::`, öffentliche und link-lokale Adressen sowie Namen werden abgelehnt, ohne Möglichkeit zur Bestätigung (das Bedrohungsmodell ließ „0.0.0.0 nach ausdrücklicher Bestätigung“ zu).
+- **T12.2/6** · offen · Eigener Kopplungsport (31418) neben dem Remote-Port (31417), beide in Settings › Remote änderbar; der Kopplungsport ist nur offen, solange eine Einladung offen ist (T12.0/3).
+- **T12.2/7** · offen · Erneuerung des Gerätezertifikats geht vom Orchestrator aus, in zwei Kontrollmethoden (`device.key`: neuer Schlüssel mit Nachweis über diese Verbindung; `device.certificate`), als Nebenversion 1.1. Das alte Zertifikat bleibt bis zu seinem Ablauf gültig, ältere fallen aus der Geräteliste. Den automatischen Ablauf nach zwei Dritteln der Laufzeit stößt der Kontrollkanal des Runners an (T12.3).
+- **T12.2/8** · offen · Öffnet ein Gerät einen zweiten Kontrollkanal, ersetzt er den ersten (`bye` mit `replaced`), statt mit `busy` abgelehnt zu werden: Meist ist der alte eine Verbindung, die das Netz stumm verloren hat. Session- und Transferkanäle lehnt der Orchestrator bis T12.3 mit `unknown_session`/`unknown_transfer` ab.
+- **T12.2/9** · offen · Der Prüfcode hat 8 Ziffern (`1234 5678`), abgeleitet aus Listener-Schlüssel, Geräteschlüssel und TLS-Exporter der Kopplungsverbindung. Der Orchestrator schickt ihn nicht; jede Seite berechnet ihn selbst.
+- **T12.2/10** · offen · Schlüssel und Zertifikate entstehen erst, wenn der Orchestrator-Modus zum ersten Mal eingeschaltet wird, in `<state>/remote/`. Nach dem Ausschalten bleiben Geräteliste und Audit lesbar, und Geräte lassen sich weiter sperren. Der Runner führt sein Audit in seinem Konfigurationsordner; den Befehl `pi2web-runner` (pair, unpair …) baut T12.3.

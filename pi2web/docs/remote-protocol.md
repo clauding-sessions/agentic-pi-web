@@ -1,15 +1,21 @@
 # Remote protocol
 
 The messages between a Pi2Web orchestrator and `pi2web-runner` (PLAN §7),
-version **1.0**. Code and tests: `packages/remote-protocol` (only `zod`).
-Security reasoning: `threat-model-remote.md`. Pairing, certificates and the
-listener follow in T12.2, the runner in T12.3.
+version **1.1**. Code and tests: `packages/remote-protocol` (only `zod`).
+Security reasoning: `threat-model-remote.md`. Certificates, the listeners
+and the runner's identity: `packages/remote-tls` (T12.2); the runner itself
+follows in T12.3.
 
-Open at the time of writing (T12.0 checkpoint): the transport (Q1), so the
-framing below holds for plain TLS; with WebSocket a frame would be one
-WebSocket message and the same limits apply. Maintenance orders (Q2) and
-WireGuard keys (Q3) have no messages yet; they come with T12.6/T12.7 as a
-minor version.
+Transport (Q1, decided 2026-12-04): plain TLS 1.3 with mTLS and the framing
+below, no WebSocket. Maintenance orders (Q2: only with the device's "remote
+maintenance" switch, off by default) and WireGuard keys (Q3: made on the
+remote PC) have no messages yet; they come with T12.6/T12.7 as a minor
+version.
+
+| Version | Adds |
+| --- | --- |
+| 1.0 (T12.1) | handshake, control, session and transfer channels |
+| 1.1 (T12.2) | `device.key`, `device.certificate`, `listener.pins` |
 
 ## Connections and framing
 
@@ -80,6 +86,14 @@ comes as a full status.
 | `status.get` | `{}` | the status: software, pi, platform, allowed folders, sessions (id, cwd, state, last `seq` sent) |
 | `session.start` | `cwd`, `sessionId?` (resume), `provider?`, `modelId?`, `thinkingLevel?`, `toolNames?` | `{ sessionId }` |
 | `session.stop` | `sessionId` | `{}` |
+| `device.key` (1.1) | `{}` | `{ publicKey, proof }`: a new device key, signed over this connection's TLS exporter value |
+| `device.certificate` (1.1) | `{ certificate }` | `{}`: the runner installs it if it is for the new key and names this device |
+| `listener.pins` (1.1) | `{ pins }` (1–2) | `{}`: the listener keys to accept; refused unless the key of this connection stays in the list |
+
+Renewing a device certificate: `device.key`, then `device.certificate` with
+what the CA signed. The old certificate stays valid until it expires. A
+change of the listener key: `listener.pins` with both keys, the switch on the
+orchestrator, then `listener.pins` with the new key alone.
 
 A method the runner does not know is answered with `unsupported_method`, not
 a protocol error, so a minor version can add methods (files, Git, session
@@ -117,3 +131,33 @@ finally `end { seq, size, sha256 }`; the receiver acknowledges and checks
 size and hash before it keeps the file. `abort { message }` from either
 side discards it. A transfer is not resumed: after a disconnect it starts
 over.
+
+## Pairing
+
+A separate listener, open only while an invitation is (threat model §5.3).
+It asks for no client certificate; the main listener never accepts a
+connection without one. Frames as above, limit 16 KiB.
+
+The invitation is one line, `p2w-invite:` and base64url JSON:
+`{ v: 1, addresses: [{ host, port }], pin, code, expiresAt }` (the pairing
+listener's addresses, the SHA-256 pin of the listener's key, a 128-bit
+one-time code, at most 10 minutes). The runner checks the listener's key
+against `pin` before it sends anything.
+
+```
+runner       → { type: "pair", protocol, software, code, name, publicKey, proof }
+orchestrator → { type: "pending" }
+orchestrator → { type: "paired", deviceId, certificate, addresses } | { type: "refuse", reason, message, update? }
+```
+
+- `publicKey`: the new device key (Ed25519 SubjectPublicKeyInfo, base64url);
+  `proof`: its signature over the TLS exporter value of this connection
+  (label `EXPORTER-pi2web-remote`, 32 bytes). No CSR.
+- After `pending` both sides show an eight-digit verification code derived
+  from the listener key, the device key and the exporter value. The admin
+  confirms it in Settings › Remote; only then does the CA sign.
+- `addresses`: where the main listener answers. `certificate`: the device
+  certificate (30 days, EKU clientAuth), CN = `deviceId`.
+- Refusals: `version`, `code` (no open invitation has this code, or it was
+  used), `expired`, `rejected`, `protocol_error` (also a proof that does not
+  hold; the invitation is then spent).
