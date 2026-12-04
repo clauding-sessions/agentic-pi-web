@@ -181,7 +181,7 @@ async function fullScan(path) {
   return info ? [info] : [];
 }
 
-test("a file that only grew is parsed from where the last scan stopped", async (t) => {
+test("a file that only grew is parsed from where the last scan stopped", { skip: skipWithoutPi }, async (t) => {
   const { write } = fixture(t);
   const a = write("a", [message("a1", "assistant", "an assistant-only start", "2026-01-02T00:00:00.000Z")]);
   assert.deepEqual(await listSessionsIncremental(), await sdkMetadata());
@@ -310,7 +310,7 @@ test("a file replaced by a rename is read in full, even when its sampled bytes m
 
 // SessionManager.listAll() reads lines with readline, which splits on these on
 // Node 24 (not on 22); the session pi opens is read by its loader, split on \n.
-test("a raw U+2028 or U+2029 stays inside its line, as pi's loader reads it", async (t) => {
+test("a raw U+2028 or U+2029 stays inside its line, as pi's loader reads it", { skip: skipWithoutPi }, async (t) => {
   const { write } = fixture(t);
   const loaded = (path) => {
     const session = SessionManager.open(path);
@@ -425,7 +425,7 @@ test("a summary listing defers only the files the index has not scanned", async 
   assert.equal(byId.fresh.messageCount, 0);
 });
 
-test("discovers sessions through project directory symlinks", { skip: process.platform === "win32" }, async (t) => {
+test("discovers sessions through project directory symlinks", { skip: process.platform === "win32" || skipWithoutPi }, async (t) => {
   const { root, dir, write } = fixture(t);
   write("a", [message("a1", "user", "linked")]);
   const external = join(root, "external-project");

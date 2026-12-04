@@ -1,0 +1,15 @@
+{
+  "name": "pi-workflow-hello",
+  "version": "1.0.0",
+  "description": "Example Pi2Web workflow plugin (loader test fixture): a Greet action and a Ticker trigger",
+  "license": "MIT",
+  "type": "module",
+  "pi": {
+    "workflow": {
+      "apiVersion": 1,
+      "namespace": "hello",
+      "nodes": ["./nodes/greet.node.js", "./nodes/ticker.node.js"],
+      "credentials": ["./credentials/hello-api.credential.js"]
+    }
+  }
+}

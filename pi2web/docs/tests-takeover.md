@@ -396,30 +396,27 @@ No Pi Web test covers it; new: `modules/permissions/src/rules.test.ts` (command 
 
 No Pi Web test covers it; new: `packages/sandbox/src/sandbox.test.ts` (the policy, pi's file tools, granted and protected folders, the macOS profile, the environment, quoting, with real bubblewrap), `packages/bridge/src/sandbox.test.ts` (refusal, unavailable blocks the tools, a recorded sandbox starts sandboxed, the server's folder list and its refresh), `modules/sandbox/src/sandbox.test.ts` (the settings route and file), `packages/web/lib/sandbox-client.test.mjs` (a project's choice, folder warnings), `src/sandbox.integration.test.ts` (real pi and bwrap: `~/.ssh` and pi's folder out of reach, the choice across a restart, a granted folder in a running session) and `src/sandbox.e2e.test.ts` (real UI: Settings › Sandbox, a sandboxed new session, switched off in the composer).
 
-### T9.1–T9.6
+### T9.1 (workflow engine, done)
+
+Seventeen files moved to `packages/workflows/src/` at the same paths (126 tests). They import the `.ts` files directly; `createWorkflowService` gets `{ agentDir, host }` instead of `assertCwdAllowed`, and `PI_CODING_AGENT_DIR` is no longer set (the engine reads no pi folder).
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/workflows/{agent/plan,agent/run,engine/runner,expressions/sandbox,http/http,import/n8n,evaluations,store,triggers/cli-sessions}.test.mjs` | Same tests, unchanged apart from imports |
+| `lib/workflows/engine/flow.test.mjs`, `hosted/hosted.test.mjs` | The resume webhook is `handleResumeWebhook(service, request, executionId, token)`; the global service (`getWorkflowService`) is gone, the test keeps its own |
+| `lib/workflows/engine/hardening.test.mjs`, `nodes/data.test.mjs` | `jiti` replaced by `await import` |
+| `lib/workflows/backup.test.mjs` | The CLI (`bin/pi-web-workflows.js`) became `offline.ts` (`offlineBackup`, `rotateCredentialKey`, `P2W_ENCRYPTION_KEY`); the command line that calls it comes with T9.2 |
+| `lib/workflows/nodes/code-actions.test.mjs` | Git auth from `nodes/git.ts`; the Pi Session node runs against a fake `host.sessions` (the real one, over pi's files, comes with T9.2/T9.3) |
+| `lib/workflows/plugins/loader.test.mjs` | The example plugin is a fixture in `plugins/fixtures/hello-plugin/` (the SDK package follows with T9.5) |
+| `lib/workflows/triggers/triggers.test.mjs` | The exposure warning follows `P2W_AUTH` (none) and `P2W_HOST` |
+
+### T9.2–T9.6
 
 - `lib/workflows/agent-profiles.integration.test.mjs`
 - `lib/workflows/agent.integration.test.mjs`
-- `lib/workflows/agent/plan.test.mjs`
-- `lib/workflows/agent/run.test.mjs`
-- `lib/workflows/backup.test.mjs`
 - `lib/workflows/builder.integration.test.mjs`
 - `lib/workflows/builder/builder.test.mjs`
 - `lib/workflows/client/editor.test.mjs`
 - `lib/workflows/client/safari.test.mjs`
-- `lib/workflows/engine/flow.test.mjs`
-- `lib/workflows/engine/hardening.test.mjs`
-- `lib/workflows/engine/runner.test.mjs`
-- `lib/workflows/evaluations.test.mjs`
-- `lib/workflows/expressions/sandbox.test.mjs`
-- `lib/workflows/hosted/hosted.test.mjs`
-- `lib/workflows/http/http.test.mjs`
-- `lib/workflows/import/n8n.test.mjs`
-- `lib/workflows/nodes/code-actions.test.mjs`
-- `lib/workflows/nodes/data.test.mjs`
 - `lib/workflows/plugins/bundled.integration.test.mjs`
-- `lib/workflows/plugins/loader.test.mjs`
 - `lib/workflows/proxy.test.mjs`
-- `lib/workflows/store.test.mjs`
-- `lib/workflows/triggers/cli-sessions.test.mjs`
-- `lib/workflows/triggers/triggers.test.mjs`

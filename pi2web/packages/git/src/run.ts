@@ -47,6 +47,8 @@ export interface GitOptions {
   /** The command may run filter drivers (status, diff, checkout): empty the repository's own. */
   filters?: boolean;
   signal?: AbortSignal;
+  /** Variables set after the cleaning: a workflow Git node's token header (`GIT_CONFIG_*`), never the repository's. */
+  env?: Readonly<Record<string, string>>;
 }
 
 // Where the user's own config is, and where git stops looking for a repository:
@@ -71,7 +73,7 @@ function spawnGit(cwd: string, args: readonly string[], options: GitOptions): Pr
       {
         timeout: options.timeoutMs ?? 10_000,
         maxBuffer: options.maxBuffer ?? 8 * 1024 * 1024,
-        env: gitEnvironment(),
+        env: { ...gitEnvironment(), ...options.env },
         encoding: "utf8",
         killSignal: "SIGKILL",
         ...(options.signal ? { signal: options.signal } : {}),

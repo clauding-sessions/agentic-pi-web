@@ -1,0 +1,30 @@
+{
+  "name": "@pi2web/workflows",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The workflow engine taken over from Pi Web's agentic fork: registry, expressions, nodes, runner, database, credentials, triggers. Knows nothing of pi or HTTP frameworks: the server hands it a host (folders, trust, profiles, sessions, push)",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@pi2web/git": "0.0.0",
+    "acorn": "8.16.0",
+    "croner": "10.0.1",
+    "fast-xml-parser": "5.12.1",
+    "fflate": "0.8.3",
+    "jmespath": "0.16.0",
+    "luxon": "3.7.2",
+    "marked": "18.0.11",
+    "node-html-parser": "9.0.7",
+    "turndown": "7.2.5",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/jmespath": "0.15.2",
+    "@types/luxon": "3.7.1",
+    "@types/turndown": "5.0.6"
+  }
+}

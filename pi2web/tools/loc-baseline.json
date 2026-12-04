@@ -41,5 +41,19 @@
   "packages/web/hooks/useGroupDrag.ts": 522,
   "packages/web/lib/markdown.ts": 904,
   "packages/web/lib/session-tree.ts": 1180,
-  "packages/web/lib/types.ts": 411
+  "packages/web/lib/types.ts": 411,
+  "packages/workflows/src/agent/run.ts": 571,
+  "packages/workflows/src/db/executions.ts": 509,
+  "packages/workflows/src/engine/manager.ts": 670,
+  "packages/workflows/src/engine/runner.ts": 1078,
+  "packages/workflows/src/hosted/routes.ts": 404,
+  "packages/workflows/src/node-types.ts": 421,
+  "packages/workflows/src/nodes/data.ts": 457,
+  "packages/workflows/src/nodes/hosted.ts": 416,
+  "packages/workflows/src/nodes/pi-agent.ts": 567,
+  "packages/workflows/src/nodes/pi-triggers.ts": 483,
+  "packages/workflows/src/nodes/spreadsheet.ts": 420,
+  "packages/workflows/src/nodes/webhook.ts": 488,
+  "packages/workflows/src/store.ts": 415,
+  "packages/workflows/src/triggers/manager.ts": 762
 }

@@ -1,7 +1,8 @@
 // Fails when a source file grows past the line budget. Small files keep every
 // module readable in one sitting; tests are exempt.
 //
-// The UI taken over from Pi Web (packages/web) came with longer files. They
+// The UI and the workflow engine taken over from Pi Web (packages/web,
+// packages/workflows) came with longer files. They
 // are listed in loc-baseline.json with their length at the takeover: such a
 // file may shrink but not grow, and leaves the list once it fits the budget.
 // `node tools/loc-budget.ts --update` lowers the entries to the current lengths.

@@ -15,6 +15,28 @@ get a package. Versions are exact; `package-lock.json` holds the whole tree.
 
 pi itself is not a dependency: Pi2Web runs the `pi` installed on the system.
 
+## Workflow engine (`packages/workflows`)
+
+Taken over from Pi Web at its versions, with the nodes that need them (T9.1):
+
+| Package | Why |
+| --- | --- |
+| `acorn` | Expressions (`expressions/parse.ts`): parses `{{ … }}` JavaScript so the sandbox can refuse what it does not allow before it runs |
+| `jmespath` | The `$jmespath()` expression helper (n8n compatibility) |
+| `luxon` | `DateTime` in expressions, the Date & Time and If/Filter nodes, schedule time zones |
+| `croner` | Cron rules of the Schedule Trigger (time zones, next run) |
+| `fast-xml-parser` | The XML node; the sheets inside XLSX/ODS files |
+| `fflate` | The Compression node; XLSX/ODS are ZIP files |
+| `marked`, `turndown` | The Markdown node in both directions |
+| `node-html-parser` | The HTML node (extract by CSS selector) |
+| `zod` | Workflow file schema (replaces Pi Web's `typebox`) |
+
+Types only: `@types/jmespath`, `@types/luxon`, `@types/turndown`.
+
+Dropped from Pi Web, on purpose: `typebox` (Zod, already a dependency),
+`proper-lockfile` (`triggers/lock.ts`: an mkdir lock with a stale age and a
+heartbeat, ~60 lines), `jiti` (static imports; Node strips the types).
+
 ## Web app (`packages/web`)
 
 Runtime packages, all taken over from Pi Web with the code that uses them:
