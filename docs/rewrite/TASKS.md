@@ -13,13 +13,15 @@ Neue Session starten und schreiben:
 - **Ziel:** der Unterordner **`pi2web/`** in diesem Repo, das neue Projekt **Pi2Web (P2W)**.
 - Alt und neu liegen nebeneinander, bis T11.4 umstellt. Die Quelle wird bis dahin nicht verändert, nur gelesen und nach `pi2web/` kopiert.
 
-**Branches:** Jede Session arbeitet auf ihrem eigenen Branch und **startet vom aktuellen `main`**. Am Ende einer Task kommt ein Pull Request nach `main`. Der Nutzer merged ihn, erst dann beginnt die nächste Task. Arbeitet eine Session mehrere Tasks am Stück ab, gibt es einen Commit pro Task auf ihrem Branch und einen gemeinsamen Pull Request.
+**Branches (geändert 2026-12-04, Vorgabe des Nutzers):** Jede Session arbeitet auf ihrem eigenen Branch und **startet vom aktuellen `main`**. **Kein Pull Request.** Am Ende einer Task wird ihr Commit auf den Session-Branch gepusht und `main` per Fast-Forward auf diesen Stand gesetzt (`git push origin HEAD:main`). Die nächste Session findet die Arbeit so auf `main`.
+
+**Vor jeder Task prüfen, wo wir stehen:** `git fetch origin` und die Remote-Branches nach Commits `T<x.y>: …` durchsehen, die noch nicht auf `main` sind (`git log origin/main..origin/<branch>`). Liegt die Task schon auf einem Branch, wird dieser Stand nach `main` übernommen, statt die Task neu zu machen.
 
 **Für jede Task gilt (Definition of Done):**
 1. In `pi2web/` sind Tests, Typecheck (`tsc --noEmit`) und Lint grün. Neue Logik hat Tests; übernommene Tests laufen mit. Die Checks der Wurzel bleiben ebenfalls grün.
 2. Jede neue Route hat ein Zod-Schema, kurze Fehlertexte und kein `String(error)`.
 3. Sicherheits-Checkliste der Task abgehakt (falls vorhanden).
-4. Ein Commit pro Task, Nachricht `T<x.y>: …`, gepusht, Pull Request nach `main`.
+4. Ein Commit pro Task, Nachricht `T<x.y>: …`, gepusht, `main` per Fast-Forward nachgezogen (kein Pull Request).
 5. In dieser Datei: Kästchen abhaken und eine Zeile „Ergebnis/Notizen“ ergänzen.
 6. Abweichungen vom Plan erst mit dem Nutzer klären, dann in PLAN.md eintragen.
 
