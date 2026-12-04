@@ -567,7 +567,7 @@ Neue Session starten und schreiben:
     - **Abweichungen, offen zur Bestätigung:** (10) Ordner werden eingetippt, nicht ausgewählt. (11) Die Projekt-Vorgabe wendet der Browser an, nicht der Server: ein anderer Client, der `/api/agent/new` ohne `sandbox` ruft, startet ohne Sandbox.
     - Abnahme: `src/sandbox.e2e.test.ts` (echte UI, echtes pi und bwrap: Projekt in den Einstellungen eingeschaltet, neue Session startet sandboxed, `~/.ssh` unerreichbar, im Composer ausgeschaltet, dann lesbar), `packages/web/lib/sandbox-client.test.mjs`, `modules/sandbox/src/sandbox.test.ts`.
 
-- [ ] **T8.2 ⛳ Zwischenstand**
+- [x] **T8.2 ⛳ Zwischenstand**
   - **Prüfen:** Funktionsvergleich mit Pi Web anhand der Tabelle in PLAN.md §6 und einem Durchlauf aller E2E-Tests.
   - ⛳ Dem Nutzer berichten.
   - **Ergebnis (2026-12-04, Stand `main` nach T8.1):**
@@ -576,6 +576,7 @@ Neue Session starten und schreiben:
     - Noch offen laut Plan: Workflows (Phase 9), Push/PWA-Ton/Debug-Panel und Sprachen (Phase 10), Remote-Runner (Phase 12), Sicherheits-Review, Paketierung und Umstellung (Phase 11). Die Orchestrator-Bedienung hat noch keine Tasks.
     - Pi Webs Server-Tests, die noch nicht übernommen sind, gehören zu T9 (Workflows), T10.1 und T11.2 (`docs/tests-takeover.md`).
     - Offen zur Bestätigung sind die Abweichungen in T3.2, T4.3, T4.4, T5.2, T6.1–T6.6, T7.2, T7.3, T7.4 und T8.1 (je bei der Task).
+    - **Bestätigt vom Nutzer (2026-12-04).** Abweichungen werden weiterhin bei jeder Task notiert und am Ende gesammelt durchgegangen.
 
 ## Phase 9: Workflows
 
