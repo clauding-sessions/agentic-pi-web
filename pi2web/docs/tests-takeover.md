@@ -446,7 +446,13 @@ New: `packages/workflows/src/agent/public-input.test.mjs` (W2: which nodes are p
 - New: `modules/workflows/src/oauth2-routes.test.ts` (sign-in against a local token endpoint, PKCE, one-time state, the stored token decrypted from the database), `plugin-discovery.test.ts`, `session-actions.test.ts`, `modules/sessions/src/session-markdown.test.ts`, `modules/sessions/src/workflow-host.test.ts` (a real Pi session file: stats, transcript, rename, pin, delete).
 - `packages/pi-rpc/src/testing/fake-pi.ts` answers `set_session_name`, which the rename path needs.
 
-### T9.6
+### T9.6 (workflow UI and E2E, done)
 
-- `lib/workflows/client/editor.test.mjs`
-- `lib/workflows/client/safari.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/workflows/client/editor.test.mjs` | `packages/web/lib/workflows/client/editor.test.mjs`: unchanged apart from the engine's node types and conditions, now from `packages/workflows/src` |
+| `lib/workflows/client/safari.test.mjs` | `packages/web/lib/workflows/client/safari.test.mjs`: unchanged; the built chunks are also checked by `build/check-legacy-syntax.ts` |
+| `e2e/workflows/{editor,triggers,agents,builder,flow-data,extras}.mjs` (P1, P2, P3a, P3b, P4, P6) | `e2e/workflows/*.mjs`, run by `e2e/workflows.test.ts` against the real server (both listeners), the system pi and the mock model. Changed: the shared part is `e2e/workflows/support.mjs` (logged-in contexts through the startup URL, authenticated API calls); webhooks, forms and chats go to the public listener (W1); the form visitor has no login; `waitForFunction` (the page's CSP forbids its eval) is polled from Node; Pi Web's faux provider extension (`agents-setup.mjs`) is the mock model under the names `e2e-faux/steady` and `quick`, the builder's script played by its reply function |
+| `e2e/workflows/resilience/{run,child}.mjs` (P5 A5.1, scenarios 1–7) | Same scenarios on `@pi2web/workflows`' service, run by `e2e/workflows-resilience.test.ts` (one test per scenario) |
+| `e2e/workflows/resilience/soak.mjs` (24 h), `e2e/workflows/builder-golden-live.mjs` (a real model, monthly) | Not taken over: neither runs in a test suite (`ABWEICHUNGEN.md`, T9.6/3) |
+| (new) | `e2e/workflows/plugins.mjs` (P7): Workflows › Settings lists the four bundled plugins with their node types, Reload, and the Node Creator adds their nodes |

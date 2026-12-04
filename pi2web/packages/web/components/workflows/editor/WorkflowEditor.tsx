@@ -260,9 +260,9 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
 
   const running = Boolean(run.executionId) && !isFinished(run.view.status);
 
-  // "Debug in editor" (A4.2): the execution's outputs become pin data, one undo step.
+  // "Debug in editor" (A4.2): the run's outputs become pin data, one undo step; taken when the editor tab shows.
   useEffect(() => {
-    const executionId = takeDebugRequest(workflow.id);
+    const executionId = tab === "editor" ? takeDebugRequest(workflow.id) : null;
     if (!executionId) return;
     void workflowApi.execution(executionId).then((detail) => {
       const pins: Record<string, Item[]> = {};
@@ -276,7 +276,7 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
       setRun({ executionId, view: runViewFromRunData(detail.runData, detail.execution.status, executionId), detail });
       setBanner({ kind: "info", text: t("workflows.exec.debugLoaded", { count: Object.keys(pins).length }) });
     }).catch((reason: unknown) => setBanner({ kind: "error", text: reason instanceof Error ? reason.message : String(reason) }));
-  }, [workflow.id, store, t]);
+  }, [workflow.id, tab, store, t]);
 
   // ---- Build with pi ---------------------------------------------------------------------
   const loadProposal = useCallback(async () => {

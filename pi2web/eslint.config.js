@@ -22,6 +22,13 @@ export default tseslint.config(
     },
   },
   {
+    // The workflow E2E scripts (Node, with callbacks Playwright runs in the page).
+    files: ["e2e/**/*.mjs"],
+    languageOptions: {
+      globals: { Buffer: "readonly", URL: "readonly", fetch: "readonly", process: "readonly", setTimeout: "readonly", clearTimeout: "readonly", setInterval: "readonly", Request: "readonly", document: "readonly", localStorage: "readonly" },
+    },
+  },
+  {
     files: ["**/*.test.ts"],
     rules: { "@typescript-eslint/no-non-null-assertion": "off" },
   },

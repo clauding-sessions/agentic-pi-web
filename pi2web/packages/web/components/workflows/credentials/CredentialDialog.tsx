@@ -56,17 +56,19 @@ export function CredentialDialog({ id, type: fixedType, onClose, onSaved }: { id
   )), [description, data, t]);
   const shown = useMemo(() => Object.fromEntries(Object.entries(values).map(([key, value]) => [key, value === SECRET ? "" : value])) as Params, [values]);
 
+  // The sign-in popup's last page reports on a channel of this origin: the popup lost its opener when
+  // it went to the provider (the pages' Cross-Origin-Opener-Policy), so no window message arrives.
   useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin) return;
-      const message = event.data as { type?: string; ok?: boolean; message?: string } | null;
-      if (message?.type !== "pi-workflow-oauth2") return;
+    if (!savedId) return;
+    const channel = new BroadcastChannel("pi-workflow-oauth2");
+    channel.onmessage = (event: MessageEvent) => {
+      const message = event.data as { type?: string; ok?: boolean; message?: string; credentialId?: string } | null;
+      if (message?.type !== "pi-workflow-oauth2" || message.credentialId !== savedId) return;
       setConnected(Boolean(message.ok));
       setTest({ ok: Boolean(message.ok), message: message.message ?? "" });
     };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, []);
+    return () => channel.close();
+  }, [savedId]);
   const oauth2 = isOAuth2Type(description);
   const grantType = description?.oauth2?.grantType ?? String(values.grantType ?? "authorizationCode");
   const needsBrowser = oauth2 && grantType !== "clientCredentials";

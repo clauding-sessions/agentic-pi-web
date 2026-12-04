@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { decryptCredential, parseKey, workflowsKeyPath } from "@pi2web/workflows/credentials/store";
+import { DONE_SCRIPT_HASH } from "./oauth2-routes.ts";
 import { workflowsApp } from "./test-support.ts";
 
 /** A credential's stored data as the engine reads it: decrypted from the state folder's database. */
@@ -21,6 +22,20 @@ function storedCredential(stateDir: string, id: string): Record<string, unknown>
   } finally {
     db.close();
   }
+}
+
+/** The popup's last page: its outcome for the dialog, and a CSP that runs only its own script. */
+async function donePage(response: Response) {
+  const html = await response.text();
+  const csp = response.headers.get("content-security-policy") ?? "";
+  const script = /<script>([^<]*)<\/script>/.exec(html)?.[1] ?? "";
+  assert.equal(`sha256-${createHash("sha256").update(script).digest("base64")}`, DONE_SCRIPT_HASH);
+  assert.match(csp, new RegExp(`script-src '${DONE_SCRIPT_HASH.replace(/[+/]/g, "\\$&")}'`));
+  assert.match(csp, /default-src 'none'/);
+  assert.match(script, /new BroadcastChannel\("pi-workflow-oauth2"\)/);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const attribute = (name: string) => new RegExp(`data-${name}="([^"]*)"`).exec(html)?.[1];
+  return { html, ok: attribute("ok") === "1", message: attribute("message"), credentialId: attribute("credential-id") };
 }
 
 const json = async (res: Response | Promise<Response>) => {
@@ -49,7 +64,7 @@ test("OAuth2 sign-in: the redirect carries state and PKCE, the callback exchange
   const provider = await fakeProvider(t);
   const { call, stateDir } = await workflowsApp(t);
   const created = await json(call("/api/workflows/credentials", {
-    name: "Provider",
+    name: "Provider <b>",
     type: "oAuth2Api",
     data: {
       authUrl: `${provider.origin}/authorize`,
@@ -76,6 +91,9 @@ test("OAuth2 sign-in: the redirect carries state and PKCE, the callback exchange
   // The provider sends the browser back with the code.
   const back = await call(`${callback.pathname}?code=the-code&state=${state}`);
   assert.equal(back.status, 200);
+  const page = await donePage(back);
+  assert.deepEqual([page.ok, page.credentialId, page.message], [true, id, "“Provider &#60;b&#62;” is connected."]);
+  assert.ok(!page.html.includes("<b>"), "the name is escaped");
   assert.equal(provider.forms.length, 1);
   const token = JSON.parse(String(storedCredential(stateDir, id).oauthTokenData));
   assert.equal(token.access_token, "token-1");
@@ -101,8 +119,11 @@ test("OAuth2 sign-in: a provider's refusal, an unknown state and a client-creden
   }));
   const start = await call(`/workflows/oauth2/auth?credentialId=${pkce.body.id}`);
   const state = new URL(start.headers.get("location") ?? "").searchParams.get("state") ?? "";
-  const refused = await call(`/workflows/oauth2/callback?error=access_denied&state=${state}`);
+  const refused = await call(`/workflows/oauth2/callback?error=access_denied&error_description=Client%20xyz%20blocked&state=${state}`);
   assert.equal(refused.status, 400);
+  const page = await donePage(refused);
+  assert.deepEqual([page.ok, page.credentialId], [false, pkce.body.id]);
+  assert.ok(!/access_denied|xyz/.test(page.html), "the provider's text is not echoed");
   assert.equal(provider.forms.length, 0);
 
   assert.equal((await call("/workflows/oauth2/callback?code=x&state=never-issued")).status, 400);
@@ -115,5 +136,5 @@ test("OAuth2 sign-in: a provider's refusal, an unknown state and a client-creden
   }));
   const none = await call(`/workflows/oauth2/auth?credentialId=${machine.body.id}`);
   assert.equal(none.status, 400);
-  assert.match(await none.text(), /needs no sign-in/);
+  assert.match((await donePage(none)).message ?? "", /needs no sign-in/);
 });

@@ -23,8 +23,9 @@
     "typecheck": "tsc --noEmit && npm run typecheck -w @pi2web/web",
     "lint": "eslint .",
     "test": "node --test --test-timeout=60000 \"src/**/*.test.ts\" \"packages/*/src/**/*.test.ts\" \"packages/*/src/**/*.test.mjs\" \"modules/*/src/**/*.test.ts\" \"modules/*/src/**/*.test.mjs\" \"tools/**/*.test.ts\" \"packages/web/build/*.test.ts\" \"workflow-plugins/*/test/*.test.mjs\" \"packages/workflow-sdk/examples/*/test/*.test.mjs\"",
+    "test:slow": "node --test --test-timeout=1800000 \"e2e/*.test.ts\"",
     "loc": "node tools/loc-budget.ts",
-    "check": "npm run typecheck && npm run lint && npm run loc && npm test && npm run test:web",
+    "check": "npm run typecheck && npm run lint && npm run loc && npm test && npm run test:slow && npm run test:web",
     "start": "node src/main.ts",
     "build": "npm run build -w @pi2web/web",
     "test:web": "npm test -w @pi2web/web"

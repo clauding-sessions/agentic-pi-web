@@ -644,9 +644,17 @@ Neue Session starten und schreiben:
     - Tests: `workflow-plugins/*/test`, `packages/workflow-sdk/examples`, `oauth2-routes.test.ts`, `plugin-discovery.test.ts`, `session-actions.test.ts`, `session-markdown.test.ts`, `sessions/workflow-host.test.ts`. `npm run check` in `pi2web/` grün (pi2web: 899 bestanden, 0 fehlgeschlagen; Web: 1913 bestanden).
     - **Abweichungen, offen zur Bestätigung:** T9.5/1–11 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md). Am wichtigsten: W4 (Paketplugins laufen im Serverprozess, nicht im eigenen; T9.5/3) und die echten pi-Integrationstests, die in diesem Container übersprungen werden (T9.5/10).
 
-- [ ] **T9.6 Workflow-UI anbinden und E2E**
+- [x] **T9.6 Workflow-UI anbinden und E2E**
   - **Umfang:** Editor, Executions, Insights, Evaluations, Vorlagen; `e2e/workflows/*` aus der Quelle laufen lassen.
   - **Abnahme:** Die E2E-Szenarien P1–P7 sind grün.
+  - **Ergebnis:** PLAN §8 E43. Alle Szenarien P1–P7 grün gegen den echten Server (beide Listener), das echte pi 1.7.0 und das Mock-Modell, in 13 Themes auf Desktop und Telefon.
+    - `e2e/workflows/*.mjs`: Pi Webs Skripte P1 (Editor), P2 (Trigger, Credentials, Webhook), P3a (Agent-Profile, Subagents, Live-Transkript), P3b (Build with pi), P4 (Code-Node, Dateien, Retry, Debug in editor, Wait), P6 (Vorlagen, gehostetes Formular und Chat, Evaluations, Insights, Deutsch); neu P7 (`plugins.mjs`: gebündelte Plugins in den Einstellungen und im Node Creator, OAuth2-Anmeldung im Browser). Gemeinsames in `support.mjs`; gestartet von `e2e/workflows.test.ts`, je Skript ein Test.
+    - P5 (A5.1): die Resilienz-Szenarien 1–7 (kill -9, SIGTERM, wartende Ausführung, verpasste Cron-Läufe, zwei Prozesse, 1 000 Webhooks, Pruning) gegen `@pi2web/workflows` in echten Prozessen, `e2e/workflows-resilience.test.ts`.
+    - Client-Tests übernommen: `packages/web/lib/workflows/client/editor.test.mjs`, `safari.test.mjs`.
+    - Behoben (in Pi Web ebenso vorhanden): Einfügemarke im Code-Editor nach Tab und Vervollständigung; „Debug in editor“ aus dem Executions-Tab. OAuth2: die Callback-Seite meldet dem Credential-Dialog das Ergebnis (BroadcastChannel; `window.opener` ist durch COOP getrennt). Texte nennen `P2W_*` und `pi2web workflows`.
+    - Nebenbei: der seit T9.1 beobachtete flaky Test „warm list of many sessions“ (eigener Commit; Ursache bei T9.1).
+    - `npm run check` in `pi2web/` grün mit gebauter Web-App: Typecheck, Lint, LOC-Budget grün; `npm test` 1 039 Tests (1 031 bestanden, 8 übersprungen wie vor T9.6, 0 fehlgeschlagen); `npm run test:slow` 14/14 (P1–P4, P6, P7 im Browser, Resilienz 1–7; rund 6 min); Web-Tests 1 944/1 944.
+    - **Abweichungen, offen zur Bestätigung:** T9.6/1–6 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md); T9.5/10 damit erledigt.
 
 ## Phase 10: Benachrichtigungen und Rest
 

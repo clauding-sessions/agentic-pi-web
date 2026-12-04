@@ -7,7 +7,7 @@
 // class from the theme tokens in workflows.css (no inline Prism theme: it would not follow the theme).
 
 import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism-light";
-import { createContext, useContext, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { usePrismLanguages } from "@/hooks/usePrismLanguages";
 import { completeCode, type CodeCompletionResult } from "@/lib/workflows/client/code-complete";
 
@@ -49,6 +49,19 @@ export function CodeEditor({ id, value, onChange, language, rows = 12, readOnly 
   const [completion, setCompletion] = useState<(CodeCompletionResult & { top: number; left: number }) | null>(null);
   const [active, setActive] = useState(0);
   const [scroll, setScroll] = useState({ top: 0, left: 0 });
+  // The selection an edit of ours (indent, a completion) leaves; set as soon as the new value is in the
+  // textarea, before the next key is handled. A frame later, a fast typist's keys would land before it.
+  const pendingSelection = useRef<[number, number] | null>(null);
+  useLayoutEffect(() => {
+    const selection = pendingSelection.current;
+    if (!selection || !area.current || area.current.value !== value) return;
+    pendingSelection.current = null;
+    area.current.setSelectionRange(...selection);
+  }, [value]);
+  const edit = (next: string, selectionStart: number, selectionEnd = selectionStart) => {
+    pendingSelection.current = [selectionStart, selectionEnd];
+    onChange(next);
+  };
 
   const refresh = (text: string, caret: number) => {
     if (!suggests || !area.current) return setCompletion(null);
@@ -63,13 +76,10 @@ export function CodeEditor({ id, value, onChange, language, rows = 12, readOnly 
 
   const accept = (index: number) => {
     const option = completion?.options[index];
-    const element = area.current;
-    if (!completion || !option || !element) return;
+    if (!completion || !option || !area.current) return;
     const next = value.slice(0, completion.from) + option.apply + value.slice(completion.to);
-    const caret = completion.from + (option.caret ?? option.apply.length);
-    onChange(next);
     setCompletion(null);
-    requestAnimationFrame(() => element.setSelectionRange(caret, caret));
+    edit(next, completion.from + (option.caret ?? option.apply.length));
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -95,21 +105,17 @@ export function CodeEditor({ id, value, onChange, language, rows = 12, readOnly 
     if (readOnly || event.key !== "Tab" || event.altKey || event.ctrlKey || event.metaKey) return;
     // Tab indents; with a selection over lines, Shift+Tab outdents. Esc still leaves the field.
     event.preventDefault();
-    const area = event.currentTarget;
-    const { selectionStart: start, selectionEnd: end } = area;
+    const { selectionStart: start, selectionEnd: end } = event.currentTarget;
     const lineStart = value.lastIndexOf("\n", start - 1) + 1;
     if (start === end && !event.shiftKey) {
-      const next = `${value.slice(0, start)}${INDENT}${value.slice(end)}`;
-      onChange(next);
-      requestAnimationFrame(() => area.setSelectionRange(start + INDENT.length, start + INDENT.length));
+      edit(`${value.slice(0, start)}${INDENT}${value.slice(end)}`, start + INDENT.length);
       return;
     }
     const block = value.slice(lineStart, end);
     const lines = block.split("\n");
     const changed = event.shiftKey ? lines.map((line) => (line.startsWith(INDENT) ? line.slice(INDENT.length) : line.replace(/^ /, ""))) : lines.map((line) => `${INDENT}${line}`);
     const replaced = changed.join("\n");
-    onChange(`${value.slice(0, lineStart)}${replaced}${value.slice(end)}`);
-    requestAnimationFrame(() => area.setSelectionRange(lineStart, lineStart + replaced.length));
+    edit(`${value.slice(0, lineStart)}${replaced}${value.slice(end)}`, lineStart, lineStart + replaced.length);
   };
 
   return (
