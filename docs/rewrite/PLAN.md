@@ -158,6 +158,8 @@ Alle Abweichungen mit Status stehen gesammelt in [ABWEICHUNGEN.md](ABWEICHUNGEN.
 | **Neu: Orchestrator-Bedienung**, vollständig mit UI; nichts darf fehlen (Vorgabe des Nutzers, 2026-12-01) | Wird parallel im Plan ergänzt; Tasks folgen. Bis dahin hält jede Entscheidung Platz dafür frei: Agenten-Steuerung nur über den Server mit Auth, Freigaben und Protokoll; kein Weg an §4 vorbei |
 | **Neu:** Remote-Runner (andere PCs an einen Orchestrator anschließen, §7) | T12.0–T12.8 |
 
+> **Randnotiz (offen, nach 2026-12-04):** Schnittstelle zu ARIS (Workflows als BPMN 2.0 austauschen, Vorschlag: zuerst dateibasierter Export und Import, danach ggf. ARIS-API als Plugin-Knoten) muss später genauer geprüft werden. Offen sind: ARIS-Version und Produkt, verfügbarer Zugang (Datei oder API), Richtung (nur Export oder auch Rückimport). Abbildung der Knoten und Verluste (z. B. `ai_*`-Sub-Verbindungen) sind noch nicht festgelegt. Noch keine Aufgabe in TASKS.md.
+
 ## 7. Remote-Runner: pi auf anderen PCs an einen Pi2Web-Orchestrator anschließen
 
 Stand 2026-12-01. Entwurf, wird mit den Antworten des Nutzers fortgeschrieben (offene Fragen in 7.11).
