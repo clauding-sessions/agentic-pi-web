@@ -34,12 +34,14 @@ const piTools = () =>
     createBashToolDefinition: () => ({ name: "bash" }),
     createLocalBashOperations: () => ({ exec: () => Promise.resolve({ exitCode: 0 }) }),
   });
+const noGrants = () => Promise.resolve({ folders: [], hidden: [] });
+const options = (grants: () => Promise<unknown> = noGrants) => ({ grants, loadPi: piTools });
 const call = (toolName: string, input: unknown): ToolCallEvent => ({ type: "tool_call", toolCallId: "c1", toolName, input });
 const entry = (data: unknown) => ({ type: "custom", customType: "pi2web:sandbox", data });
 
 test("a folder the sandbox cannot protect is refused and nothing is recorded", async () => {
   const { pi, entries } = fakePi(["read", "bash"]);
-  const sandbox = new SessionSandbox(pi, piTools);
+  const sandbox = new SessionSandbox(pi, options());
   await sandbox.load([], homedir(), undefined);
   await assert.rejects(sandbox.set({ enabled: true, network: false }), (error: Error) => /project folder|not installed/.test(error.message));
   assert.deepEqual(entries, []);
@@ -49,7 +51,7 @@ test("a folder the sandbox cannot protect is refused and nothing is recorded", a
 
 test("a session recorded as sandboxed whose sandbox cannot start refuses bash, `!` and the file tools", async () => {
   const { pi } = fakePi(["read", "bash"]);
-  const sandbox = new SessionSandbox(pi, piTools);
+  const sandbox = new SessionSandbox(pi, options());
   await sandbox.load([entry({ version: 1, enabled: true, network: false })], homedir(), undefined);
   assert.equal(sandbox.status().state, "unavailable");
   for (const tool of ["bash", "read", "write", "ls"]) assert.ok(sandbox.toolCallBlock(call(tool, { path: "x", command: "ls" }), homedir()), tool);
@@ -66,7 +68,7 @@ const skip = findLauncher(process.platform, process.env.PATH) ? false : "no sand
 
 test("turning it on replaces bash without activating it, records the choice, and gates file paths", { skip }, async () => {
   const { pi, entries, registered, active } = fakePi(["read", "grep"]);
-  const sandbox = new SessionSandbox(pi, piTools);
+  const sandbox = new SessionSandbox(pi, options());
   await sandbox.load([], project, undefined);
   const status = await sandbox.set({ enabled: true, network: false });
   assert.deepEqual(status, { enabled: true, network: false, state: "on" });
@@ -80,4 +82,40 @@ test("turning it on replaces bash without activating it, records the choice, and
   assert.ok(bang && "operations" in bang);
   await sandbox.set({ enabled: false, network: true });
   assert.deepEqual(registered, ["bash"], "registered once");
+});
+
+test("a session recorded as sandboxed starts sandboxed: its commands run, they are not refused", { skip }, async () => {
+  const { pi } = fakePi(["read", "bash"]);
+  const sandbox = new SessionSandbox(pi, options());
+  await sandbox.load([entry({ version: 1, enabled: true, network: false })], project, undefined);
+  assert.deepEqual(await sandbox.current(), { enabled: true, network: false, state: "on" });
+  assert.equal(sandbox.toolCallBlock(call("bash", { command: "ls" }), project), undefined);
+});
+
+test("granted folders come from the server; without its answer the sandbox does not start", { skip }, async () => {
+  const shared = join(root, "shared");
+  const notes = join(root, "notes");
+  mkdirSync(shared);
+  mkdirSync(notes);
+  let grants: unknown = { folders: [{ path: shared, access: "write" }, { path: notes, access: "read" }], hidden: [] };
+  const { pi } = fakePi(["read", "write"]);
+  const sandbox = new SessionSandbox(pi, options(() => (grants === "down" ? Promise.reject(new Error("down")) : Promise.resolve(grants))));
+  await sandbox.load([], project, undefined);
+  await sandbox.set({ enabled: true, network: false });
+  assert.equal(sandbox.toolCallBlock(call("write", { path: join(shared, "a.txt") }), project), undefined);
+  assert.match(sandbox.toolCallBlock(call("write", { path: join(notes, "a.txt") }), project) ?? "", /granted for writing/);
+  assert.equal(sandbox.toolCallBlock(call("read", { path: join(notes, "a.txt") }), project), undefined);
+  // The list changes: a refresh sets the sandbox up again with it.
+  grants = { folders: [], hidden: [] };
+  assert.equal((await sandbox.refresh()).state, "on");
+  assert.match(sandbox.toolCallBlock(call("write", { path: join(shared, "a.txt") }), project) ?? "", /granted for writing/);
+  // No answer, or one it cannot use: unavailable, every covered tool refused.
+  for (const bad of ["down", { folders: [{ path: "relative", access: "write" }], hidden: [] }, { folders: [{ path: shared, access: "all" }], hidden: [] }]) {
+    grants = bad;
+    const status = await sandbox.refresh();
+    assert.equal(status.state, "unavailable", JSON.stringify(bad));
+    assert.match(status.reason ?? "", /folder settings/);
+    assert.ok(sandbox.toolCallBlock(call("read", { path: "README.md" }), project));
+  }
+  await assert.rejects(sandbox.set({ enabled: true, network: true }), /folder settings/);
 });

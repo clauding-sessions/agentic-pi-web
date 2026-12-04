@@ -30,6 +30,34 @@ mkdirSync(project, { recursive: true });
 writeFileSync(join(home, ".ssh", "id_test"), "secret key\n");
 writeFileSync(join(agentDir, "auth.json"), "{}\n");
 symlinkSync(join(home, ".ssh"), join(project, "keys"));
+// Granted folders, all in the hidden home: one to read, one to write, a read-only one inside it.
+const docs = join(home, "docs");
+const out = join(home, "out");
+const outFixed = join(out, "fixed");
+const state = join(home, "state");
+mkdirSync(outFixed, { recursive: true });
+mkdirSync(docs, { recursive: true });
+mkdirSync(state, { recursive: true });
+writeFileSync(join(docs, "note.txt"), "a note\n");
+writeFileSync(join(state, "secrets.json"), "{}\n");
+const grantedPolicy = (platform: "linux" | "darwin" = "linux"): SandboxPolicy =>
+  sandboxPolicy({
+    cwd: project,
+    home,
+    agentDir,
+    extraHidden: [],
+    extraProtected: [state],
+    network: false,
+    platform,
+    folders: [
+      { path: docs, access: "read" },
+      { path: outFixed, access: "read" },
+      { path: out, access: "write" },
+      { path: "/", access: "write" },
+      { path: join(root, "missing"), access: "write" },
+      { path: home, access: "read" },
+    ],
+  });
 
 const policyFor = (cwd: string, network = false): SandboxPolicy =>
   sandboxPolicy({ cwd, home, agentDir, extraHidden: [], network, platform: "linux" });
@@ -72,6 +100,31 @@ test("pi's file tools: writes only in the project, nothing hidden is read, no se
   assert.equal(block("ls"), undefined);
   assert.equal(block("grep", "/usr/share"), undefined);
   assert.equal(block("bash", "/etc"), undefined, "not a file tool");
+});
+
+test("granted folders: missing ones and / left out, shortest first; protected folders stay hidden inside them", () => {
+  const policy = grantedPolicy();
+  assert.deepEqual(policy.folders, [
+    { path: home, access: "read" },
+    { path: out, access: "write" },
+    { path: docs, access: "read" },
+    { path: outFixed, access: "read" },
+  ]);
+  assert.deepEqual(policy.protected, [state, agentDir].sort((a, b) => a.length - b.length));
+  const block = (tool: string, path?: string) => fileToolBlock(policy, tool, path, project);
+  assert.equal(block("read", join(docs, "note.txt")), undefined);
+  assert.equal(block("write", join(out, "a.txt")), undefined);
+  assert.match(block("write", join(docs, "a.txt")) ?? "", /granted for writing/);
+  assert.match(block("write", join(outFixed, "a.txt")) ?? "", /granted for writing/, "the inner folder decides");
+  assert.match(block("read", join(state, "secrets.json")) ?? "", /hidden/, "Pi2Web's state stays hidden in a granted home");
+  assert.match(block("read", join(agentDir, "auth.json")) ?? "", /hidden/);
+  assert.match(block("grep", home) ?? "", /hidden/, "a search from the home would walk into pi's folder");
+  assert.equal(block("grep", docs), undefined);
+  // A project that holds a protected folder is refused.
+  assert.throws(() => sandboxPolicy({ cwd: root, home: join(root, "elsewhere"), agentDir: join(root, "pi"), extraHidden: [], extraProtected: [state], network: false, platform: "linux" }), /project folder/);
+  const profile = seatbeltProfile(grantedPolicy("darwin"), "/t");
+  assert.ok(profile.indexOf(`(allow file-read* file-write* (subpath "${out}"))`) < profile.indexOf(`(deny file-write* (subpath "${outFixed}"))`), profile);
+  assert.ok(profile.indexOf(`(deny file-read* file-write* (subpath "${state}")`) > profile.indexOf(`(subpath "${outFixed}")`), profile);
 });
 
 test("the session setting: newest valid entry wins, off without one", () => {
@@ -129,6 +182,15 @@ test("real bubblewrap: ~/.ssh and pi's folder are not readable, the project is w
   assert.equal(run("env").stdout.includes("ANTHROPIC"), false);
   const ifaces = run("cat /proc/net/dev").stdout;
   assert.equal(/^\s*(eth|en|wl)/m.test(ifaces), false, ifaces);
+  // Granted folders: read here, write there, the inner read-only one wins, Pi2Web's state hidden again.
+  const granted = grantedPolicy();
+  assert.equal(run(`cat ${shellQuote(join(docs, "note.txt"))}`, granted).stdout, "a note\n");
+  assert.notEqual(run(`touch ${shellQuote(join(docs, "x"))}`, granted).status, 0, "a read folder is read-only");
+  assert.equal(run(`echo w > ${shellQuote(join(out, "w.txt"))} && cat ${shellQuote(join(out, "w.txt"))}`, granted).stdout, "w\n");
+  assert.notEqual(run(`touch ${shellQuote(join(outFixed, "x"))}`, granted).status, 0, "the inner read-only folder wins");
+  assert.notEqual(run(`cat ${shellQuote(join(state, "secrets.json"))}`, granted).status, 0, "protected inside a granted folder");
+  assert.notEqual(run(`cat ${shellQuote(join(agentDir, "auth.json"))}`, granted).status, 0);
+  assert.equal(run("echo made > made2.txt && cat made2.txt", granted).stdout.trim(), "made", "the project stays writable");
   // Without the sandbox the same read works: the difference is the sandbox.
   assert.equal(spawnSync("cat", [join(home, ".ssh", "id_test")], { encoding: "utf8" }).stdout, "secret key\n");
 });

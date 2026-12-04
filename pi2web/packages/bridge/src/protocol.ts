@@ -91,6 +91,8 @@ export const TO_BRIDGE = {
   sandboxGet: "sandbox.get",
   /** `{ enabled, network }` → SandboxStatus: turn the sandbox on (only once it starts here) or off; recorded as `pi2web:sandbox`. */
   sandboxSet: "sandbox.set",
+  /** → SandboxStatus: the granted folders changed; a sandbox that is on is set up again with them. */
+  sandboxRefresh: "sandbox.refresh",
 } as const;
 
 /** A background subagent's report for its parent (pi's sendMessage). */
@@ -169,7 +171,18 @@ export const TO_SERVER = {
   permissionCheck: "permission.check",
   /** `{ token, remember }` → `{}`: an asked call's dialog ended (answered, closed or stopped); `remember`: allowed for the rest of the session. */
   permissionSettled: "permission.settled",
+  /** → SandboxGrants: the folders the user granted the sandbox for this process's project, and Pi2Web's own to hide. */
+  sandboxFolders: "sandbox.folders",
 } as const;
+
+/** What the server answers `sandbox.folders` with (packages/sandbox's SandboxFolder; at most MAX_SANDBOX_FOLDERS). */
+export interface SandboxGrants {
+  folders: { path: string; access: "read" | "write" }[];
+  /** Pi2Web's own folders (its state): hidden from the commands, even inside a granted folder. */
+  hidden: string[];
+}
+
+export const MAX_SANDBOX_FOLDERS = 100;
 
 /** One tool call as the permission rules see it: its name, and the shell command or file path its input names. */
 export interface PermissionCheck {

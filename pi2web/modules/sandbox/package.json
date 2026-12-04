@@ -1,0 +1,17 @@
+{
+  "name": "@pi2web/module-sandbox",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The sandbox's granted folders: which folders a sandboxed session's tools may read or write besides the project, answered to every pi's bridge",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pi2web/bridge": "0.0.0",
+    "@pi2web/server": "0.0.0",
+    "hono": "4.13.18",
+    "zod": "4.6.7"
+  }
+}

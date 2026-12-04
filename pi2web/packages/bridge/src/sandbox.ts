@@ -3,11 +3,12 @@
 // held to the same rule (packages/sandbox). pi itself stays outside: its
 // credentials and its connection to the model are not the commands' to reach.
 // The choice is a custom entry in the session (setting.ts), read at every
-// start. If the sandbox cannot start, nothing runs unsandboxed: bash, `!` and
-// the file tools are refused until it is turned off.
+// start; the folders the user granted come from the server at every setup. If
+// the sandbox cannot start, nothing runs unsandboxed: bash, `!` and the file
+// tools are refused until it is turned off.
 import { mkdtempSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import {
   fileToolBlock,
   findLauncher,
@@ -26,6 +27,7 @@ import {
 } from "@pi2web/sandbox";
 import { BridgeError } from "./channel.ts";
 import type { ExtensionApi, ToolCallEvent } from "./pi-api.ts";
+import { MAX_SANDBOX_FOLDERS, type SandboxGrants } from "./protocol.ts";
 
 export interface SandboxStatus {
   enabled: boolean;
@@ -50,9 +52,20 @@ const UNAVAILABLE = "This session should run in a sandbox, but the sandbox canno
 
 const loadPiTools = (): Promise<PiTools> => import("@earendil-works/pi-coding-agent" as string) as Promise<PiTools>;
 
+export interface SandboxOptions {
+  /** The server's grants for this process's project folder; rejects when the server cannot be asked. */
+  grants: () => Promise<unknown>;
+  /** The bridge socket's file: its folder is hidden even inside a granted one. */
+  socket?: string;
+  loadPi?: () => Promise<PiTools>;
+}
+
 export class SessionSandbox {
   private readonly pi: ExtensionApi;
   private readonly loadPi: () => Promise<PiTools>;
+  private readonly grants: SandboxOptions["grants"];
+  private readonly socketDir: string | undefined;
+  private loading: Promise<void> = Promise.resolve();
   private setting: SandboxSetting = SANDBOX_OFF;
   private ready: { policy: SandboxPolicy; launcher: Launcher; tmpDir: string } | undefined;
   private failure: string | undefined;
@@ -61,21 +74,42 @@ export class SessionSandbox {
   private cwd = "";
   private sessionDir: string | undefined;
 
-  constructor(pi: ExtensionApi, loadPi: () => Promise<PiTools> = loadPiTools) {
+  constructor(pi: ExtensionApi, options: SandboxOptions) {
     this.pi = pi;
-    this.loadPi = loadPi;
+    this.loadPi = options.loadPi ?? loadPiTools;
+    this.grants = options.grants;
+    this.socketDir = options.socket ? dirname(options.socket) : undefined;
   }
 
   /** At every session start: the session's choice, and the sandbox made ready for it. */
-  async load(entries: readonly unknown[], cwd: string, sessionDir: string | undefined): Promise<void> {
+  load(entries: readonly unknown[], cwd: string, sessionDir: string | undefined): Promise<void> {
     this.cwd = cwd;
     this.sessionDir = sessionDir;
     this.setting = latestSandboxSetting(entries);
+    this.loading = this.setUp();
+    return this.loading;
+  }
+
+  /** The granted folders changed: a sandbox that is on is set up again (or becomes unavailable). */
+  async refresh(): Promise<SandboxStatus> {
+    await this.loading;
+    this.loading = this.setUp();
+    await this.loading;
+    return this.status();
+  }
+
+  /** The status once the session's start has set the sandbox up. */
+  async current(): Promise<SandboxStatus> {
+    await this.loading;
+    return this.status();
+  }
+
+  private async setUp(): Promise<void> {
     this.ready = undefined;
     this.failure = undefined;
     if (!this.setting.enabled) return;
     try {
-      await this.prepare(this.setting);
+      this.ready = await this.prepare(this.setting);
     } catch (error) {
       this.failure = error instanceof BridgeError ? error.message : UNAVAILABLE;
     }
@@ -92,6 +126,7 @@ export class SessionSandbox {
     const p = params as { enabled?: unknown; network?: unknown } | undefined;
     if (typeof p?.enabled !== "boolean" || typeof p.network !== "boolean") throw new BridgeError("bad_request", "enabled and network must be true or false.");
     const next: SandboxSetting = { enabled: p.enabled, network: p.network };
+    await this.loading;
     // Prepared first: a sandbox that cannot start is refused, never recorded as on.
     const ready = next.enabled ? await this.prepare(next) : undefined;
     this.pi.appendEntry(SANDBOX_TYPE, sandboxEntryData(next));
@@ -121,13 +156,17 @@ export class SessionSandbox {
   private async prepare(setting: SandboxSetting): Promise<NonNullable<SessionSandbox["ready"]>> {
     const launcher = findLauncher(process.platform, process.env.PATH);
     if (!launcher) throw new BridgeError("unavailable", process.platform === "darwin" ? "sandbox-exec was not found." : "bubblewrap (bwrap) is not installed.");
+    const grants = await this.fetchGrants();
+    const session = this.sessionDir ? [this.sessionDir] : [];
     let policy: SandboxPolicy;
     try {
       policy = sandboxPolicy({
         cwd: this.cwd,
         home: homedir(),
         agentDir: agentDir(),
-        extraHidden: [tmpdir(), ...(process.env.TMPDIR ? [process.env.TMPDIR] : []), ...(this.sessionDir ? [this.sessionDir] : [])],
+        extraHidden: [tmpdir(), ...(process.env.TMPDIR ? [process.env.TMPDIR] : []), ...session, ...grants.hidden],
+        extraProtected: [...session, ...(this.socketDir ? [this.socketDir] : []), ...grants.hidden],
+        folders: grants.folders,
         network: setting.network,
         platform: launcher.platform,
       });
@@ -140,6 +179,19 @@ export class SessionSandbox {
     if (!started.ok) throw new BridgeError("unavailable", started.reason);
     await this.replaceBash();
     return { policy, launcher, tmpDir };
+  }
+
+  /** The server's answer, checked: without it the sandbox does not start (it would not know Pi2Web's folders). */
+  private async fetchGrants(): Promise<SandboxGrants> {
+    let answer: unknown;
+    try {
+      answer = await this.grants();
+    } catch {
+      throw new BridgeError("unavailable", "The sandbox could not get its folder settings from Pi2Web.");
+    }
+    const grants = parseGrants(answer);
+    if (!grants) throw new BridgeError("unavailable", "Pi2Web sent folder settings the sandbox cannot use.");
+    return grants;
   }
 
   /**
@@ -188,4 +240,21 @@ function agentDir(): string {
   const configured = process.env.PI_CODING_AGENT_DIR;
   if (!configured) return join(homedir(), ".pi", "agent");
   return configured === "~" ? homedir() : configured.startsWith("~/") ? join(homedir(), configured.slice(2)) : configured;
+}
+
+// eslint-disable-next-line no-control-regex -- a path with one is not a folder setting
+const CONTROL = /[\u0000-\u001f\u007f]/;
+const plainPath = (path: unknown): path is string => typeof path === "string" && path.length <= 4096 && isAbsolute(path) && !CONTROL.test(path);
+
+function parseGrants(answer: unknown): SandboxGrants | undefined {
+  const a = answer as { folders?: unknown; hidden?: unknown } | undefined;
+  if (!Array.isArray(a?.folders) || !Array.isArray(a.hidden) || a.folders.length > MAX_SANDBOX_FOLDERS || a.hidden.length > 10) return undefined;
+  const folders: SandboxGrants["folders"] = [];
+  for (const folder of a.folders as unknown[]) {
+    const f = folder as { path?: unknown; access?: unknown } | undefined;
+    if (!plainPath(f?.path) || (f.access !== "read" && f.access !== "write")) return undefined;
+    folders.push({ path: f.path, access: f.access });
+  }
+  if (!a.hidden.every(plainPath)) return undefined;
+  return { folders, hidden: a.hidden as string[] };
 }

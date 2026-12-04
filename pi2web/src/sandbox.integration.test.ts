@@ -91,9 +91,21 @@ test("real pi: ~/.ssh is out of reach in the sandbox and readable without it; th
   const bang = await json(call(`/api/agent/${id}`, { type: "bash", command: `cat ${secret()}` }));
   assert.equal(JSON.stringify(bang.data).includes("secret key"), false, JSON.stringify(bang.data));
 
-  // The choice is in the session: a new pi on the file runs sandboxed from its start.
+  // The choice is in the session: a new pi on the file runs sandboxed from its start (and runs, not refused).
   await processes.close(id);
-  assert.equal((await prompt(id, `run cat ${secret()}`)).text.includes("secret key"), false);
+  const restarted = await prompt(id, `run cat ${secret()}`);
+  assert.match(restarted.text, /No such file or directory/, restarted.text);
+  assert.equal((await json(call(`/api/agent/${id}`, { type: "get_sandbox" }))).data.state, "on");
+
+  // A granted folder in the hidden home: writable once saved, in the running session; hidden again once taken back.
+  const shared = join(home, "shared");
+  mkdirSync(shared);
+  const grant = async (folders: unknown[]) => assert.equal((await call("/api/sandbox/folders", { settings: { version: 1, folders } }, "PUT")).status, 200);
+  await grant([{ path: shared, access: "write" }]);
+  await prompt(id, `run echo shared > ${join(shared, "x.txt")}`);
+  assert.equal(readFileSync(join(shared, "x.txt"), "utf8"), "shared\n");
+  await grant([]);
+  assert.match((await prompt(id, `run cat ${join(shared, "x.txt")}`)).text, /No such file or directory/);
 
   const off = await json(call(`/api/agent/${id}`, { type: "set_sandbox", enabled: false, network: true }));
   assert.deepEqual(off.data, { enabled: false, network: true, state: "off" });

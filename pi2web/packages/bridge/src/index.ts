@@ -14,7 +14,7 @@ import { setupSide } from "./side.ts";
 import { appendSubagentEntries, deliverSubagentReport, registerSubagentTools } from "./subagents.ts";
 import { takeBridgeConfig, type BridgeConfig } from "./config.ts";
 import type { ExtensionApi, ExtensionContext, SessionStartEvent } from "./pi-api.ts";
-import { BRIDGE_COMMAND, BRIDGE_PROTOCOL, HANDSHAKE_TIMEOUT_MS, TO_BRIDGE, type BridgeSession } from "./protocol.ts";
+import { BRIDGE_COMMAND, BRIDGE_PROTOCOL, HANDSHAKE_TIMEOUT_MS, TO_BRIDGE, TO_SERVER, type BridgeSession } from "./protocol.ts";
 
 export default function bridge(pi: ExtensionApi): void {
   const config = takeBridgeConfig();
@@ -25,7 +25,10 @@ export default function bridge(pi: ExtensionApi): void {
   const commands = new CommandRunner(() => pi.getCommands());
   pi.registerCommand(BRIDGE_COMMAND, { description: "Pi2Web (internal)", handler: (args, ctx) => commands.run(args, ctx) });
   const presets = new ToolPresets(pi);
-  const sandbox = new SessionSandbox(pi);
+  const sandbox = new SessionSandbox(pi, {
+    socket: config.socket,
+    grants: () => (peer ? peer.request(TO_SERVER.sandboxFolders) : Promise.reject(new Error("no server"))),
+  });
   // Registered as the bridge loads, before any session starts: no call runs unchecked.
   pi.on("tool_call", async (event, ctx) => {
     const blocked = presets.mcpBlock(event.toolName) ?? sandbox.toolCallBlock(event, ctx.cwd);
@@ -38,8 +41,6 @@ export default function bridge(pi: ExtensionApi): void {
 
   pi.on("session_start", async (event, ctx) => {
     presets.load(ctx.sessionManager.getEntries());
-    // Ready before pi reads its first command: a sandboxed session never runs a command outside.
-    await sandbox.load(ctx.sessionManager.getEntries(), ctx.cwd, ctx.sessionManager.getSessionDir());
     peer?.close();
     peer = await connectPeer(config, sessionOf(event, ctx), (channel) => {
       channel.handle(TO_BRIDGE.ping, () => ({ pong: true }));
@@ -57,9 +58,13 @@ export default function bridge(pi: ExtensionApi): void {
       channel.handle(TO_BRIDGE.subagentReport, (params) => deliverSubagentReport(pi, params));
       channel.handle(TO_BRIDGE.toolsGet, () => presets.list());
       channel.handle(TO_BRIDGE.toolsSet, (params) => presets.set(params));
-      channel.handle(TO_BRIDGE.sandboxGet, () => sandbox.status());
+      channel.handle(TO_BRIDGE.sandboxGet, () => sandbox.current());
       channel.handle(TO_BRIDGE.sandboxSet, (params) => sandbox.set(params));
+      channel.handle(TO_BRIDGE.sandboxRefresh, () => sandbox.refresh());
     });
+    // Ready before pi reads its first command: a sandboxed session never runs a command outside.
+    // After connecting: the granted folders come from the server.
+    await sandbox.load(ctx.sessionManager.getEntries(), ctx.cwd, ctx.sessionManager.getSessionDir());
     // Before session_start ends: pi then builds the first request's tools.
     if (peer) await registerSubagentTools(pi, peer);
   });
