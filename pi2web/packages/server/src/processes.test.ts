@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { BridgeHost } from "@pi2web/bridge";
 import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { FAKE_PI } from "@pi2web/pi-rpc/testing";
 import { ProcessError, ProcessManager, childEnv, piStartError, type ProcessManagerOptions } from "./processes.ts";
@@ -232,4 +233,36 @@ test("replaceSession moves a process to the session pi switched to", async (t) =
   await sleep(50);
   assert.deepEqual(exits, ["copy"]);
   assert.equal(m.get("source"), reopened);
+});
+
+test("with a bridge, every pi gets its own channel, closed when pi ends", async (t) => {
+  const host = await BridgeHost.listen();
+  t.after(() => host.close());
+  const seen: RpcClientOptions[] = [];
+  const { m } = manager({ bridge: host, createClient: (o) => (seen.push(o), fakeClient(o)) });
+  t.after(() => m.closeAll());
+  const a = await m.open({ cwd: "/tmp", sessionId: "a" });
+  await m.control();
+  assert.equal(seen.length, 2);
+  const [first, second] = seen as [RpcClientOptions, RpcClientOptions];
+  assert.deepEqual(first.args.slice(0, 4), ["--mode", "rpc", ...(a.bridge?.args ?? [])]);
+  assert.equal(first.args[2], "--extension");
+  assert.equal(first.env?.P2W_BRIDGE_CHANNEL, a.bridge?.id);
+  assert.equal(first.env?.PATH, process.env.PATH);
+  assert.notEqual(second.env?.P2W_BRIDGE_TOKEN, first.env?.P2W_BRIDGE_TOKEN);
+  // The fake pi has no extensions: the channel waits.
+  assert.equal(m.status().find((s) => s.sessionId === "a")?.bridge, "waiting");
+  assert.equal(host.status().channels, 2);
+  await m.close("a");
+  await sleep(50);
+  assert.equal(a.bridge?.state, "closed");
+  assert.equal(host.status().channels, 1);
+});
+
+test("without a bridge, pi starts as before and the status says off", async (t) => {
+  const { m } = manager();
+  t.after(() => m.closeAll());
+  const proc = await m.open({ cwd: "/tmp", sessionId: "plain" });
+  assert.equal(proc.bridge, undefined);
+  assert.equal(m.status()[0]?.bridge, "off");
 });

@@ -204,8 +204,9 @@ Around them:
   state plus what Pi Web's carried: `contextUsage` (from pi's
   `get_session_stats`), `totalActiveMs` (from the session file,
   `session-timing.ts`), `isPromptRunning`, `isBashRunning`, `queuedMessages`.
-  pi's RPC state has no system prompt; the panel that shows it stays empty
-  until the bridge (T7.1) can provide it.
+  pi's RPC state has no system prompt: `systemPrompt` comes from the bridge
+  (`ctx.getSystemPrompt()`, T7.1) and is left out when the bridge does not
+  answer, or with `?systemPrompt=0`.
 
 ## Fork and clone (T4.3)
 
@@ -234,8 +235,9 @@ process to it, as `/fork` and `/clone` do in its TUI (`fork.ts`):
   message works on any branch: pi forks from the entry named.
 - **Open:** an extension command can switch sessions itself
   (`ctx.newSession`, `ctx.fork`, `ctx.switchSession`); pi's RPC mode says
-  nothing when it does. Following those switches the same way belongs with the
-  bridge (T7.1), which can tell the server.
+  nothing when it does. The bridge reports every new session runtime
+  (`session_start` with reason and session id, T7.1); following those switches
+  the same way is still open.
 
 The sidebar's Fork is not this command: `POST /api/sessions/:id/fork` starts
 a new pi with `--fork <file> --session-id <new>` (modules/sessions), which

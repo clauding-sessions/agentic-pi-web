@@ -439,12 +439,19 @@ Neue Session starten und schreiben:
 
 ## Phase 7: Bridge-Extension
 
-- [ ] **T7.1 Bridge-Gerüst und Kanal**
+- [x] **T7.1 Bridge-Gerüst und Kanal**
   - **Umfang:**
     - `packages/bridge` als pi-Extension, beim Start per `--extension` geladen.
     - Kanal zum Server über Unix-Socket mit Geheimnis pro Prozess.
     - Nur die öffentliche Extension-API.
   - **Abnahme:** Roundtrip-Test Extension ↔ Server.
+  - **Ergebnis:** Paket `packages/bridge` (PLAN §8 E29).
+    - `extension.ts`: die pi-Extension, ohne Abhängigkeiten außer Node, typisiert nur gegen die genutzten Teile der Extension-API. Liest Socket, Kanal-ID und Geheimnis aus der Umgebung und löscht sie sofort; verbindet sich bei jedem `session_start` (auch nach Reload, neuer Session, Fork) und trennt bei `session_shutdown`. Methoden für den Server: `ping`, `session` (ID, Datei, Ordner), `system_prompt` (`ctx.getSystemPrompt()`); meldet jede neue Session-Laufzeit (`session_start` mit Grund und ID).
+    - `host.ts` (Server-Ende): ein Unix-Socket in einem privaten Ordner, `open()` liefert pro pi-Prozess einen Kanal (Argumente, Umgebung, `call`, `onNotify`, `close`), `handle()` für Aufrufe der Bridge an den Server. `protocol.ts` (JSONL-Frames, Limits) und `peer.ts` (Aufrufe mit Zeitlimit, Antworten, Notifications) teilen sich beide Seiten.
+    - `ProcessManager` (Option `bridge`) gibt jedem pi, auch dem Kontrollprozess, einen eigenen Kanal und schließt ihn mit dem Prozess; der Debug-Status nennt den Kanalzustand. `SessionProcess` liegt jetzt in `session-process.ts`. `main.ts` startet den Host vor den Prozessen und schließt ihn nach ihnen.
+    - Erster Nutzen: `systemPrompt` im Session-State (`GET /api/agent/:id`, `get_state`), damit zeigt das Panel den System-Prompt wieder.
+    - Abnahme: `packages/bridge/src/bridge.integration.test.ts` gegen echtes pi (Verbindung, Aufrufe in beide Richtungen, Geheimnis nicht in `env` eines `!`-Befehls, neue Verbindung nach `new_session`, Geheimnis eines geschlossenen Kanals abgelehnt), `host.test.ts` (Handshake-Ablehnungen, Frame-Grenzen, Ersetzen, Zeitlimits, Handler des Servers), `extension.test.ts` (Umgebung, Reload, falsche Version), `modules/chat/src/bridge.integration.test.ts` (System-Prompt im State, nach Reload neu).
+    - **Offen für spätere Tasks:** Session-Wechsel, die eine Extension selbst auslöst (`ctx.newSession`, `ctx.fork`, `ctx.switchSession`), meldet die Bridge schon; der Server folgt ihnen noch nicht. MCP-Status offener Sessions (T6.5, Abweichung 1) und die Provider-Liste (T6.2) kommen über denselben Kanal.
 
 - [ ] **T6.2 (verschoben, siehe Phase 6)** direkt nach T7.1.
 

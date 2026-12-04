@@ -119,11 +119,12 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     );
   };
 
-  /** pi's state plus what Pi Web's state also carried: context use, active time, queue, extension statuses and widgets. */
-  const liveState = async (proc: SessionProcess): Promise<Record<string, unknown>> => {
-    const [state, stats] = await Promise.all([
+  /** pi's state plus what Pi Web's state also carried: context use, active time, queue, extension statuses and widgets, the system prompt (from the bridge). */
+  const liveState = async (proc: SessionProcess, withPrompt = true): Promise<Record<string, unknown>> => {
+    const [state, stats, systemPrompt] = await Promise.all([
       proc.client.request({ type: "get_state" }) as Promise<Record<string, unknown>>,
       proc.client.request({ type: "get_session_stats" }).catch(() => null) as Promise<{ contextUsage?: unknown } | null>,
+      withPrompt ? systemPromptOf(proc) : undefined,
     ]);
     const adapter = adapterOf(proc);
     const file = typeof state.sessionFile === "string" ? state.sessionFile : proc.sessionFile;
@@ -133,15 +134,14 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       totalActiveMs: (await sessionTotalActiveMs(file)) ?? 0,
       ...adapter.liveState(),
       ...adapter.display.state(),
+      ...(systemPrompt === undefined ? {} : { systemPrompt }),
     };
   };
 
   app.get("/api/agent/:id", async (c) => {
     const proc = ctx.processes.get(parseId(c.req.param("id")));
     if (!proc) return c.json({ running: false });
-    const state = await liveState(proc);
-    if (c.req.query("systemPrompt") === "0") delete state.systemPrompt;
-    return c.json({ running: true, state });
+    return c.json({ running: true, state: await liveState(proc, c.req.query("systemPrompt") !== "0") });
   });
 
   app.get("/api/sessions/:id/state", async (c) => {
@@ -279,4 +279,13 @@ async function isDirectory(path: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+/** The prompt pi builds for the session, asked from the bridge (RPC has no command for it); undefined without one. */
+async function systemPromptOf(proc: SessionProcess): Promise<string | undefined> {
+  if (!proc.bridge) return undefined;
+  // A bridge still connecting gets a moment; one that never came costs every state request little.
+  const timeoutMs = proc.bridge.state === "connected" ? 2_000 : 300;
+  const prompt = await proc.bridge.call("system_prompt", undefined, { timeoutMs }).catch(() => undefined);
+  return typeof prompt === "string" ? prompt : undefined;
 }
