@@ -91,20 +91,25 @@ test("real pi: a session's file in the list, its history live and from the file,
 
 test("real pi: a warm list of many sessions answers quickly", { skip, timeout: 90_000 }, async (t) => {
   const { writeFileSync, mkdirSync } = await import("node:fs");
-  const dir = join(home, "agent", "sessions", "--many--");
+  // Its own folders: the catalog is shared per state folder and caches the list,
+  // so the other tests' list would answer for the files written here.
+  const manyHome = mkdtempSync(join(tmpdir(), "p2w-sessions-many-"));
+  t.after(() => rmSync(manyHome, { recursive: true, force: true }));
+  writeMockAgentDir(join(manyHome, "agent"), llm.baseUrl);
+  const dir = join(manyHome, "agent", "sessions", "--many--");
   mkdirSync(dir, { recursive: true });
   const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
   for (let i = 0; i < 500; i++) {
     const id = `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
-    const lines = [{ type: "session", version: 3, id, timestamp: at(i), cwd: home }];
+    const lines = [{ type: "session", version: 3, id, timestamp: at(i), cwd: manyHome }];
     for (let m = 0; m < 20; m++) lines.push({ type: "message", id: `${i}-${m}`, parentId: m ? `${i}-${m - 1}` : null, timestamp: at(i + m), message: { role: m % 2 ? "assistant" : "user", content: `message ${m} of ${i}` } } as never);
     writeFileSync(join(dir, `${at(i).replace(/[:.]/g, "-")}_${id}.jsonl`), lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
   }
-  const { call } = realPiTestApp(t, [...MODULES], home, join(home, "agent"));
+  const { call } = realPiTestApp(t, [...MODULES], manyHome, join(manyHome, "agent"));
   const cold = performance.now();
   const first = await json<{ sessions: unknown[] }>(call("/api/sessions"));
   const coldMs = performance.now() - cold;
-  assert.ok(first.sessions.length >= 500);
+  assert.equal(first.sessions.length, 500);
   const warm = performance.now();
   await call("/api/sessions?force=1");
   const warmMs = performance.now() - warm;
