@@ -54,7 +54,7 @@ test("the bridge is connected when pi is ready, and answers for its session", { 
   assert.equal(existsSync(proc.bridge.env[ENV_KEY_FILE]!), false, "the bridge deleted its key file");
   const { systemPrompt } = await proc.bridge.request(TO_BRIDGE.systemPrompt, undefined, SystemPrompt);
   assert.match(systemPrompt, /\S/);
-  assert.ok(processes.status().find((p) => p.sessionId === proc.sessionId)?.bridge);
+  assert.ok(processes.all().find((p) => p.sessionId === proc.sessionId)?.bridge?.connected);
 });
 
 test("nothing pi runs sees the bridge's variables", { skip: skipWithoutPi }, async () => {

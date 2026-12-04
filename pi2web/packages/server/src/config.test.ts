@@ -60,3 +60,16 @@ test("the public listener: loopback 31416 by default, off, its own host, never t
   assert.throws(() => loadConfig({ ...base, P2W_PUBLIC_PORT: "on" }), /P2W_PUBLIC_PORT/);
   assert.deepEqual(loadConfig({ ...base, P2W_PORT: "0", P2W_PUBLIC_PORT: "0" }).publicListener, { host: "127.0.0.1", port: 0 });
 });
+
+test("web push: Pi2Web's own VAPID subject, an operator's mailto: or https: one, extra push hosts by exact name", () => {
+  assert.deepEqual(loadConfig(base).push, { subject: "https://www.npmjs.com/package/pi2web", extraHosts: [] });
+  assert.equal(loadConfig({ ...base, P2W_PUSH_SUBJECT: "mailto:ops@example.org" }).push.subject, "mailto:ops@example.org");
+  assert.equal(loadConfig({ ...base, P2W_PUSH_SUBJECT: "https://example.org/contact" }).push.subject, "https://example.org/contact");
+  for (const subject of ["mailto:pi-web@localhost", "http://example.org", "ops@example.org", "https://u:p@example.org", "mailto:a@b.c <x>"]) {
+    assert.throws(() => loadConfig({ ...base, P2W_PUSH_SUBJECT: subject }), /P2W_PUSH_SUBJECT/, subject);
+  }
+  assert.deepEqual(loadConfig({ ...base, P2W_PUSH_HOSTS: " Push.Example.org, push2.example.org " }).push.extraHosts, ["push.example.org", "push2.example.org"]);
+  for (const hosts of ["*.example.org", "127.0.0.1", "push.example.org:8443", "localhost", "https://push.example.org"]) {
+    assert.throws(() => loadConfig({ ...base, P2W_PUSH_HOSTS: hosts }), /P2W_PUSH_HOSTS/, hosts);
+  }
+});

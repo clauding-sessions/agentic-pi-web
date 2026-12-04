@@ -108,8 +108,12 @@ Differences from Pi Web, on purpose:
 - `user_message_entry` reaches the pages streaming at the user message's
   `message_end`; it comes a round trip later than in Pi Web.
 
-Left to later tasks: `subagentsActive` (T7.3), transcript notices on a
-reply's `message_end` (T3.5).
+`subagentsActive` (T10.1): the chat route marks `prompt_done` and
+`agent_settled` while a subagent run of the session is still going (the
+subagents module's runs), so the page holds its chime and notification until
+the last report's run ends.
+
+Left to later tasks: transcript notices on a reply's `message_end` (T3.5).
 
 ## Ordering (T3.2)
 

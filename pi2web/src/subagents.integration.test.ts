@@ -183,6 +183,10 @@ test("real pi: Stop in the parent stops its foreground child; a full queue holds
     const found = await children(parent);
     return found.length === 1 && found[0].relation.status === "running" && slow.requests.some(isChild) ? found : undefined;
   }, "the running child");
+  // The Debug panel (T10.1) lists the run under its parent, states only.
+  const debug = (await json(call(`/api/agent/debug?session=${parent}`))).session.subagents;
+  assert.equal(debug.active, true);
+  assert.deepEqual(debug.runs.map((run: any) => [run.sessionId, run.status, run.profile, run.background, run.abortRequested]), [[child.id, "running", "explore", false, false]]);
   await call(`/api/agent/${parent}`, { type: "abort" });
   await settle(processes, parent);
   const stopped = (await json(call(`/api/sessions/${parent}`))).context.messages.find((m: any) => m.role === "toolResult");

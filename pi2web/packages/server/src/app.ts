@@ -10,8 +10,10 @@ import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { SESSION_COOKIE, SESSION_MAX_AGE_S, retryAfterSeconds, type AuthThrottle, type Authenticator } from "./auth.ts";
 import type { Config } from "./config.ts";
+import { buildDebugSnapshot } from "./debug.ts";
+import type { DebugRegistry } from "./debug-registry.ts";
 import { apiHeaders, pageCsp, pageHeaders } from "./headers.ts";
-import { jsonError, readJson } from "./http.ts";
+import { jsonError, readJson, readQuery } from "./http.ts";
 import type { PiCheck } from "./pi-binary.ts";
 import { ProcessError, type ProcessManager } from "./processes.ts";
 import type { PublicApp } from "./public-app.ts";
@@ -32,6 +34,8 @@ export interface ServerContext {
   /** Result of the startup check; the UI shows its message when pi is unusable. */
   pi: PiCheck;
   processes: ProcessManager;
+  /** Open streams and what modules report, for the Debug panel (debug-registry.ts). */
+  debug: DebugRegistry;
   version: string;
   /** Where the public listener listens, once it does (W1); undefined while it is off. */
   publicAddress?: { host: string; port: number };
@@ -146,8 +150,11 @@ export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): Ap
       pi: ctx.pi.ok ? { ok: true, version: ctx.pi.version } : { ok: false, message: ctx.pi.message },
     }),
   );
-  // Read-only snapshot for the Debug panel; T10.1 extends it.
-  app.get("/api/agent/debug", (c) => c.json({ processes: ctx.processes.status() }));
+  // The Debug panel's read-only snapshot (debug.ts).
+  app.get("/api/agent/debug", (c) => {
+    const { session } = readQuery(c, z.object({ session: z.string().min(1).max(200).optional() }));
+    return c.json(buildDebugSnapshot(ctx, session ?? null));
+  });
   for (const module of modules) module.routes(app, ctx);
 
   app.all("/api/*", (c) => jsonError(c, 404, "Not found"));

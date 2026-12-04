@@ -76,12 +76,14 @@ modules/     One package per feature area (chat, sessions, files, …): routes, 
 | `P2W_AUTH` | `token` | `token`, `password`, or `none` (loopback only) |
 | `P2W_ALLOWED_HOSTS` | unset | Extra host names the browser may use, comma-separated |
 | `P2W_FRAME_ANCESTORS` | unset | Origins that may embed the UI in a frame |
-| `P2W_STATE_DIR` | `~/.pi/pi2web` | Server key and access token (mode 0700); also the workflow data (`workflows.db`, `workflows/`, `workflow-data/`, `workflows.key`) |
+| `P2W_STATE_DIR` | `~/.pi/pi2web` | Server key and access token (mode 0700), the push key and subscriptions (`push.json`); also the workflow data (`workflows.db`, `workflows/`, `workflow-data/`, `workflows.key`) |
 | `P2W_IDLE_TIMEOUT_MS` | `600000` | Stop an idle session's pi after this long; `0` never |
 | `P2W_MAX_PROCESSES` | `20` | Most pi session processes at once |
 | `P2W_PI_BIN` | `pi` on `PATH` | The pi executable |
 | `P2W_WEB_DIR` | `packages/web/dist` when built | The built web app; without one, a placeholder page |
 | `P2W_APP_NAME` | `Pi2Web` | Name of the installed web app (PWA manifest) |
+| `P2W_PUSH_SUBJECT` | `https://www.npmjs.com/package/pi2web` | VAPID contact the push services see (`mailto:` address or https URL) |
+| `P2W_PUSH_HOSTS` | unset | Extra push service hosts browsers may subscribe with, comma-separated (FCM, Mozilla, Apple and Windows are allowed) |
 | `P2W_DEV` | `0` | `1` adds a bare chat page at `/dev/chat` |
 | `P2W_ENCRYPTION_KEY` | unset | Key for workflow credentials (32 bytes, Base64 or hex); without it, `workflows.key` in the state folder |
 | `P2W_WORKFLOW_SHUTDOWN_GRACE_MS` | `30000` | On shutdown, running workflow executions get this long to finish before they are canceled |

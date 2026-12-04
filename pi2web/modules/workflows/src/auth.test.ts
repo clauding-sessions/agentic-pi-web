@@ -7,7 +7,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { AuthThrottle, Authenticator, ProcessManager, createApp, loadConfig, type ServerContext } from "@pi2web/server";
+import { AuthThrottle, Authenticator, DebugRegistry, ProcessManager, createApp, loadConfig, type ServerContext } from "@pi2web/server";
 import { createWorkflowsModule } from "./index.ts";
 
 const TOKEN = "t".repeat(43);
@@ -25,6 +25,7 @@ function setup(t: { after(fn: () => unknown): void }, options: { stateIsFile?: b
     log,
     pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" },
     processes: new ProcessManager({ piPath: undefined, env: {}, idleTimeoutMs: 0, maxProcesses: 1, log }),
+    debug: new DebugRegistry(),
     version: "test",
   };
   const app = createApp(ctx, [module]);

@@ -36,11 +36,18 @@ export interface Config {
   piSessionDir: string | undefined;
   /** The public listener (webhooks, hosted forms and chats, resumes; W1); undefined when off. */
   publicListener: { host: string; port: number } | undefined;
+  /**
+   * Web push (S12): the VAPID subject push services may contact (`mailto:` or `https:`), and push
+   * service hosts accepted besides the known ones (exact names, for a self-hosted service).
+   */
+  push: { subject: string; extraHosts: string[] };
 }
 
 export const DEFAULT_PORT = 31415;
 export const DEFAULT_PUBLIC_PORT = 31416;
 export const DEFAULT_APP_NAME = "Pi2Web";
+/** Pi2Web's own VAPID subject (Pi Web used its project page). */
+export const DEFAULT_PUSH_SUBJECT = "https://www.npmjs.com/package/pi2web";
 /** A network-reachable password must resist guessing beyond the throttle. */
 export const MIN_NETWORK_PASSWORD_LENGTH = 12;
 
@@ -63,6 +70,8 @@ const EnvSchema = z.object({
   P2W_PUBLIC_HOST: z.string().trim().min(1).optional(),
   // "off" turns the public listener off; 0 picks a free port (tests).
   P2W_PUBLIC_PORT: z.union([z.literal("off"), z.coerce.number().int().min(0).max(65_535)]).default(DEFAULT_PUBLIC_PORT),
+  P2W_PUSH_SUBJECT: z.string().trim().max(500).optional(),
+  P2W_PUSH_HOSTS: z.string().max(2000).optional(),
   // pi's own; read so Pi2Web finds pi's files where pi keeps them.
   PI_CODING_AGENT_DIR: z.string().optional(),
   PI_CODING_AGENT_SESSION_DIR: z.string().optional(),
@@ -112,6 +121,12 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     throw new ConfigError("P2W_PUBLIC_PORT must differ from P2W_PORT: the public listener never serves the admin UI.");
   }
 
+  const pushSubject = e.P2W_PUSH_SUBJECT || DEFAULT_PUSH_SUBJECT;
+  if (!isPushSubject(pushSubject)) throw new ConfigError("P2W_PUSH_SUBJECT must be a mailto: address or an https: URL.");
+  const pushHosts = list(e.P2W_PUSH_HOSTS).map((host) => host.toLowerCase());
+  const badHost = pushHosts.find((host) => !DNS_NAME.test(host));
+  if (badHost !== undefined) throw new ConfigError(`P2W_PUSH_HOSTS: invalid host ${JSON.stringify(badHost)}.`);
+
   const home = env.HOME ?? homedir();
   const frameAncestors = list(e.P2W_FRAME_ANCESTORS);
   const badSource = frameAncestors.find((source) => !isFrameAncestorSource(source));
@@ -134,7 +149,22 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     piAgentDir: expandHome(e.PI_CODING_AGENT_DIR || join("~", ".pi", "agent"), home),
     piSessionDir: e.PI_CODING_AGENT_SESSION_DIR ? expandHome(e.PI_CODING_AGENT_SESSION_DIR, home) : undefined,
     publicListener: publicPort === "off" ? undefined : { host: e.P2W_PUBLIC_HOST ?? "127.0.0.1", port: publicPort },
+    push: { subject: pushSubject, extraHosts: pushHosts },
   };
+}
+
+/** A DNS name with at least two labels; no IP literal, port or wildcard. */
+const DNS_NAME = /^(?=.{1,253}$)(?!\d+(?:\.\d+)*$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+
+/** What push services accept as a VAPID subject (RFC 8292 §2.1); Apple refuses anything that is not a valid URL. */
+export function isPushSubject(value: string): boolean {
+  if (/^mailto:[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value)) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname.length > 0 && !url.username && !url.password;
+  } catch {
+    return false;
+  }
 }
 
 /** `~` and `~/…` as pi expands them; other relative paths resolve from the server's folder, as in pi. */

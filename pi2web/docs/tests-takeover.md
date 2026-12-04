@@ -42,13 +42,6 @@ The terminal is dropped (2026-12-01), with its UI; in `packages/web` the tests o
 - `lib/custom-ui-terminal.test.mjs`
 - `lib/terminal-manager.test.mjs`
 
-### T10.1
-
-- `lib/file-watch-registry.test.mjs` (moved from T5.1: the Debug panel's count of open watches)
-- `lib/app-update.test.mjs`
-- `lib/debug-snapshot.test.mjs`
-- `lib/web-push.test.mjs`
-
 ### T11.2
 
 - `lib/browser-opener.test.mjs`
@@ -59,6 +52,20 @@ The terminal is dropped (2026-12-01), with its UI; in `packages/web` the tests o
 - `lib/pi-web-node-args.test.mjs`
 - `lib/pi-web-options.test.mjs`
 - `lib/process-lifecycle.test.mjs`
+
+### T10.1 (push and Debug panel, done)
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/web-push.test.mjs` | `modules/notify/src/notify.test.ts` (key made once, 0600, a broken file starts afresh; upsert by endpoint; localized payloads with the session's name or the generic title; 404/410 pruned; TTL and Urgency; the VAPID subject an https URL), `web-push.test.ts` (RFC 8291's vector byte for byte, RFC 8292's JWT) |
+| (new) | `notify.test.ts`: S12 (known push services, `P2W_PUSH_HOSTS`, 20 browsers), no push for a stopped run, a run with active subagents or a quiet session; `src/push.integration.test.ts`: the acceptance against real pi |
+| `lib/debug-snapshot.test.mjs` | `packages/server/src/debug.test.ts` (the panel's own shape check, one summary per session with a process or a stream, a throwing source reads as missing, an unknown session's empty detail) |
+| `app/api/agent/debug-route.integration.test.mjs` | `debug.test.ts` (a read starts no pi), `src/subagents.integration.test.ts` (the detail of a real parent and its stopped child) |
+| `lib/rpc-manager-debug.test.mjs` | `debug.test.ts` (times, run flags, the idle deadline from the last activity, last event and command by type only, the lifecycle); `processes.test.ts` (start counts). Dropped: the cases on pending prompts, a liveness provider re-arming the idle check, Stop's forced deadline, stale wrappers and temporary keys: Pi2Web has none of them (ABWEICHUNGEN T10.1) |
+| `lib/stream-client.test.mjs`, `lib/page-stream-registry.test.mjs` | `debug.test.ts` (labels, addresses, a page's agent streams and file watches, gone with the browser); `modules/chat/src/routes.test.ts` (the chat stream with its holder) |
+| `lib/file-watch-registry.test.mjs` (moved from T5.1) | `debug.test.ts` (watches counted while open) |
+| `lib/app-update.test.mjs` | Already in T6.6: `modules/settings/src/general.test.ts` |
+| (new) | `src/debug.e2e.test.ts`: the panel in the real UI renders the server's snapshot |
 
 ### T3.5 (done)
 
@@ -110,7 +117,6 @@ Moved to the task that ports their code:
 | T7.2 | `lib/rpc-manager-branch-model.integration.test.mjs` (the model on a resent branch) |
 | T7.3 | `lib/rpc-manager-side.integration.test.mjs`, `-subagent-idle` |
 | T7.4 | `lib/builtin-extensions.test.mjs`, `builtin-extensions.integration`, `lib/exact-system-prompt.test.mjs`, `lib/rpc-manager-chat-only.integration.test.mjs`, `-tool-exposure`, `-tool-exposure.integration`, `lib/session-tool-selection.test.mjs` (done: see "T7.4 (part 2)") |
-| T10.1 | `app/api/agent/debug-route.integration.test.mjs`, `lib/rpc-manager-debug.test.mjs`, `lib/stream-client.test.mjs`, `lib/page-stream-registry.test.mjs` |
 
 Dropped: `lib/pi-offline.test.mjs` (pi reads `PI_OFFLINE` itself; Pi2Web
 passes the environment through).

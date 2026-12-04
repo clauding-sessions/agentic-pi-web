@@ -6,8 +6,10 @@ export { checkPi, resolvePiPath, MIN_PI_VERSION, type PiCheck } from "./pi-binar
 export { ProcessError, ProcessManager, SessionProcess, childEnv, type ExitReason, type OpenTarget } from "./processes.ts";
 export { PiOnceError, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli } from "./pi-once.ts";
 export { InsecureStateError, loadSecrets, rotateSecrets } from "./secrets.ts";
-export { sse, type SseSink } from "./sse.ts";
+export { sse, type SseOptions, type SseSink } from "./sse.ts";
 export { BridgeError, BridgeHost, BridgeLink, type BridgeHostOptions } from "./bridge-host.ts";
 export { BridgeActionError, runBridgeAction } from "./bridge-action.ts";
 export { sessionRelation, type RelationKind, type SessionRelation } from "./session-relation.ts";
 export { PUBLIC_DEFAULT_CSP, createPublicApp, hasPublicRoutes, publicListenerUrl, withoutCookies, type PublicApp } from "./public-app.ts";
+export { DebugRegistry, type DebugRunExtras, type DebugSource, type DebugStream, type DebugSubagentRun, type DebugWorkflows } from "./debug-registry.ts";
+export { buildDebugSnapshot, type DebugSnapshot } from "./debug.ts";

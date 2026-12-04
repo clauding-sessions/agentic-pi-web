@@ -52,7 +52,7 @@ export class SessionAdapter {
   private readonly processes: ProcessManager;
   private readonly sinks = new Set<AdapterSink>();
   private readonly reply = new ReplyBuilder();
-  private readonly runningTools = new Map<string, RunningTool>();
+  readonly runningTools = new Map<string, RunningTool>();
   /** Ended calls whose result message has not come yet (a parallel batch sends them last). */
   private readonly endedTools = new Map<string, ClientEvent>();
   private readonly pendingUpdates = new Map<unknown, ClientEvent>();
@@ -67,7 +67,7 @@ export class SessionAdapter {
   private readonly compactWaits = new Set<(go: boolean) => void>();
   private ended = false;
   /** A fork or clone is under way: pi may switch sessions. */
-  private holding: string | undefined; // what exclusive() is doing, as a refusal says it
+  holding: string | undefined; // what exclusive() is doing, as a refusal says it (read by the Debug panel)
   private readonly expandReferences: (text: string) => Promise<string>;
   /** Prompts go to pi in the order they came, however long their expansion takes. */
   private admission: Promise<void> = Promise.resolve();

@@ -6,7 +6,7 @@ import { stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { TO_BRIDGE } from "@pi2web/bridge";
 import { RpcCommandError, type RpcCommand } from "@pi2web/pi-rpc";
-import { ProcessError, fail, readJson, readQuery, sse, type App, type ServerContext, type SessionProcess } from "@pi2web/server";
+import { ProcessError, fail, readJson, readQuery, sse, type App, type DebugRunExtras, type ServerContext, type SessionProcess } from "@pi2web/server";
 import { HTTPException } from "hono/http-exception";
 import { z } from "zod";
 import { cwdMissingBody } from "@pi2web/shared/missing-cwd";
@@ -61,6 +61,8 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     adapters.get(proc)?.end(reason);
   });
   ctx.processes.onUiDismissed((proc, id) => void adapters.get(proc)?.respondUi(id));
+  // The Debug panel's view of a run beyond the process manager's flags.
+  ctx.debug.add({ heartbeatMs: HEARTBEAT_MS, run: (proc) => debugRun(adapters.get(proc)) });
   const adapterOf = (proc: SessionProcess) => {
     const adapter = adapters.get(proc);
     if (!adapter) fail(503, "Session is not ready");
@@ -198,7 +200,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
   // Opening the stream starts the session's pi when it is not running: that
   // is how a page resumes a session stopped while idle.
   app.get("/api/agent/:id/events", async (c) => {
-    readQuery(c, z.object({ holder: z.string().max(200).optional() }));
+    const { holder } = readQuery(c, z.object({ holder: z.string().max(200).optional() }));
     const id = parseId(c.req.param("id"));
     let proc: SessionProcess | undefined;
     let startupError: string | undefined;
@@ -223,7 +225,12 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
         return undefined;
       }
       const watched = proc;
-      const leave = adapterOf(watched).connect({ send: (event) => sink.send(event), close: () => sink.close() });
+      // The end of a run while a subagent of the session still works is no end of the task: no chime yet (Pi Web's withSubagentsActive).
+      const mark = (event: { type: string }) =>
+        (event.type === "prompt_done" || event.type === "agent_settled") && ctx.processes.activeSubagents().some((run) => run.parentSessionId === watched.sessionId)
+          ? { ...event, subagentsActive: true }
+          : event;
+      const leave = adapterOf(watched).connect({ send: (event) => sink.send(mark(event)), close: () => sink.close() });
       // A workflow run lets a page that shows the session answer a dialog first.
       watched.watchers++;
       // As data, not an SSE comment: the page's watchdog counts these.
@@ -233,8 +240,21 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
         watched.watchers--;
         leave();
       };
-    }, { isDroppable: isDroppableEvent });
+    }, { isDroppable: isDroppableEvent, debug: { kind: "agent", sessionId: id, holder } });
   });
+}
+
+/** Counts and flags only, never a message. A copy under way reads as a fork (a clone is one too). */
+function debugRun(adapter: SessionAdapter | undefined): DebugRunExtras | undefined {
+  if (!adapter) return undefined;
+  const live = adapter.liveState();
+  return {
+    promptRunning: live.isPromptRunning,
+    bashRunning: live.isBashRunning,
+    queuedMessages: live.queuedMessages.steering.length + live.queuedMessages.followUp.length,
+    runningTools: adapter.runningTools.size,
+    replacement: adapter.holding === "copied" ? "fork" : null,
+  };
 }
 
 function parseId(id: string): string {

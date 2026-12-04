@@ -5,6 +5,7 @@ import type { P2wModule, ServerContext } from "./app.ts";
 import { createApp } from "./app.ts";
 import { AuthThrottle, Authenticator, SESSION_COOKIE } from "./auth.ts";
 import { loadConfig } from "./config.ts";
+import { DebugRegistry } from "./debug-registry.ts";
 import { PUBLIC_DEFAULT_CSP, createPublicApp, hasPublicRoutes, publicListenerUrl } from "./public-app.ts";
 import type { ProcessManager } from "./processes.ts";
 
@@ -17,7 +18,8 @@ function context(env: Record<string, string> = {}): ServerContext {
     throttle: new AuthThrottle(),
     log,
     pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" },
-    processes: { status: () => [] } as unknown as ProcessManager,
+    processes: {} as unknown as ProcessManager,
+    debug: new DebugRegistry(),
     version: "test",
   };
 }

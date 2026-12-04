@@ -3,9 +3,9 @@
 // trusted only with an explicit decision in pi's trust.json, and agent
 // profiles come from the subagents module (handed over in src/modules.ts:
 // modules do not import each other). Every part fails closed.
-// Agent nodes run through agent-driver.ts (T9.3). Not yet here: push (T10.1),
-// CLI sessions for the Session Trigger, plugin discovery, the Pi Session node
-// and deleting pruned agent sessions (T9.5).
+// Agent nodes run through agent-driver.ts (T9.3). Push (T10.1), CLI sessions
+// for the Session Trigger, plugin discovery, the Pi Session node and deleting
+// pruned agent sessions (T9.5) are added in index.ts.
 import { stat } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import type { FileScope } from "@pi2web/files";

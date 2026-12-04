@@ -40,6 +40,8 @@ workflow endpoints and the web manifest.
 | `/api/cwd/validate`: a relative path is refused instead of resolved against the server's folder | It meant nothing to the user |
 | Settings › MCP: an entry that references `P2W_PASSWORD` (Pi Web: `PI_WEB_PASSWORD`) is refused; statuses come from Test and sign-in only until the bridge (T7.1); Code mode's sandbox is `not-checked`; `mcp-off` and `queue-timed-out` never occur | Pi2Web runs no MCP host of its own; PLAN §8 E27 |
 | `/api/worktrees`: errors are short words with a `code`, not git's message (which named server paths) | S11 |
+| `/api/push/subscribe` accepts only the browsers' push services (FCM, Mozilla, Apple, WNS) and hosts named in `P2W_PUSH_HOSTS`, at most 20 subscriptions; the VAPID key and subscriptions live in the state directory (`push.json`, 0600); the VAPID subject is Pi2Web's (`P2W_PUSH_SUBJECT`) | S12: the server posts to the endpoint a browser names; PLAN §8 E44 |
+| `/api/agent/debug` reads the client address from the socket, not from `X-Forwarded-For` | Pi2Web has no proxy in front; a header is the caller's to choose |
 | `/api/files`: a file body (media, PDF, download) may be framed by the app only (`frame-ancestors 'self'` and P2W_FRAME_ANCESTORS); SVG and the DOCX preview may also run and load nothing | Every other API answer may not be framed at all |
 
 ## Routes
@@ -52,7 +54,7 @@ workflow endpoints and the web manifest.
 | `/api/agent/:id/bash-output` | GET | `path`, `download` | chat | File (pi's bash output file) | T3.4 | Built: only a log the session's `bashExecution` entry names |
 | `/api/agent/:id/events` | GET | `holder` | chat | RPC | T3.1 | Built: the session adapter ([event-adapter.md](event-adapter.md)) |
 | `/api/agent/:id/lease` | POST |  | chat | RPC | T3.1 |  |
-| `/api/agent/debug` | GET | `session` | server | Server status | T10.1 |  |
+| `/api/agent/debug` | GET | `session` | server | Process manager, open streams, what modules add (`ctx.debug`) | T10.1 | Built: the panel's shape (`packages/web/lib/debug-types.ts`); read-only, starts no pi and sends pi nothing; what RPC has no counterpart for is `0`, `false`, `[]` or `null` (providers, MCP, pending notifications) |
 | `/api/agent/new` | POST |  | chat | RPC (new process) | T3.1 | `toolNames` (T7.4): the preset recorded through the bridge before the first command; `[]` starts pi as Chat only; `sandbox: { enabled, network }` (T8.1) is set before the first command, and when the sandbox cannot start the answer is 409 and pi is stopped |
 | `/api/agent/running` | GET |  | sessions | Process manager, session list | T3.1, T4.1 | Owned by the sessions module since T4.1: its `sessionListVersion` is the list's own |
 | `/api/app-update` | GET |  | settings | npm registry, Pi2Web's own package | T6.6 | Built (B4): Pi2Web's own package by its package.json; no request while it is private (unpublished), with PI_OFFLINE or P2W_SKIP_VERSION_CHECK; `releaseUrl` is the npm page |
@@ -87,8 +89,8 @@ workflow endpoints and the web manifest.
 | `/api/plugins/check` | POST |  | settings | pi's `npmCommand` (`npm view`), hardened git in pi's clone | T6.4 | Built; pinned and local packages are `unsupported` |
 | `/api/project-trust` | GET, POST | `cwd` | settings | pi trust files | T5.4 | Built (PLAN §8 E20): pi's `trust.json` with pi's lock; the MCP listing is Settings › MCP's (T6.5) |
 | `/api/provider-usage/query` | POST |  | settings | Bridge `auth.usage`: the request runs inside pi with pi's credential, the server normalizes the answer | T6.2 |  |
-| `/api/push/config` | GET |  | notify | web-push | T10.1 |  |
-| `/api/push/subscribe` | POST |  | notify | web-push | T10.1 | S12: limit endpoints |
+| `/api/push/config` | GET |  | notify | Own Web Push (RFC 8291/8292), key in `push.json` | T10.1 | Built: `{ publicKey }` only |
+| `/api/push/subscribe` | POST |  | notify | Own Web Push, `push.json` | T10.1 | Built (S12): only known push services and `P2W_PUSH_HOSTS`, https without port or credentials, at most 20 browsers; 400 with a short message otherwise |
 | `/api/queue-modes` | GET, PUT |  | chat | File `settings.json` (read), RPC `set_steering_mode`/`set_follow_up_mode` (write) | T3.4 | Built with T3.4, where TASKS.md lists queue modes |
 | `/api/sessions` | GET | `force`, `summary` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id` | GET, PATCH, DELETE | `force`, `tree`, `tail` | sessions | File (session reader), RPC `get_entries` while pi runs it; PATCH: RPC `set_session_name` (pi started for it when not running); DELETE: files | T4.1 (GET), T4.2 | PATCH answers 409 for a session whose folder is gone (pi will not open it); GET carries `toolNames` when the session pins a preset (T7.4), and `sandbox: { enabled, network }` when its sandbox is on (T8.1) |

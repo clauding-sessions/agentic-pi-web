@@ -20,6 +20,13 @@ export class SessionProcess {
   readonly dialogs = new Map<string, UiRequest>();
   idleTimer: NodeJS.Timeout | undefined;
   closing = false;
+  /** When `close()` began; the Debug panel shows how long a stop takes. */
+  closingAt: number | undefined;
+  /** pi retries a failed model call (`auto_retry_start` until `auto_retry_end`). */
+  retrying = false;
+  /** The type of pi's last event and of the last command it answered (status reads left out), for the Debug panel. */
+  lastEvent: { type: string; at: number } | undefined;
+  lastCommand: { type: string; at: number } | undefined;
   /** Set once pi answered its first command; a failed start is not a crash. */
   ready = false;
   /** The channel to the bridge extension in this pi, when it has one. */

@@ -658,9 +658,16 @@ Neue Session starten und schreiben:
 
 ## Phase 10: Benachrichtigungen und Rest
 
-- [ ] **T10.1 Push, PWA, Ton, Debug**
+- [x] **T10.1 Push, PWA, Ton, Debug**
   - **Umfang:** `push/*` (Endpunkte begrenzt, S12; VAPID-Subject eigen), Benachrichtigungston, Debug-Panel mit Prozess- und Stream-Status aus dem Server.
   - **Abnahme:** Push-Benachrichtigung am Ende einer Session.
+  - **Ergebnis:** PLAN §8 E44. Abnahme erfüllt: `src/push.integration.test.ts` abonniert einen Test-Browser, lässt das echte pi einen Lauf beenden und entschlüsselt den Push (deutscher Text, Session-Name als Titel, Link und Tag); ein abgebrochener Lauf sendet keinen.
+    - Neues Modul `modules/notify`: `GET /api/push/config`, `POST /api/push/subscribe` (Zod, S12), Web Push mit `node:crypto` (RFC 8291/8292), `push.json` im Zustandsordner, Push am Ende eines Laufs (`agent_settled`) und für Workflows (`host.notify`: Notify-Node, Freigaben, Wiederherstellung).
+    - `GET /api/agent/debug` liefert das Format des Debug-Panels (`buildDebugSnapshot`): Prozesse, Start-Historie, letzte Events und Befehle, Idle-Frist, offene Streams je Seite, Subagent-Läufe, Workflow-Dienst. Module melden ihren Teil über `ctx.debug`.
+    - Behoben: Lauf-Ende-Events tragen `subagentsActive`, sodass Ton und Benachrichtigung auf laufende Subagents warten.
+    - PWA und Ton unverändert aus T1.6/T2.1; der Service Worker liest das gesendete Format.
+    - Tests: `modules/notify/src/*.test.ts`, `packages/server/src/debug.test.ts`, `src/push.integration.test.ts`, `src/debug.e2e.test.ts` (Panel im echten Browser), Ergänzungen in `routes.test.ts` (Chat) und `subagents.integration.test.ts`. `npm run check` in `pi2web/` grün mit gebauter Web-App: Typecheck, Lint, LOC-Budget; `npm test` 1 063 Tests (1 055 bestanden, 8 übersprungen, 0 fehlgeschlagen); `npm run test:slow` 14/14; Web-Tests 1 944/1 944. Die Wurzel ist unverändert (nur `docs/rewrite`).
+    - **Abweichungen, offen zur Bestätigung:** T10.1/1–12 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md); T9.2/3 damit ganz erledigt. Am wichtigsten: S12-Grenzen (T10.1/3) und kein Push mehr für Workflow- und Builder-Sessions (T10.1/6).
 
 - [ ] **T10.2 Sprachen**
   - **Umfang:** en, de, zh-CN, zh-TW vollständig; fehlende Schlüssel per Test erkennen.

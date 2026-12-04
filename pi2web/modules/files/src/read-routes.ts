@@ -57,7 +57,7 @@ export function readRoutes(app: App, scope: FileScope, hiddenReasons: HiddenReas
     return fileErrors(async () => {
       const filePath = filePathOf(c);
       if (query.type === "list") return list(c, scope, hiddenReasons, filePath, query.hidden === "1");
-      if (query.type === "watch") return watch(c, scope, filePath);
+      if (query.type === "watch") return watch(c, scope, filePath, query.holder);
       const { handle, info } = await openFileForRead(scope, filePath);
       let handed = false;
       try {
@@ -130,7 +130,7 @@ function stream(c: Context, handle: FileHandle, info: Stats, filePath: string, c
   return response;
 }
 
-async function watch(c: Context, scope: FileScope, filePath: string): Promise<Response> {
+async function watch(c: Context, scope: FileScope, filePath: string, holder: string | undefined): Promise<Response> {
   await checkWatchable(scope, filePath);
   return sse(c, (sink) => {
     let stop: (() => void) | undefined;
@@ -152,5 +152,5 @@ async function watch(c: Context, scope: FileScope, filePath: string): Promise<Re
       clearInterval(heartbeat);
       stop?.();
     };
-  });
+  }, { debug: { kind: "file-watch", holder } });
 }

@@ -13,6 +13,11 @@ get a package. Versions are exact; `package-lock.json` holds the whole tree.
 | `js-yaml` | `modules/settings`, `modules/subagents`: the YAML frontmatter of a skill or an agent profile, read and edited line by line (Pi Web's code; the web app already ships it) |
 | `mammoth` (`modules/files`) | The DOCX preview (T5.1, decided with the user 2026-12-01): Word's format is a ZIP of XML that only a real converter turns into readable HTML. Taken over from Pi Web at its version; used without access to files the document links to, images inlined, the page served with `default-src 'none'`. Brings `jszip`, `@xmldom/xmldom`, `lop`, `bluebird`, `underscore`, `xmlbuilder` and a few small ones |
 
+Not taken over: `web-push` (Pi Web's push sender). `modules/notify` encrypts and
+signs with `node:crypto` (RFC 8291 aes128gcm, RFC 8292 VAPID, about 150 lines,
+tested against the RFC's own vector), since the package brings `http_ece`,
+`asn1.js`, `jws` and `https-proxy-agent` for that.
+
 pi itself is not a dependency: Pi2Web runs the `pi` installed on the system.
 
 ## Workflow engine (`packages/workflows`)

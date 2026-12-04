@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { RpcExitError } from "@pi2web/pi-rpc";
 import { createApp, type Logger, type P2wModule, type ServerContext } from "./app.ts";
 import { AuthThrottle, Authenticator } from "./auth.ts";
+import { DebugRegistry } from "./debug-registry.ts";
 import { loadConfig } from "./config.ts";
 import { ProcessManager } from "./processes.ts";
 
@@ -25,6 +26,7 @@ function setup(options: { env?: Record<string, string>; modules?: P2wModule[]; c
     log,
     pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" },
     processes: new ProcessManager({ piPath: undefined, env: {}, idleTimeoutMs: 0, maxProcesses: 1, log }),
+    debug: new DebugRegistry(),
     version: "0.0.0-test",
   };
   const app = createApp(ctx, options.modules ?? []);
@@ -167,11 +169,12 @@ test("module routes are registered with one line and sit behind auth", async () 
   assert.deepEqual(await (await request("/api/demo", { headers: { cookie } })).json(), { demo: true });
 });
 
-test("the debug snapshot lists processes, behind auth", async () => {
+test("the debug snapshot is behind auth (its shape: debug.test.ts)", async () => {
   const { request } = setup();
   assert.equal((await request("/api/agent/debug")).status, 401);
   const cookie = await login(request);
-  assert.deepEqual(await (await request("/api/agent/debug", { headers: { cookie } })).json(), { processes: [] });
+  const body = (await (await request("/api/agent/debug", { headers: { cookie } })).json()) as { sessions: unknown[]; session: unknown };
+  assert.deepEqual([body.sessions, body.session], [[], null]);
 });
 
 test("process errors carry their own short message and status", async () => {

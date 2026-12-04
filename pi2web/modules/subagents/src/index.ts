@@ -38,6 +38,7 @@ export function createSubagentsModule(): P2wModule {
       const runs = new SubagentRuns(ctx);
       const tools = new SubagentTools(ctx, runs);
       ctx.processes.activeSubagents = () => runs.going();
+      ctx.debug.add({ subagentRuns: () => runs.debugRuns() });
       ctx.processes.onStart((proc) => {
         proc.bridge?.handle(TO_SERVER.subagentTools, () => tools.config(proc));
         proc.bridge?.handle(TO_SERVER.subagentCall, (params) => tools.call(proc, params));

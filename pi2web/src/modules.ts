@@ -4,6 +4,7 @@
 import { chatModule } from "@pi2web/module-chat";
 import { filesModule } from "@pi2web/module-files";
 import { gitModule } from "@pi2web/module-git";
+import { notifyModule, pushNotifier } from "@pi2web/module-notify";
 import { permissionsModule } from "@pi2web/module-permissions";
 import { sandboxModule } from "@pi2web/module-sandbox";
 import { settingsModule } from "@pi2web/module-settings";
@@ -48,6 +49,8 @@ const workflowsModule = createWorkflowsModule({
       .filter((entry) => entry.scope === "global" && !entry.disabled && entry.status !== "missing" && entry.installedPath)
       .map((entry) => ({ dir: entry.installedPath as string, source: entry.source }));
   },
+  // Pi Notify, error workflows and approvals reach the browsers' push subscriptions (T10.1).
+  notify: (ctx) => (notification) => pushNotifier(ctx).notify(notification),
   shutdownGraceMs: shutdownGraceFromEnv(),
 });
 
@@ -62,5 +65,6 @@ export const MODULES: readonly P2wModule[] = [
   subagentsModule,
   permissionsModule,
   sandboxModule,
+  notifyModule,
   workflowsModule,
 ];

@@ -5,11 +5,12 @@
 // then no new trigger, then the runs get a grace time.
 // Agent profiles and the skill list come from other modules, handed over in
 // src/modules.ts: modules do not import each other.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, statSync } from "node:fs";
+import { join } from "node:path";
 import { localFileScope } from "@pi2web/files";
-import { publicListenerUrl, type P2wModule, type ServerContext } from "@pi2web/server";
+import { publicListenerUrl, type DebugWorkflows, type P2wModule, type ServerContext } from "@pi2web/server";
 import { SessionCatalog } from "@pi2web/session-files";
-import { createWorkflowService, workflowHealthStatus, type WorkflowService } from "@pi2web/workflows";
+import { createWorkflowService, workflowHealthStatus, type WorkflowHost, type WorkflowService } from "@pi2web/workflows";
 import { setAgentSessionDriver } from "@pi2web/workflows/agent/session";
 import { MigrationError } from "@pi2web/workflows/db/index";
 import { closeAllWorkflowEventStreams } from "@pi2web/workflows/engine/events";
@@ -41,6 +42,8 @@ export interface WorkflowsModuleDeps {
   skills?(ctx: ServerContext): SkillList;
   /** The sessions module's handover: the Pi Session node, pruning, the CLI session trigger (T9.5). */
   sessions?(ctx: ServerContext): SessionHandover;
+  /** Web push to the subscribed browsers (T10.1); resolves the devices reached. Without it a workflow notification reaches none. */
+  notify?(ctx: ServerContext): NonNullable<WorkflowHost["notify"]>;
   /** Global plugin packages of Settings › Plugins: their installed folders (T9.5). */
   packages?(ctx: ServerContext): Promise<{ dir: string; source?: string }[]>;
   /** Running executions get this long to finish when the server stops; then they are canceled. */
@@ -83,10 +86,12 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
       });
       const profiles = deps.agentProfiles?.(ctx);
       const handover = deps.sessions?.(ctx);
+      const notify = deps.notify?.(ctx);
       const host = {
         ...createHost({ scope, piAgentDir: ctx.config.piAgentDir, profiles }),
         publicBaseUrl: () => (ctx.publicAddress ? publicListenerUrl(ctx.publicAddress) : undefined),
         adminBaseUrl: () => publicListenerUrl({ host: ctx.config.host, port: ctx.config.port }),
+        ...(notify ? { notify } : {}),
         discoverPlugins: async () => discoverPlugins(await deps.packages?.(ctx).catch((error: unknown) => {
           ctx.log.warn(`Workflows: plugin packages not listed: ${error instanceof Error ? error.message : String(error)}`);
           return [];
@@ -156,6 +161,8 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
         proc.bridge?.handle(TO_SERVER.workflowConfirm, (params) => toolCalls.confirm(proc, params));
         proc.bridge?.handle(TO_SERVER.workflowCancel, (params) => toolCalls.cancel(proc, params));
       });
+      // The Debug panel's workflow line; it never starts the service.
+      ctx.debug.add({ workflows: () => (service ? workflowDebug(service) : null) });
       // Fixed paths first; the routes of one workflow (`/api/workflows/:id`) last.
       executionRoutes(app, routeDeps);
       credentialRoutes(app, routeDeps);
@@ -189,5 +196,27 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
       })().finally(() => restoreDriver?.());
       return closing;
     },
+  };
+}
+
+/** The workflow manager as the Debug panel shows it (Pi Web's workflowDebug). */
+function workflowDebug(service: WorkflowService): DebugWorkflows {
+  let dbSizeBytes: number;
+  try {
+    dbSizeBytes = statSync(join(service.agentDir, "workflows.db")).size;
+  } catch {
+    dbSizeBytes = 0;
+  }
+  const { triggers } = service;
+  return {
+    status: workflowHealthStatus(service),
+    ...(triggers.lockOwnerPid !== undefined ? { lockOwnerPid: triggers.lockOwnerPid } : {}),
+    running: service.manager.runningCount,
+    queued: service.manager.queuedCount,
+    waiting: service.executions.countByStatus().waiting,
+    activeWorkflows: triggers.activeCount(),
+    webhookRoutes: triggers.routeCount(),
+    nextDue: triggers.nextDue(20).map(({ workflowId, nextDueAt }) => ({ workflowId, nextDueAt })),
+    dbSizeBytes,
   };
 }

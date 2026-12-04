@@ -1,0 +1,18 @@
+{
+  "name": "@pi2web/module-notify",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Web push: the VAPID key, the browsers' subscriptions, a push when a session's run ends and for workflows",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./test-support": "./src/test-support.ts"
+  },
+  "dependencies": {
+    "@pi2web/pi-rpc": "0.0.0",
+    "@pi2web/server": "0.0.0",
+    "hono": "4.13.18",
+    "zod": "4.6.7"
+  }
+}

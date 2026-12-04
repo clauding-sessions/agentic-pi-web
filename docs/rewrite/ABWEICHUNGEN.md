@@ -47,7 +47,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T9.4 | 9 |  |  |
 | T9.5 | 10 |  | 1 |
 | T9.6 | 6 |  |  |
-| **Summe** | **101** | **10** | **10** |
+| T10.1 | 12 |  |  |
+| **Summe** | **113** | **10** | **10** |
 
 ---
 
@@ -201,7 +202,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 ### T9.2 Workflow-API
 - **T9.2/1** · offen · Workflow-Daten (`workflows.db`, `workflows/`, `workflow-data/`, `workflows.key`, Lock) liegen in Pi2Webs Zustandsordner (`P2W_STATE_DIR`, Standard `~/.pi/pi2web`) statt in pi's Agent-Ordner; Pi-Web-Daten lassen sich bei gestopptem Server dorthin kopieren.
 - **T9.2/2** · offen · `POST /api/workflows/:id/versions/:versionId/restore` entfällt (die UI stellt über `PUT … source: "restore"` wieder her).
-- **T9.2/3** · erledigt (T9.5; Push bleibt offen bei T10.1) · Der Host hat jetzt den Pi-Session-Node, das Löschen der Agent-Sessions beim Prunen, die CLI-Sessions für den Session-Trigger und die Plugin-Suche samt gebündelter `workflow-plugins`. Offen ist nur der Push (T10.1).
+- **T9.2/3** · erledigt (T9.5, Push in T10.1) · Der Host hat jetzt den Pi-Session-Node, das Löschen der Agent-Sessions beim Prunen, die CLI-Sessions für den Session-Trigger und die Plugin-Suche samt gebündelter `workflow-plugins`; seit T10.1 auch den Push (`host.notify`).
 - **T9.2/4** · offen · Health erkennt die Anmeldung am Cookie oder an Basic-Zugangsdaten; der Header `x-pi-web-authenticated` des Proxys entfällt.
 - **T9.2/5** · offen · Vertrauen, Agent-Profile und Subagent-Schalter liest die Engine synchron und ohne Lock; eine unlesbare Datei gilt als „nicht vertraut“ bzw. „keine Profile“.
 - **T9.2/6** · offen · Unbekannte Fehler antworten „Internal error“ (500) statt mit ihrer Meldung; ungültige Felder „Invalid field: x“ (400); ein Body ohne JSON-Content-Type 415. Eigene Meldungen behalten nur Engine-Fehler und die bekannten Ablehnungen (Import, `$vars`, Profilspeichern, Backup).
@@ -253,3 +254,19 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T9.6/4** · offen · Zwei Fehler aus Pi Web behoben, die das schnellere Produktions-Build sichtbar machte: (a) Nach Tab, Ausrücken oder einer Vervollständigung im Code-Editor setzte Pi Web die Einfügemarke erst im nächsten Animation-Frame; schnelles Tippen landete davor (aus `// done` wurde `/ done/`). Jetzt gilt die Auswahl direkt nach dem Rendern des neuen Werts (wie schon in `ExpressionInput`). (b) „Debug in editor“ aus dem Executions-Tab desselben Workflows pinnte nichts, weil der Editor über seine Tabs gemountet bleibt und die Übergabe nur beim Mounten las; jetzt beim Wechsel auf den Editor-Tab.
 - **T9.6/5** · offen · Texte der Workflow-Oberfläche (alle vier Sprachen) nennen Pi2Webs Namen: `P2W_PUBLIC_URL`, `P2W_ENCRYPTION_KEY`, `pi2web workflows backup|rotate-key`; die Warnung „ungeschützt erreichbar“ nennt `P2W_AUTH=none` statt `PI_WEB_PASSWORD` (vgl. T9.1/3, T9.1/4).
 - **T9.6/6** · offen · Neu, ohne Gegenstück in Pi Web: `e2e/workflows/plugins.mjs` (P7) prüft die vier gebündelten Plugins in Workflows › Settings, Reload, ihre Nodes im Node Creator und die OAuth2-Anmeldung im echten Browser gegen einen Fake-Anbieter auf einem anderen Origin.
+
+## Phase 10
+
+### T10.1 Push, PWA, Ton, Debug-Panel
+- **T10.1/1** · offen · Web Push ohne das Paket `web-push`: `modules/notify` verschlüsselt (RFC 8291, aes128gcm) und signiert (RFC 8292, VAPID ES256) mit `node:crypto`, geprüft gegen den Testvektor des RFC. Gesendet wird parallel an alle Browser, ohne Weiterleitungen, mit 10 s Zeitlimit; Header `TTL: 2419200` und `Urgency: high` wie Pi Web.
+- **T10.1/2** · offen · Schlüssel und Abos liegen in Pi2Webs Zustandsordner (`push.json`, 0600) statt in `~/.pi/agent/web-push.json`; Pi Webs Datei wird nicht übernommen, die Browser abonnieren beim nächsten Laden der Seite neu. Eine unlesbare oder kaputte Datei ergibt einen neuen Schlüssel (Warnung im Log), andere Lesefehler brechen ab.
+- **T10.1/3** · offen · S12: `POST /api/push/subscribe` nimmt nur Endpunkte bekannter Push-Dienste an (FCM, Mozilla, Apple, `*.notify.windows.com`) und Hosts aus der neuen Variable `P2W_PUSH_HOSTS`; nur https, ohne Port und Zugangsdaten, URL ≤ 2048 Zeichen. Die Browser-Schlüssel werden geprüft. Höchstens 20 Abos, das älteste fällt weg. Abgelehnt wird mit 400 und kurzem Text. Pi Web nahm jeden Endpunkt und beliebig viele Abos an.
+- **T10.1/4** · offen · Das VAPID-Subject ist Pi2Webs npm-Seite (`https://www.npmjs.com/package/pi2web`) statt Pi Webs GitHub-Seite; überschreibbar mit `P2W_PUSH_SUBJECT` (statt `PI_WEB_PUSH_SUBJECT`), das beim Start geprüft wird (`mailto:` mit Domain oder https).
+- **T10.1/5** · offen · Die Nachricht passt immer in einen Record (≤ 3993 Byte): Titel auf 200, Text auf 1000 Zeichen gekürzt, danach der Text weiter halbiert. Pi Web kürzte nicht, eine zu lange Workflow-Meldung scheiterte.
+- **T10.1/6** · offen · Der Push kommt vom Server beim pi-Event `agent_settled`, mit Pi Webs Regeln (nicht nach Abbruch, nicht für Side-Chats und Subagents, nicht solange ein Subagent der Session läuft). Neu ausgenommen: Sessions von Workflow-Agent-Nodes und von „Build with pi“; Pi Web meldete auch sie. Grund: Workflows melden sich über ihren eigenen Benachrichtigungs-Node, sonst käme je Agent-Node ein Push.
+- **T10.1/7** · offen · Lauf-Ende-Events im Chat-Stream (`prompt_done`, `agent_settled`) tragen jetzt `subagentsActive: true`, solange ein Subagent der Session läuft (seit T3.1 fehlte das). Damit warten Ton und Seiten-Benachrichtigung wie in Pi Web auf das Ende der ganzen Aufgabe. Dokumentiert in `pi2web/docs/event-adapter.md`.
+- **T10.1/8** · offen · Debug-Panel: Felder, für die RPC kein Gegenstück hat, sind leer: Provider-Liveness (`providers: []`), MCP (`null`, pi hostet MCP selbst), wartende Subagent-Meldungen (`[]`, sie gehen als pi-Follow-up), `pendingPrompts`, `mutatingCommands`, `customUis` (0), `waitingForMcp`, `forcedByStop`, `stale` (false). „Extensions“ zeigt die Bridge (none ohne Bridge und für Chat only, bound, binding, failed).
+- **T10.1/9** · offen · Debug-Panel: Die Client-Adresse eines Streams kommt vom Socket, nicht aus `X-Forwarded-For` (Pi2Web hat keinen Proxy davor). Gezählt werden Chat-Streams und Datei-Watches; die Event-Streams der Workflow-Ausführungen und der Provider-Anmeldung nicht, Terminals gibt es nicht mehr.
+- **T10.1/10** · offen · Debug-Panel: `replacement` heißt „fork“ für jede kopierte Session (Pi Web unterschied die Art der Ersetzung). Der letzte Befehl zählt nur, was die Session ändert: reine Status-Lesebefehle (`get_state`, `get_session_stats`, `get_messages` …), die Seiten und das Panel abfragen, nicht.
+- **T10.1/11** · offen · Debug-Panel: Die Start-Historie hält wie Pi Web 1000 Session-IDs, vergisst aber die am längsten nicht gestartete, auch wenn ihr pi noch läuft (Pi Web: nur eine ohne Wrapper).
+- **T10.1/12** · offen · PWA und Ton brauchten keine Änderung: Manifest, Service Worker (`sw.js`, Push-Anzeige mit Tag), Offline-Seite und Abschlusston kommen aus T1.6/T2.1 und lesen das Payload-Format von Pi Web (`title`, `body`, `url`, `tag`), das `modules/notify` unverändert sendet. Die Browser-Prüfung des Debug-Panels (`src/debug.e2e.test.ts`) läuft mit Headless-Chromium; dessen Client-Name ist nach Pi Webs Regel nur „Linux“.

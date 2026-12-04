@@ -10,6 +10,7 @@ import {
   Authenticator,
   BridgeHost,
   ConfigError,
+  DebugRegistry,
   InsecureStateError,
   ProcessManager,
   checkPi,
@@ -114,6 +115,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
       log,
       pi,
       processes,
+      debug: new DebugRegistry(),
       version: version(),
     };
     const app = createApp(ctx, MODULES);

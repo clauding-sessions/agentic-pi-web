@@ -10,7 +10,7 @@ import { randomUUID } from "node:crypto";
 import { TO_BRIDGE } from "@pi2web/bridge";
 import { readSubagentSettings, DEFAULT_SUBAGENT_MAX_CONCURRENT } from "@pi2web/module-settings/subagent-settings";
 import { abort, prompt } from "@pi2web/pi-rpc";
-import type { BridgeLink, ServerContext, SessionProcess } from "@pi2web/server";
+import type { BridgeLink, DebugSubagentRun, ServerContext, SessionProcess } from "@pi2web/server";
 import { isRecord } from "@pi2web/shared/is-record";
 import { SUBAGENT_NOTIFICATION_TYPE, SUBAGENT_RESULT_TYPE, SUBAGENT_STATUS_TYPE } from "@pi2web/shared/subagent";
 import { z } from "zod";
@@ -29,6 +29,8 @@ export interface Run {
   stop(): void;
   /** Report the result to the parent when it ends (a background run, a foreground one whose wait expired). */
   report: boolean;
+  /** `stop()` was called (the Debug panel shows a run that is still winding down). */
+  stopRequested?: boolean;
 }
 
 export interface LaunchOptions {
@@ -64,6 +66,21 @@ export class SubagentRuns {
     return [...this.runs.values()].map((run) => ({ sessionId: run.info.sessionId, parentSessionId: run.info.parentSessionId }));
   }
 
+  /** The runs still going, as the Debug panel lists them: states and times, never the task. */
+  debugRuns(): DebugSubagentRun[] {
+    return [...this.runs.values()].map(({ info, stopRequested }) => ({
+      sessionId: info.sessionId,
+      parentSessionId: info.parentSessionId,
+      status: info.status,
+      profile: info.profile || null,
+      background: info.runInBackground,
+      resumed: info.resumed === true,
+      dispatchedAt: Number.isFinite(Date.parse(info.createdAt)) ? Date.parse(info.createdAt) : null,
+      abortRequested: stopRequested === true,
+      mcpWaiting: false,
+    }));
+  }
+
   markConsumed(info: RunInfo): void {
     if (TERMINAL.has(info.status)) this.consumed.add(`${info.sessionId}:${info.completedAt ?? ""}`);
   }
@@ -76,7 +93,10 @@ export class SubagentRuns {
       cwd: options.cwd,
       parentFile: options.parentFile,
       completion: Promise.resolve(options.info),
-      stop: () => controller.abort(),
+      stop: () => {
+        run.stopRequested = true;
+        controller.abort();
+      },
       report: options.info.runInBackground,
     };
     this.runs.set(run.info.sessionId, run);

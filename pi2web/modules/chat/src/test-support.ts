@@ -30,7 +30,8 @@ export async function stream(call: Call, sessionId: string) {
       buffer += decoder.decode(value, { stream: true });
       let end;
       while ((end = buffer.indexOf("\n\n")) !== -1) {
-        const data = /^data: (.*)$/m.exec(buffer.slice(0, end))?.[1];
+        // Lines end at \n only: a regex's `.` and `$` would also stop at U+2028, which JSON leaves unescaped.
+        const data = buffer.slice(0, end).split("\n").find((line) => line.startsWith("data: "))?.slice(6);
         buffer = buffer.slice(end + 2);
         if (data) events.push(JSON.parse(data) as Event);
       }

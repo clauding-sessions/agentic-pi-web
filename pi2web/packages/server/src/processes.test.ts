@@ -32,7 +32,7 @@ test("starts pi with --session-id for a new session and reuses the process", asy
   assert.deepEqual(seen[0], ["--mode", "rpc", "--session-id", "s1"]);
   await m.open({ cwd: "/tmp", sessionId: "s2", sessionFile: "/x/s2.jsonl" });
   assert.deepEqual(seen[1], ["--mode", "rpc", "--session", "/x/s2.jsonl"]);
-  assert.deepEqual(m.status().map((s) => s.sessionId).sort(), ["s1", "s2"]);
+  assert.deepEqual(m.all().map((s) => s.sessionId).sort(), ["s1", "s2"]);
 });
 
 test("a new session without an id gets a fresh UUID", async (t) => {
@@ -71,7 +71,7 @@ test("at the limit the least recently used idle session makes room; busy ones ne
   await m.open({ cwd: "/tmp", sessionId: "b" });
   await m.open({ cwd: "/tmp", sessionId: "c" });
   assert.equal(a.client.running, false);
-  assert.deepEqual(m.status().map((s) => s.sessionId).sort(), ["b", "c"]);
+  assert.deepEqual(m.all().map((s) => s.sessionId).sort(), ["b", "c"]);
   await m.get("b")?.client.request({ type: "hold" });
   await m.get("c")?.client.request({ type: "hold" });
   await assert.rejects(m.open({ cwd: "/tmp", sessionId: "d" }), ProcessError);
@@ -130,7 +130,7 @@ test("a pi that cannot start is reported without its output", async () => {
     return true;
   });
   assert.match(warnings[0] ?? "", /secret-detail/);
-  assert.equal(m.status().length, 0);
+  assert.equal(m.all().length, 0);
 });
 
 test("without pi, opening fails with a clear error", async () => {

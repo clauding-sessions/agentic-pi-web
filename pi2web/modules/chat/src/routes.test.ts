@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fakePiApp } from "./test-support.ts";
+import { fakePiApp, has, stream } from "./test-support.ts";
 
 const setup = fakePiApp;
 
@@ -170,4 +170,44 @@ test("argument completions are empty until the bridge provides them", async (t) 
   const { sessionId } = (await (await call("/api/agent/new", { cwd: tmpdir(), type: "ensure_session" })).json()) as { sessionId: string };
   const res = await call(`/api/agent/${sessionId}`, { type: "get_argument_completions", name: "deploy", prefix: "pr" });
   assert.deepEqual(await res.json(), { success: true, data: null });
+});
+
+test("the Debug panel sees a page's stream with its holder and the adapter's view of the run (T10.1)", async (t) => {
+  const { call, processes } = setup();
+  t.after(() => processes.closeAll());
+  const { sessionId } = (await (await call("/api/agent/new", { cwd: tmpdir(), type: "ensure_session" })).json()) as { sessionId: string };
+  const res = await call(`/api/agent/${sessionId}/events?holder=page-7`);
+  const reader = res.body?.getReader();
+  assert.ok(reader);
+  await reader.read();
+  await call(`/api/agent/${sessionId}`, { type: "prompt", message: "hi" });
+  const debug = (await (await call(`/api/agent/debug?session=${sessionId}`)).json()) as {
+    server: { heartbeatMs: number; pages: { holder: string | null; agent: number }[] };
+    session: { eventStreams: { holder: string | null }[]; wrapper: { eventListeners: number; lastCommand: { type: string }; run: { running: boolean; queuedMessages: number } } };
+  };
+  assert.equal(debug.server.heartbeatMs, 30_000);
+  assert.deepEqual(debug.server.pages.map((page) => [page.holder, page.agent]), [["page-7", 1]]);
+  assert.deepEqual(debug.session.eventStreams.map((stream) => stream.holder), ["page-7"]);
+  assert.equal(debug.session.wrapper.eventListeners, 1);
+  assert.equal(debug.session.wrapper.lastCommand.type, "prompt");
+  assert.equal(debug.session.wrapper.run.queuedMessages, 0);
+  await reader.cancel();
+});
+
+test("the end of a run is marked subagentsActive while a subagent of the session still works (T10.1)", async (t) => {
+  const { call, processes } = setup();
+  t.after(() => processes.closeAll());
+  const { sessionId } = (await (await call("/api/agent/new", { cwd: tmpdir(), type: "ensure_session" })).json()) as { sessionId: string };
+  const page = await stream(call, sessionId);
+  t.after(() => page.close());
+  await page.until(has("connected"));
+  processes.activeSubagents = () => [{ sessionId: "child", parentSessionId: sessionId }];
+  await call(`/api/agent/${sessionId}`, { type: "prompt", message: "delegate" });
+  await page.until(has("prompt_done"));
+  const ends = () => page.events.filter((e) => e.type === "prompt_done" || e.type === "agent_settled");
+  assert.deepEqual(ends().map((e) => [e.type, e.subagentsActive]), [["agent_settled", true], ["prompt_done", true]]);
+  processes.activeSubagents = () => [];
+  await call(`/api/agent/${sessionId}`, { type: "prompt", message: "the last report" });
+  await page.until(() => ends().length === 4);
+  assert.deepEqual(ends().slice(2).map((e) => [e.type, e.subagentsActive]), [["agent_settled", undefined], ["prompt_done", undefined]]);
 });

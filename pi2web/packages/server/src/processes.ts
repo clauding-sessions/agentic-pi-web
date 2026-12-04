@@ -8,6 +8,7 @@ import { homedir } from "node:os";
 import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions } from "@pi2web/pi-rpc";
 import type { BridgeLink } from "./bridge-host.ts";
 import { CrashLog } from "./crash-log.ts";
+import { Lifecycles, observeForDebug } from "./lifecycle.ts";
 import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
 import { SessionProcess } from "./session-process.ts";
 import { writePromptFiles } from "./prompt-files.ts";
@@ -16,6 +17,7 @@ import { PiOnceError, exportPiHtml, runPiCli, runPiOnce, spawnPiCli, stopPiCliCh
 
 export { ProcessError, piStartError } from "./process-errors.ts";
 export { SessionProcess } from "./session-process.ts";
+export type { ProcessLifecycle } from "./lifecycle.ts";
 export { childEnv } from "./child-env.ts";
 
 export interface ProcessLogger {
@@ -62,6 +64,8 @@ export class ProcessManager {
   private readonly procs = new Map<string, SessionProcess>();
   private readonly starting = new Map<string, Promise<SessionProcess>>();
   private readonly crashes = new CrashLog();
+  /** Each session id's starts and last stop, for the Debug panel. */
+  readonly lifecycles = new Lifecycles();
   private readonly startListeners = new Set<(proc: SessionProcess) => void>();
   private readonly exitListeners = new Set<(proc: SessionProcess, reason: ExitReason) => void>();
   private readonly replaceListeners = new Set<(proc: SessionProcess, previousId: string) => void>();
@@ -211,6 +215,7 @@ export class ProcessManager {
     const proc = this.procs.get(sessionId);
     if (!proc) return;
     proc.closing = true;
+    proc.closingAt ??= Date.now();
     clearTimeout(proc.idleTimer);
     await proc.client.close(this.options.shutdownGraceMs ?? 5_000);
   }
@@ -223,17 +228,12 @@ export class ProcessManager {
     await Promise.all([...this.procs.keys()].map((id) => this.close(id)));
   }
 
-  status(): { sessionId: string; pid: number | undefined; cwd: string; busy: boolean; dialogs: number; bridge: boolean; startedAt: number; lastActivityAt: number }[] {
-    return [...this.procs.values()].map((p) => ({
-      sessionId: p.sessionId,
-      pid: p.client.pid,
-      cwd: p.cwd,
-      busy: p.busy,
-      dialogs: p.dialogs.size,
-      bridge: p.bridge?.connected === true,
-      startedAt: p.startedAt,
-      lastActivityAt: p.lastActivityAt,
-    }));
+  /** For the Debug panel: every process held (closing ones and the control process too), and the session ids starting now. */
+  all(): SessionProcess[] {
+    return [...this.procs.values()];
+  }
+  startingIds(): string[] {
+    return [...this.starting.keys()].filter((id) => id !== CONTROL_ID);
   }
 
   /** Called when a dialog pi closed by itself is forgotten (dismissUi). */
@@ -316,6 +316,8 @@ export class ProcessManager {
   private track(proc: SessionProcess): void {
     const { client } = proc;
     this.procs.set(proc.sessionId, proc);
+    if (proc.sessionId !== CONTROL_ID) this.lifecycles.started(proc.sessionId);
+    observeForDebug(proc);
     client.onEvent((event) => {
       if (event.type === "agent_start") proc.running = true;
       else if (event.type === "agent_settled") proc.running = false;
@@ -344,6 +346,7 @@ export class ProcessManager {
       // The group may outlive pi when a tool left a command behind.
       client.kill("SIGKILL");
       if (this.procs.get(proc.sessionId) === proc) this.procs.delete(proc.sessionId);
+      this.lifecycles.closed(proc.sessionId);
       const clean = exit.code === 0 && exit.signal === null;
       const reason: ExitReason = !proc.ready ? "failed" : proc.closing ? "stopped" : clean ? "exited" : "crashed";
       if (reason === "crashed") {
