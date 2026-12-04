@@ -22,7 +22,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit && npm run typecheck -w @pi2web/web",
     "lint": "eslint .",
-    "test": "node --test --test-timeout=60000 \"src/**/*.test.ts\" \"packages/*/src/**/*.test.ts\" \"packages/*/src/**/*.test.mjs\" \"modules/*/src/**/*.test.ts\" \"modules/*/src/**/*.test.mjs\" \"tools/**/*.test.ts\" \"packages/web/build/*.test.ts\"",
+    "test": "node --test --test-timeout=60000 \"src/**/*.test.ts\" \"packages/*/src/**/*.test.ts\" \"packages/*/src/**/*.test.mjs\" \"modules/*/src/**/*.test.ts\" \"modules/*/src/**/*.test.mjs\" \"tools/**/*.test.ts\" \"packages/web/build/*.test.ts\" \"workflow-plugins/*/test/*.test.mjs\" \"packages/workflow-sdk/examples/*/test/*.test.mjs\"",
     "loc": "node tools/loc-budget.ts",
     "check": "npm run typecheck && npm run lint && npm run loc && npm test && npm run test:web",
     "start": "node src/main.ts",
@@ -40,7 +40,10 @@
     "@pi2web/module-subagents": "0.0.0",
     "@pi2web/module-workflows": "0.0.0",
     "@pi2web/server": "0.0.0",
-    "@pi2web/workflows": "0.0.0"
+    "@pi2web/workflows": "0.0.0",
+    "jiti": "2.7.0",
+    "nodemailer": "10.6.0",
+    "postal-mime": "4.2.1"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

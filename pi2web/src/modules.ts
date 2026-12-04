@@ -7,8 +7,9 @@ import { gitModule } from "@pi2web/module-git";
 import { permissionsModule } from "@pi2web/module-permissions";
 import { sandboxModule } from "@pi2web/module-sandbox";
 import { settingsModule } from "@pi2web/module-settings";
+import { PluginLister } from "@pi2web/module-settings/plugin-list";
 import { SkillLister } from "@pi2web/module-settings/skill-list";
-import { sessionsModule } from "@pi2web/module-sessions";
+import { sessionOperations, sessionsModule } from "@pi2web/module-sessions";
 import { ProfileError, subagentsModule, workflowAgentProfiles } from "@pi2web/module-subagents";
 import { ProfileRefusal, createWorkflowsModule, shutdownGraceFromEnv, type AgentProfiles } from "@pi2web/module-workflows";
 import type { P2wModule, ServerContext } from "@pi2web/server";
@@ -38,6 +39,14 @@ const workflowsModule = createWorkflowsModule({
   skills: (ctx) => {
     const lister = new SkillLister(ctx);
     return async (cwd) => (await lister.list(cwd)).skills;
+  },
+  sessions: sessionOperations,
+  // Global packages the user installed in Settings › Plugins; disabled or missing ones stay out.
+  packages: async (ctx) => {
+    const listed = await new PluginLister(ctx).list(ctx.config.home);
+    return listed.packages
+      .filter((entry) => entry.scope === "global" && !entry.disabled && entry.status !== "missing" && entry.installedPath)
+      .map((entry) => ({ dir: entry.installedPath as string, source: entry.source }));
   },
   shutdownGraceMs: shutdownGraceFromEnv(),
 });

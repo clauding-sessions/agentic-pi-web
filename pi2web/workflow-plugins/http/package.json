@@ -1,0 +1,15 @@
+{
+  "name": "pi-workflow-http",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pi Web workflow plugin: HTTP Request",
+  "license": "MIT",
+  "type": "module",
+  "pi": {
+    "workflow": {
+      "apiVersion": 1,
+      "namespace": "http",
+      "nodes": ["./nodes/request.node.js"]
+    }
+  }
+}

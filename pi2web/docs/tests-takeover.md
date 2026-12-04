@@ -438,8 +438,15 @@ New: `packages/shared/src/workflow-session.test.ts` (the workflow-run entry and 
 
 New: `packages/workflows/src/agent/public-input.test.mjs` (W2: which nodes are public sources, the read-only plan, an agent behind a webhook runs read-only in manual runs too, "full" lifts it with the editor's warning, an expression never lifts it, a read-only run never reopens a persistent session opened with full tools, a file trigger still only warns), a W2 case in `src/workflow-agent.integration.test.ts` (a webhook on the public listener, an agent set to full tools: pi gets read, grep, find and ls only, and the session's workflow-run entry holds the read-only snapshot) and the public listener settings in `packages/server/src/config.test.ts`.
 
-### T9.5–T9.6
+### T9.5 (triggers, plugins, OAuth2, done)
+
+- `workflow-plugins/{email,github,http,telegram}/test/*.test.mjs` (9 tests) run from `pi2web/workflow-plugins/`; the plugins' `../../../packages/workflow-sdk/src/index.ts` import resolves to the SDK in `pi2web/packages/workflow-sdk`. Unchanged apart from a removed unused assignment (telegram) that lint reported.
+- `packages/workflow-sdk/` is the SDK from the old tree, renamed `@pi2web/workflow-sdk`; `test/compat.ts` checks against `packages/workflows` (its old counterpart was Pi Web's `lib/workflows`). Its `examples/hello-plugin/test` runs in the glob.
+- `lib/workflows/plugins/bundled.integration.test.mjs` → `modules/workflows/src/bundled-plugins.test.ts` (P7): the same assertions on the engine built with the bundled plugins from `plugin-discovery.ts`.
+- New: `modules/workflows/src/oauth2-routes.test.ts` (sign-in against a local token endpoint, PKCE, one-time state, the stored token decrypted from the database), `plugin-discovery.test.ts`, `session-actions.test.ts`, `modules/sessions/src/session-markdown.test.ts`, `modules/sessions/src/workflow-host.test.ts` (a real Pi session file: stats, transcript, rename, pin, delete).
+- `packages/pi-rpc/src/testing/fake-pi.ts` answers `set_session_name`, which the rename path needs.
+
+### T9.6
 
 - `lib/workflows/client/editor.test.mjs`
 - `lib/workflows/client/safari.test.mjs`
-- `lib/workflows/plugins/bundled.integration.test.mjs`

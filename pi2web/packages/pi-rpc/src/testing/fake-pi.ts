@@ -177,6 +177,10 @@ function handle(command: Record<string, unknown>): void {
       return;
     case "silent":
       return;
+    case "set_session_name":
+      // pi writes the name into the session file; the fake keeps no file, so the answer is all there is.
+      respond(id, "set_session_name");
+      return;
     default:
       out({ type: "response", id, command: String(type), success: false, error: `Unknown command: ${String(type)}` });
   }

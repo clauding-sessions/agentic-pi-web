@@ -9,7 +9,8 @@
     ".": "./src/index.ts",
     "./cwd": "./src/cwd.ts",
     "./subagent-settings": "./src/subagent-settings.ts",
-    "./skill-list": "./src/skill-list.ts"
+    "./skill-list": "./src/skill-list.ts",
+    "./plugin-list": "./src/plugin-list.ts"
   },
   "dependencies": {
     "@pi2web/bridge": "0.0.0",

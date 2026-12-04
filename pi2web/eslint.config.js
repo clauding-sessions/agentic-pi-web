@@ -15,8 +15,8 @@ export default tseslint.config(
     },
   },
   {
-    // Tests taken over from Pi Web stay JavaScript (as in packages/web); Node's globals.
-    files: ["**/*.test.mjs"],
+    // JavaScript that runs in Node: tests taken over from Pi Web and the bundled workflow plugins (as in packages/web).
+    files: ["**/*.test.mjs", "workflow-plugins/**/*.js", "packages/workflow-sdk/examples/**/*.js"],
     languageOptions: {
       globals: { AbortController: "readonly", AbortSignal: "readonly", Response: "readonly", URLSearchParams: "readonly", Buffer: "readonly", URL: "readonly", process: "readonly", setTimeout: "readonly", clearTimeout: "readonly", TextDecoder: "readonly", TextEncoder: "readonly", Request: "readonly", setInterval: "readonly", clearInterval: "readonly", structuredClone: "readonly" },
     },

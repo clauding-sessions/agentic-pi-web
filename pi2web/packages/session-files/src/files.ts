@@ -2,6 +2,7 @@
 // where they are, one by its id, its header, all of it, or one entry of it.
 // Format: pi's docs/session-format.md. A line that does not parse is skipped,
 // as pi's loader skips it.
+import { readFileSync } from "node:fs";
 import { open, readdir, readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 
@@ -66,12 +67,29 @@ function expandHome(path: string, home: string): string {
 /** pi's session directory: the environment, else `sessionDir` in its settings, else `<agent dir>/sessions`. */
 export async function sessionsDir(config: SessionDirConfig): Promise<string> {
   if (config.piSessionDir) return config.piSessionDir;
+  return sessionsDirFromSettings(config, await readFile(join(config.piAgentDir, "settings.json"), "utf8").catch(() => undefined));
+}
+
+/** The same folder, read synchronously (the workflow engine's CLI session watcher needs it at start). */
+export function sessionsDirSync(config: SessionDirConfig): string {
+  if (config.piSessionDir) return config.piSessionDir;
+  let text: string | undefined;
   try {
-    const settings = JSON.parse(await readFile(join(config.piAgentDir, "settings.json"), "utf8")) as unknown;
+    text = readFileSync(join(config.piAgentDir, "settings.json"), "utf8");
+  } catch {
+    text = undefined;
+  }
+  return sessionsDirFromSettings(config, text);
+}
+
+/** `text` is pi's settings.json; a missing or unreadable one falls back to the agent folder, as pi does. */
+function sessionsDirFromSettings(config: SessionDirConfig, text: string | undefined): string {
+  try {
+    const settings = JSON.parse(text ?? "null") as unknown;
     const dir = isRecord(settings) ? settings.sessionDir : undefined;
     if (typeof dir === "string" && dir.trim() !== "") return expandHome(dir.trim(), config.home);
   } catch {
-    // No settings, or none readable: pi falls back the same way.
+    // Unreadable settings: pi falls back the same way.
   }
   return join(config.piAgentDir, "sessions");
 }

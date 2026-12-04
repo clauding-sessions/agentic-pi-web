@@ -631,7 +631,7 @@ Neue Session starten und schreiben:
     - Tests: `public-app.test.ts`, `public-routes.test.ts`, `public-input.test.mjs`, `config.test.ts`, in `src/main.test.ts` der echte Prozess mit beiden Ports (Abnahme: Admin-API, SPA und Login über den öffentlichen Port 404, auch mit Cookie, Token und Basic) und ein belegter Port, in `src/workflow-agent.integration.test.ts` ein Webhook vor einem Agenten mit vollen Werkzeugen gegen das echte pi (pi bekommt nur die lesenden).
     - Abweichungen: T9.4/1–9 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md); T9.1/8 damit erledigt.
 
-- [ ] **T9.5 Trigger, Plugins, OAuth2**
+- [x] **T9.5 Trigger, Plugins, OAuth2**
   - **Umfang:**
     - Schedule, Session-Trigger, Chat- und Form-Trigger.
     - Plugin-Laden und Hot-Reload (W4: Plugins in eigenem Prozess oder ausdrücklich als vertrauenswürdig markiert).
@@ -639,6 +639,10 @@ Neue Session starten und schreiben:
     - Konnektoren HTTP, E-Mail, GitHub, Telegram.
     - Aus T9.3: Pi-Session-Node (`host.sessions`) und Löschen der Agent-Sessions beim Prunen (`host.deleteSessions`), über eine Übergabe aus dem Sessions-Modul.
   - **Abnahme:** Plugin-Tests aus der Quelle grün.
+  - **Ergebnis:** PLAN §8 E42. Die gebündelten Plugins und das SDK liegen in `pi2web/`; alle 9 Plugin- und SDK-Tests laufen aus dem Quellbaum grün. Dazu: Übergabe aus dem Sessions-Modul (`sessionOperations`) für Pi-Session-Node, Löschen und CLI-Sessions; Plugin-Suche aus Settings › Plugins; OAuth2-Routen `/workflows/oauth2/auth` und `/callback` mit verschlüsselt gespeichertem Token.
+    - Schedule, Chat-, Form- und Webhook-Trigger laufen wie in T9.1 und T9.4 (Session-Trigger jetzt mit CLI-Sessions).
+    - Tests: `workflow-plugins/*/test`, `packages/workflow-sdk/examples`, `oauth2-routes.test.ts`, `plugin-discovery.test.ts`, `session-actions.test.ts`, `session-markdown.test.ts`, `sessions/workflow-host.test.ts`. `npm run check` in `pi2web/` grün (pi2web: 899 bestanden, 0 fehlgeschlagen; Web: 1913 bestanden).
+    - **Abweichungen, offen zur Bestätigung:** T9.5/1–11 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md). Am wichtigsten: W4 (Paketplugins laufen im Serverprozess, nicht im eigenen; T9.5/3) und die echten pi-Integrationstests, die in diesem Container übersprungen werden (T9.5/10).
 
 - [ ] **T9.6 Workflow-UI anbinden und E2E**
   - **Umfang:** Editor, Executions, Insights, Evaluations, Vorlagen; `e2e/workflows/*` aus der Quelle laufen lassen.

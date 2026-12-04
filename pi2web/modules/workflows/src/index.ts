@@ -28,6 +28,9 @@ import { createHost, type AgentProfiles } from "./host.ts";
 import { ApiError, type RouteDeps, type SkillList } from "./http.ts";
 import { evaluationRoutes, projectRoutes } from "./project-routes.ts";
 import { publicWorkflowRoutes } from "./public-routes.ts";
+import { discoverPlugins } from "./plugin-discovery.ts";
+import { OAUTH2_PATHS, oauth2Routes } from "./oauth2-routes.ts";
+import { relayedDelete, sessionActions, type SessionHandover } from "./session-actions.ts";
 import { workflowRoutes } from "./workflow-routes.ts";
 
 export { ProfileRefusal, type AgentProfileDraft, type AgentProfileEntry, type AgentProfiles } from "./host.ts";
@@ -36,6 +39,10 @@ export type { SkillList } from "./http.ts";
 export interface WorkflowsModuleDeps {
   agentProfiles?(ctx: ServerContext): AgentProfiles;
   skills?(ctx: ServerContext): SkillList;
+  /** The sessions module's handover: the Pi Session node, pruning, the CLI session trigger (T9.5). */
+  sessions?(ctx: ServerContext): SessionHandover;
+  /** Global plugin packages of Settings › Plugins: their installed folders (T9.5). */
+  packages?(ctx: ServerContext): Promise<{ dir: string; source?: string }[]>;
   /** Running executions get this long to finish when the server stops; then they are canceled. */
   shutdownGraceMs?: number;
 }
@@ -59,6 +66,8 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
   return {
     name: "workflows",
     publicApiPaths: ["/api/workflows/health"],
+    // The provider's redirect back to the OAuth2 callback is a top-level navigation (no Origin).
+    navigationPaths: OAUTH2_PATHS,
     // First match wins: credentials and profiles are small, a dataset is bounded, a workflow can be large.
     bodyLimits: [
       { path: /^\/api\/workflows\/(credentials|agents)(\/|$)/, maxBytes: MIB },
@@ -73,10 +82,22 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
         runningCwds: () => ctx.processes.sessions().map((p) => p.cwd),
       });
       const profiles = deps.agentProfiles?.(ctx);
+      const handover = deps.sessions?.(ctx);
       const host = {
         ...createHost({ scope, piAgentDir: ctx.config.piAgentDir, profiles }),
         publicBaseUrl: () => (ctx.publicAddress ? publicListenerUrl(ctx.publicAddress) : undefined),
         adminBaseUrl: () => publicListenerUrl({ host: ctx.config.host, port: ctx.config.port }),
+        discoverPlugins: async () => discoverPlugins(await deps.packages?.(ctx).catch((error: unknown) => {
+          ctx.log.warn(`Workflows: plugin packages not listed: ${error instanceof Error ? error.message : String(error)}`);
+          return [];
+        }) ?? []),
+        ...(handover
+          ? {
+            sessions: sessionActions(handover),
+            deleteSessions: relayedDelete(handover),
+            cliSessions: { sessionsDir: handover.sessionsDir, isServerSession: (sessionId: string) => handover.isServerSession(sessionId) },
+          }
+          : {}),
       };
       const models = availableModels(ctx.processes);
       const options = editorOptions(ctx, scope);
@@ -143,6 +164,7 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
       adminRoutes(app, routeDeps);
       projectRoutes(app, routeDeps);
       evaluationRoutes(app, routeDeps);
+      oauth2Routes(app, routeDeps);
       workflowRoutes(app, routeDeps);
     },
     // Webhooks, forms, chats and resumes: on the public listener only (W1, T9.4).

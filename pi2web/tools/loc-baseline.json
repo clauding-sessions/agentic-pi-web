@@ -42,6 +42,7 @@
   "packages/web/lib/markdown.ts": 904,
   "packages/web/lib/session-tree.ts": 1180,
   "packages/web/lib/types.ts": 411,
+  "packages/workflow-sdk/src/types.ts": 528,
   "packages/workflows/src/agent/run.ts": 571,
   "packages/workflows/src/db/executions.ts": 509,
   "packages/workflows/src/engine/manager.ts": 670,

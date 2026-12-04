@@ -1,0 +1,16 @@
+{
+  "name": "pi-workflow-github",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pi Web workflow plugin: GitHub issues, pull requests, files, releases, Actions, and a trigger for repository events",
+  "license": "MIT",
+  "type": "module",
+  "pi": {
+    "workflow": {
+      "apiVersion": 1,
+      "namespace": "github",
+      "nodes": ["./nodes/github.node.js", "./nodes/github-trigger.node.js"],
+      "credentials": ["./credentials/github-api.credential.js", "./credentials/github-oauth2.credential.js"]
+    }
+  }
+}

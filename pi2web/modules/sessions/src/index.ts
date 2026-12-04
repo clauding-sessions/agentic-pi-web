@@ -4,9 +4,9 @@ import { detailRoutes } from "./detail-routes.ts";
 import { exportRoutes } from "./export.ts";
 import { forkRoutes } from "./fork.ts";
 import { manageRoutes } from "./manage-routes.ts";
-import { createCatalog, listRoutes } from "./routes.ts";
+import { listRoutes } from "./routes.ts";
+import { sessionState } from "./shared-state.ts";
 import { autoTitle, titleRoutes, TitleSettingsStore } from "./title.ts";
-import { UiStateStore } from "./ui-state-store.ts";
 
 export const sessionsModule: P2wModule = {
   name: "sessions",
@@ -14,8 +14,7 @@ export const sessionsModule: P2wModule = {
   // cross-site navigation without Origin. Its answer is a sandboxed document.
   navigationPaths: [/^\/api\/sessions\/[^/]+\/export$/],
   routes(app, ctx) {
-    const catalog = createCatalog(ctx);
-    const store = new UiStateStore(ctx.config.stateDir, ctx.log);
+    const { catalog, store } = sessionState(ctx);
     const titles = new TitleSettingsStore(ctx.config.stateDir);
     autoTitle(ctx, catalog, titles);
     // A long list or history is megabytes of JSON; Pi Web had Next compress it.
@@ -33,3 +32,6 @@ export const sessionsModule: P2wModule = {
     detailRoutes(app, ctx, catalog);
   },
 };
+
+// The workflow engine's handover (Pi Session node, pruning, CLI sessions): module-workflows gets it from src/modules.ts.
+export { sessionOperations, type SessionOperations } from "./workflow-host.ts";

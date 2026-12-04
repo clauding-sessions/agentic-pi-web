@@ -42,10 +42,11 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T7.4 | 7 |  |  |
 | T8.1 | 7 |  | 1 |
 | T9.1 | 7 |  | 2 |
-| T9.2 | 10 |  |  |
-| T9.3 | 10 |  |  |
+| T9.2 | 9 |  | 1 |
+| T9.3 | 9 |  | 1 |
 | T9.4 | 9 |  |  |
-| **Summe** | **92** | **10** | **8** |
+| T9.5 | 11 |  |  |
+| **Summe** | **101** | **10** | **10** |
 
 ---
 
@@ -192,14 +193,14 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T9.1/4** · offen · Die Warnung „ungeschützt erreichbar“ richtet sich nach `P2W_AUTH=none` und `P2W_HOST` statt nach `PI_WEB_PASSWORD`.
 - **T9.1/5** · offen · Den Workflow-Datenordner wählt der Server, nicht mehr pi's Agent-Ordner (siehe T9.2/1).
 - **T9.1/6** · offen · Schemafehler einer Workflow-Datei haben andere Texte (Zod statt typebox; Code `schema`, Pfad vorn, höchstens 20).
-- **T9.1/7** · erledigt (teils T9.2, T9.3, T9.4; Rest geplant) · Verschoben: Builder und Ressourcen-Snapshot (erledigt in T9.3), Next-Handler (T9.2) und Proxy-Test (erledigt in T9.4), `client/` und Editor-Tests (T9.6), Integrationstests mit pi (T9.3/T9.5), Workflow-SDK-Paket (T9.5).
+- **T9.1/7** · erledigt (teils T9.2, T9.3, T9.4, T9.5; Rest geplant) · Verschoben: Builder und Ressourcen-Snapshot (erledigt in T9.3), Next-Handler (T9.2) und Proxy-Test (erledigt in T9.4), Workflow-SDK-Paket (erledigt in T9.5), `client/` und Editor-Tests (T9.6), Integrationstests mit pi (T9.3/T9.5, siehe T9.5/10).
 - **T9.1/8** · erledigt (T9.4) · Formular- und Chat-Trigger zählen nicht als unvertraute Auslöser (wie Pi Web). Seit T9.4 sind sie öffentliche Quellen: Agenten dahinter arbeiten standardmäßig nur lesend (siehe T9.4/4).
 - **T9.1/9** · offen · Zeilenbudget der übernommenen Engine-Dateien über die Baseline statt Aufteilen (wie T2.1/1 bei der UI).
 
 ### T9.2 Workflow-API
 - **T9.2/1** · offen · Workflow-Daten (`workflows.db`, `workflows/`, `workflow-data/`, `workflows.key`, Lock) liegen in Pi2Webs Zustandsordner (`P2W_STATE_DIR`, Standard `~/.pi/pi2web`) statt in pi's Agent-Ordner; Pi-Web-Daten lassen sich bei gestopptem Server dorthin kopieren.
 - **T9.2/2** · offen · `POST /api/workflows/:id/versions/:versionId/restore` entfällt (die UI stellt über `PUT … source: "restore"` wieder her).
-- **T9.2/3** · offen · Noch nicht im Host, bis dahin das Sichere: Push (T10.1), Pi-Session-Node und Löschen der Agent-Sessions beim Prunen (nach T9.5 verschoben, siehe T9.3/9), CLI-Sessions für den Session-Trigger und die Plugin-Suche samt gebündelter `workflow-plugins` (T9.5).
+- **T9.2/3** · erledigt (T9.5; Push bleibt offen bei T10.1) · Der Host hat jetzt den Pi-Session-Node, das Löschen der Agent-Sessions beim Prunen, die CLI-Sessions für den Session-Trigger und die Plugin-Suche samt gebündelter `workflow-plugins`. Offen ist nur der Push (T10.1).
 - **T9.2/4** · offen · Health erkennt die Anmeldung am Cookie oder an Basic-Zugangsdaten; der Header `x-pi-web-authenticated` des Proxys entfällt.
 - **T9.2/5** · offen · Vertrauen, Agent-Profile und Subagent-Schalter liest die Engine synchron und ohne Lock; eine unlesbare Datei gilt als „nicht vertraut“ bzw. „keine Profile“.
 - **T9.2/6** · offen · Unbekannte Fehler antworten „Internal error“ (500) statt mit ihrer Meldung; ungültige Felder „Invalid field: x“ (400); ein Body ohne JSON-Content-Type 415. Eigene Meldungen behalten nur Engine-Fehler und die bekannten Ablehnungen (Import, `$vars`, Profilspeichern, Backup).
@@ -217,7 +218,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T9.3/6** · offen · Agent- und Builder-Sessions stehen in der Sidebar und zählen gegen das Prozesslimit (Pi Web: im Server-Prozess über das SDK).
 - **T9.3/7** · offen · `models_list` des Builders liefert keine Preise (RPC schickt keine mit).
 - **T9.3/8** · offen · Werkzeugfehler: Engine-Meldungen als „Error: …“, alles andere „The tool failed.“ statt `String(error)`; `/pi2web-bridge` als Builder-Nachricht 400, eine von pi abgelehnte Nachricht 502.
-- **T9.3/9** · offen · Auf T9.5 verschoben: Pi-Session-Node (`host.sessions`, bis dahin `sessions_unavailable`) und Löschen der Agent-Sessions beim Prunen (`host.deleteSessions`, bis dahin bleiben die Dateien); beide brauchen eine Übergabe aus dem Sessions-Modul.
+- **T9.3/9** · erledigt (T9.5) · Pi-Session-Node (`host.sessions`) und Löschen der Agent-Sessions beim Prunen (`host.deleteSessions`) sind über eine Übergabe aus dem Sessions-Modul verdrahtet (siehe T9.5/5 und T9.5/6).
 - **T9.3/10** · offen · Nicht gegen das echte pi übernommen: Golden-Prompt-Wiedergabe A3b.1 (aufgezeichnete Modellantworten) und aus A3.1/A3.2 alles außer „Sub-Workflow als Werkzeug“ (Subagents mit eigenen Modellen, Structured-Output-Korrektur, Fallback-Modell, persistente Session, Worktree, Budget, `forkTemplate`); deren Engine-Logik decken die Unit-Tests aus T9.1 ab.
 
 ### T9.4 Öffentlicher Listener (W1, W2)
@@ -230,3 +231,16 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T9.4/7** · offen · Mit `P2W_PUBLIC_PORT=off` bleiben Webhook-, Formular- und Chat-Links leer und die Aktivierung wird nicht abgelehnt; beim Start erscheint nur eine Warnung.
 - **T9.4/8** · offen · Der öffentliche Listener entfernt den Cookie-Header jeder Anfrage (ein Workflow sieht keine Cookies mehr) und setzt auf Antworten ohne eigene Richtlinie eine CSP-Sandbox, `nosniff`, `no-referrer` und `no-store`; alles andere als die öffentlichen Routen ist ein schlichtes 404.
 - **T9.4/9** · offen · Ist der öffentliche Port belegt, bricht der Start mit Exit 1 ab; gleicher Port wie `P2W_PORT` ist ein Konfigurationsfehler.
+
+### T9.5 Trigger, Plugins, OAuth2
+- **T9.5/1** · offen · Die gebündelten Plugins (HTTP, E-Mail, GitHub, Telegram) liegen in `pi2web/workflow-plugins/` (kopiert aus `workflow-plugins/`, das für Pi Web bestehen bleibt), damit nichts außerhalb von `pi2web/` zur Laufzeit oder in Tests gebraucht wird. Ihre Tests (9) laufen aus dem Quellbaum und stehen im Testskript.
+- **T9.5/2** · offen · Das SDK (`packages/workflow-sdk`) kommt aus dem alten Projekt und heißt `@pi2web/workflow-sdk` (vorher `@agentic-pi-web/workflow-sdk`). Seine Kompatibilitätsprüfung (`test/compat.ts`) vergleicht jetzt mit den Typen von `packages/workflows` statt mit dem alten `lib/workflows`. Importe tragen `.ts`, und die Parameter-Property von `WaitSignal` ist ausgeschrieben (`erasableSyntaxOnly`). Die Datei `types.ts` (528 Zeilen) steht mit ihrer übernommenen Länge in `tools/loc-baseline.json`.
+- **T9.5/3** · offen · **W4, zur Entscheidung:** Plugin-Pakete aus Settings › Plugins (nur Geltungsbereich global, nicht deaktiviert, nicht fehlend) laufen im Serverprozess, nicht in einem eigenen Prozess. Die Installation durch den Nutzer gilt als ausdrückliche Vertrauensentscheidung, wie pi seine Pakete behandelt. Projekt-Pakete lädt die Engine nicht (sie fragt keine Projekt-Vertrauensentscheidung ab). Ein Prozess je Plugin hätte eine eigene Protokollschicht gebraucht; das ist nicht umgesetzt.
+- **T9.5/4** · offen · Hot-Reload ist kein automatisches Nachladen: Die Plugins laden beim Start und auf Anfrage (`POST /api/workflows/plugins`). Installieren oder Entfernen in Settings › Plugins stößt keinen Neuladevorgang an. Laufende Ausführungen behalten ihre Registry; Workflows mit geänderten Plugin-Typen werden neu aktiviert oder schlagen mit Platzhaltern fehl (wie geplant).
+- **T9.5/5** · offen · Der Pi-Session-Node: Das Transkript als Markdown schreibt ein eigener Konverter (`session-markdown.ts`). Er nimmt den aktiven Zweig, nur Nutzer- und Assistententext, Werkzeugaufrufe nur mit dem Namen; Werkzeugergebnisse, Denken und Bilder fehlen. Ohne „vollständig“ stehen nur die letzten 200 Nachrichten da, die Antwort nennt die Zahl der ausgelassenen. Umbenennen, Anheften und Archivieren laufen über dieselben Operationen wie die Oberfläche, Export als HTML über pi wie im Export-Endpunkt.
+- **T9.5/6** · offen · Ablehnungen des Sessions-Moduls, die für den Nutzer geschrieben sind (z. B. ein Sessionordner, den es nicht mehr gibt), kommen als Engine-Fehler `session_failed` mit diesem Text an. Alle anderen Fehler bleiben intern (`Internal error`). Eine nicht vorhandene Session ist `not_found`.
+- **T9.5/7** · offen · „Server-Session“ für den Session-Trigger heißt: seit dem Start dieses Serverprozesses geöffnet oder gerade laufend. Eine Session, die ein früherer Lauf geöffnet hatte und die danach nur noch in pi's CLI weitergeschrieben wird, zählt als CLI-Session. Die Liste liegt im Speicher und überlebt keinen Neustart.
+- **T9.5/8** · offen · Der Callback der OAuth2-Anmeldung antwortet mit einem kurzen Klartext (`Signed in. You can close this window.`), nicht mit einer Rückkehr in den Editor; der Editor zeigt den Stand erst mit T9.6. Beide Routen (`/workflows/oauth2/auth`, `/workflows/oauth2/callback`) liegen auf dem Admin-Origin hinter dem Login, nicht unter `/api`. Die Sitzung kommt beim Rücksprung vom Anbieter mit (Cookie `SameSite=Lax`). Die offenen Anmeldungen liegen im Speicher, zehn Minuten gültig, je Zustand einmal verwendbar (wie zuvor).
+- **T9.5/9** · offen · Fehlerantworten des Callbacks nennen nie den Text des Anbieters: Ein Fehler wie `access_denied` oder eine abgelehnte Token-Anfrage kommt als feste Meldung an. Das Token steht verschlüsselt im Credential-Datensatz (als `oauthTokenData`), die API zeigt es nicht an.
+- **T9.5/10** · offen · Die echten pi-Integrationstests laufen in diesem Container nicht: kein `pi` ist installiert, die Tests überspringen sich dann selbst (122 in `pi2web`). Der Pi-Session-Node ist gegen einen Fake-Host und gegen eine echte Session-Datei getestet, nicht gegen pi. Der Fake-pi kennt dafür jetzt `set_session_name`.
+- **T9.5/11** · offen · Neue Abhängigkeiten in `pi2web/package.json`: `jiti`, `nodemailer` (10.6.0) und `postal-mime` (4.2.1), wie in der Wurzel. ESLint behandelt die `.js` der Plugins und der SDK-Beispiele als Node-Code (Globals), wie die Tests.
