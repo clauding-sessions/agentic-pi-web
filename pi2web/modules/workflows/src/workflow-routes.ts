@@ -46,7 +46,7 @@ function freshWebhookIds<T extends { webhookId?: unknown }>(nodes: T[]): T[] {
 }
 
 function workflowAnswer(c: Ctx, deps: RouteDeps, workflow: WorkflowFile, status: 200 | 201 = 200, extra: Record<string, unknown> = {}): Response {
-  return c.json({ ...workflowBody(deps.service(), workflow, c.req.raw), ...extra }, status);
+  return c.json({ ...workflowBody(deps.service(), workflow, deps.ctx, c.req.raw), ...extra }, status);
 }
 
 /**
@@ -245,7 +245,7 @@ export function workflowRoutes(app: App, deps: RouteDeps): void {
           }
         }
       }
-      return c.json({ activation: service.triggers.activation(id, webhookBase(service, c.req.raw)) });
+      return c.json({ activation: service.triggers.activation(id, webhookBase(service, c.req.raw, deps.ctx)) });
     }),
   );
 
@@ -261,7 +261,7 @@ export function workflowRoutes(app: App, deps: RouteDeps): void {
       const savedIds = new Map(saved.nodes.map((node) => [node.id, node.webhookId]));
       const listening = { ...workflow, nodes: workflow.nodes.map((node) => (node.webhookId ? node : { ...node, webhookId: savedIds.get(node.id) ?? node.id })) };
       const { path, expiresAt } = service.triggers.registerTestWebhook(listening, body.nodeName);
-      return c.json({ testUrl: `${webhookBase(service, c.req.raw)}/webhook-test/${path}`, expiresAt });
+      return c.json({ testUrl: `${webhookBase(service, c.req.raw, deps.ctx)}/webhook-test/${path}`, expiresAt });
     }),
   );
 
@@ -271,7 +271,7 @@ export function workflowRoutes(app: App, deps: RouteDeps): void {
       const id = idParam(c, "id", "Workflow not found");
       const service = deps.service();
       const listener = service.triggers.testWebhookOf(id);
-      return c.json(listener ? { testUrl: `${webhookBase(service, c.req.raw)}/webhook-test/${listener.path}`, expiresAt: listener.expiresAt } : {});
+      return c.json(listener ? { testUrl: `${webhookBase(service, c.req.raw, deps.ctx)}/webhook-test/${listener.path}`, expiresAt: listener.expiresAt } : {});
     }),
   );
 

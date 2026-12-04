@@ -136,7 +136,7 @@ export function builderRoutes(app: App, deps: RouteDeps, builderOf: (service: Wo
       const workflow = builder.acceptProposal(id, proposalId, body.versionId, body.nodeNames);
       service.executions.audit("builder_accepted", { workflowId: id, data: { proposalId, versionId: workflow.versionId, ...(body.nodeNames ? { nodes: body.nodeNames.length } : {}) } });
       await service.triggers.onSaved(workflow);
-      return c.json(workflowBody(service, workflow, c.req.raw));
+      return c.json(workflowBody(service, workflow, deps.ctx, c.req.raw));
     }),
   );
 

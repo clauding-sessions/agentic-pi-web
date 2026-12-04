@@ -414,7 +414,7 @@ Seventeen files moved to `packages/workflows/src/` at the same paths (126 tests)
 
 | Pi Web | Pi2Web |
 | --- | --- |
-| `lib/workflows/proxy.test.mjs` | `modules/workflows/src/auth.test.ts`: the workflow API answers 401 without a login, health answers anonymous callers with `{ status }` only (a header claiming a login changes nothing) and logged-in callers with counts; a service that cannot start answers 503. The matcher and page cases have no counterpart: Pi2Web guards every `/api` path in the server, and the public routes come with T9.4 |
+| `lib/workflows/proxy.test.mjs` | `modules/workflows/src/auth.test.ts`: the workflow API answers 401 without a login, health answers anonymous callers with `{ status }` only (a header claiming a login changes nothing) and logged-in callers with counts; a service that cannot start answers 503. The matcher and page cases have no counterpart: Pi2Web guards every `/api` path in the server; the public routes ("outside the matcher") are on their own listener since T9.4, see below |
 
 New: `modules/workflows/src/routes.test.ts` (create, save with the version check, rename, list, versions, export, duplicate, delete; fixed paths such as `/api/workflows/settings` are not taken for a workflow id; JSON and field checks; a manual run, its data, stop and retry refusals, binary ids of another execution; credentials masked and listed without values; project workflows only in an allowed and trusted folder, trusting from the Workflows page, backup targets inside the file scope), `src/workflow-cli.test.ts` (`pi2web workflows backup` and `rotate-key`, the CLI of `backup.test.mjs`), `packages/pi-config/src/trust.test.ts` (`decisionSync`) and a `listProfilesSync` case in `modules/subagents/src/profiles.test.ts`.
 
@@ -429,7 +429,16 @@ New: `modules/workflows/src/routes.test.ts` (create, save with the version check
 
 New: `packages/shared/src/workflow-session.test.ts` (the workflow-run entry and the pi options it gives: allow-list, MCP patterns, subagent policy, the builder's options), `packages/server/src/session-relation.test.ts` (workflow and builder relations, a damaged entry refuses the start, a side entry wins), `modules/workflows/src/tool-calls.test.ts` (tools per session, refused calls, the builder works on its own workflow, the real run's one-time token), `packages/bridge/src/workflow-tools.test.ts` (registration, a call, the confirm dialog), and a workflow-run case in `packages/bridge/src/tools.test.ts` (read-only MCP policy).
 
-### T9.4–T9.6
+### T9.4 (public listener and read-only agents behind public data, done)
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/workflows/proxy.test.mjs` "public webhook routes are outside the matcher", "every page … except /login and the public routes is behind the matcher" | `packages/server/src/public-app.test.ts`: the public listener answers admin, API, SPA and login paths with 404, with a cookie, a token or Basic credentials too; the Cookie header is gone before a route sees it (Authorization and the body stay); default headers (CSP sandbox, nosniff, no-referrer, no-store), also on a redirect; a 500 says nothing. `src/main.test.ts` "W1": the real process with both ports, an activated webhook answers on the public port only, its URL names the public origin; a public port in use stops the start |
+| Webhook, form, chat and resume routes (`app/webhook*`, `app/form*`, `app/chat*`, untested there as routes) | `modules/workflows/src/public-routes.test.ts`: production webhook, form and chat on the public listener only, not on the admin port; a test webhook and a Wait's one-time resume there; undecodable paths are 404 |
+
+New: `packages/workflows/src/agent/public-input.test.mjs` (W2: which nodes are public sources, the read-only plan, an agent behind a webhook runs read-only in manual runs too, "full" lifts it with the editor's warning, an expression never lifts it, a read-only run never reopens a persistent session opened with full tools, a file trigger still only warns), a W2 case in `src/workflow-agent.integration.test.ts` (a webhook on the public listener, an agent set to full tools: pi gets read, grep, find and ls only, and the session's workflow-run entry holds the read-only snapshot) and the public listener settings in `packages/server/src/config.test.ts`.
+
+### T9.5–T9.6
 
 - `lib/workflows/client/editor.test.mjs`
 - `lib/workflows/client/safari.test.mjs`

@@ -2,8 +2,8 @@
 // profile become one plan. Precedence: sub-node > node override > profile > Pi defaults. Pure: the
 // profile, model lookup and target schemas come in through `PlanSources`, so it is unit-tested.
 
-import { createHash } from "node:crypto";
 import { WorkflowError } from "../errors.ts";
+import { planHash } from "./plan-hash.ts";
 import type { SubagentOverride, SubagentPolicy, WorkflowResourceSnapshot, WorkflowToolSpec } from "./meta.ts";
 
 export const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
@@ -377,7 +377,7 @@ export function resolveAgentPlan(input: PlanInput, sources: PlanSources): AgentP
   const maxTurns = params.maxTurns && params.maxTurns > 0 ? params.maxTurns : profile?.maxTurns ?? 50;
   const isolation = params.isolation === "off" || params.isolation === "worktree" ? params.isolation : profile?.isolation === "worktree" ? "worktree" : "off";
 
-  const profileHash = createHash("sha256").update(JSON.stringify({ resourceSnapshot, toolNames, model, subagentPolicy, workflowTools })).digest("hex").slice(0, 16);
+  const profileHash = planHash({ resourceSnapshot, toolNames, model, subagentPolicy, workflowTools });
   return {
     cwd: params.cwd,
     ...(model ? { model } : {}),

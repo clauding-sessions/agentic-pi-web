@@ -60,6 +60,10 @@ export interface WorkflowHost {
    * (triggers/cli-sessions.ts), and which of them the server runs itself (those it publishes).
    */
   cliSessions?: { sessionsDir: string; isServerSession(sessionId: string): boolean };
+  /** The public listener's address (webhooks, forms, resumes) when no public URL is configured; undefined while it is off. */
+  publicBaseUrl?(): string | undefined;
+  /** The admin UI's address, for links to an execution (error workflows). */
+  adminBaseUrl?(): string | undefined;
 }
 
 const HOST_KEY = Symbol.for("pi2web.workflowHost");

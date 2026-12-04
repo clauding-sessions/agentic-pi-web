@@ -6,7 +6,7 @@ import { credentialUsage } from "@pi2web/workflows/credentials/usage";
 import { testCredential } from "@pi2web/workflows/http/auth";
 import { oauthRedirectUri } from "@pi2web/workflows/http/oauth2";
 import { matchesDisplayOptions } from "@pi2web/workflows/parameters";
-import { ApiError, handled, idParam, webhookBase, type RouteDeps } from "./http.ts";
+import { ApiError, adminBase, handled, idParam, type RouteDeps } from "./http.ts";
 import { CreateCredentialBody, CredentialsQuery, ForceQuery, UpdateCredentialBody } from "./schemas.ts";
 
 const NOT_FOUND = "Credential not found";
@@ -45,7 +45,7 @@ export function credentialRoutes(app: App, deps: RouteDeps): void {
     "/api/workflows/credential-types",
     handled((c) => {
       const service = deps.service();
-      return c.json({ types: service.registry.credentialTypes(), oauthRedirectUrl: oauthRedirectUri(webhookBase(service, c.req.raw)) });
+      return c.json({ types: service.registry.credentialTypes(), oauthRedirectUrl: oauthRedirectUri(adminBase(c.req.raw)) });
     }),
   );
 

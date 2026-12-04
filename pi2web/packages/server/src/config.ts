@@ -34,9 +34,12 @@ export interface Config {
   piAgentDir: string;
   /** `PI_CODING_AGENT_SESSION_DIR` when set; otherwise pi's settings decide. */
   piSessionDir: string | undefined;
+  /** The public listener (webhooks, hosted forms and chats, resumes; W1); undefined when off. */
+  publicListener: { host: string; port: number } | undefined;
 }
 
 export const DEFAULT_PORT = 31415;
+export const DEFAULT_PUBLIC_PORT = 31416;
 export const DEFAULT_APP_NAME = "Pi2Web";
 /** A network-reachable password must resist guessing beyond the throttle. */
 export const MIN_NETWORK_PASSWORD_LENGTH = 12;
@@ -57,6 +60,9 @@ const EnvSchema = z.object({
   P2W_MAX_PROCESSES: z.coerce.number().int().min(1).max(1_000).default(20),
   P2W_DEV: z.enum(["0", "1"]).default("0"),
   P2W_APP_NAME: z.string().max(100).optional(),
+  P2W_PUBLIC_HOST: z.string().trim().min(1).optional(),
+  // "off" turns the public listener off; 0 picks a free port (tests).
+  P2W_PUBLIC_PORT: z.union([z.literal("off"), z.coerce.number().int().min(0).max(65_535)]).default(DEFAULT_PUBLIC_PORT),
   // pi's own; read so Pi2Web finds pi's files where pi keeps them.
   PI_CODING_AGENT_DIR: z.string().optional(),
   PI_CODING_AGENT_SESSION_DIR: z.string().optional(),
@@ -101,6 +107,11 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     if (value !== undefined && !isAbsolute(value)) throw new ConfigError(`${name} must be an absolute path.`);
   }
 
+  const publicPort = e.P2W_PUBLIC_PORT;
+  if (publicPort !== "off" && publicPort !== 0 && publicPort === e.P2W_PORT) {
+    throw new ConfigError("P2W_PUBLIC_PORT must differ from P2W_PORT: the public listener never serves the admin UI.");
+  }
+
   const home = env.HOME ?? homedir();
   const frameAncestors = list(e.P2W_FRAME_ANCESTORS);
   const badSource = frameAncestors.find((source) => !isFrameAncestorSource(source));
@@ -122,6 +133,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     home,
     piAgentDir: expandHome(e.PI_CODING_AGENT_DIR || join("~", ".pi", "agent"), home),
     piSessionDir: e.PI_CODING_AGENT_SESSION_DIR ? expandHome(e.PI_CODING_AGENT_SESSION_DIR, home) : undefined,
+    publicListener: publicPort === "off" ? undefined : { host: e.P2W_PUBLIC_HOST ?? "127.0.0.1", port: publicPort },
   };
 }
 

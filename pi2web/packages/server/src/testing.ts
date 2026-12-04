@@ -6,7 +6,8 @@ import { spawnSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { FAKE_PI } from "@pi2web/pi-rpc/testing";
-import { createApp, type P2wModule } from "./app.ts";
+import { createApp, type P2wModule, type ServerContext } from "./app.ts";
+import { createPublicApp } from "./public-app.ts";
 import { AuthThrottle, Authenticator } from "./auth.ts";
 import { BridgeHost } from "./bridge-host.ts";
 import { loadConfig } from "./config.ts";
@@ -69,11 +70,10 @@ export function realPiTestApp(t: { after(fn: () => unknown): void }, modules: P2
 /** A raw request (multipart, ranges, streams) with the Host header the guard wants. */
 export type RawCall = (path: string, init?: RequestInit) => Response | Promise<Response>;
 
-function testApp(modules: P2wModule[], env: Record<string, string>, processes: ProcessManager): { call: Call; raw: RawCall; processes: ProcessManager } {
-  const server = createApp(
-    { config: loadConfig(env), auth: new Authenticator(undefined, randomBytes(32)), throttle: new AuthThrottle(), log, pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" }, processes, version: "test" },
-    modules,
-  );
+function testApp(modules: P2wModule[], env: Record<string, string>, processes: ProcessManager): { call: Call; raw: RawCall; publicRaw: RawCall; processes: ProcessManager } {
+  const ctx: ServerContext = { config: loadConfig(env), auth: new Authenticator(undefined, randomBytes(32)), throttle: new AuthThrottle(), log, pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" }, processes, version: "test" };
+  const server = createApp(ctx, modules);
+  const publicApp = createPublicApp(ctx, modules);
   const call: Call = (path, body, method, headers) =>
     server.request(`http://127.0.0.1${path}`, {
       method: method ?? (body === undefined ? "GET" : "POST"),
@@ -82,5 +82,7 @@ function testApp(modules: P2wModule[], env: Record<string, string>, processes: P
     });
   const raw: RawCall = (path, init = {}) =>
     server.request(`http://127.0.0.1${path}`, { ...init, headers: { host: "127.0.0.1", ...(init.headers as Record<string, string> | undefined) } });
-  return { call, raw, processes };
+  // The public listener's app, as if on its own port (31416).
+  const publicRaw: RawCall = (path, init = {}) => publicApp.fetch(new Request(`http://127.0.0.1:31416${path}`, init));
+  return { call, raw, publicRaw, processes };
 }

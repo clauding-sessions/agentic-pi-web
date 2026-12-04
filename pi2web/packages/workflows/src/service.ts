@@ -93,7 +93,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
         (node, current) => agentIssues(current, node, (cwd) => enabledProfileNames(host, cwd), () => host.subagentsEnabled?.() ?? false),
       ],
     }),
-    ...untrustedInputIssues(host, workflow),
+    ...untrustedInputIssues(host, workflow, registry),
   ];
   const store: WorkflowStore = new WorkflowStore(db, {
     dir: workflowsDir(agentDir),
@@ -147,11 +147,15 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     publishExecutionEvent(event);
   };
 
-  const recovery = createRecovery({ host, store, settings, executions, manager: () => manager });
+  const recovery = createRecovery({ host, store, executions, manager: () => manager });
   const manager: ExecutionManager = new ExecutionManager({
     executions,
     registry: () => registry,
-    settings: () => settings.get(),
+    // Resume links: P2W_PUBLIC_URL, then the setting, then the public listener's own address.
+    settings: () => {
+      const current = settings.get();
+      return current.publicUrl ? current : { ...current, publicUrl: host.publicBaseUrl?.() ?? "" };
+    },
     variables: () => settings.variableMap(),
     environment: () => allowedEnvironment(),
     publish,

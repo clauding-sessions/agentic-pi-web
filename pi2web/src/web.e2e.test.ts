@@ -48,7 +48,7 @@ before(async () => {
   if (skip) return;
   home = mkdtempSync(join(tmpdir(), "p2w-web-e2e-"));
   server = spawn(process.execPath, [MAIN], {
-    env: { PATH: process.env.PATH, HOME: home, PI_OFFLINE: "1", P2W_PORT: "0" },
+    env: { PATH: process.env.PATH, HOME: home, PI_OFFLINE: "1", P2W_PORT: "0", P2W_PUBLIC_PORT: "0" },
   });
   startUrl = new URL(
     await new Promise<string>((resolve, reject) => {

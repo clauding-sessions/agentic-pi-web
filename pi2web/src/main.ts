@@ -4,7 +4,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { serve } from "@hono/node-server";
+import { serve, type ServerType } from "@hono/node-server";
 import {
   AuthThrottle,
   Authenticator,
@@ -15,6 +15,9 @@ import {
   checkPi,
   childEnv,
   createApp,
+  createPublicApp,
+  hasPublicRoutes,
+  publicListenerUrl,
   isLoopbackHost,
   loadConfig,
   loadSecrets,
@@ -47,6 +50,24 @@ function browserUrl(config: Config, port: number, token: string | undefined): st
   const host = isLoopbackHost(config.host) || config.host === "0.0.0.0" || config.host === "::" ? "127.0.0.1" : config.host;
   const bracketed = host.includes(":") ? `[${host}]` : host;
   return `http://${bracketed}:${port}/${token ? `?token=${token}` : ""}`;
+}
+
+type Fetch = (request: Request) => Response | Promise<Response>;
+
+async function listen(fetch: Fetch, hostname: string, port: number): Promise<ServerType> {
+  const server = serve({ fetch, hostname, port });
+  await new Promise<void>((resolve, reject) => {
+    server.once("listening", resolve);
+    server.once("error", reject);
+  });
+  return server;
+}
+
+/** Stops accepting, then cuts what is still open after a moment (a chat stream, a slow caller). */
+async function closeServer(server: ServerType): Promise<void> {
+  const timer = setTimeout(() => (server as { closeAllConnections?: () => void }).closeAllConnections?.(), 5_000);
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  clearTimeout(timer);
 }
 
 export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<number> {
@@ -96,16 +117,31 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
       version: version(),
     };
     const app = createApp(ctx, MODULES);
-    const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port });
-    await new Promise<void>((resolve, reject) => {
-      server.once("listening", resolve);
-      server.once("error", reject);
-    });
+    const server = await listen(app.fetch, config.host, config.port);
+    // The public listener (W1): only the routes modules mark public, on their own port.
+    let publicServer: ServerType | undefined;
+    if (config.publicListener && hasPublicRoutes(MODULES)) {
+      try {
+        publicServer = await listen(createPublicApp(ctx, MODULES).fetch, config.publicListener.host, config.publicListener.port);
+      } catch (error) {
+        // No silent half start: webhooks would look active and answer nobody.
+        log.error(`The public listener cannot use ${config.publicListener.host}:${config.publicListener.port}. Choose another P2W_PUBLIC_PORT, or P2W_PUBLIC_PORT=off.`, (error as NodeJS.ErrnoException).code);
+        await closeServer(server);
+        await processes.closeAll();
+        await bridge.close();
+        return 1;
+      }
+    }
+    if (publicServer && config.publicListener) {
+      ctx.publicAddress = { host: config.publicListener.host, port: (publicServer.address() as AddressInfo).port };
+    }
     for (const module of MODULES) {
       await module.start?.().catch((error: unknown) => log.error(`${module.name} did not start`, error));
     }
     const { port } = server.address() as AddressInfo;
     process.stdout.write(`Pi2Web ${ctx.version} is running.\nOpen: ${browserUrl(config, port, config.auth === "token" ? secrets.accessToken : undefined)}\n`);
+    if (ctx.publicAddress) process.stdout.write(`Public routes (webhooks, forms, chats): ${publicListenerUrl(ctx.publicAddress)}\n`);
+    else if (!config.publicListener) log.warn("The public listener is off (P2W_PUBLIC_PORT=off): webhooks, forms and chats are unreachable.");
 
     await new Promise<void>((resolve) => {
       process.once("SIGINT", resolve);
@@ -115,6 +151,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
     for (const module of MODULES) {
       await module.close?.().catch((error: unknown) => log.error(`${module.name} did not stop cleanly`, error));
     }
+    if (publicServer) await closeServer(publicServer);
     await processes.closeAll();
     await bridge.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));

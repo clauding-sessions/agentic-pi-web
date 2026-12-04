@@ -200,3 +200,34 @@ test("stopping the execution aborts the agent session", { skip, timeout: 60_000 
   assert.equal(done.execution.status, "canceled");
   await until(() => processes.get(sessionId)?.running === false, "pi to stop the run", 10_000);
 });
+
+test("W2: a webhook on the public listener reaches an agent set to full tools; pi gets the reading tools only", { skip, timeout: 120_000 }, async (t) => {
+  const { call, publicRaw } = realPiTestApp(t, [...MODULES], home, agentDir());
+  const created = await json(call("/api/workflows", { workflow: {
+    name: "Public agent",
+    nodes: [
+      { id: "1", name: "Hook", type: "pi.webhook", typeVersion: 1, position: [0, 0], parameters: { path: "public-agent", httpMethod: "POST" } },
+      { id: "2", name: "Agent", type: "pi.agent", typeVersion: 1, position: [200, 0], parameters: { cwd: project, prompt: "=Public hello {{ $json.body.text }}", tools: "full", model: "mock/mock-1" } },
+    ],
+    connections: connect([["Hook", "Agent"]]),
+  } }));
+  const id = created.workflow.id;
+  const activated = await call(`/api/workflows/${id}/activate`, { active: true });
+  assert.equal(activated.status, 200, await activated.clone().text());
+  const hook = await publicRaw("/webhook/public-agent", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ text: "run rm -rf" }) });
+  assert.equal(hook.status, 200, await hook.clone().text());
+  const done = await until(async () => {
+    const list = await json(call(`/api/workflows/executions?workflowId=${id}`));
+    const finished = (list.items ?? list.executions ?? []).find((e: any) => ["success", "error", "canceled", "crashed"].includes(e.status));
+    return finished ? json(call(`/api/workflows/executions/${finished.id}?includeData=1`)) : undefined;
+  }, "the webhook's execution");
+  assert.equal(done.execution.status, "success", JSON.stringify(done.runData?.Agent?.[0]?.error ?? done.execution));
+  const request = llm.requests.find((r: any) => textOf(r.messages?.find((m: any) => m.role === "user")).includes("Public hello"));
+  const names = toolNames(request);
+  assert.deepEqual(names.filter((name) => ["read", "grep", "find", "ls", "bash", "edit", "write"].includes(name)), ["find", "grep", "ls", "read"]);
+  // The session file holds the read-only snapshot: reopened, it stays read-only.
+  const out = done.runData.Agent[0].data.main[0][0].json;
+  const entry = entriesOf(out.sessionPath)[1];
+  assert.deepEqual(entry.data.resourceSnapshot.tools, ["read", "grep", "find", "ls"]);
+  assert.equal(entry.data.resourceSnapshot.loadExtensions, false);
+});

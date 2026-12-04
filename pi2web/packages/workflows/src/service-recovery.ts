@@ -2,24 +2,21 @@
 // requeued and auto-resumed executions.
 
 import type { ExecutionRepository } from "./db/executions.ts";
-import type { SettingsRepository } from "./db/settings.ts";
 import type { ExecutionManager, StartExecutionInput } from "./engine/manager.ts";
 import type { RunResult, StackEntry, WaitingEntry } from "./engine/runner.ts";
 import type { WorkflowHost } from "./host.ts";
 import { effectiveSettings } from "./schema.ts";
 import type { WorkflowStore } from "./store.ts";
-import { configuredBaseUrl } from "./triggers/urls.ts";
 import type { ExecutionSummary } from "./types.ts";
 
 export interface RecoveryDependencies {
   host: WorkflowHost;
   store: WorkflowStore;
-  settings: SettingsRepository;
   executions: ExecutionRepository;
   manager: () => ExecutionManager;
 }
 
-export function createRecovery({ host, store, settings, executions, manager: managerOf }: RecoveryDependencies) {
+export function createRecovery({ host, store, executions, manager: managerOf }: RecoveryDependencies) {
   /** Error workflow (02 §7) and push notifications (01 §2.2 `notify`). */
   function onFinished(summary: ExecutionSummary, result: RunResult, input: StartExecutionInput): void {
     const automatic = input.mode !== "manual" && input.mode !== "builder_test" && input.mode !== "evaluation";
@@ -46,7 +43,8 @@ export function createRecovery({ host, store, settings, executions, manager: man
         console.warn(`[pi2web:workflow] wf=${input.workflow.id} error workflow ${targetId} is missing or has no Error Trigger`);
         return;
       }
-      const base = configuredBaseUrl(settings.get().publicUrl);
+      // A link for the owner: the admin UI, which the public URL no longer serves (W1).
+      const base = host.adminBaseUrl?.() ?? "";
       managerOf().start({
         workflow: structuredClone(target),
         mode: "error",

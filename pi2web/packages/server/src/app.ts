@@ -14,6 +14,7 @@ import { apiHeaders, pageCsp, pageHeaders } from "./headers.ts";
 import { jsonError, readJson } from "./http.ts";
 import type { PiCheck } from "./pi-binary.ts";
 import { ProcessError, type ProcessManager } from "./processes.ts";
+import type { PublicApp } from "./public-app.ts";
 import { guard } from "./request-guard.ts";
 import { PLACEHOLDER_HTML, indexFile, inlineScriptHashes, readStatic } from "./static.ts";
 
@@ -32,6 +33,8 @@ export interface ServerContext {
   pi: PiCheck;
   processes: ProcessManager;
   version: string;
+  /** Where the public listener listens, once it does (W1); undefined while it is off. */
+  publicAddress?: { host: string; port: number };
 }
 
 /** `authenticated`: whether the caller logged in; set on every request, and the one thing a module's public API path may vary by. */
@@ -50,6 +53,8 @@ export interface P2wModule {
    */
   publicApiPaths?: string[];
   routes(app: App, ctx: ServerContext): void;
+  /** Routes of the public listener (its own port, no login, no cookies; see public-app.ts). */
+  publicRoutes?(app: PublicApp, ctx: ServerContext): void;
   /** Called once the server listens: background work that runs without a request (workflow triggers). */
   start?(): Promise<void>;
   /** Called once when the server stops, before the pi processes stop. */

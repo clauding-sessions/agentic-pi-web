@@ -76,7 +76,7 @@ export async function startUi(llmOptions: MockLlmOptions): Promise<Ui> {
   copyFileSync(UI_EXTENSION, join(home, ".pi", "agent", "extensions", "p2w-ui.ts"));
   const project = join(home, "project");
   mkdirSync(project);
-  const server: ChildProcess = spawn(process.execPath, [MAIN], { env: { PATH: process.env.PATH, HOME: home, PI_OFFLINE: "1", P2W_PORT: "0" } });
+  const server: ChildProcess = spawn(process.execPath, [MAIN], { env: { PATH: process.env.PATH, HOME: home, PI_OFFLINE: "1", P2W_PORT: "0", P2W_PUBLIC_PORT: "0" } });
   const startUrl = new URL(
     await new Promise<string>((resolve, reject) => {
       let out = "";

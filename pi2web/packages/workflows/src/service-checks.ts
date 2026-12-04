@@ -2,6 +2,7 @@
 // agent profiles exist, and agents that untrusted trigger data reaches are flagged.
 
 import { agentMayWrite, type PrivilegeProfile } from "./agent/privileges.ts";
+import { hasFullPublicAccess, publicInputReach } from "./agent/public-input.ts";
 import type { CredentialRepository } from "./credentials/store.ts";
 import { buildGraph, reachableFrom } from "./graph.ts";
 import type { AgentProfileSummary, WorkflowHost } from "./host.ts";
@@ -71,25 +72,33 @@ export function enabledProfileNames(host: WorkflowHost, cwd: string): string[] {
   return profilesOf(host, cwd).filter((profile) => profile.enabled).map((profile) => profile.name);
 }
 
-const UNTRUSTED_TRIGGERS = new Set(["pi.webhook", "pi.fileTrigger", "pi.sessionTrigger"]);
+// Outside data that does not come over the public listener: an agent it reaches keeps its tools, with a warning.
+const UNTRUSTED_TRIGGERS = new Set(["pi.fileTrigger", "pi.sessionTrigger"]);
 
 export function privilegeProfile(host: WorkflowHost, name: string, cwd: string): PrivilegeProfile | undefined {
   const profile = cwd && !cwd.startsWith("=") ? profilesOf(host, cwd).find((entry) => entry.name === name && entry.enabled) : undefined;
   return profile ? { tools: profile.tools, loadExtensions: profile.loadExtensions, ...(profile.mcp ? { mcp: profile.mcp } : {}) } : undefined;
 }
 
-/** 12 §5.2: an agent with write, shell or MCP access that untrusted trigger data reaches. */
-export function untrustedInputIssues(host: WorkflowHost, workflow: WorkflowFile): Issue[] {
+/**
+ * 12 §5.2 and W2: an agent with write, shell or MCP access that outside data reaches. Behind public
+ * data (webhook, form, chat, resume) an agent works read-only unless it is set to full tools, so
+ * only that choice is flagged; file and session triggers are flagged as before.
+ */
+export function untrustedInputIssues(host: WorkflowHost, workflow: WorkflowFile, registry: NodeTypeRegistry): Issue[] {
   const starts = workflow.nodes.filter((node) => !node.disabled && UNTRUSTED_TRIGGERS.has(node.type)).map((node) => node.name);
-  if (starts.length === 0) return [];
-  const reachable = reachableFrom(buildGraph(workflow), starts);
+  const untrusted = starts.length ? reachableFrom(buildGraph(workflow), starts) : new Set<string>();
+  const publicReach = publicInputReach(workflow, registry);
   return workflow.nodes
-    .filter((node) => node.type === "pi.agent" && !node.disabled && reachable.has(node.name))
+    .filter((node) => node.type === "pi.agent" && !node.disabled)
+    .filter((node) => untrusted.has(node.name) || (publicReach.has(node.name) && hasFullPublicAccess(node)))
     .filter((node) => agentMayWrite(workflow, node, (name, cwd) => privilegeProfile(host, name, cwd)))
     .map((node) => ({
       nodeName: node.name,
       severity: "warning" as const,
       code: "untrusted_input_to_privileged_agent" as const,
-      message: `"${node.name}" gets outside data and may write or run commands; consider the Read-only tools`,
+      message: publicReach.has(node.name) && hasFullPublicAccess(node)
+        ? `"${node.name}" gets public data and may write or run commands; consider Read-only under "Tools with public data"`
+        : `"${node.name}" gets outside data and may write or run commands; consider the Read-only tools`,
     }));
 }

@@ -1,7 +1,5 @@
-// Pi Agent · pi.agent (06-pi-agent.md): an agent profile (or Pi's defaults) with its
-// sub-nodes (model, subagents, skills, MCP, tools, workflow tools, memory, structured output)
-// resolved into a plan; every run is a real Pi session created through the same
-// startRpcSession() the chat uses (lib/workflows/agent/run.ts).
+// Pi Agent · pi.agent (06-pi-agent.md): a profile (or Pi's defaults) and its sub-nodes resolved into a plan; every run is a pi
+// session of the server's driver (agent/run.ts). Behind public data the plan is read-only unless the node says otherwise (W2).
 
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
@@ -10,6 +8,7 @@ import type { ExecuteContext, NodeType } from "../node-types.ts";
 import type { Item } from "../types.ts";
 import { WORKFLOW_RUN_META_TYPE } from "../agent/meta.ts";
 import { resolveAgentPlan, THINKING_LEVELS, type AgentPlan, type PlanInput, type PlanSources } from "../agent/plan.ts";
+import { PUBLIC_INPUT_PROPERTY, isPublicInputRestricted, publicInputPlan } from "../agent/public-input.ts";
 import { runAgent, type AgentRunOptions } from "../agent/run.ts";
 import { getAgentSessionDriver } from "../agent/session.ts";
 import { isExpression, splitTemplate } from "../expressions/parse.ts";
@@ -234,6 +233,7 @@ export const piAgent: NodeType = {
         { name: "None", value: "none" },
       ],
     },
+    PUBLIC_INPUT_PROPERTY,
     {
       name: "attachments",
       displayName: "Attachments",
@@ -425,7 +425,7 @@ export const piAgent: NodeType = {
       await ctx.assertCwdAllowed(cwd);
       let plan: AgentPlan;
       try {
-        plan = planFor(ctx, itemIndex, await sourcesFor(cwd));
+        plan = publicInputPlan(ctx, planFor(ctx, itemIndex, await sourcesFor(cwd)));
       } catch (error) {
         if (error instanceof WorkflowError) error.itemIndex ??= itemIndex;
         throw error;
@@ -526,7 +526,7 @@ export const piAgent: NodeType = {
         sessionMode: sessionMode === "persistent" || sessionMode === "forkTemplate" ? sessionMode : "new",
         memoryKey,
         ...(templateSessionId ? { templateSessionId } : {}),
-        keepSessionOnConfigChange: ctx.getNodeParameter<boolean>("keepSessionOnConfigChange", itemIndex, false) === true,
+        keepSessionOnConfigChange: ctx.getNodeParameter<boolean>("keepSessionOnConfigChange", itemIndex, false) === true && !isPublicInputRestricted(ctx),
         worktreeCleanup: cleanup === "always" || cleanup === "never" ? cleanup : "onSuccess",
       };
     };

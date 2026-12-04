@@ -8,26 +8,8 @@ import { buildGraph, compareByPosition, type WorkflowGraph } from "../graph.ts";
 import type { ExecuteContext, NodeLogger, ResumeData, SubNodeHandle, SubWorkflowRequest, SubWorkflowResult, WaitRequest, WebhookResponse, HttpRequestOptions } from "../node-types.ts";
 import { getByPath, isExpressionValue, withDefaults } from "../parameters.ts";
 import { isSubnodeType, isTriggerType, nodePorts, type NodeTypeRegistry, type RegisteredNodeType } from "../registry.ts";
-import type {
-  BinaryRef,
-  ConnectionType,
-  CustomData,
-  ExecutionEvent,
-  ExecutionMode,
-  ExecutionStatus,
-  Item,
-  NodeError,
-  NodeRun,
-  NodeRunHint,
-  NodeRunSource,
-  PairedItem,
-  ParameterValue,
-  Params,
-  RunData,
-  Usage,
-  WorkflowFile,
-  WorkflowNode,
-} from "../types.ts";
+import type { BinaryRef, ConnectionType, CustomData, ExecutionEvent, ExecutionMode, ExecutionStatus, Item, NodeError, NodeRun, NodeRunHint, NodeRunSource, PairedItem, ParameterValue, Params, RunData, Usage, WorkflowFile, WorkflowNode } from "../types.ts";
+import { publicInputReach } from "../agent/public-input.ts";
 
 export interface StackEntry {
   node: string;
@@ -188,6 +170,8 @@ export class WorkflowRunner {
   private readonly workflow: WorkflowFile;
   private readonly registry: NodeTypeRegistry;
   private readonly graph: WorkflowGraph;
+  /** Nodes that data from the public listener reaches (W2). */
+  private readonly publicReach: Set<string>;
   private readonly limits: RunnerLimits;
   private readonly controller = new AbortController();
   private readonly sandbox: ExpressionSandbox;
@@ -208,6 +192,7 @@ export class WorkflowRunner {
     this.workflow = options.workflow;
     this.registry = options.registry;
     this.graph = buildGraph(options.workflow);
+    this.publicReach = publicInputReach(options.workflow, options.registry);
     this.limits = { ...DEFAULT_LIMITS, ...options.limits };
     this.customData = { ...(options.customData ?? {}) };
     this.sandbox = new ExpressionSandbox({
@@ -786,6 +771,7 @@ export class WorkflowRunner {
       },
       runIndex,
       signal: this.signal,
+      reachedByPublicInput: this.publicReach.has(node.name),
       getInputData: (inputIndex = 0) => inputs[inputIndex] ?? [],
       getInputCount: () => inputs.filter((items) => items !== null).length,
       getNodeParameter: <T>(name: string, itemIndex: number, fallback?: T) => getParameter<T>(params, node, name, itemIndex, fallback),

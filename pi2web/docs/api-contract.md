@@ -24,7 +24,7 @@ workflow endpoints and the web manifest.
 | Change | Reason |
 | --- | --- |
 | Session export is always served with `Content-Security-Policy: sandbox allow-scripts allow-popups; …; frame-ancestors 'none'`, and may load nothing from the network | S3: an export ran scripts in the UI's origin; PLAN §8 E17 |
-| Public workflow routes (`/webhook*`, `/form*`, `/chat*`, `*-waiting`) move to their own listener and port | W1: they shared the admin origin |
+| Public workflow routes (`/webhook*`, `/form*`, `/chat*`, `*-waiting`) move to their own listener (`P2W_PUBLIC_HOST`, default 127.0.0.1; `P2W_PUBLIC_PORT`, default 31416, `off` turns it off) and are gone from the admin port. That listener has no login and no admin route, drops the Cookie header and answers anything else with a plain 404; answers without their own policy get `Content-Security-Policy: sandbox …`. Links point to `P2W_PUBLIC_URL`, else the workflow setting, else the listener's address | W1: they shared the admin origin; PLAN §8 E41 |
 | `/api/app-update` checks Pi2Web's own npm package | B4 |
 | The PowerShell switch in `/api/tools/settings` is gone | Linux and macOS only |
 | The terminal (`/api/terminal*`) is dropped, with its UI | Not needed (decided 2026-12-01) |

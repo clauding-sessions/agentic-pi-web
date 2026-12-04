@@ -7,10 +7,10 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import type { FileScope } from "@pi2web/files";
-import type { AppEnv, ServerContext } from "@pi2web/server";
+import { publicListenerUrl, type AppEnv, type ServerContext } from "@pi2web/server";
 import { WorkflowError, type WorkflowService } from "@pi2web/workflows";
 import { WorkflowStoreError, type IndexedWorkflow } from "@pi2web/workflows/store";
-import { publicBaseUrl } from "@pi2web/workflows/triggers/urls";
+import { configuredBaseUrl, publicBaseUrl } from "@pi2web/workflows/triggers/urls";
 import { isValidId } from "@pi2web/workflows/ids";
 import type { EditorOptions } from "./editor-options.ts";
 import type { AgentProfiles } from "./host.ts";
@@ -101,8 +101,19 @@ export function idParam(c: Ctx, name: string, what = "Not found"): string {
   return value;
 }
 
-export function webhookBase(service: WorkflowService, request: Request | undefined): string {
-  return publicBaseUrl(request, service.settings.get().publicUrl);
+/**
+ * The base of public links (webhook, form, chat, resume): P2W_PUBLIC_URL, then the setting, else the
+ * public listener as the admin page reaches it (W1); "" while the listener is off.
+ */
+export function webhookBase(service: WorkflowService, request: Request | undefined, ctx: ServerContext): string {
+  const configured = configuredBaseUrl(service.settings.get().publicUrl);
+  if (configured) return configured;
+  return ctx.publicAddress ? publicListenerUrl(ctx.publicAddress, request?.headers.get("host") ?? undefined) : "";
+}
+
+/** The admin UI's own origin as the request reached it (an OAuth2 redirect comes back here, behind the login). */
+export function adminBase(request: Request): string {
+  return publicBaseUrl(request, undefined, {});
 }
 
 /** The editor's view of the trigger manager: passive banner, lock owner. */
@@ -111,11 +122,11 @@ export function managerState(service: WorkflowService): { status: string; lockOw
 }
 
 /** `{ workflow, issues, scope, activation, manager, webhookBaseUrl, testWebhook? }`. */
-export function workflowBody(service: WorkflowService, workflow: WorkflowFile, request?: Request): Record<string, unknown> {
+export function workflowBody(service: WorkflowService, workflow: WorkflowFile, ctx: ServerContext, request?: Request): Record<string, unknown> {
   const trust = service.store.trustIssue(workflow.id);
   const issues = [...(trust ? [trust] : []), ...service.validate(workflow)];
   const location = service.store.scopeOf(workflow.id);
-  const base = webhookBase(service, request);
+  const base = webhookBase(service, request, ctx);
   const state = service.triggers.activation(workflow.id, base);
   const testWebhook = service.triggers.testWebhookOf(workflow.id);
   return {

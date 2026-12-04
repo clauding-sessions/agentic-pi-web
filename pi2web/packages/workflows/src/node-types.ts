@@ -1,22 +1,7 @@
 // The node contract every node type implements, built-in and plugin alike
 // (docs/specs/workflows/11-plugins.md §2, 02-engine.md §5). Plugins see only these types.
 
-import type {
-  BinaryRef,
-  ConnectionType,
-  CustomData,
-  ExecutionMode,
-  ExecutionStatus,
-  Item,
-  NodeError,
-  NodeProgressEvent,
-  PairedItem,
-  ParameterValue,
-  Params,
-  Usage,
-  WorkflowNode,
-  WorkflowSettings,
-} from "./types.ts";
+import type { BinaryRef, ConnectionType, CustomData, ExecutionMode, ExecutionStatus, Item, NodeError, NodeProgressEvent, PairedItem, ParameterValue, Params, Usage, WorkflowNode, WorkflowSettings } from "./types.ts";
 
 export const NODE_API_VERSION = 1;
 
@@ -103,6 +88,8 @@ export interface ExecuteContext {
   readonly execution: { id: string; mode: ExecutionMode; resumeUrl?: string; resumeFormUrl?: string; customData: CustomData; dryRun?: true };
   readonly runIndex: number;
   readonly signal: AbortSignal;
+  /** W2: whether data from the public listener (webhooks, forms, chats, resumes) reaches this node. */
+  readonly reachedByPublicInput?: boolean;
   getInputData(inputIndex?: number): Item[];
   /** Number of main inputs the node received data on this run (null = not connected or empty). */
   getInputCount(): number;

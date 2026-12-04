@@ -7,7 +7,7 @@
 // src/modules.ts: modules do not import each other.
 import { mkdirSync } from "node:fs";
 import { localFileScope } from "@pi2web/files";
-import type { P2wModule, ServerContext } from "@pi2web/server";
+import { publicListenerUrl, type P2wModule, type ServerContext } from "@pi2web/server";
 import { SessionCatalog } from "@pi2web/session-files";
 import { createWorkflowService, workflowHealthStatus, type WorkflowService } from "@pi2web/workflows";
 import { setAgentSessionDriver } from "@pi2web/workflows/agent/session";
@@ -27,6 +27,7 @@ import { executionRoutes } from "./execution-routes.ts";
 import { createHost, type AgentProfiles } from "./host.ts";
 import { ApiError, type RouteDeps, type SkillList } from "./http.ts";
 import { evaluationRoutes, projectRoutes } from "./project-routes.ts";
+import { publicWorkflowRoutes } from "./public-routes.ts";
 import { workflowRoutes } from "./workflow-routes.ts";
 
 export { ProfileRefusal, type AgentProfileDraft, type AgentProfileEntry, type AgentProfiles } from "./host.ts";
@@ -72,7 +73,11 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
         runningCwds: () => ctx.processes.sessions().map((p) => p.cwd),
       });
       const profiles = deps.agentProfiles?.(ctx);
-      const host = createHost({ scope, piAgentDir: ctx.config.piAgentDir, profiles });
+      const host = {
+        ...createHost({ scope, piAgentDir: ctx.config.piAgentDir, profiles }),
+        publicBaseUrl: () => (ctx.publicAddress ? publicListenerUrl(ctx.publicAddress) : undefined),
+        adminBaseUrl: () => publicListenerUrl({ host: ctx.config.host, port: ctx.config.port }),
+      };
       const models = availableModels(ctx.processes);
       const options = editorOptions(ctx, scope);
       const skills = deps.skills?.(ctx);
@@ -139,6 +144,10 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
       projectRoutes(app, routeDeps);
       evaluationRoutes(app, routeDeps);
       workflowRoutes(app, routeDeps);
+    },
+    // Webhooks, forms, chats and resumes: on the public listener only (W1, T9.4).
+    publicRoutes(app, ctx) {
+      publicWorkflowRoutes(app, () => open, (message, error) => ctx.log.error(message, error));
     },
     start() {
       open?.();
