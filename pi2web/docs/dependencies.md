@@ -4,7 +4,7 @@ Every package Pi2Web declares, and why. Rule: as few as possible. A new
 package needs a reason here; what a few lines of our own code can do does not
 get a package. Versions are exact; `package-lock.json` holds the whole tree.
 
-## Server (`packages/server`, `packages/pi-rpc`, `modules/*`)
+## Server (`packages/server`, `packages/pi-rpc`, `packages/remote-protocol`, `modules/*`)
 
 | Package | Why |
 | --- | --- |

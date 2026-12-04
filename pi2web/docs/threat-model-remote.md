@@ -88,15 +88,17 @@ a Zod schema) is about 100 lines and is tested in `packages/remote-protocol`.
 a control connection, one data connection per open session (RPC frames
 unchanged, as in pi-tower), and short-lived connections for file transfers.
 TCP gives each channel its own back-pressure, so a large download does not
-hold up a session's events. Every connection opens with a `hello` frame
-(protocol version, channel kind); a different major version is refused with a
-message that names the side to update. TLS 1.3 session resumption keeps the
-extra handshakes cheap.
+hold up a session's events. Every connection opens with a `hello` frame from
+each side (protocol version; the runner's also names the channel); a
+different major version is refused with a message that names the side to
+update. TLS 1.3 session resumption keeps the extra handshakes cheap. The
+messages are in `docs/remote-protocol.md`.
 
 In TLS 1.3 the client finishes the handshake before the server has checked
 its certificate (seen in the test: the client gets `secureConnect`, then the
-server resets). The runner therefore sends nothing before the server's
-`welcome` frame.
+server resets). The orchestrator therefore speaks first: it sends its
+`hello` only after it has checked the device, and the runner sends nothing
+before that `hello`.
 
 ### 5.2 Certificates without a dependency (proposed)
 

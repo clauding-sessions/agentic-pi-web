@@ -1,0 +1,267 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { z } from "zod";
+import {
+  CHANNELS,
+  ChannelOpenSchema,
+  LIMITS,
+  METHODS,
+  OrchestratorHelloSchema,
+  RefuseSchema,
+  RunnerHelloSchema,
+  WelcomeSchema,
+  isNumbered,
+  parseMessage,
+  parseParams,
+  parseResult,
+  type RunnerStatus,
+} from "./index.ts";
+
+const status: RunnerStatus = {
+  software: "0.1.0",
+  pi: "1.3.0",
+  platform: "linux",
+  folders: ["/home/ada/code"],
+  sessions: [{ sessionId: "0b0c3f9e-1d2a-4c55-9a0b-7f1e2d3c4b5a", cwd: "/home/ada/code/app", state: "running", sent: 42 }],
+};
+
+const common = {
+  ping: { type: "ping", nonce: "n1" },
+  pong: { type: "pong", nonce: "n1" },
+  bye: { type: "bye", reason: "pause", message: "Paused on the remote PC." },
+  ack: { type: "ack", seq: 7 },
+};
+
+/** One valid example of every message, per channel and direction. */
+const SAMPLES: Record<string, { schema: z.ZodType; samples: Record<string, unknown> }> = {
+  "control → runner": {
+    schema: CHANNELS.control.toRunner,
+    samples: {
+      request: { type: "request", id: "r-1", method: "session.start", params: { cwd: "/home/ada/code" } },
+      ping: common.ping,
+      pong: common.pong,
+      bye: { type: "bye", reason: "revoked" },
+    },
+  },
+  "control → orchestrator": {
+    schema: CHANNELS.control.toOrchestrator,
+    samples: {
+      response: { type: "response", id: "r-1", ok: true, result: { sessionId: "s1" } },
+      status: { type: "status", status },
+      ping: common.ping,
+      pong: common.pong,
+      bye: common.bye,
+    },
+  },
+  "session → runner": {
+    schema: CHANNELS.session.toRunner,
+    samples: {
+      rpc: { type: "rpc", seq: 1, frame: { type: "prompt", id: "c1", message: "hi" } },
+      ack: common.ack,
+      ping: common.ping,
+      pong: common.pong,
+      bye: common.bye,
+    },
+  },
+  "session → orchestrator": {
+    schema: CHANNELS.session.toOrchestrator,
+    samples: {
+      rpc: { type: "rpc", seq: 1, frame: { type: "message_update", assistantMessageEvent: { type: "text_delta", delta: "a" } } },
+      dropped: { type: "dropped", seq: 2, bytes: 70_000_000 },
+      exit: { type: "exit", seq: 3, code: null, signal: "SIGTERM" },
+      resync: { type: "resync", next: 100 },
+      ack: common.ack,
+      ping: common.ping,
+      pong: common.pong,
+      bye: common.bye,
+    },
+  },
+  transfer: {
+    schema: CHANNELS.transfer.toRunner,
+    samples: {
+      chunk: { type: "chunk", seq: 1, data: Buffer.from("hello").toString("base64") },
+      end: { type: "end", seq: 2, size: 5, sha256: "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824" },
+      abort: { type: "abort", message: "Disk full." },
+      ack: common.ack,
+      ping: common.ping,
+      pong: common.pong,
+      bye: common.bye,
+    },
+  },
+};
+
+type Member = { options?: Member[]; shape?: { type: { value: string } } };
+
+/** The `type` of every member of a union, nested unions included (a response is a union on `ok`). */
+function memberTypes(schema: z.ZodType): string[] {
+  const walk = (member: Member): string[] => (member.options ? member.options.flatMap(walk) : [member.shape!.type.value]);
+  return [...new Set(walk(schema as unknown as Member))].sort();
+}
+
+for (const [name, { schema, samples }] of Object.entries(SAMPLES)) {
+  test(`${name}: every message has a sample, and every sample parses`, () => {
+    assert.deepEqual(Object.keys(samples).sort(), memberTypes(schema));
+    for (const [type, sample] of Object.entries(samples)) {
+      const parsed = parseMessage(schema, JSON.stringify(sample));
+      assert.ok(parsed.ok, `${type}: ${parsed.ok ? "" : parsed.message}`);
+    }
+  });
+
+  test(`${name}: an unknown field, a missing field or an unknown type is refused`, () => {
+    for (const [type, sample] of Object.entries(samples)) {
+      assert.ok(!parseMessage(schema, JSON.stringify({ ...(sample as object), extra: 1 })).ok, type);
+      const keys = Object.keys(sample as object).filter((k) => k !== "type" && k !== "message");
+      for (const key of keys) {
+        const { [key]: _gone, ...rest } = sample as Record<string, unknown>;
+        assert.ok(!parseMessage(schema, JSON.stringify(rest)).ok, `${type} without ${key}`);
+      }
+    }
+    assert.ok(!parseMessage(schema, JSON.stringify({ type: "nope" })).ok);
+    assert.ok(!parseMessage(schema, "{").ok);
+    assert.ok(!parseMessage(schema, JSON.stringify([common.ping])).ok);
+  });
+}
+
+test("a message names its type in the error, never the input", () => {
+  const parsed = parseMessage(CHANNELS.session.toRunner, JSON.stringify({ type: "rpc", seq: 0, frame: { type: "prompt" } }));
+  assert.deepEqual(parsed, { ok: false, message: "Invalid rpc frame." });
+  const odd = parseMessage(CHANNELS.session.toRunner, JSON.stringify({ type: "<script>" }));
+  assert.deepEqual(odd, { ok: false, message: "Invalid frame." });
+});
+
+test("__proto__ in a frame is an unknown field, not a prototype", () => {
+  const parsed = parseMessage(CHANNELS.control.toRunner, '{"type":"ping","nonce":"a","__proto__":{"polluted":true}}');
+  assert.ok(!parsed.ok);
+  assert.equal(({} as Record<string, unknown>).polluted, undefined);
+});
+
+test("directions are kept apart: a runner cannot send requests, the orchestrator cannot send status or exit", () => {
+  assert.ok(!parseMessage(CHANNELS.control.toOrchestrator, JSON.stringify(SAMPLES["control → runner"]!.samples.request)).ok);
+  assert.ok(!parseMessage(CHANNELS.control.toRunner, JSON.stringify({ type: "status", status })).ok);
+  for (const type of ["dropped", "exit", "resync"]) {
+    assert.ok(!parseMessage(CHANNELS.session.toRunner, JSON.stringify(SAMPLES["session → orchestrator"]!.samples[type])).ok, type);
+  }
+});
+
+test("rpc frames pass pi's fields through untouched, but need a type", () => {
+  const frame = { type: "extension_ui_response", id: "u1", value: "yes", future: { nested: [1, 2] } };
+  const parsed = parseMessage(CHANNELS.session.toRunner, JSON.stringify({ type: "rpc", seq: 5, frame }));
+  assert.ok(parsed.ok);
+  assert.deepEqual(parsed.message, { type: "rpc", seq: 5, frame });
+  for (const bad of [{}, { type: "" }, { type: 3 }, { type: "x".repeat(65) }, "prompt"]) {
+    assert.ok(!parseMessage(CHANNELS.session.toRunner, JSON.stringify({ type: "rpc", seq: 5, frame: bad })).ok, JSON.stringify(bad));
+  }
+});
+
+test("sequence numbers are positive safe integers", () => {
+  for (const seq of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, "1"]) {
+    assert.ok(!parseMessage(CHANNELS.session.toRunner, JSON.stringify({ type: "ack", seq })).ok, String(seq));
+  }
+  assert.ok(parseMessage(CHANNELS.session.toRunner, JSON.stringify({ type: "ack", seq: Number.MAX_SAFE_INTEGER })).ok);
+});
+
+test("only numbered session frames are replayed", () => {
+  const types = Object.values(SAMPLES["session → orchestrator"]!.samples)
+    .map((s) => parseMessage(CHANNELS.session.toOrchestrator, JSON.stringify(s)))
+    .flatMap((p) => (p.ok && isNumbered(p.message) ? [p.message.type] : []));
+  assert.deepEqual(types, ["rpc", "dropped", "exit"]);
+});
+
+test("ids and paths: no path in a session id, absolute remote paths only", () => {
+  const start = (params: unknown) => parseParams({ type: "request", id: "r", method: "session.start", params });
+  assert.ok(start({ cwd: "/srv/app", sessionId: "abc-1.2_3", provider: "anthropic", modelId: "m", thinkingLevel: "high", toolNames: [] }).ok);
+  for (const params of [
+    { cwd: "relative/dir" },
+    { cwd: "/a\0b" },
+    { cwd: `/${"a".repeat(LIMITS.pathChars)}` },
+    { cwd: "/srv", sessionId: "../x" },
+    { cwd: "/srv", sessionId: "a/b" },
+    { cwd: "/srv", thinkingLevel: "ultra" },
+    { cwd: "/srv", toolNames: ["bash; rm"] },
+    { cwd: "/srv", toolNames: Array.from({ length: LIMITS.toolNames + 1 }, (_, i) => `t${i}`) },
+  ]) {
+    assert.deepEqual(start(params), { ok: false, code: "invalid_params", message: "Invalid parameters for session.start." }, JSON.stringify(params).slice(0, 80));
+  }
+});
+
+test("request ids and nonces are short tokens", () => {
+  for (const id of ["", "a b", "x".repeat(65), "ü"]) {
+    assert.ok(!parseMessage(CHANNELS.control.toRunner, JSON.stringify({ type: "request", id, method: "status.get", params: {} })).ok, id);
+    assert.ok(!parseMessage(CHANNELS.control.toRunner, JSON.stringify({ type: "ping", nonce: id })).ok, id);
+  }
+});
+
+test("every method checks its parameters and its result", () => {
+  const cases: Record<keyof typeof METHODS, { params: unknown; result: unknown; badParams: unknown; badResult: unknown }> = {
+    "status.get": { params: {}, result: status, badParams: { verbose: true }, badResult: { ...status, platform: "win32" } },
+    "session.start": { params: { cwd: "/srv" }, result: { sessionId: "s1" }, badParams: {}, badResult: { sessionId: "../s" } },
+    "session.stop": { params: { sessionId: "s1" }, result: {}, badParams: { sessionId: 1 }, badResult: { stopped: true } },
+  };
+  assert.deepEqual(Object.keys(cases).sort(), Object.keys(METHODS).sort());
+  for (const [method, c] of Object.entries(cases) as [keyof typeof METHODS, (typeof cases)[keyof typeof METHODS]][]) {
+    assert.ok(parseParams({ type: "request", id: "r", method, params: c.params }).ok, method);
+    assert.equal(parseParams({ type: "request", id: "r", method, params: c.badParams }).ok, false, method);
+    assert.ok(parseResult(method, c.result).ok, method);
+    assert.deepEqual(parseResult(method, c.badResult), { ok: false, message: `Invalid result for ${method}.` });
+  }
+});
+
+test("an unknown method is unsupported, not a protocol error, so minor versions can add methods", () => {
+  const request = parseMessage(CHANNELS.control.toRunner, JSON.stringify({ type: "request", id: "r", method: "files.list", params: { cwd: "/" } }));
+  assert.ok(request.ok && request.message.type === "request");
+  assert.deepEqual(parseParams(request.message), { ok: false, code: "unsupported_method", message: "Unknown method files.list." });
+  assert.equal(parseParams({ type: "request", id: "r", method: "constructor", params: {} }).ok, false);
+  assert.ok(!parseMessage(CHANNELS.control.toRunner, JSON.stringify({ type: "request", id: "r", method: "Bad Method", params: {} })).ok);
+});
+
+test("error responses carry a known code and a short text", () => {
+  const ok = { type: "response", id: "r", ok: false, error: { code: "not_allowed", message: "Folder not allowed." } };
+  assert.ok(parseMessage(CHANNELS.control.toOrchestrator, JSON.stringify(ok)).ok);
+  for (const error of [{ code: "boom", message: "x" }, { code: "failed", message: "x".repeat(LIMITS.messageChars + 1) }, { code: "failed" }]) {
+    assert.ok(!parseMessage(CHANNELS.control.toOrchestrator, JSON.stringify({ ...ok, error })).ok);
+  }
+  assert.ok(!parseMessage(CHANNELS.control.toOrchestrator, JSON.stringify({ ...ok, ok: true })).ok, "a success with an error");
+  assert.ok(!parseMessage(CHANNELS.control.toOrchestrator, JSON.stringify({ type: "response", id: "r", ok: true })).ok, "a success without result");
+});
+
+test("runner status is bounded", () => {
+  const many = Array.from({ length: LIMITS.sessions + 1 }, (_, i) => ({ ...status.sessions[0]!, sessionId: `s${i}` }));
+  assert.ok(!parseResult("status.get", { ...status, sessions: many }).ok);
+  assert.ok(!parseResult("status.get", { ...status, folders: Array(LIMITS.folders + 1).fill("/a") }).ok);
+  assert.ok(!parseResult("status.get", { ...status, sessions: [{ ...status.sessions[0]!, state: "lost" }] }).ok);
+});
+
+test("transfer chunks: strict base64 within the chunk limit; sha256 in lower-case hex", () => {
+  const chunk = (data: string) => parseMessage(CHANNELS.transfer.toRunner, JSON.stringify({ type: "chunk", seq: 1, data }));
+  assert.ok(chunk(Buffer.alloc(LIMITS.transferChunkBytes).toString("base64")).ok);
+  assert.ok(!chunk(Buffer.alloc(LIMITS.transferChunkBytes + 3).toString("base64")).ok);
+  assert.ok(!chunk("not base64!").ok);
+  assert.ok(!chunk("").ok);
+  const end = (sha256: string) => parseMessage(CHANNELS.transfer.toRunner, JSON.stringify({ type: "end", seq: 2, size: 1, sha256 }));
+  assert.ok(!end("A".repeat(64)).ok);
+  assert.ok(!end("a".repeat(63)).ok);
+});
+
+test("a full chunk frame fits the transfer frame limit", () => {
+  const frame = JSON.stringify({ type: "chunk", seq: Number.MAX_SAFE_INTEGER, data: Buffer.alloc(LIMITS.transferChunkBytes).toString("base64") });
+  assert.ok(Buffer.byteLength(frame) <= LIMITS.transferFrameBytes);
+});
+
+test("handshake frames: hellos, channel kinds, welcome, refuse", () => {
+  const protocol = { major: 1, minor: 0 };
+  assert.ok(OrchestratorHelloSchema.safeParse({ type: "hello", role: "orchestrator", protocol, software: "0.1.0" }).success);
+  const runner = { type: "hello", role: "runner", protocol, software: "0.1.0", pi: null };
+  for (const channel of [{ kind: "control" }, { kind: "session", sessionId: "s1", received: 0 }, { kind: "transfer", transferId: "t1" }]) {
+    assert.ok(RunnerHelloSchema.safeParse({ ...runner, channel }).success, channel.kind);
+  }
+  for (const channel of [{ kind: "session", sessionId: "s1" }, { kind: "control", sessionId: "s1" }, { kind: "shell" }, { kind: "transfer", transferId: "../t" }]) {
+    assert.ok(!ChannelOpenSchema.safeParse(channel).success, JSON.stringify(channel));
+  }
+  assert.ok(!RunnerHelloSchema.safeParse({ ...runner, role: "orchestrator", channel: { kind: "control" } }).success);
+  assert.ok(WelcomeSchema.safeParse({ type: "welcome", kind: "session", minor: 0, received: 9 }).success);
+  assert.ok(!WelcomeSchema.safeParse({ type: "welcome", kind: "session", minor: 0 }).success);
+  assert.ok(!WelcomeSchema.safeParse({ type: "welcome", kind: "control", minor: 0, received: 9 }).success);
+  assert.ok(RefuseSchema.safeParse({ type: "refuse", reason: "busy", message: "Already connected." }).success);
+  assert.ok(!RefuseSchema.safeParse({ type: "refuse", reason: "busy" }).success);
+  assert.ok(!RefuseSchema.safeParse({ type: "refuse", reason: "version", message: "x", update: "both" }).success);
+});

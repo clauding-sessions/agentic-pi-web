@@ -695,9 +695,15 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
     - Kein Code in `pi2web/` außer der Doku; die Checks sind davon nicht berührt.
     - **Abweichungen, offen zur Bestätigung:** T12.0/1–7 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
-- [ ] **T12.1 Protokoll**
+- [x] **T12.1 Protokoll**
   - **Umfang:** `packages/remote-protocol`: Kontroll- und Datenkanal als Zod-Schemas, Protokollversion, Sequenznummern und Bestätigungen, Größenlimits.
   - **Abnahme:** Tests für jede Nachricht; eine fremde Protokollversion wird mit klarer Meldung abgelehnt.
+  - **Ergebnis:** Abnahme erfüllt. Begonnen, während F1–F3 offen sind (Vorgabe des Nutzers 2026-12-04: Fragen später); das Paket hängt von keiner der drei Antworten ab, nur die Rahmung folgt dem Vorschlag zu F1.
+    - Neues Paket `packages/remote-protocol` (nur `zod`): Handshake (`hello` beider Seiten, `welcome`, `refuse`), Kontrollkanal (Anfragen mit Methoden-Tabelle, Antworten, Status), Session-Kanal (pi-Datensätze unverändert, `dropped`, `exit`, `resync`), Transferkanal (Stücke, Ende mit SHA-256), `ping`/`pong`/`ack`/`bye`; Protokollversion 1.0 mit Aushandlung der Nebenversion; Längen-Rahmung mit Grenze vor dem Puffern; `Outbox`/`Inbox` für Sequenznummern, kumulative Bestätigungen, Wiederholung nach dem Wiederverbinden und `resync`.
+    - Beschreibung: `pi2web/docs/remote-protocol.md`; `threat-model-remote.md` §5.1 an den Handshake angepasst.
+    - Tests: `packages/remote-protocol/src/*.test.ts` (52): je Kanal und Richtung ein Beispiel für jede Nachricht (der Test prüft, dass keine fehlt) und Ablehnung bei fremdem Feld, fehlendem Feld, fremdem Typ; Methoden-Parameter und -Ergebnisse; Rahmung byteweise; Sequenzen mit Wiederverbinden; Handshake über einen echten Socket, bei dem eine fremde Version auf beiden Seiten mit „Protocol 2.0 of the orchestrator does not match 1.0 of this runner: update the runner.“ endet.
+    - `npm test` in `pi2web/` 1 099 Tests (975 bestanden, 124 übersprungen, 0 fehlgeschlagen): In dieser Session ist pi nicht installiert, die 118 pi-Integrationstests liefen deshalb nicht (sie berührt diese Task nicht). Typecheck, Lint und LOC-Budget grün. Web-Tests und `test:slow` nicht gelaufen: kein Code außerhalb des neuen Pakets geändert, die Wurzel ist unverändert (nur `docs/rewrite`).
+    - **Abweichungen, offen zur Bestätigung:** T12.1/1–7 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
 - [ ] **T12.2 Kopplung und Sicherheit**
   - **Umfang:**

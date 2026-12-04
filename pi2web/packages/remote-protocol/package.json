@@ -1,0 +1,14 @@
+{
+  "name": "@pi2web/remote-protocol",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Messages between a Pi2Web orchestrator and pi2web-runner: Zod schemas, protocol version, framing, sequence numbers and acknowledgements",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

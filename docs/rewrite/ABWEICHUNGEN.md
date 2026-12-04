@@ -49,7 +49,9 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T9.6 | 6 |  |  |
 | T10.1 | 12 |  |  |
 | T10.2 | 4 |  |  |
-| **Summe** | **117** | **10** | **10** |
+| T12.0 | 7 |  |  |
+| T12.1 | 7 |  |  |
+| **Summe** | **131** | **10** | **10** |
 
 ---
 
@@ -288,3 +290,12 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T12.0/5** · offen · Keine Zertifikatsanfrage (CSR): Der Runner sendet seinen öffentlichen Schlüssel und eine Signatur über den TLS-Exporter-Wert der Kopplungsverbindung. Zertifikate schreibt ein eigener DER-Schreiber (Ed25519), ohne Abhängigkeit.
 - **T12.0/6** · offen · Widerruf über die Geräteliste: Nach dem Handshake prüft der Server den Fingerprint des Zertifikats gegen die aktiven Geräte, statt eine Sperrliste (CRL) zu führen. Gerätezertifikate gelten 30 Tage und werden nach zwei Dritteln erneuert.
 - **T12.0/7** · offen · WireGuard-Schlüssel des Remote-PCs entstehen auf dem Remote-PC, nur öffentliche Schlüssel werden getauscht (PLAN §7.5: der Orchestrator erzeugt sie für beide Seiten). Frage F3.
+
+### T12.1 Protokoll
+- **T12.1/1** · offen · Rahmung nach dem Vorschlag zu F1 (4 Byte Länge, dann UTF-8-JSON), obwohl F1 noch offen ist. Fällt die Wahl auf WebSocket, entfällt nur `frame.ts`; Nachrichten, Grenzen und Sequenzen bleiben gleich (ein Frame ist dann eine WebSocket-Nachricht).
+- **T12.1/2** · offen · Der Orchestrator spricht zuerst: Beide Seiten senden ein `hello`, erst der Orchestrator (nachdem er das Gerät geprüft hat), dann der Runner mit dem gewünschten Kanal; danach `welcome` oder `refuse`. Das Bedrohungsmodell sah ein `hello` des Runners vor und ließ den Runner bis zum `welcome` schweigen; so kann auch der Runner einen Orchestrator mit fremder Version klar ablehnen, und er sendet trotzdem nichts, bevor sein Zertifikat geprüft ist. `threat-model-remote.md` §5.1 angepasst.
+- **T12.1/3** · offen · Sequenznummern und Bestätigungen nur auf Session- und Transferkanal, nicht auf dem Kontrollkanal (Bedrohungsmodell: „per channel“). Dort sind Anfragen über ihre ID idempotent (der Runner antwortet auf eine wiederholte ID mit derselben Antwort), und nach dem Wiederverbinden kommt der Zustand als vollständiger Status statt als Wiederholung.
+- **T12.1/4** · offen · Der Kontrollkanal kennt erst drei Methoden (`status.get`, `session.start`, `session.stop`). Dateien, Git, Session-Listen, Modelle, Wartung und WireGuard kommen mit ihren Tasks (T12.3–T12.7) als Nebenversion; ein Runner beantwortet eine unbekannte Methode mit `unsupported_method` statt mit einem Protokollfehler. Für Wartung (F2) und WireGuard (F3) gibt es bewusst noch keine Nachrichten.
+- **T12.1/5** · offen · Alle Objekte sind strikt (unbekannte Felder werden abgelehnt), nur der pi-Datensatz in `rpc.frame` wird bis auf `type` unverändert durchgereicht. Neue Felder einer Nebenversion sendet eine Seite nur, wenn die ausgehandelte Nebenversion (die kleinere beider) sie kennt.
+- **T12.1/6** · offen · Rahmengrenzen: Kontrollkanal 1 MiB, Session 64 MiB, Transfer 2 MiB (Stücke von 1 MiB), vor dem `welcome` 16 KiB. Ein pi-Datensatz über 64 MiB kommt als `dropped` (Größe) beim Orchestrator an; lokal liest Pi2Web Zeilen bis 256 MiB. Grund: Ein gekoppeltes, aber übernommenes Gerät soll den Orchestrator nicht mit 256-MiB-Frames belasten können.
+- **T12.1/7** · offen · Der Wiederholungspuffer pro Strom hält 64 MiB im Speicher; was darüber hinaus fehlt, meldet der Sender mit `resync`, und der Orchestrator lädt das Transkript aus der Session-Datei nach (PLAN §7.9). Den Puffer auf der Festplatte (Neustart des Runners) baut T12.3. Ein abgebrochener Transfer wird nicht fortgesetzt, sondern neu begonnen.
