@@ -570,6 +570,12 @@ Neue Session starten und schreiben:
 - [ ] **T8.2 ⛳ Zwischenstand**
   - **Prüfen:** Funktionsvergleich mit Pi Web anhand der Tabelle in PLAN.md §6 und einem Durchlauf aller E2E-Tests.
   - ⛳ Dem Nutzer berichten.
+  - **Ergebnis (2026-12-04, Stand `main` nach T8.1):**
+    - Durchlauf: `npm run check` grün mit gebautem Web-Paket, also mit allen E2E-Tests: 842 Server-, Modul-, Integrations- und E2E-Tests (1 übersprungen: „unlesbare Datei“ ist als root nicht prüfbar), 1919 Browser-Tests aus Pi Web. 16 E2E-Dateien mit 29 Tests gegen echte UI, echtes pi und Mock-Modell. Ohne `npm run build` überspringt `npm test` die E2E-Tests still; das soll T11.3 (CI) abfangen.
+    - PLAN §6, Zeile für Zeile: umgesetzt sind Chat bis Tool-Presets (T3.1–T6.6), Fork/Baum/Edit-from-here (T4.3, T7.2), Subagents und Side-Chats (T7.3) sowie neu Werkzeug-Freigabe und Session-Sandbox (T7.4, T8.1) und Token-Login (T1.3). Terminal entfällt (Entscheidung 2026-12-01).
+    - Noch offen laut Plan: Workflows (Phase 9), Push/PWA-Ton/Debug-Panel und Sprachen (Phase 10), Remote-Runner (Phase 12), Sicherheits-Review, Paketierung und Umstellung (Phase 11). Die Orchestrator-Bedienung hat noch keine Tasks.
+    - Pi Webs Server-Tests, die noch nicht übernommen sind, gehören zu T9 (Workflows), T10.1 und T11.2 (`docs/tests-takeover.md`).
+    - Offen zur Bestätigung sind die Abweichungen in T3.2, T4.3, T4.4, T5.2, T6.1–T6.6, T7.2, T7.3, T7.4 und T8.1 (je bei der Task).
 
 ## Phase 9: Workflows
 

@@ -392,6 +392,10 @@ No Pi Web test covers it; new: `modules/permissions/src/rules.test.ts` (command 
 | `lib/codemode-workers.test.mjs` | Dropped: pi's own default for `PI_CODEMODE_MAX_WORKERS` applies |
 | New | `src/tool-presets.e2e.test.ts` (real UI: Read-only in a new composer, then Chat only: no tools, `AGENTS.md` alone) |
 
+### T8.1 (session sandbox, new)
+
+No Pi Web test covers it; new: `packages/sandbox/src/sandbox.test.ts` (the policy, pi's file tools, granted and protected folders, the macOS profile, the environment, quoting, with real bubblewrap), `packages/bridge/src/sandbox.test.ts` (refusal, unavailable blocks the tools, a recorded sandbox starts sandboxed, the server's folder list and its refresh), `modules/sandbox/src/sandbox.test.ts` (the settings route and file), `packages/web/lib/sandbox-client.test.mjs` (a project's choice, folder warnings), `src/sandbox.integration.test.ts` (real pi and bwrap: `~/.ssh` and pi's folder out of reach, the choice across a restart, a granted folder in a running session) and `src/sandbox.e2e.test.ts` (real UI: Settings › Sandbox, a sandboxed new session, switched off in the composer).
+
 ### T9.1–T9.6
 
 - `lib/workflows/agent-profiles.integration.test.mjs`
