@@ -1,0 +1,21 @@
+# systemd user unit for pi2web-runner. `pi2web-runner service systemd` fills it in.
+# Install: save as ~/.config/systemd/user/pi2web-runner.service, then
+#   systemctl --user daemon-reload && systemctl --user enable --now pi2web-runner
+#   loginctl enable-linger "$USER"   # keeps it running without a login
+[Unit]
+Description=Pi2Web runner: pi on this PC for one Pi2Web orchestrator
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart={{NODE}} {{CLI}} start
+Environment={{ENV_DIR}}
+Environment={{ENV_PATH}}
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target

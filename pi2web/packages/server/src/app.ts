@@ -14,7 +14,7 @@ import { buildDebugSnapshot } from "./debug.ts";
 import type { DebugRegistry } from "./debug-registry.ts";
 import { apiHeaders, pageCsp, pageHeaders } from "./headers.ts";
 import { jsonError, readJson, readQuery } from "./http.ts";
-import type { PiCheck } from "./pi-binary.ts";
+import type { PiCheck } from "@pi2web/pi-rpc";
 import { ProcessError, type ProcessManager } from "./processes.ts";
 import type { PublicApp } from "./public-app.ts";
 import { guard } from "./request-guard.ts";

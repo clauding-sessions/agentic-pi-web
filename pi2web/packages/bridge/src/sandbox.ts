@@ -57,6 +57,8 @@ export interface SandboxOptions {
   grants: () => Promise<unknown>;
   /** The bridge socket's file: its folder is hidden even inside a granted one. */
   socket?: string;
+  /** The host requires the sandbox (ENV_SANDBOX): on whatever the session says, and never turned off. */
+  required?: boolean;
   loadPi?: () => Promise<PiTools>;
 }
 
@@ -65,6 +67,7 @@ export class SessionSandbox {
   private readonly loadPi: () => Promise<PiTools>;
   private readonly grants: SandboxOptions["grants"];
   private readonly socketDir: string | undefined;
+  private readonly required: boolean;
   private loading: Promise<void> = Promise.resolve();
   private setting: SandboxSetting = SANDBOX_OFF;
   private ready: { policy: SandboxPolicy; launcher: Launcher; tmpDir: string } | undefined;
@@ -79,13 +82,16 @@ export class SessionSandbox {
     this.loadPi = options.loadPi ?? loadPiTools;
     this.grants = options.grants;
     this.socketDir = options.socket ? dirname(options.socket) : undefined;
+    this.required = options.required ?? false;
   }
 
   /** At every session start: the session's choice, and the sandbox made ready for it. */
   load(entries: readonly unknown[], cwd: string, sessionDir: string | undefined): Promise<void> {
     this.cwd = cwd;
     this.sessionDir = sessionDir;
-    this.setting = latestSandboxSetting(entries);
+    const chosen = latestSandboxSetting(entries);
+    // Required: on, with the network as the session chose it while it was on (an entry cannot turn it off).
+    this.setting = this.required ? { enabled: true, network: chosen.enabled ? chosen.network : true } : chosen;
     this.loading = this.setUp();
     return this.loading;
   }
@@ -126,6 +132,7 @@ export class SessionSandbox {
     const p = params as { enabled?: unknown; network?: unknown } | undefined;
     if (typeof p?.enabled !== "boolean" || typeof p.network !== "boolean") throw new BridgeError("bad_request", "enabled and network must be true or false.");
     const next: SandboxSetting = { enabled: p.enabled, network: p.network };
+    if (this.required && !next.enabled) throw new BridgeError("refused", "This device requires the sandbox; it can only be turned off on the remote PC.");
     await this.loading;
     // Prepared first: a sandbox that cannot start is refused, never recorded as on.
     const ready = next.enabled ? await this.prepare(next) : undefined;

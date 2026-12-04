@@ -32,7 +32,10 @@ class RemoteService {
 
   constructor(ctx: ServerContext) {
     this.ctx = ctx;
-    this.connections = new RemoteConnections(ctx.version);
+    this.connections = new RemoteConnections(ctx.version, {
+      renew: (deviceId, socket, publicKey, proof) => this.orchestrator().renewDevice(deviceId, socket, publicKey, proof),
+      log: ctx.log,
+    });
   }
 
   get settings(): RemoteSettings {
@@ -103,7 +106,7 @@ class RemoteService {
         revokedAt: device.revokedAt ?? null,
         lastSeenAt: device.lastSeenAt ?? null,
         certificateExpires: device.certificates.at(-1)?.notAfter ?? null,
-        online: this.connections.online(device.id) !== undefined,
+        online: this.connections.online(device.id),
       })),
       invitations: remote?.invitations.list() ?? [],
     };
@@ -164,7 +167,9 @@ export function createRemoteModule(): P2wModule {
       });
       app.post("/api/remote/devices/:id/revoke", (c) => {
         const orchestrator = remote.existing();
-        if (!orchestrator?.revokeDevice(param(c.req.param("id")))) fail(404, "No active device with this id.");
+        const id = param(c.req.param("id"));
+        if (!orchestrator?.revokeDevice(id)) fail(404, "No active device with this id.");
+        remote.connections.forget(id);
         return c.json({ ok: true });
       });
       app.get("/api/remote/audit", (c) => {

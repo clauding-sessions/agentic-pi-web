@@ -3,8 +3,7 @@
 //   PUT /api/tool-permissions  { settings } replace the rules; answers like GET
 import { readJson, type App } from "@pi2web/server";
 import { z } from "zod";
-import { DEFAULT_SETTINGS, SettingsSchema } from "./rules.ts";
-import type { PermissionStore } from "./store.ts";
+import { DEFAULT_SETTINGS, SettingsSchema, type PermissionStore } from "@pi2web/permissions";
 
 const Body = z.object({ settings: SettingsSchema });
 

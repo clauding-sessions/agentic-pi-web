@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { readKeyOnce, takeBridgeConfig } from "./config.ts";
-import { ENV_KEY_FILE, ENV_SOCKET } from "./protocol.ts";
+import { ENV_KEY_FILE, ENV_SANDBOX, ENV_SOCKET } from "./protocol.ts";
 
 const KEY = "ab".repeat(32);
 
@@ -50,4 +51,18 @@ test("the configuration is taken once per process and leaves the environment cle
   assert.equal(existsSync(file), false);
   // A reloaded extension instance gets the same, though the file is gone.
   assert.deepEqual(takeBridgeConfig({}), { socket: "/tmp/s", key: KEY });
+});
+
+test("the host's sandbox requirement comes with the key and leaves the environment", (t) => {
+  // takeBridgeConfig keeps its first read for the process, so it runs in a fresh one.
+  const file = join(scratch(t), "k");
+  writeFileSync(file, KEY);
+  const script = `import { takeBridgeConfig } from ${JSON.stringify(new URL("./config.ts", import.meta.url).href)};
+    const config = takeBridgeConfig(); console.log(JSON.stringify([config, process.env.${ENV_SANDBOX} ?? null]));`;
+  const run = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+    env: { PATH: process.env.PATH, [ENV_SOCKET]: "/tmp/s", [ENV_KEY_FILE]: file, [ENV_SANDBOX]: "required" },
+    encoding: "utf8",
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(JSON.parse(run.stdout), [{ socket: "/tmp/s", key: KEY, sandboxRequired: true }, null]);
 });

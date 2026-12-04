@@ -1,4 +1,5 @@
-// The server's end of the bridge channel (@pi2web/bridge). One Unix socket in
+// The host's end of the bridge channel: the Pi2Web server's, and the remote
+// runner's (packages/runner) for the pi it starts. One Unix socket in
 // a private directory; every pi the server starts gets its own key (a file the
 // bridge reads once and deletes) and may hold one connection with it. A
 // connection is bound to its process and speaks only for that process's
@@ -10,11 +11,11 @@ import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { BridgeError, Peer, type Handler } from "@pi2web/bridge/channel";
-import { BRIDGE_PROTOCOL, ENV_KEY_FILE, ENV_SOCKET, HANDSHAKE_TIMEOUT_MS, KEY_PATTERN, TO_SERVER, type BridgeSession } from "@pi2web/bridge";
+import { BridgeError, Peer, type Handler } from "./channel.ts";
+import { BRIDGE_PROTOCOL, ENV_KEY_FILE, ENV_SOCKET, HANDSHAKE_TIMEOUT_MS, KEY_PATTERN, TO_SERVER, type BridgeSession } from "./protocol.ts";
 import { z } from "zod";
 
-export { BridgeError } from "@pi2web/bridge/channel";
+export { BridgeError } from "./channel.ts";
 
 const HELLO = z.object({
   t: z.literal("hello"),
@@ -163,7 +164,7 @@ export class BridgeHost {
   /** Listens at once: a pi started right after this finds the socket. */
   constructor(options: BridgeHostOptions) {
     this.log = options.log;
-    this.extensionPath = options.extensionPath ?? fileURLToPath(import.meta.resolve("@pi2web/bridge/extension"));
+    this.extensionPath = options.extensionPath ?? fileURLToPath(new URL("./index.ts", import.meta.url));
     // mkdtemp makes the directory 0700: no other user reaches the socket or the keys.
     this.dir = mkdtempSync(join(options.dir ?? shortTmpdir(), "p2w-bridge-"));
     this.socketPath = join(this.dir, "s");

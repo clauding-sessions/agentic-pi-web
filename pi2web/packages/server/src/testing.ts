@@ -10,9 +10,9 @@ import { createApp, type P2wModule, type ServerContext } from "./app.ts";
 import { DebugRegistry } from "./debug-registry.ts";
 import { createPublicApp } from "./public-app.ts";
 import { AuthThrottle, Authenticator } from "./auth.ts";
-import { BridgeHost } from "./bridge-host.ts";
+import { BridgeHost } from "@pi2web/bridge/host";
 import { loadConfig } from "./config.ts";
-import { resolvePiPath } from "./pi-binary.ts";
+import { resolvePiPath } from "@pi2web/pi-rpc";
 import { ProcessManager, type ProcessManagerOptions } from "./processes.ts";
 
 export const systemPi = resolvePiPath(process.env);

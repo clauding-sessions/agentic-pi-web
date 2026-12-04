@@ -11,9 +11,11 @@
     "./extension": "./src/index.ts",
     "./auth": "./src/auth.ts",
     "./tool-selection": "./src/tool-selection.ts",
-    "./sandbox": "./src/sandbox.ts"
+    "./sandbox": "./src/sandbox.ts",
+    "./host": "./src/host.ts"
   },
   "dependencies": {
-    "@pi2web/sandbox": "0.0.0"
+    "@pi2web/sandbox": "0.0.0",
+    "zod": "4.6.7"
   }
 }

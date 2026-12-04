@@ -2,7 +2,7 @@
   "name": "@pi2web/module-remote",
   "version": "0.0.0",
   "private": true,
-  "description": "Orchestrator mode: the remote listener, invitations, pairing, devices and the audit log (Settings › Remote)",
+  "description": "Orchestrator mode: the remote listener, invitations, pairing, devices and the audit log (Settings \u203a Remote)",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -14,5 +14,9 @@
     "@pi2web/server": "0.0.0",
     "hono": "4.13.18",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@pi2web/pi-rpc": "0.0.0",
+    "@pi2web/runner": "0.0.0"
   }
 }

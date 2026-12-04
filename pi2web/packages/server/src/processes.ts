@@ -6,7 +6,7 @@
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions } from "@pi2web/pi-rpc";
-import type { BridgeLink } from "./bridge-host.ts";
+import type { BridgeLink } from "@pi2web/bridge/host";
 import { CrashLog } from "./crash-log.ts";
 import { Lifecycles, observeForDebug } from "./lifecycle.ts";
 import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
@@ -29,7 +29,7 @@ export interface ProcessManagerOptions {
   piPath: string | undefined;
   /** Arguments for every pi process, before the session arguments (e.g. `--extension`). */
   baseArgs?: readonly string[];
-  /** Gives every session and control process its bridge (bridge-host.ts); without it pi runs without the bridge. */
+  /** Gives every session and control process its bridge (@pi2web/bridge/host); without it pi runs without the bridge. */
   bridge?: { issue(): BridgeLink | undefined };
   /** Environment for pi, already cleaned (see childEnv). */
   env: NodeJS.ProcessEnv;

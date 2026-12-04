@@ -8,7 +8,7 @@ import { after, before, test } from "node:test";
 import { getState, prompt } from "@pi2web/pi-rpc";
 import { startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
 import { ProcessManager } from "./processes.ts";
-import { resolvePiPath } from "./pi-binary.ts";
+import { resolvePiPath } from "@pi2web/pi-rpc";
 
 const piPath = resolvePiPath(process.env);
 const hasPi = piPath !== undefined && spawnSync(piPath, ["--version"]).status === 0;

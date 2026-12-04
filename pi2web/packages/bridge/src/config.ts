@@ -5,11 +5,13 @@
 // environment itself would not do: a process's initial environment stays
 // readable to the same user (/proc/<pid>/environ, `ps eww`).
 import { closeSync, constants, fstatSync, openSync, readSync, unlinkSync } from "node:fs";
-import { ENV_KEY_FILE, ENV_SOCKET, KEY_PATTERN } from "./protocol.ts";
+import { ENV_KEY_FILE, ENV_SANDBOX, ENV_SOCKET, KEY_PATTERN } from "./protocol.ts";
 
 export interface BridgeConfig {
   socket: string;
   key: string;
+  /** The host requires the sandbox (ENV_SANDBOX): no session of this pi runs without it. */
+  sandboxRequired?: true;
 }
 
 // pi creates a new extension instance on /reload and when it replaces the
@@ -22,10 +24,10 @@ export function takeBridgeConfig(env: NodeJS.ProcessEnv = process.env): BridgeCo
   if (holder[STASH] !== undefined) return holder[STASH] ?? undefined;
   const socket = env[ENV_SOCKET];
   const file = env[ENV_KEY_FILE];
-  Reflect.deleteProperty(env, ENV_SOCKET);
-  Reflect.deleteProperty(env, ENV_KEY_FILE);
+  const required = env[ENV_SANDBOX] === "required";
+  for (const name of [ENV_SOCKET, ENV_KEY_FILE, ENV_SANDBOX]) Reflect.deleteProperty(env, name);
   const key = file ? readKeyOnce(file) : undefined;
-  const config = socket && key ? { socket, key } : null;
+  const config = socket && key ? { socket, key, ...(required ? { sandboxRequired: true as const } : {}) } : null;
   Object.defineProperty(holder, STASH, { value: config, enumerable: false, writable: false, configurable: false });
   return config ?? undefined;
 }

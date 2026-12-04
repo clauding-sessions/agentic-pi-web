@@ -9,7 +9,7 @@ import { after, before, test } from "node:test";
 import { ENV_KEY_FILE, TO_BRIDGE } from "@pi2web/bridge";
 import { startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
 import { z } from "zod";
-import { BridgeHost } from "./bridge-host.ts";
+import { BridgeHost } from "@pi2web/bridge/host";
 import { ProcessManager } from "./processes.ts";
 import { skipWithoutPi, systemPi } from "./testing.ts";
 

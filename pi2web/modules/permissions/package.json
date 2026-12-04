@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@pi2web/bridge": "0.0.0",
+    "@pi2web/permissions": "0.0.0",
     "@pi2web/pi-rpc": "0.0.0",
     "@pi2web/server": "0.0.0",
     "hono": "4.13.18",

@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { checkPi, compareVersions, parseVersion, resolvePiPath } from "./pi-binary.ts";
+import { checkPi, compareVersions, parseVersion, resolvePiPath } from "./binary.ts";
 
 function fakePi(dir: string, output: string, name = "pi"): string {
   mkdirSync(dir, { recursive: true });

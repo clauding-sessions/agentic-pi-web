@@ -12,8 +12,7 @@ import type { ProcessManager, SessionProcess } from "@pi2web/server";
 import { fakePiTestApp } from "@pi2web/server/testing";
 import { PermissionGate } from "./gate.ts";
 import { createPermissionsModule } from "./index.ts";
-import { DEFAULT_SETTINGS } from "./rules.ts";
-import { PermissionStore } from "./store.ts";
+import { DEFAULT_SETTINGS, PermissionStore } from "@pi2web/permissions";
 
 function setup(t: { after(fn: () => unknown): void }) {
   const state = mkdtempSync(join(tmpdir(), "p2w-permissions-"));

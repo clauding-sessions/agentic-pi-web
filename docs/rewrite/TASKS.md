@@ -722,7 +722,7 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
     - `npm test` in `pi2web/` 1 134 Tests (1 010 bestanden, 124 übersprungen, 0 fehlgeschlagen; übersprungen: pi fehlt im Container). Typecheck, Lint und LOC-Budget grün. Web-Tests und `test:slow` nicht gelaufen: kein Code der Web-App geändert; das neue Modul ist registriert und startet nur, wenn der Modus an ist (`src/modules.test.ts` lief mit).
     - **Abweichungen, offen zur Bestätigung:** T12.2/1–10 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
-- [ ] **T12.3 Runner**
+- [x] **T12.3 Runner**
   - **Umfang:**
     - `packages/runner` mit Befehl `pi2web-runner` (pair, start, status, pause, unpair).
     - Sessions per Kontrollkanal starten und beenden, RPC-Frames durchreichen, nur in den beim Koppeln erlaubten Ordnern.
@@ -730,6 +730,48 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
     - Verbindungsabbruch nach PLAN.md §7.9: laufende Aufgabe zu Ende, Dialoge und Freigaben warten, neu verbinden, nachberichten.
     - Vorlagen für systemd und launchd.
   - **Abnahme:** Test: Verbindung mitten in einem Lauf trennen; der Lauf endet, nach dem Wiederverbinden hat der Orchestrator alle Events und das Ergebnis.
+  - **Ergebnis:** Abnahme erfüllt.
+    - Neues Paket `packages/runner`, Befehl `pi2web-runner`: `pair`, `start`, `status`, `pause`, `resume`, `unpair`, `folders`, `service systemd|launchd`.
+      - Einstellungen in `settings.json` im Runner-Ordner: Ordner, Sandbox und Freigabe an, Wartung aus, höchstens 8 Läufe.
+      - Lokale Steuerung über einen Unix-Socket.
+      - Vorlagen für systemd (Nutzerdienst) und launchd.
+    - Jede Session ist ein eigener `pi --mode rpc` mit Bridge.
+      - Start nur in erlaubten Ordnern (reale Pfade), Fortsetzen per ID nur im selben Ordner.
+      - Modell und Denkstufe beim Start wählbar.
+      - pi-Befehle gehen nur nach einer Liste durch.
+      - Sandbox-Zwang über die Bridge (`P2W_BRIDGE_SANDBOX=required`).
+      - Werkzeug-Freigabe nach den eigenen Regeln des Runners; eine Nachfrage geht als pi-Dialog an den Orchestrator.
+      - Audit ohne Befehlstexte.
+    - Verbindungsabbruch nach PLAN §7.9: pi arbeitet weiter, Dialoge und Freigaben warten. Der Runner verbindet sich mit Backoff neu, die nummerierten Ströme schicken nach, was unbestätigt ist, und Anfragen mit derselben ID laufen nicht doppelt.
+    - `packages/remote-tls`: `Link` (Schema, Ping, Bye) und `ReliableStream` (Outbox/Inbox an wechselnden Verbindungen).
+    - `modules/remote`:
+      - `DeviceControl`: Anfragen warten, solange das Gerät getrennt ist.
+      - `RemoteSessionStream`: ein Strom pro Lauf.
+      - Session-Kanäle.
+      - Automatische Erneuerung des Gerätezertifikats nach zwei Dritteln der Laufzeit, gebunden an die Verbindung.
+      - Widerruf vergisst Anfragen und Läufe.
+    - Umzüge, damit der Runner nicht vom Server abhängt: `@pi2web/bridge/host`, `packages/permissions`, pi-Prüfung in `@pi2web/pi-rpc`.
+    - Beschreibung:
+      - `pi2web/docs/remote-protocol.md` (Abschnitt „The runner“, Lauf pro Strom);
+      - `threat-model-remote.md` R17, R18, R20 umgesetzt;
+      - README (Abschnitt „Remote runner“);
+      - PLAN §8 E48.
+    - Tests:
+      - `modules/remote/src/runner.integration.test.ts` (Abnahme, echtes pi 1.7.0 mit Mock-Modell). Die Verbindung wird mitten im Lauf getrennt. Danach hat der Orchestrator alle Datensätze lückenlos und je einmal, dazu die Antwort und `agent_settled`. Eine nachgefragte Freigabe (`rm -rf build`) kommt während der Trennung an, wartet und läuft nach dem Wiederverbinden mit „Allow“.
+      - `runner-control.integration.test.ts`:
+        - nicht erlaubte Ordner, Befehlsfilter, Modellwahl, Fortsetzen per ID;
+        - ohne startbare Sandbox laufen keine Werkzeuge;
+        - pause, resume und unpair;
+        - Zertifikatserneuerung.
+      - `device-control.test.ts`.
+      - `packages/runner/src/runner.test.ts`: Befehlsfilter, Ordner mit Link, Einstellungen, Umgebung, Dienstvorlagen, idempotente Anfragen, lokaler Socket.
+      - Bridge: Sandbox-Zwang.
+    - Ergebnisse:
+      - `npm test` in `pi2web/` mit 1 168 Tests (1 131 bestanden, 37 übersprungen, 0 fehlgeschlagen), dreimal hintereinander;
+      - `test:slow` grün (7 bestanden, 7 übersprungen);
+      - Web-Tests grün (1 948);
+      - Typecheck, Lint und LOC-Budget grün.
+    - **Abweichungen, offen zur Bestätigung:** T12.3/1–11 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
 - [ ] **T12.4 Remote im Orchestrator-UI**
   - **Umfang:** `modules/remote`; Remote-Sessions im Session-Adapter und in der Sidebar (gruppiert nach PC), Status „getrennt, läuft weiter“, Session-Liste und Transkripte, Dateibaum und Git des Remote-PCs, Benachrichtigungen, Settings › Remote (Geräte, Einladungen, Rechte, Ordner).

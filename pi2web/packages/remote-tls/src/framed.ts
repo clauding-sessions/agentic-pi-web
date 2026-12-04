@@ -9,7 +9,9 @@ export class FramedSocket {
   private readonly decoder: FrameDecoder;
   private readonly queue: string[] = [];
   private waiting: ((frame: string | null) => void) | undefined;
+  private listener: ((frame: string | null) => void) | undefined;
   private closed = false;
+  private ended = false;
 
   constructor(socket: TLSSocket, maxFrameBytes: number) {
     this.socket = socket;
@@ -43,6 +45,11 @@ export class FramedSocket {
   }
 
   private deliver(frame: string | null): void {
+    if (this.listener) {
+      if (frame !== null || !this.ended) this.listener(frame);
+      if (frame === null) this.ended = true;
+      return;
+    }
     const waiting = this.waiting;
     this.waiting = undefined;
     if (waiting) waiting(frame);
@@ -65,6 +72,17 @@ export class FramedSocket {
         resolve(frame);
       };
     });
+  }
+
+  /**
+   * From now on every frame goes to `listener` as it arrives (queued ones
+   * first), and null once when the socket closes. For a channel's life after
+   * its handshake; `next()` is not used any more.
+   */
+  stream(listener: (frame: string | null) => void): void {
+    this.listener = listener;
+    for (let frame = this.queue.shift(); frame !== undefined; frame = this.queue.shift()) listener(frame);
+    if (this.closed || this.socket.destroyed) this.deliver(null);
   }
 
   send(message: unknown): void {

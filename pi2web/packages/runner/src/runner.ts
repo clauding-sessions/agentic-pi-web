@@ -1,0 +1,331 @@
+// The runner service (PLAN §7.3, §7.9): one control channel to the paired
+// orchestrator, one channel per session, reconnecting with a backoff capped at
+// a minute, only to the pinned address and key. A dropped connection stops
+// nothing: pi works on, dialogs and asked tool calls wait, and after the
+// reconnect each session resends what the orchestrator has not acknowledged.
+// `pause` disconnects and stays away until `resume`; `unpair` stops the
+// sessions and forgets the orchestrator. Both are the remote PC's alone.
+import { join } from "node:path";
+import { BridgeHost } from "@pi2web/bridge/host";
+import { CHANNELS, type ControlToRunner, type MethodParams, type RunnerStatus, type SessionToRunner } from "@pi2web/remote-protocol";
+import { Link, RunnerIdentity, type LinkTiming } from "@pi2web/remote-tls";
+import { sessionsDir } from "@pi2web/session-files";
+import { ChannelRefused, openChannel } from "./channel.ts";
+import { ControlAnswers, RequestError } from "./control.ts";
+import { RunnerGate } from "./gate.ts";
+import { RunnerSession, SessionStartError } from "./session.ts";
+import { readSettings, updateSettings, type RunnerSettings } from "./settings.ts";
+
+export interface RunnerLog {
+  info(message: string): void;
+  warn(message: string): void;
+}
+
+export interface RunnerOptions {
+  dir: string;
+  software: string;
+  /** The system pi, and its version for the hello; undefined when missing. */
+  piPath: string | undefined;
+  piVersion: string | null;
+  /** The environment pi runs with, already cleaned of the runner's own variables. */
+  env: NodeJS.ProcessEnv;
+  log: RunnerLog;
+  backoff?: { baseMs: number; capMs: number };
+  timing?: Partial<LinkTiming>;
+}
+
+export type ConnectionState = "unpaired" | "paused" | "connecting" | "connected" | "stopped";
+
+interface Control {
+  link: Link<ControlToRunner>;
+  pin: string;
+  minor: number;
+}
+
+export class Runner {
+  readonly identity: RunnerIdentity;
+  private readonly options: RunnerOptions;
+  private readonly gate: RunnerGate;
+  private readonly answers: ControlAnswers;
+  private readonly sessions = new Map<string, RunnerSession>();
+  private readonly opening = new Set<string>();
+  private bridges: BridgeHost | undefined;
+  private control: Control | undefined;
+  private wakeUp: (() => void) | undefined;
+  private statusTimer: NodeJS.Timeout | undefined;
+  private looping: Promise<void> | undefined;
+  private lastProblem: string | undefined;
+  connection: ConnectionState = "connecting";
+
+  constructor(options: RunnerOptions) {
+    this.options = options;
+    this.identity = new RunnerIdentity(options.dir);
+    this.gate = new RunnerGate(options.dir, this.identity.audit, () => this.settings().approvals);
+    this.answers = new ControlAnswers({
+      identity: this.identity,
+      settings: () => this.settings(),
+      status: () => this.status(),
+      sessionsDir: () => sessionsDir({ home: options.env.HOME ?? "/", piAgentDir: agentDir(options.env), piSessionDir: options.env.PI_CODING_AGENT_SESSION_DIR }),
+      liveSession: (id) => (this.sessions.get(id)?.pi.alive ? this.sessions.get(id) : undefined),
+      endingSession: (id) => this.sessions.get(id)?.pi.alive === false,
+      liveSessionCount: () => [...this.sessions.values()].filter((s) => s.pi.alive).length,
+      startSession: (spec) => this.startSession(spec),
+      stopSession: (id) => this.stopSession(id),
+    });
+  }
+
+  settings(): RunnerSettings {
+    return readSettings(this.options.dir);
+  }
+
+  start(): void {
+    this.bridges ??= new BridgeHost({ log: this.options.log });
+    this.looping ??= this.loop();
+    this.identity.audit.record("runner.started", { software: this.options.software });
+  }
+
+  status(): RunnerStatus {
+    return {
+      software: this.options.software,
+      pi: this.options.piVersion,
+      platform: process.platform === "darwin" ? "darwin" : "linux",
+      folders: this.settings().folders,
+      sessions: [...this.sessions.values()].map((s) => s.status()),
+    };
+  }
+
+  /** For `pi2web-runner status` on the remote PC. */
+  localStatus() {
+    const pairing = this.identity.pairing;
+    const settings = this.settings();
+    return {
+      connection: this.connection,
+      problem: this.lastProblem ?? null,
+      orchestrator: pairing ? { deviceId: pairing.deviceId, name: pairing.name, addresses: pairing.addresses.map((a) => `${a.host}:${a.port}`) } : null,
+      folders: settings.folders,
+      sandbox: settings.sandbox,
+      approvals: settings.approvals,
+      sessions: this.status().sessions,
+    };
+  }
+
+  private async loop(): Promise<void> {
+    for (let attempt = 0; this.connection !== "stopped"; ) {
+      if (!this.identity.pairing || this.settings().paused) {
+        this.connection = this.identity.pairing ? "paused" : "unpaired";
+        await this.sleep(undefined);
+        continue;
+      }
+      this.connection = "connecting";
+      try {
+        const closed = await this.connectControl();
+        attempt = 0;
+        this.problem(undefined);
+        await closed;
+      } catch (error) {
+        this.problem(error instanceof Error ? error.message : "The orchestrator cannot be reached.");
+        if (error instanceof ChannelRefused && error.reason === "version") attempt = 32;
+      }
+      if ((this.connection as ConnectionState) === "stopped") return;
+      const { baseMs, capMs } = this.options.backoff ?? { baseMs: 1_000, capMs: 60_000 };
+      await this.sleep(Math.min(capMs, baseMs * 2 ** Math.min(attempt++, 16)) * (0.5 + Math.random() / 2));
+    }
+  }
+
+  private problem(message: string | undefined): void {
+    if (message && message !== this.lastProblem) this.options.log.warn(message);
+    this.lastProblem = message;
+  }
+
+  /** Waits `ms` (undefined: until woken); `pause`, `resume`, `unpair` and `close` wake it. */
+  private sleep(ms: number | undefined): Promise<void> {
+    return new Promise((resolve) => {
+      const timer = ms === undefined ? undefined : setTimeout(done, ms);
+      this.wakeUp = done;
+      function done() {
+        clearTimeout(timer);
+        resolve();
+      }
+    });
+  }
+
+  private wake(): void {
+    const wake = this.wakeUp;
+    this.wakeUp = undefined;
+    wake?.();
+  }
+
+  private software() {
+    return { software: this.options.software, pi: this.options.piVersion };
+  }
+
+  /** Opens the control channel; resolves with a promise that settles when it closes. */
+  private async connectControl(): Promise<Promise<void>> {
+    const opened = await openChannel(this.identity, { kind: "control" }, this.software());
+    let closed!: () => void;
+    const whenClosed = new Promise<void>((resolve) => (closed = resolve));
+    const link: Link<ControlToRunner> = new Link(opened.framed, {
+      schema: CHANNELS.control.toRunner,
+      timing: this.options.timing ?? {},
+      onMessage: (message) => {
+        if (message.type !== "request") return;
+        const connection = { socket: link.socket, pin: opened.pin, minor: opened.welcome.minor };
+        void this.answers.answer(message, connection).then((response) => this.control?.link.send(response));
+      },
+      onClose: (bye) => {
+        if (this.control?.link === link) this.control = undefined;
+        if (this.connection === "connected") this.connection = "connecting";
+        if (bye?.reason === "revoked") this.problem("The orchestrator revoked this device; pair it again with a new invitation.");
+        this.identity.audit.record("connection.closed", { reason: bye?.reason ?? null });
+        closed();
+      },
+    });
+    this.control = { link, pin: opened.pin, minor: opened.welcome.minor };
+    this.connection = "connected";
+    this.identity.audit.record("connection.opened");
+    link.send({ type: "status", status: this.status() });
+    for (const session of this.sessions.values()) void this.openSession(session);
+    return whenClosed;
+  }
+
+  /** The session's channel, opened while the control channel is up and reopened when it drops. */
+  private async openSession(session: RunnerSession): Promise<void> {
+    if (this.opening.has(session.id)) return;
+    this.opening.add(session.id);
+    try {
+      while (this.control?.link.open && !session.done && !session.stream.connected && this.sessions.get(session.id) === session) {
+        try {
+          const opened = await openChannel(this.identity, { kind: "session", sessionId: session.id, received: session.stream.received }, this.software());
+          const link: Link<SessionToRunner> = new Link(opened.framed, {
+            schema: CHANNELS.session.toRunner,
+            timing: this.options.timing ?? {},
+            onMessage: (message) => void session.receive(message),
+            onClose: () => {
+              session.stream.detach(link);
+              if (!session.done) setTimeout(() => void this.openSession(session), 1_000).unref();
+            },
+          });
+          if (opened.welcome.kind !== "session") throw new ChannelRefused("protocol_error", "Unexpected welcome.");
+          try {
+            session.attach(link, opened.welcome.received);
+          } catch (error) {
+            link.close("protocol_error", error instanceof Error ? error.message : undefined);
+          }
+          return;
+        } catch {
+          await new Promise((resolve) => setTimeout(resolve, 1_000).unref());
+        }
+      }
+    } finally {
+      this.opening.delete(session.id);
+    }
+  }
+
+  private async startSession(spec: { id: string; cwd: string; sessionArgs: string[]; params: MethodParams<"session.start"> }): Promise<void> {
+    const { piPath } = this.options;
+    if (!piPath || !this.bridges) throw new RequestError("failed", "pi is not installed on the remote PC.");
+    const settings = this.settings();
+    const session = new RunnerSession({
+      id: spec.id,
+      cwd: spec.cwd,
+      sessionArgs: spec.sessionArgs,
+      piPath,
+      env: this.options.env,
+      bridges: this.bridges,
+      gate: this.gate,
+      audit: this.identity.audit,
+      sandbox: settings.sandbox,
+      hidden: [this.options.dir],
+      onChange: () => this.statusChanged(),
+      onDone: () => this.sessionDone(session),
+    });
+    this.sessions.set(spec.id, session);
+    const { cwd: _cwd, sessionId: _id, ...choice } = spec.params;
+    try {
+      await session.start(choice);
+    } catch (error) {
+      this.sessions.delete(spec.id);
+      this.identity.audit.record("session.failed", { sessionId: spec.id });
+      throw new RequestError("failed", error instanceof SessionStartError ? error.message : "pi could not start the session.");
+    }
+    this.identity.audit.record("session.started", { sessionId: spec.id, cwd: spec.cwd, resumed: spec.sessionArgs[0] === "--session", sandbox: settings.sandbox, approvals: settings.approvals });
+    this.statusChanged();
+    void this.openSession(session);
+  }
+
+  private async stopSession(id: string): Promise<boolean> {
+    const session = this.sessions.get(id);
+    if (!session?.pi.alive) return false;
+    this.identity.audit.record("session.stop", { sessionId: id });
+    await session.stop();
+    return true;
+  }
+
+  private sessionDone(session: RunnerSession): void {
+    if (this.sessions.get(session.id) !== session) return;
+    this.sessions.delete(session.id);
+    this.statusChanged();
+  }
+
+  private statusChanged(): void {
+    this.statusTimer ??= setTimeout(() => {
+      this.statusTimer = undefined;
+      this.control?.link.send({ type: "status", status: this.status() });
+    }, 50);
+  }
+
+  /** Disconnects at once and stays away until `resume`; sessions keep running (PLAN §7.4.6, §7.9). */
+  pause(): void {
+    updateSettings(this.options.dir, (s) => ({ ...s, paused: true }));
+    this.identity.audit.record("runner.paused");
+    this.closeLinks("pause");
+    this.wake();
+  }
+
+  resume(): void {
+    updateSettings(this.options.dir, (s) => ({ ...s, paused: false }));
+    this.identity.audit.record("runner.resumed");
+    this.wake();
+  }
+
+  /** Stops every session, says goodbye and forgets the orchestrator: key, certificate, pins. */
+  async unpair(): Promise<boolean> {
+    await Promise.all([...this.sessions.values()].map((s) => s.stop()));
+    this.closeLinks("unpair");
+    this.sessions.clear();
+    const was = this.identity.unpair();
+    this.wake();
+    return was;
+  }
+
+  private closeLinks(reason: "pause" | "unpair" | "shutdown"): void {
+    const sessionLinks = this.sessionLinks();
+    this.control?.link.close(reason);
+    this.control = undefined;
+    for (const link of sessionLinks) link.close(reason);
+  }
+
+  private sessionLinks(): Link<{ type: string }>[] {
+    return [...this.sessions.values()].flatMap((s) => (s.stream.link ? [s.stream.link] : []));
+  }
+
+  async close(): Promise<void> {
+    if (this.connection === "stopped") return;
+    this.closeLinks("shutdown");
+    this.connection = "stopped";
+    this.wake();
+    clearTimeout(this.statusTimer);
+    await Promise.all([...this.sessions.values()].map((s) => s.stop()));
+    await this.looping;
+    await this.bridges?.close();
+    this.identity.audit.record("runner.stopped");
+  }
+}
+
+/** pi's agent folder, as pi finds it. */
+export function agentDir(env: NodeJS.ProcessEnv): string {
+  const home = env.HOME ?? "/";
+  const set = env.PI_CODING_AGENT_DIR;
+  if (!set) return join(home, ".pi", "agent");
+  return set === "~" ? home : set.startsWith("~/") ? join(home, set.slice(2)) : set;
+}

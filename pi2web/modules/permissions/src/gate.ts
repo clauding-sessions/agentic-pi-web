@@ -12,8 +12,7 @@ import type { PermissionAnswer } from "@pi2web/bridge";
 import type { ProcessManager, SessionProcess } from "@pi2web/server";
 import type { UiRequest } from "@pi2web/pi-rpc";
 import { z } from "zod";
-import { decide, subjectOf, type PermissionRule } from "./rules.ts";
-import type { PermissionStore } from "./store.ts";
+import { decide, subjectOf, type PermissionRule, type PermissionStore } from "@pi2web/permissions";
 
 const Check = z.object({
   toolCallId: z.string().min(1).max(512),

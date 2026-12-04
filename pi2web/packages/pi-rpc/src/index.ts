@@ -22,3 +22,5 @@ export {
   type PromptInput,
   type SessionState,
 } from "./commands.ts";
+export { INSTALL_HINT, MIN_PI_VERSION, checkPi, compareVersions, parseVersion, resolvePiPath, type PiCheck } from "./binary.ts";
+export { JsonlDecoder, encodeRecord } from "./jsonl.ts";

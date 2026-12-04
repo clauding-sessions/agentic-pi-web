@@ -1,0 +1,14 @@
+{
+  "name": "@pi2web/permissions",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tool permission rules (allow, ask, deny by tool and command or path pattern) and their file; used by the permissions module and the remote runner",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

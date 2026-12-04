@@ -51,7 +51,8 @@ src/         The `pi2web` command: configuration, startup, the list of modules
 packages/
   pi-rpc/    JSONL client for `pi --mode rpc`, plus test helpers (fake pi, mock model)
   remote-protocol/ Messages between an orchestrator and `pi2web-runner`: schemas, version, framing, sequence numbers
-  remote-tls/ Pairing and mTLS for remote runners: certificates without a dependency, invitations, the listeners, the runner's identity
+  remote-tls/ Pairing and mTLS for remote runners: certificates without a dependency, invitations, the listeners, the runner's identity, links and numbered streams
+  runner/    `pi2web-runner`, the service on a remote PC: pairing, pi sessions in the allowed folders, sandbox and tool approval, reconnects
   server/    Hono server: auth, request guard, security headers, SSE, pi processes
   shared/    Pure functions for browser and server (display rules, formats)
   session-files/ Reads pi's session files (never writes them)
@@ -59,7 +60,8 @@ packages/
   files/     File access inside a set of root folders (also for the remote runner)
   git/       Hardened git: status, diff, worktrees; never runs what a repository's config names
   web/       Vite + React single-page app: Pi Web's components, hooks and design layer
-  bridge/    pi extension for features RPC lacks (tree navigation, subagents, approvals, the sandbox), and its channel to the server
+  bridge/    pi extension for features RPC lacks (tree navigation, subagents, approvals, the sandbox), and its channel to the server (`@pi2web/bridge/host`)
+  permissions/ Tool approval rules: matching, shell parsing, the rules file (server and runner)
   sandbox/   The tool sandbox: bubblewrap (Linux) or sandbox-exec (macOS) for a session's commands, and the same rule for pi's file tools
   workflows/ The workflow engine: nodes, expressions, runner, database, credentials, triggers; knows nothing of pi or HTTP
 modules/     One package per feature area (chat, sessions, files, …): routes, schemas, tests
@@ -94,6 +96,22 @@ modules/     One package per feature area (chat, sessions, files, …): routes, 
 `pi2web workflows backup <folder> [--no-binary]` copies the workflow data into a new folder (never the
 credential key); `pi2web workflows rotate-key [--new-key <key>]` re-encrypts the workflow credentials
 with a new key. Run them with the server stopped.
+
+## Remote runner
+
+`pi2web-runner` (`packages/runner`) runs pi sessions on another PC for an orchestrator
+(PLAN §7; the orchestrator's interface follows in T12.4):
+
+```bash
+pi2web-runner pair '<invitation>' --folder ~/projects   # confirm the same code on both sides
+pi2web-runner start                                     # or: pi2web-runner service systemd|launchd
+pi2web-runner status | pause | resume | unpair | folders [add|remove <dir>]
+```
+
+Sandbox and tool approval are on unless `pair` gets `--no-sandbox` or `--no-approvals`. Its folder
+(identity, settings, audit, `tool-permissions.json`, the local socket) is `P2W_RUNNER_DIR`, else
+`$XDG_CONFIG_HOME/pi2web-runner` on Linux and `~/Library/Application Support/pi2web-runner` on macOS.
+The protocol: `docs/remote-protocol.md`.
 
 ## License
 

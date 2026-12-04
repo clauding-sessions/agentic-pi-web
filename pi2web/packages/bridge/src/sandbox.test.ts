@@ -119,3 +119,17 @@ test("granted folders come from the server; without its answer the sandbox does 
   }
   await assert.rejects(sandbox.set({ enabled: true, network: true }), /folder settings/);
 });
+
+test("a required sandbox is on whatever the session says, and cannot be turned off", async () => {
+  const { pi, entries } = fakePi(["read", "bash"]);
+  const sandbox = new SessionSandbox(pi, { ...options(), required: true });
+  // An entry that turned it off (written by any extension) does not count.
+  await sandbox.load([entry({ version: 1, enabled: false, network: true })], homedir(), undefined);
+  assert.equal(sandbox.status().enabled, true);
+  // Here it cannot start (no bwrap, or the home as project): tools are refused, never run unsandboxed.
+  assert.ok(sandbox.toolCallBlock(call("bash", { command: "ls" }), homedir()));
+  await assert.rejects(sandbox.set({ enabled: false, network: true }), /requires the sandbox/);
+  assert.deepEqual(entries, []);
+  await sandbox.load([entry({ version: 1, enabled: true, network: false })], homedir(), undefined);
+  assert.equal(sandbox.status().network, false, "the session's network choice stays");
+});

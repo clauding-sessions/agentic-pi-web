@@ -4,7 +4,7 @@ Every package Pi2Web declares, and why. Rule: as few as possible. A new
 package needs a reason here; what a few lines of our own code can do does not
 get a package. Versions are exact; `package-lock.json` holds the whole tree.
 
-## Server (`packages/server`, `packages/pi-rpc`, `packages/remote-protocol`, `packages/remote-tls`, `modules/*`)
+## Server and runner (`packages/server`, `packages/pi-rpc`, `packages/remote-protocol`, `packages/remote-tls`, `packages/runner`, `packages/permissions`, `modules/*`)
 
 | Package | Why |
 | --- | --- |
@@ -21,7 +21,9 @@ tested against the RFC's own vector), since the package brings `http_ece`,
 Remote runners (Phase 12) need neither `ws` nor an X.509 library: the
 transport is `node:tls` with our own length framing (decision Q1), and
 `packages/remote-tls` writes its few certificates with a DER writer of about
-70 lines. OpenSSL verifies everything it writes.
+70 lines. OpenSSL verifies everything it writes. `packages/runner` adds no
+package: besides `zod` it uses only Pi2Web's own packages (bridge, files,
+permissions, pi-rpc, remote-protocol, remote-tls, session-files).
 
 pi itself is not a dependency: Pi2Web runs the `pi` installed on the system.
 

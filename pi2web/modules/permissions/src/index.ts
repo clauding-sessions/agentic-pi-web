@@ -4,7 +4,7 @@ import { TO_SERVER } from "@pi2web/bridge";
 import type { P2wModule } from "@pi2web/server";
 import { PermissionGate } from "./gate.ts";
 import { permissionRoutes } from "./routes.ts";
-import { PermissionStore } from "./store.ts";
+import { PermissionStore } from "@pi2web/permissions";
 
 export function createPermissionsModule(): P2wModule {
   return {

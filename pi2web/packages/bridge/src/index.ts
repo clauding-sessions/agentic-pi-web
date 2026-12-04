@@ -28,6 +28,7 @@ export default function bridge(pi: ExtensionApi): void {
   const presets = new ToolPresets(pi);
   const sandbox = new SessionSandbox(pi, {
     socket: config.socket,
+    required: config.sandboxRequired === true,
     grants: () => (peer ? peer.request(TO_SERVER.sandboxFolders) : Promise.reject(new Error("no server"))),
   });
   // Registered as the bridge loads, before any session starts: no call runs unchecked.

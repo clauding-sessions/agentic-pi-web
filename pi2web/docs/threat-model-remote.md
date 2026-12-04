@@ -201,10 +201,10 @@ the orchestrator create the keys for both sides).
 | R14 | A5 | Read the device key, the bridge key or the model proxy token and act as the device | Sandbox on by default hides the home and pi's folders; the bridge key is deleted after reading (as local) | With full rights the agent can do what the device can: forge results, spend its model budget |
 | R15 | A5 | Change or delete the local audit log | Log outside the allowed folders, hidden in the sandbox | With full rights the log is not tamper-proof |
 | R16 | A5 | Reach the orchestrator's listener from the remote PC | Needs the device key (R14) | As R14 |
-| R17 | A5 | Leave the allowed folders | The runner enforces them with resolved paths (reusing `packages/files`); the sandbox limits bash | Without sandbox bash is not limited (plan §7.4.7) |
-| R18 | A6 | Read keys or talk to the runner on the remote PC | Key files `0600`; local control over a Unix socket in a `0700` folder; no TCP port | root on the remote PC |
+| R17 | A5 | Leave the allowed folders | The runner enforces them with resolved paths (reusing `packages/files`); the sandbox limits bash. Done in T12.3: `session.start` only in allowed folders (real paths), resume only in the same folder, pi commands that name paths outside the session refused, the sandbox required by the device unless turned off on the remote PC | Without sandbox bash is not limited (plan §7.4.7) |
+| R18 | A6 | Read keys or talk to the runner on the remote PC | Key files `0600`; local control over a Unix socket in a `0700` folder; no TCP port (done in T12.3: `runner.sock`, `0600`, a second runner on the same folder is refused) | root on the remote PC |
 | R19 | A6 | Use the runner's local model proxy | Loopback only, a random token per pi process | Processes of the same user (as R14) |
-| R20 | — | Commands run twice or are lost on reconnect | Command ids, acknowledgements, idempotent replay | — |
+| R20 | — | Commands run twice or are lost on reconnect | Command ids, acknowledgements, idempotent replay (done in T12.3: the runner keeps the answers to its last 256 request ids; numbered session streams resent after a reconnect; tested with a connection cut in the middle of a run) | — |
 | R21 | — | Version skew between orchestrator and runner | Protocol version in `hello`, clear refusal, no fallback | — |
 | R22 | — | Clock skew makes certificates invalid | Validity starts a few minutes back; a clear message on expiry | — |
 

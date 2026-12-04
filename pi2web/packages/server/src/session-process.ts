@@ -1,6 +1,6 @@
 // One pi process serving one session, as the process manager keeps it.
 import type { RpcClient, UiRequest } from "@pi2web/pi-rpc";
-import type { BridgeLink } from "./bridge-host.ts";
+import type { BridgeLink } from "@pi2web/bridge/host";
 import type { WorkflowSessionInfo } from "@pi2web/shared/workflow-session";
 import type { RelationKind } from "./session-relation.ts";
 

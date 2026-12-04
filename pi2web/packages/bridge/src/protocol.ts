@@ -10,6 +10,12 @@ export const BRIDGE_PROTOCOL = 1;
 /** Set by the server for the pi it starts; the extension reads and removes them at load. */
 export const ENV_SOCKET = "P2W_BRIDGE_SOCKET";
 export const ENV_KEY_FILE = "P2W_BRIDGE_KEY_FILE";
+/**
+ * `required`: the sandbox is on for every session of this pi, whatever its
+ * file says, and cannot be turned off. The remote runner sets it for a device
+ * whose sandbox is on (its local setting, PLAN §7.4).
+ */
+export const ENV_SANDBOX = "P2W_BRIDGE_SANDBOX";
 
 /** 32 random bytes as hex. */
 export const KEY_PATTERN = /^[0-9a-f]{64}$/;

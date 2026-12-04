@@ -3,8 +3,8 @@
 The messages between a Pi2Web orchestrator and `pi2web-runner` (PLAN §7),
 version **1.1**. Code and tests: `packages/remote-protocol` (only `zod`).
 Security reasoning: `threat-model-remote.md`. Certificates, the listeners
-and the runner's identity: `packages/remote-tls` (T12.2); the runner itself
-follows in T12.3.
+and the runner's identity: `packages/remote-tls` (T12.2); the runner itself:
+`packages/runner`, command `pi2web-runner` (T12.3; see "The runner" below).
 
 Transport (Q1, decided 2026-12-04): plain TLS 1.3 with mTLS and the framing
 below, no WebSocket. Maintenance orders (Q2: only with the device's "remote
@@ -115,14 +115,63 @@ folders.
 Each direction is a numbered stream (1, 2, 3, …) that lives as long as the
 session, not the connection (`sequence.ts`):
 
-- The sender keeps what it sent (`Outbox`, up to 64 MiB in memory; the runner
-  also on disk, T12.3) until it is acknowledged.
+- The sender keeps what it sent (`Outbox`, up to 64 MiB in memory) until it
+  is acknowledged. A run does not outlive its runner (stopping the runner
+  stops its pi), so there is no buffer on disk.
 - After a reconnect the hello's and welcome's `received` say what each side
   has; each resends the rest. The receiver (`Inbox`) drops a frame it already
   has and treats a gap as a protocol error.
 - When the sender no longer has a frame the receiver missed, it sends
   `resync { next }` first; the orchestrator then reloads the transcript from
   the session file (PLAN §7.9).
+
+A session channel carries one **run**: one pi process of the session. When
+pi exits, the runner sends `exit` as the last numbered frame and forgets the
+run once the orchestrator has acknowledged it; the orchestrator drops its
+stream when it receives `exit`. Resuming the session (`session.start` with its
+id) starts a new run with a new stream from 1; until the old run's `exit` is
+acknowledged, the runner answers `busy`. A session channel for a run the
+orchestrator does not know (it restarted) continues from what the runner
+says it has received.
+
+## The runner
+
+`pi2web-runner` (`packages/runner`) runs on the remote PC, as a user service
+(templates for systemd and launchd: `pi2web-runner service systemd|launchd`).
+Everything that grants rights is set there, never by the orchestrator:
+
+- **Folders.** `session.start` only in the folders named at pairing (or
+  later with `pi2web-runner folders add`), compared as real paths, so a link
+  out of a folder does not count as inside it. A resumed session must have
+  been in the same folder.
+- **Sandbox and tool approval** are on unless turned off when pairing
+  (`--no-sandbox`, `--no-approvals`). With the sandbox on, the runner starts pi
+  with `P2W_BRIDGE_SANDBOX=required`: the bridge turns the sandbox on for
+  every session, and a request to turn it off fails. With approval on, the
+  runner's own `tool-permissions.json` decides (same rules as the server's,
+  `packages/permissions`); an asked call is pi's select dialog and goes to the
+  orchestrator like any dialog. It waits, also while the connection is down.
+- **Commands.** The runner passes pi's session commands unchanged and refuses
+  the rest with a pi-style failed response: unknown commands,
+  `switch_session`, `export_html`, `new_session` with `parentSession`
+  (paths pi would open or write outside the session), and ids starting with
+  `p2w-runner-` (the runner's own).
+- **Audit.** Starts, stops, refusals, the type of each acting command and
+  each tool decision (tool and action, never the command or a prompt) go to
+  the runner's audit log.
+- **Connection loss** (PLAN §7.9): pi works on; its records wait in the
+  stream; the runner reconnects with a backoff (1 s, doubling, capped at a
+  minute, with jitter) and resends what was not acknowledged. Requests the
+  orchestrator sent wait on its side and go again with the same id.
+- **Certificate renewal**: when a control connection shows a device
+  certificate past two thirds of its life, the orchestrator calls
+  `device.key` and `device.certificate` on that connection. If the connection
+  drops first, the renewal ends with it and the next connection starts over.
+- **Local control** (`status`, `pause`, `resume`, `unpair`) goes over a Unix
+  socket in the runner's folder (`0700`, socket `0600`); the runner opens no
+  TCP port. `pause` disconnects until `resume`; running sessions go on.
+- Its folder: `P2W_RUNNER_DIR`, else `$XDG_CONFIG_HOME/pi2web-runner`
+  (Linux) or `~/Library/Application Support/pi2web-runner` (macOS).
 
 ## Transfer channel
 

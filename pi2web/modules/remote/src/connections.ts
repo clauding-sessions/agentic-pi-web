@@ -1,36 +1,87 @@
 // Authenticated connections of paired devices, after the device list let them
 // through (remote-listener.ts). The orchestrator speaks first (its hello),
-// checks the runner's hello and opens the control channel. Sessions and
-// transfers come with the runner (T12.3); until then they are refused.
+// checks the runner's hello and opens the channel it names: the device's
+// control channel (requests, status, certificate renewal) or a session's
+// channel (pi's records, numbered, resent after a reconnect). Everything a
+// runner sends is checked by the channel's schema (Link); session ids are
+// kept per device, so one device cannot reach another's sessions (R8).
 import type { TLSSocket } from "node:tls";
 import {
   CHANNELS,
   LIMITS,
   PROTOCOL_VERSION,
   TIMING,
-  parseMessage,
+  methodAvailable,
   readRunnerHello,
-  type Refuse,
+  type ControlToOrchestrator,
+  type SessionToOrchestrator,
 } from "@pi2web/remote-protocol";
-import { FramedSocket, type DeviceRecord } from "@pi2web/remote-tls";
+import { FramedSocket, Link, renewalDue, type DeviceRecord, type LinkTiming } from "@pi2web/remote-tls";
+import { DeviceControl } from "./device-control.ts";
+import { RemoteSessionStream } from "./session-stream.ts";
 
-export interface ControlChannel {
-  socket: TLSSocket;
-  framed: FramedSocket;
-  minor: number;
-  since: string;
+export interface ConnectionsOptions {
+  /** Signs a renewed device certificate for a key proven on `socket` (OrchestratorRemote.renewDevice). */
+  renew?(deviceId: string, socket: TLSSocket, publicKey: string, proof: string): string;
+  timing?: Partial<LinkTiming>;
+  log?: { warn(message: string): void };
+}
+
+interface DeviceEntry {
+  control: DeviceControl;
+  sessions: Map<string, RemoteSessionStream>;
 }
 
 export class RemoteConnections {
   private readonly software: string;
-  private readonly control = new Map<string, ControlChannel>();
+  private readonly options: ConnectionsOptions;
+  private readonly devices = new Map<string, DeviceEntry>();
+  private readonly links = new Set<Link<{ type: string }>>();
 
-  constructor(software: string) {
+  constructor(software: string, options: ConnectionsOptions = {}) {
     this.software = software;
+    this.options = options;
   }
 
-  online(deviceId: string): ControlChannel | undefined {
-    return this.control.get(deviceId);
+  private entry(deviceId: string): DeviceEntry {
+    let entry = this.devices.get(deviceId);
+    if (!entry) this.devices.set(deviceId, (entry = { control: new DeviceControl(), sessions: new Map() }));
+    return entry;
+  }
+
+  online(deviceId: string): boolean {
+    return this.devices.get(deviceId)?.control.online ?? false;
+  }
+
+  /** The device's control channel: requests and status, also while it is away. */
+  control(deviceId: string): DeviceControl {
+    return this.entry(deviceId).control;
+  }
+
+  /**
+   * The current run of a device's session, by the runner's id; created on
+   * first use. A run whose pi has exited leaves the list, so resuming the
+   * session starts a new stream.
+   */
+  session(deviceId: string, sessionId: string, sent = 0): RemoteSessionStream {
+    const { sessions } = this.entry(deviceId);
+    let stream = sessions.get(sessionId);
+    if (!stream) {
+      const created: RemoteSessionStream = new RemoteSessionStream(deviceId, sessionId, {
+        sent,
+        onExit: () => {
+          if (sessions.get(sessionId) === created) sessions.delete(sessionId);
+        },
+      });
+      sessions.set(sessionId, (stream = created));
+    }
+    return stream;
+  }
+
+  /** The device was revoked: waiting requests fail, its sessions are forgotten. */
+  forget(deviceId: string): void {
+    this.devices.get(deviceId)?.control.close("The device was revoked.");
+    this.devices.delete(deviceId);
   }
 
   async accept(device: DeviceRecord, socket: TLSSocket): Promise<void> {
@@ -42,40 +93,89 @@ export class RemoteConnections {
     if (read.kind === "refused") return void socket.end();
     if (read.kind === "refuse") return framed.finish(read.refuse);
     const channel = read.hello.channel;
-    if (channel.kind !== "control") {
-      const refuse: Refuse = channel.kind === "session"
-        ? { type: "refuse", reason: "unknown_session", message: "No such session on this orchestrator." }
-        : { type: "refuse", reason: "unknown_transfer", message: "No such transfer on this orchestrator." };
-      return framed.finish(refuse);
+    if (channel.kind === "control") return this.openControl(device, framed, read.minor);
+    if (channel.kind === "transfer") return framed.finish({ type: "refuse", reason: "unknown_transfer", message: "No such transfer on this orchestrator." });
+
+    const { sessions } = this.entry(device.id);
+    if (!sessions.has(channel.sessionId) && sessions.size >= LIMITS.sessions) {
+      return framed.finish({ type: "refuse", reason: "busy", message: "Too many sessions of this device." });
     }
+    // A run this orchestrator does not know (it restarted, or forgot the run at its exit) goes on from what the runner has.
+    const stream = this.session(device.id, channel.sessionId, channel.received);
+    // A newer connection of the same session wins: the old one is usually one the network dropped silently.
+    stream.link?.close("replaced");
+    framed.send({ type: "welcome", kind: "session", minor: read.minor, received: stream.received });
+    framed.maxFrameBytes = CHANNELS.session.maxFrameBytes;
+    const link: Link<SessionToOrchestrator> = this.track(
+      new Link(framed, {
+        schema: CHANNELS.session.toOrchestrator,
+        timing: this.options.timing ?? {},
+        onMessage: (message) => stream.receive(message),
+        onClose: () => {
+          stream.detach(link);
+          this.links.delete(link);
+        },
+      }),
+    );
+    try {
+      stream.attach(link, channel.received);
+    } catch {
+      link.close("protocol_error", "The runner reports commands this orchestrator never sent.");
+    }
+  }
+
+  private openControl(device: DeviceRecord, framed: FramedSocket, minor: number): void {
+    const { control } = this.entry(device.id);
+    framed.send({ type: "welcome", kind: "control", minor });
+    framed.maxFrameBytes = CHANNELS.control.maxFrameBytes;
+    // What belongs to this connection alone (the renewal, whose proof is bound to it) ends with it.
+    const ended = new AbortController();
+    const link: Link<ControlToOrchestrator> = this.track(
+      new Link(framed, {
+        schema: CHANNELS.control.toOrchestrator,
+        timing: this.options.timing ?? {},
+        onMessage: (message) => control.receive(message),
+        onClose: () => {
+          ended.abort();
+          control.detach(link);
+          this.links.delete(link);
+        },
+      }),
+    );
     // The device's newest control connection wins: the old one is usually a connection the network dropped silently.
-    const previous = this.control.get(device.id);
-    if (previous) previous.framed.finish({ type: "bye", reason: "replaced" });
-    const entry: ControlChannel = { socket, framed, minor: read.minor, since: new Date().toISOString() };
-    this.control.set(device.id, entry);
-    socket.once("close", () => {
-      if (this.control.get(device.id) === entry) this.control.delete(device.id);
+    const previous = control.online ? control.socket : undefined;
+    control.attach(link, minor);
+    if (previous) for (const other of this.links) if (other.socket === previous) other.close("replaced");
+    this.renewIfDue(device.id, framed.socket, control, minor, ended.signal);
+  }
+
+  private track<L extends Link<{ type: string }>>(link: L): L {
+    this.links.add(link);
+    return link;
+  }
+
+  /**
+   * The certificate this connection showed is past two thirds of its life: a
+   * new key, proven on this connection, and a new certificate. A connection
+   * that drops ends its renewal; the next one starts afresh.
+   */
+  private renewIfDue(deviceId: string, socket: TLSSocket, control: DeviceControl, minor: number, signal: AbortSignal): void {
+    const peer = socket.getPeerX509Certificate();
+    const renew = this.options.renew;
+    if (!renew || !peer || !renewalDue(peer) || !methodAvailable("device.key", minor)) return;
+    void (async () => {
+      const key = await control.request("device.key", {}, 60_000, signal);
+      const certificate = renew(deviceId, socket, key.publicKey, key.proof);
+      await control.request("device.certificate", { certificate }, 60_000, signal);
+    })().catch(() => {
+      if (!signal.aborted) this.options.log?.warn("A device certificate could not be renewed; it is tried again on the next connection.");
     });
-    framed.send({ type: "welcome", kind: "control", minor: read.minor });
-    framed.maxFrameBytes = LIMITS.controlFrameBytes;
-    await this.serveControl(entry);
   }
 
-  private async serveControl(entry: ControlChannel): Promise<void> {
-    for (;;) {
-      const text = await entry.framed.next(TIMING.peerTimeoutMs);
-      if (text === null) return;
-      const parsed = parseMessage(CHANNELS.control.toOrchestrator, text);
-      if (!parsed.ok) return entry.framed.finish({ type: "bye", reason: "protocol_error", message: parsed.message });
-      const message = parsed.message;
-      if (message.type === "ping") entry.framed.send({ type: "pong", nonce: message.nonce });
-      else if (message.type === "bye") return void entry.socket.end();
-      // Status and responses are read by the runner's integration (T12.3, T12.4).
-    }
-  }
-
+  /** The orchestrator stops: every link drops and every waiting request fails. */
   close(): void {
-    for (const entry of this.control.values()) entry.socket.destroy();
-    this.control.clear();
+    for (const link of this.links) link.destroy();
+    this.links.clear();
+    for (const { control } of this.devices.values()) control.close("The orchestrator stopped.");
   }
 }

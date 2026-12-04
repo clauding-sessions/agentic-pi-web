@@ -7,7 +7,7 @@ import { ENV_KEY_FILE, ENV_SOCKET, TO_BRIDGE, TO_SERVER } from "@pi2web/bridge";
 import { Peer } from "@pi2web/bridge/channel";
 import { connectPeer } from "@pi2web/bridge/extension";
 import { z } from "zod";
-import { BridgeHost, type BridgeLink } from "./bridge-host.ts";
+import { BridgeHost, type BridgeLink } from "./host.ts";
 
 const SESSION = { id: "s1", cwd: "/tmp", reason: "startup" };
 

@@ -1,5 +1,5 @@
 // The permission gate (T7.4): before every tool call, a codemode script's
-// calls included, the server's rules decide (modules/permissions). An asked
+// calls included, the server's rules decide (modules/permissions, packages/permissions). An asked
 // call becomes pi's own select dialog, which the browser shows like any
 // extension's; Stop closes it, and a closed dialog denies. Without the
 // server's answer nothing runs: a gate that cannot ask must not open.
