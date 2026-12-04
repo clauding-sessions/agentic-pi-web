@@ -10,6 +10,7 @@ export interface SessionStartEvent {
 export interface SessionManagerView {
   getSessionId(): string;
   getSessionFile(): string | undefined;
+  getSessionDir(): string;
   /** Every entry of the session, in file order. */
   getEntries(): readonly unknown[];
 }
@@ -119,7 +120,7 @@ export interface ExtensionApi {
   getAllTools(): ToolInfoView[];
   /** Unknown and hidden tools are ignored. */
   setActiveTools(toolNames: string[]): void;
-  getSettings(): { defaultTools?: unknown };
+  getSettings(): { defaultTools?: unknown; shellPath?: unknown; shellCommandPrefix?: unknown };
   /** Every command with the name it is invoked by (clashing names get a suffix). */
   getCommands(): readonly { name: string }[];
   registerCommand(name: string, options: { description?: string; handler: (args: string, ctx: ExtensionCommandContext) => Promise<void> }): void;
@@ -128,5 +129,7 @@ export interface ExtensionApi {
   /** After navigate_tree moved the leaf (and pi restored the branch's recorded tools). */
   on(event: "session_tree", handler: () => void): void;
   on(event: "before_agent_start", handler: (event: BeforeAgentStartEvent, ctx: ExtensionContext) => { systemPrompt: string } | undefined): void;
+  /** `!` and `!!` commands; returning operations runs the command through them, a result replaces it. */
+  on(event: "user_bash", handler: () => unknown): void;
   on(event: "tool_call", handler: (event: ToolCallEvent, ctx: ExtensionContext) => Promise<{ block: true; reason: string } | undefined>): void;
 }

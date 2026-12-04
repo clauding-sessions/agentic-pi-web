@@ -1,0 +1,12 @@
+{
+  "name": "@pi2web/sandbox",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The tool sandbox (bubblewrap on Linux, sandbox-exec on macOS): what a sandboxed session's commands may see, and how they are started. No dependencies: the bridge loads it inside pi, the remote runner reuses it",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./setting": "./src/setting.ts"
+  }
+}

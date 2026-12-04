@@ -87,6 +87,10 @@ export const TO_BRIDGE = {
   toolsGet: "tools.get",
   /** `{ toolNames? }` → `{}`: pin the session's built-in tools (a preset), or clear the pin; recorded as `pi-web:tool-selection` and applied. */
   toolsSet: "tools.set",
+  /** → SandboxStatus: the session's sandbox choice and whether it runs (T8.1). */
+  sandboxGet: "sandbox.get",
+  /** `{ enabled, network }` → SandboxStatus: turn the sandbox on (only once it starts here) or off; recorded as `pi2web:sandbox`. */
+  sandboxSet: "sandbox.set",
 } as const;
 
 /** A background subagent's report for its parent (pi's sendMessage). */

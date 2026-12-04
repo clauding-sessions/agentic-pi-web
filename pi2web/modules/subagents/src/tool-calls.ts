@@ -9,7 +9,7 @@ import { TrustStore } from "@pi2web/pi-config";
 import { getState } from "@pi2web/pi-rpc";
 import type { ServerContext, SessionProcess } from "@pi2web/server";
 import { findSessionFile, SessionCatalog, sessionsDir } from "@pi2web/session-files";
-import type { SubagentToolAnswer, SubagentToolConfig } from "@pi2web/bridge";
+import { TO_BRIDGE, type SubagentToolAnswer, type SubagentToolConfig } from "@pi2web/bridge";
 import { z } from "zod";
 import { createChildFile, readChildFile } from "./child-file.ts";
 import { profileSource } from "./profile-routes.ts";
@@ -34,6 +34,7 @@ const AgentArgs = z.object({
   model: z.string().max(300).regex(/^[^-\s][^\s]*$/).optional(),
 });
 const ResultArgs = z.object({ agent_id: Id, wait: z.boolean().optional(), wait_timeout: WaitTimeout });
+const SandboxStatus = z.object({ enabled: z.boolean(), network: z.boolean() });
 const SteerArgs = z.object({ agent_id: Id, message: z.string().min(1).max(100_000) });
 
 const error = (text: string): SubagentToolAnswer => ({ text, isError: true });
@@ -95,6 +96,9 @@ export class SubagentTools {
     const parentFile = proc.sessionFile;
     if (!parentFile) return error("This session has no file yet, so it cannot start a subagent.");
     const resume = args.resume?.trim();
+    // A child of a sandboxed session runs in the same sandbox; unknown counts as sandboxed.
+    const sandbox = await this.sandboxOf(proc);
+    if (!sandbox) return error("The sandbox state of this session could not be read, so no subagent was started.");
     let run: Run;
     if (resume) {
       if (args.model?.trim()) return error("model only applies to new subagents. Omit it to resume the existing session, or start a new subagent.");
@@ -102,6 +106,7 @@ export class SubagentTools {
       if (!child) return error(notFoundText(resume, await this.candidates(proc.sessionId)));
       if (this.runs.live(resume) || this.ctx.processes.get(resume)?.busy) return error(`Subagent ${resume} is still running. Steer it with steer_subagent or wait for its result.`);
       if (!(await stat(child.cwd).then((s) => s.isDirectory(), () => false))) return error(`Subagent ${resume} cannot be resumed: its folder no longer exists. Start a new subagent instead.`);
+      if (sandbox.enabled && !(child.sandbox?.enabled && (sandbox.network || !child.sandbox.network))) return error(`Subagent ${resume} was started outside this session's sandbox and cannot be resumed in it. Start a new subagent instead.`);
       const description = args.description.trim();
       run = this.runs.launch({
         info: { sessionId: resume, sessionPath: child.path, parentSessionId: proc.sessionId, parentToolCallId: toolCallId, profile: child.meta.profile, description: description || child.meta.description, task: args.prompt, runInBackground: args.run_in_background ?? child.meta.runInBackground, status: "queued", createdAt: new Date().toISOString(), resumed: true },
@@ -123,7 +128,7 @@ export class SubagentTools {
       const meta = { version: 1 as const, parentSessionId: proc.sessionId, parentSessionPath: parentFile, parentToolCallId: toolCallId, profile: profile.name, description, task: args.prompt, runInBackground, createdAt, resourceSnapshot: launchOf(profile) };
       let sessionPath: string;
       try {
-        sessionPath = await createChildFile(sessionId, proc.cwd, parentFile, description, meta);
+        sessionPath = await createChildFile(sessionId, proc.cwd, parentFile, description, meta, sandbox);
       } catch {
         return error("The subagent's session file could not be written.");
       }
@@ -202,13 +207,19 @@ export class SubagentTools {
     };
   }
 
+  /** The parent's sandbox as its bridge reports it; undefined when it cannot be read. */
+  private async sandboxOf(proc: SessionProcess): Promise<{ enabled: boolean; network: boolean } | undefined> {
+    const status = await proc.bridge?.request(TO_BRIDGE.sandboxGet, undefined, SandboxStatus).catch(() => undefined);
+    return status && { enabled: status.enabled, network: status.network };
+  }
+
   private async findChild(proc: SessionProcess, id: string) {
     if (!/^[\w-]{1,128}$/.test(id)) return undefined;
     const found = await findSessionFile(await sessionsDir(this.ctx.config), id).catch(() => undefined);
     if (!found) return undefined;
-    const { meta, result } = await readChildFile(found.path).catch(() => ({ meta: undefined, result: undefined }));
+    const { meta, result, sandbox } = await readChildFile(found.path).catch(() => ({ meta: undefined, result: undefined, sandbox: undefined }));
     if (meta?.parentSessionId !== proc.sessionId) return undefined;
-    return { path: found.path, cwd: found.cwd, meta, result };
+    return { path: found.path, cwd: found.cwd, meta, result, sandbox };
   }
 
   private async candidates(parentId: string): Promise<{ id: string; description: string }[]> {

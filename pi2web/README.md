@@ -26,6 +26,7 @@ A secure, auditable web UI for the [pi coding agent](https://github.com/earendil
 - Node.js 22.19 or newer
 - `pi` on your `PATH` (or set `P2W_PI_BIN`)
 - `script` (util-linux on Linux, part of macOS) for provider logins in Settings › Models
+- For the session sandbox: bubblewrap (`bwrap`) on Linux, with user namespaces allowed; `sandbox-exec` is part of macOS
 
 ## Development
 
@@ -56,7 +57,8 @@ packages/
   files/     File access inside a set of root folders (also for the remote runner)
   git/       Hardened git: status, diff, worktrees; never runs what a repository's config names
   web/       Vite + React single-page app: Pi Web's components, hooks and design layer
-  bridge/    pi extension for features RPC lacks (tree navigation, subagents, approvals), and its channel to the server
+  bridge/    pi extension for features RPC lacks (tree navigation, subagents, approvals, the sandbox), and its channel to the server
+  sandbox/   The tool sandbox: bubblewrap (Linux) or sandbox-exec (macOS) for a session's commands, and the same rule for pi's file tools
 modules/     One package per feature area (chat, sessions, files, …): routes, schemas, tests
 ```
 

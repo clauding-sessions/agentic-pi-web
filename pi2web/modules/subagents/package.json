@@ -14,6 +14,7 @@
     "@pi2web/module-settings": "0.0.0",
     "@pi2web/pi-config": "0.0.0",
     "@pi2web/pi-rpc": "0.0.0",
+    "@pi2web/sandbox": "0.0.0",
     "@pi2web/server": "0.0.0",
     "@pi2web/session-files": "0.0.0",
     "@pi2web/shared": "0.0.0",

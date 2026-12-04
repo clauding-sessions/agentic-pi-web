@@ -68,4 +68,6 @@ export const NewSessionSchema = z.looseObject({
   thinkingLevel: z.enum(["off", "minimal", "low", "medium", "high", "xhigh", "max"]).optional(),
   // The composer's tool preset (T7.4): `[]` starts the session as Chat only.
   toolNames: ToolNamesSchema.optional(),
+  // The session sandbox (T8.1): started before the first command, or the session is not created.
+  sandbox: z.object({ enabled: z.boolean(), network: z.boolean() }).optional(),
 });

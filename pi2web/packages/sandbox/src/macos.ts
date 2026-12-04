@@ -1,0 +1,31 @@
+// sandbox-exec's profile for one command (Seatbelt, SBPL). Later rules win:
+// everything is allowed, then writing is denied, the hidden folders are denied
+// outright, and the project folder and a private temp folder are given back.
+// Unix sockets are denied (the bridge's, docker's, agents'); with network the
+// system resolver's socket stays reachable.
+import type { SandboxPolicy } from "./policy.ts";
+
+/** SBPL string literal; the policy refuses paths with control characters. */
+const literal = (path: string): string => `"${path.replace(/[\\"]/g, (c) => `\\${c}`)}"`;
+
+export function seatbeltProfile(policy: SandboxPolicy, tmpDir: string): string {
+  const project = [policy.cwd, ...(policy.cwdAlias ? [policy.cwdAlias] : [])].map((p) => `(subpath ${literal(p)})`).join(" ");
+  const lines = [
+    "(version 1)",
+    "(allow default)",
+    "(deny file-write*)",
+    `(deny file-read* file-write* ${policy.hidden.map((p) => `(subpath ${literal(p)})`).join(" ")})`,
+    `(allow file-read* file-write* ${project} (subpath ${literal(tmpDir)}))`,
+    '(allow file-write* (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (regex #"^/dev/fd/"))',
+    "(deny network-outbound (remote unix-socket))",
+    "(deny process-info* (target others))",
+  ];
+  if (policy.network) lines.push('(allow network-outbound (literal "/private/var/run/mDNSResponder"))');
+  else lines.push("(deny network*)");
+  return lines.join("\n");
+}
+
+export function sandboxExecArgv(policy: SandboxPolicy, env: Readonly<Record<string, string>>, tmpDir: string, command: string): string[] {
+  const vars = Object.entries(env).map(([key, value]) => `${key}=${value}`);
+  return ["/usr/bin/env", "-i", ...vars, "/usr/bin/sandbox-exec", "-p", seatbeltProfile(policy, tmpDir), policy.shell, "-c", command];
+}

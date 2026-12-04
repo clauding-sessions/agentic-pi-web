@@ -9,6 +9,7 @@ import { BridgeError, Peer } from "./channel.ts";
 import { CommandRunner } from "./commands.ts";
 import { checkToolCall } from "./permissions.ts";
 import { ToolPresets } from "./tools.ts";
+import { SessionSandbox } from "./sandbox.ts";
 import { setupSide } from "./side.ts";
 import { appendSubagentEntries, deliverSubagentReport, registerSubagentTools } from "./subagents.ts";
 import { takeBridgeConfig, type BridgeConfig } from "./config.ts";
@@ -24,17 +25,21 @@ export default function bridge(pi: ExtensionApi): void {
   const commands = new CommandRunner(() => pi.getCommands());
   pi.registerCommand(BRIDGE_COMMAND, { description: "Pi2Web (internal)", handler: (args, ctx) => commands.run(args, ctx) });
   const presets = new ToolPresets(pi);
+  const sandbox = new SessionSandbox(pi);
   // Registered as the bridge loads, before any session starts: no call runs unchecked.
   pi.on("tool_call", async (event, ctx) => {
-    const blocked = presets.mcpBlock(event.toolName);
+    const blocked = presets.mcpBlock(event.toolName) ?? sandbox.toolCallBlock(event, ctx.cwd);
     return blocked ? { block: true, reason: blocked } : checkToolCall(peer, event, ctx);
   });
+  pi.on("user_bash", () => sandbox.userBash());
   pi.on("before_agent_start", (event) => presets.systemPrompt(event));
   // pi gives a branch the tools its transcript recorded when the tree moves to it.
   pi.on("session_tree", () => presets.reapply());
 
   pi.on("session_start", async (event, ctx) => {
     presets.load(ctx.sessionManager.getEntries());
+    // Ready before pi reads its first command: a sandboxed session never runs a command outside.
+    await sandbox.load(ctx.sessionManager.getEntries(), ctx.cwd, ctx.sessionManager.getSessionDir());
     peer?.close();
     peer = await connectPeer(config, sessionOf(event, ctx), (channel) => {
       channel.handle(TO_BRIDGE.ping, () => ({ pong: true }));
@@ -52,6 +57,8 @@ export default function bridge(pi: ExtensionApi): void {
       channel.handle(TO_BRIDGE.subagentReport, (params) => deliverSubagentReport(pi, params));
       channel.handle(TO_BRIDGE.toolsGet, () => presets.list());
       channel.handle(TO_BRIDGE.toolsSet, (params) => presets.set(params));
+      channel.handle(TO_BRIDGE.sandboxGet, () => sandbox.status());
+      channel.handle(TO_BRIDGE.sandboxSet, (params) => sandbox.set(params));
     });
     // Before session_start ends: pi then builds the first request's tools.
     if (peer) await registerSubagentTools(pi, peer);

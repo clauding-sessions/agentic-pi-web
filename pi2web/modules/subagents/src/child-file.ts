@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { CURRENT_SESSION_VERSION } from "@pi2web/session-files";
 import { isRecord } from "@pi2web/shared/is-record";
 import { SUBAGENT_META_TYPE, SUBAGENT_RESULT_TYPE, SUBAGENT_STATUS_TYPE, type SubagentResourceSnapshot } from "@pi2web/shared/subagent";
+import { parseSandboxSetting, SANDBOX_TYPE, sandboxEntryData, type SandboxSetting } from "@pi2web/sandbox/setting";
 
 export interface SubagentMetadata {
   version: 1;
@@ -37,19 +38,20 @@ export interface ResultData {
 
 const entryId = () => randomBytes(4).toString("hex");
 
-/** Writes the child's file next to its parent's; answers its path. */
-export async function createChildFile(sessionId: string, cwd: string, parentFile: string, name: string, meta: SubagentMetadata): Promise<string> {
+/** Writes the child's file next to its parent's; answers its path. A sandboxed parent's child starts in the same sandbox (T8.1). */
+export async function createChildFile(sessionId: string, cwd: string, parentFile: string, name: string, meta: SubagentMetadata, sandbox?: SandboxSetting): Promise<string> {
   const timestamp = meta.createdAt;
   const dir = dirname(parentFile);
   await mkdir(dir, { recursive: true, mode: 0o700 });
   const file = join(dir, `${timestamp.replace(/[:.]/g, "-")}_${sessionId}.jsonl`);
   const ids = [entryId(), entryId(), entryId()];
-  const lines = [
+  const lines: Record<string, unknown>[] = [
     { type: "session", version: CURRENT_SESSION_VERSION, id: sessionId, timestamp, cwd, parentSession: parentFile },
     { type: "session_info", id: ids[0], parentId: null, timestamp, name },
     { type: "custom", customType: SUBAGENT_META_TYPE, data: meta, id: ids[1], parentId: ids[0], timestamp },
     { type: "custom", customType: SUBAGENT_STATUS_TYPE, data: { version: 1, status: "queued" }, id: ids[2], parentId: ids[1], timestamp },
   ];
+  if (sandbox?.enabled) lines.push({ type: "custom", customType: SANDBOX_TYPE, data: sandboxEntryData(sandbox), id: entryId(), parentId: ids[2], timestamp });
   await writeFile(file, lines.map((line) => JSON.stringify(line)).join("\n") + "\n", { mode: 0o600, flag: "wx" });
   return file;
 }
@@ -85,12 +87,12 @@ export async function appendResultLine(file: string, data: ResultData): Promise<
 }
 
 /** The child's metadata and its latest result entry, reading only lines that name them. */
-export async function readChildFile(file: string): Promise<{ meta?: SubagentMetadata; result?: ResultData }> {
-  const found: { meta?: SubagentMetadata; result?: ResultData } = {};
+export async function readChildFile(file: string): Promise<{ meta?: SubagentMetadata; result?: ResultData; sandbox?: SandboxSetting }> {
+  const found: { meta?: SubagentMetadata; result?: ResultData; sandbox?: SandboxSetting } = {};
   const lines = createInterface({ input: createReadStream(file, { encoding: "utf8" }), crlfDelay: Infinity });
   try {
     for await (const line of lines) {
-      if (!line.includes('"pi-web:subagent')) continue;
+      if (!line.includes('"pi-web:subagent') && !line.includes(`"${SANDBOX_TYPE}"`)) continue;
       let entry: unknown;
       try {
         entry = JSON.parse(line);
@@ -100,6 +102,7 @@ export async function readChildFile(file: string): Promise<{ meta?: SubagentMeta
       if (!isRecord(entry) || entry.type !== "custom" || !isRecord(entry.data)) continue;
       if (entry.customType === SUBAGENT_META_TYPE && !found.meta && entry.data.version === 1) found.meta = entry.data as unknown as SubagentMetadata;
       else if (entry.customType === SUBAGENT_RESULT_TYPE) found.result = entry.data as unknown as ResultData;
+      else if (entry.customType === SANDBOX_TYPE) found.sandbox = parseSandboxSetting(entry.data) ?? found.sandbox;
     }
   } finally {
     lines.close();

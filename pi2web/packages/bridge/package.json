@@ -10,6 +10,10 @@
     "./channel": "./src/channel.ts",
     "./extension": "./src/index.ts",
     "./auth": "./src/auth.ts",
-    "./tool-selection": "./src/tool-selection.ts"
+    "./tool-selection": "./src/tool-selection.ts",
+    "./sandbox": "./src/sandbox.ts"
+  },
+  "dependencies": {
+    "@pi2web/sandbox": "0.0.0"
   }
 }
