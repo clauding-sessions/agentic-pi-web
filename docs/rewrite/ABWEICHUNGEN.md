@@ -49,8 +49,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T9.6 | 6 |  |  |
 | T10.1 | 12 |  |  |
 | T10.2 | 4 |  |  |
-| T12.0 | 7 |  |  |
-| T12.1 | 7 |  |  |
+| T12.0 | 5 | 2 |  |
+| T12.1 | 6 |  | 1 |
 | **Summe** | **131** | **10** | **10** |
 
 ---
@@ -283,16 +283,16 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 ## Phase 12: Remote-Runner
 
 ### T12.0 Vorarbeit
-- **T12.0/1** · offen · Transport ohne WebSocket: TLS 1.3 mit mTLS über `node:tls` und eine eigene Längen-Rahmung (JSON, Zod), statt „WebSocket über TLS 1.3“ (PLAN §7.3). Grund: Node hat keinen WebSocket-Server, sein Client kann kein Client-Zertifikat vorlegen; WebSocket hieße `ws` auf beiden Seiten und brächte nur einen HTTP-Parser vor die Authentisierung. Frage F1.
+- **T12.0/1** · entschieden (2026-12-04, F1) · Transport ohne WebSocket: TLS 1.3 mit mTLS über `node:tls` und eine eigene Längen-Rahmung (JSON, Zod), statt „WebSocket über TLS 1.3“ (PLAN §7.3). Grund: Node hat keinen WebSocket-Server, sein Client kann kein Client-Zertifikat vorlegen; WebSocket hieße `ws` auf beiden Seiten und brächte nur einen HTTP-Parser vor die Authentisierung. Frage F1.
 - **T12.0/2** · offen · Eine TLS-Verbindung pro Kanal (Kontrolle, je Session, je Dateiübertragung), jede mit mTLS, statt Kanäle in einer Verbindung zu bündeln: TCP gibt jedem Kanal eigenen Rückstau.
 - **T12.0/3** · offen · Eigener Kopplungs-Listener, der nur läuft, solange eine Einladung offen ist. PLAN §7.4.4 lässt den einen Listener auch Kopplungsanfragen annehmen; so lehnt der Haupt-Listener ohne Gerätezertifikat schon im Handshake ab (OpenSSL, `rejectUnauthorized: true`), wie es die Abnahme von T12.2 verlangt.
 - **T12.0/4** · offen · Der Runner heftet den öffentlichen Schlüssel des Listeners an (SHA-256 der SPKI, Server-Zertifikat selbst signiert), nicht nur den Fingerprint der CA (PLAN §7.4.2); die CA signiert nur Gerätezertifikate. Schlüsselwechsel des Listeners wird über den Kontrollkanal angekündigt.
 - **T12.0/5** · offen · Keine Zertifikatsanfrage (CSR): Der Runner sendet seinen öffentlichen Schlüssel und eine Signatur über den TLS-Exporter-Wert der Kopplungsverbindung. Zertifikate schreibt ein eigener DER-Schreiber (Ed25519), ohne Abhängigkeit.
 - **T12.0/6** · offen · Widerruf über die Geräteliste: Nach dem Handshake prüft der Server den Fingerprint des Zertifikats gegen die aktiven Geräte, statt eine Sperrliste (CRL) zu führen. Gerätezertifikate gelten 30 Tage und werden nach zwei Dritteln erneuert.
-- **T12.0/7** · offen · WireGuard-Schlüssel des Remote-PCs entstehen auf dem Remote-PC, nur öffentliche Schlüssel werden getauscht (PLAN §7.5: der Orchestrator erzeugt sie für beide Seiten). Frage F3.
+- **T12.0/7** · entschieden (2026-12-04, F3) · WireGuard-Schlüssel des Remote-PCs entstehen auf dem Remote-PC, nur öffentliche Schlüssel werden getauscht (PLAN §7.5: der Orchestrator erzeugt sie für beide Seiten). Frage F3.
 
 ### T12.1 Protokoll
-- **T12.1/1** · offen · Rahmung nach dem Vorschlag zu F1 (4 Byte Länge, dann UTF-8-JSON), obwohl F1 noch offen ist. Fällt die Wahl auf WebSocket, entfällt nur `frame.ts`; Nachrichten, Grenzen und Sequenzen bleiben gleich (ein Frame ist dann eine WebSocket-Nachricht).
+- **T12.1/1** · erledigt (F1, 2026-12-04) · Rahmung nach dem Vorschlag zu F1 (4 Byte Länge, dann UTF-8-JSON), als F1 noch offen war; F1 fiel auf reines TLS, `frame.ts` bleibt. Fällt die Wahl auf WebSocket, entfällt nur `frame.ts`; Nachrichten, Grenzen und Sequenzen bleiben gleich (ein Frame ist dann eine WebSocket-Nachricht).
 - **T12.1/2** · offen · Der Orchestrator spricht zuerst: Beide Seiten senden ein `hello`, erst der Orchestrator (nachdem er das Gerät geprüft hat), dann der Runner mit dem gewünschten Kanal; danach `welcome` oder `refuse`. Das Bedrohungsmodell sah ein `hello` des Runners vor und ließ den Runner bis zum `welcome` schweigen; so kann auch der Runner einen Orchestrator mit fremder Version klar ablehnen, und er sendet trotzdem nichts, bevor sein Zertifikat geprüft ist. `threat-model-remote.md` §5.1 angepasst.
 - **T12.1/3** · offen · Sequenznummern und Bestätigungen nur auf Session- und Transferkanal, nicht auf dem Kontrollkanal (Bedrohungsmodell: „per channel“). Dort sind Anfragen über ihre ID idempotent (der Runner antwortet auf eine wiederholte ID mit derselben Antwort), und nach dem Wiederverbinden kommt der Zustand als vollständiger Status statt als Wiederholung.
 - **T12.1/4** · offen · Der Kontrollkanal kennt erst drei Methoden (`status.get`, `session.start`, `session.stop`). Dateien, Git, Session-Listen, Modelle, Wartung und WireGuard kommen mit ihren Tasks (T12.3–T12.7) als Nebenversion; ein Runner beantwortet eine unbekannte Methode mit `unsupported_method` statt mit einem Protokollfehler. Für Wartung (F2) und WireGuard (F3) gibt es bewusst noch keine Nachrichten.

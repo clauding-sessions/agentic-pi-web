@@ -59,7 +59,7 @@ decision at the T12.0 checkpoint.
 
 ## 5. Design decisions with security impact
 
-### 5.1 Transport (proposed)
+### 5.1 Transport (decided 2026-12-04, Q1)
 
 **TLS 1.3 with mutual authentication, using `node:tls` only, and a small
 framing of our own: no WebSocket.** Checked in T12.0 with Node 22.23
@@ -175,8 +175,8 @@ The remote listener binds to a chosen LAN or WireGuard address, never to
 `0.0.0.0` without explicit confirmation. It is separate from the admin UI
 and the public workflow listener, speaks no HTTP and reads no cookies.
 WireGuard keys of a remote PC are created on that PC (X25519 in `node:crypto`);
-only public keys are exchanged **(proposed; PLAN §7.5 says the orchestrator
-creates the keys for both sides)**.
+only public keys are exchanged (decided 2026-12-04, Q3; PLAN §7.5 first had
+the orchestrator create the keys for both sides).
 
 ## 6. Threats
 
@@ -194,7 +194,7 @@ creates the keys for both sides)**.
 | R10 | A3 | Inject instructions into a delegating session through a `remote_task` result | The result is tool output, like any fetched content | Prompt injection is not solved in general |
 | R11 | A3 | Spend the orchestrator's model budget through the model proxy | Per-device switch, cost per device, limits, revocation; keys never leave the orchestrator | Spending up to the limit |
 | R12 | A4 | Run anything on every runner | By design. Sandbox and tool approvals on by default per device; allowed folders; local `pause`/`unpair`; local audit log | Devices with full rights are fully exposed; see R13 |
-| R13 | A4 | Bypass the sandbox through maintenance: `pi install` of any npm package (extensions run in pi, outside the sandbox, T8.1) and update scripts the runner executes itself | **Open question Q2** | Today this would be code execution as the runner user on every device, sandbox or not |
+| R13 | A4 | Bypass the sandbox through maintenance: `pi install` of any npm package (extensions run in pi, outside the sandbox, T8.1) and update scripts the runner executes itself | Q2, decided 2026-12-04: a separate per-device switch "remote maintenance", off by default and independent of full rights; while off the runner refuses every maintenance order except `pi list`, and the orchestrator shows the script and command for the user of the remote PC | Devices with the switch on: code execution as the runner user, sandbox or not |
 | R14 | A5 | Read the device key, the bridge key or the model proxy token and act as the device | Sandbox on by default hides the home and pi's folders; the bridge key is deleted after reading (as local) | With full rights the agent can do what the device can: forge results, spend its model budget |
 | R15 | A5 | Change or delete the local audit log | Log outside the allowed folders, hidden in the sandbox | With full rights the log is not tamper-proof |
 | R16 | A5 | Reach the orchestrator's listener from the remote PC | Needs the device key (R14) | As R14 |
@@ -205,18 +205,17 @@ creates the keys for both sides)**.
 | R21 | — | Version skew between orchestrator and runner | Protocol version in `hello`, clear refusal, no fallback | — |
 | R22 | — | Clock skew makes certificates invalid | Validity starts a few minutes back; a clear message on expiry | — |
 
-## 7. Open questions for the T12.0 checkpoint
+## 7. Questions of the T12.0 checkpoint (answered 2026-12-04)
 
-- **Q1 Transport:** plain TLS with our own framing (recommended, 5.1) or
-  WebSocket with the `ws` package?
-- **Q2 Maintenance from the orchestrator (R13):** plan §7.8 lets the runner
-  run update scripts and `pi install` on the orchestrator's order. A checksum
-  sent by the same orchestrator proves only that the transfer was intact, not
-  who wrote the script. Proposal: these orders run only on devices with full
-  rights; otherwise the orchestrator shows the script and the command for the
-  user of the remote PC to run.
-- **Q3 WireGuard keys:** create the remote PC's key on the remote PC (5.5)
-  instead of on the orchestrator?
+- **Q1 Transport:** plain TLS 1.3 with mTLS and our own framing (5.1), no
+  WebSocket.
+- **Q2 Maintenance from the orchestrator (R13):** a separate per-device switch
+  "remote maintenance", off by default and independent of full rights. While
+  it is off the runner refuses `pi install`/`update`/`remove` and update
+  scripts; the orchestrator shows the script and the command for the user of
+  the remote PC to run.
+- **Q3 WireGuard keys:** the remote PC creates its own key (5.5); only public
+  keys are exchanged.
 
 ## 8. Checklist for T11.1
 
