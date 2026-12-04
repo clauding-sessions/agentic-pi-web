@@ -8,6 +8,7 @@ export const SETTINGS_SECTION_VALUES = [
   "plugins",
   "mcp",
   "permissions",
+  "sandbox",
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTION_VALUES)[number];

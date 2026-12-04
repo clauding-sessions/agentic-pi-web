@@ -15,7 +15,7 @@ A secure, auditable web UI for the [pi coding agent](https://github.com/earendil
 - **Secure by default.** A random access token from the first start, optional
   password, no network binding without authentication, fail closed.
 - **Tool approval** (planned): allow, ask or deny per tool and command pattern.
-- **Optional OS sandbox** for the agent's commands and file tools: bubblewrap on Linux, `sandbox-exec` on macOS; more folders can be granted for reading or writing (UI in progress).
+- **Optional OS sandbox** for the agent's commands and file tools: bubblewrap on Linux, `sandbox-exec` on macOS; per session in the composer, per project and with granted folders in Settings › Sandbox.
 - **Workflows** (planned): a visual workflow editor with pi as an agent node.
 - **Small code.** Every new source file stays under 400 lines; CI enforces it. Files taken over
   from Pi Web's UI are listed in `tools/loc-baseline.json` and may only shrink.

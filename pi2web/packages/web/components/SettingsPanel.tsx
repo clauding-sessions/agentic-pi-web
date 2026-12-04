@@ -38,6 +38,7 @@ import { AgentsConfig } from "./AgentsConfig";
 import { PluginsConfig } from "./PluginsConfig";
 import { McpConfig } from "./McpConfig";
 import { PermissionsConfig } from "./PermissionsConfig";
+import { SandboxConfig } from "./SandboxConfig";
 import { SettingsSectionIcon } from "./SettingsSectionIcon";
 import { ConfigButton, ConfigDetailNavigationContext, ConfigSwitch, type ConfigDetailNavigation } from "./SettingsUi";
 import { FontSettings } from "./FontSettings";
@@ -690,6 +691,7 @@ export function SettingsPanel({
     { id: "plugins", label: t("common.plugins") },
     { id: "mcp", label: t("settings.mcp") },
     { id: "permissions", label: t("permissions.title") },
+    { id: "sandbox", label: t("sandbox.title") },
   ] as const).map((item) => ({ ...item, requiresProject: settingsSectionRequiresProject(item.id) }));
   const sectionRequiresProject = settingsSectionRequiresProject(section);
   const isPhone = useIsMobile();
@@ -877,6 +879,7 @@ export function SettingsPanel({
           {/* No project needed: the global mcp.json is listed alone, and a project adds its group. */}
           {sectionHost("mcp", <McpConfig embedded key={cwd ?? ""} cwd={cwd} trust={projectTrust} onTrustProject={onOpenTrustDialog} onProjectTrustChanged={onProjectTrustChanged} onClose={onClose} />)}
           {sectionHost("permissions", <PermissionsConfig />)}
+          {sectionHost("sandbox", <SandboxConfig key={cwd ?? ""} cwd={cwd} />)}
           </ConfigDetailNavigationContext.Provider>
         </main>
       </div>

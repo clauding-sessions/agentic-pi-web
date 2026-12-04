@@ -2236,6 +2236,72 @@
   }
 }
 
+/* Settings › Sandbox: a project's switches, a granted folder's access and project. */
+.sandbox-rows {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.sandbox-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) auto minmax(0, 1.4fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+
+.sandbox-row.sandbox-project {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+
+.sandbox-row input,
+.sandbox-row select {
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.sandbox-row .sandbox-path {
+  font-family: var(--font-mono);
+}
+
+.sandbox-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sandbox-warning {
+  margin: 4px 0 2px;
+  font-size: 11px;
+  color: #d97706;
+}
+
+@media (max-width: 640px) {
+  .sandbox-row,
+  .sandbox-row.sandbox-project {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .sandbox-row > .sandbox-path:first-child {
+    grid-column: 1 / -1;
+  }
+
+  /* iOS zooms into a field whose text is under 16px. */
+  .sandbox-row input,
+  .sandbox-row select {
+    font-size: 16px;
+  }
+}
+
 @media (max-width: 640px) {
   .config-add-source-example.has-label {
     grid-template-columns: minmax(0, 1fr);

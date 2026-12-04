@@ -24,6 +24,7 @@ import {
 } from "@pi2web/session-files";
 import { fail, readQuery, type App, type ServerContext } from "@pi2web/server";
 import { latestToolSelection } from "@pi2web/bridge/tool-selection";
+import { latestSandboxSetting } from "@pi2web/sandbox/setting";
 import { readLiveSession, type LiveSession } from "./live.ts";
 import { BlockQuery, ContextQuery, DetailQuery, EntryIdSchema, SessionIdSchema } from "./schemas.ts";
 
@@ -84,6 +85,7 @@ export function detailRoutes(app: App, ctx: ServerContext, catalog: SessionCatal
     const own = sideOwnEntries(entries);
     const stats = computeSessionStats(own);
     const toolNames = latestToolSelection(entries);
+    const sandbox = latestSandboxSetting(entries);
     const row = session.path ? await catalog.row(session.path) : null;
     // The header names its parent by path; only a session of the list answers for it,
     // never whatever file the path points to.
@@ -112,6 +114,8 @@ export function detailRoutes(app: App, ctx: ServerContext, catalog: SessionCatal
       totalActiveMs: computeSessionTotalActiveMs(own),
       // The composer's tool preset when the session pins one (T7.4).
       ...(toolNames ? { toolNames } : {}),
+      // The session's sandbox choice when it is on (T8.1); whether it starts is the bridge's to say.
+      ...(sandbox.enabled ? { sandbox } : {}),
     });
   });
 

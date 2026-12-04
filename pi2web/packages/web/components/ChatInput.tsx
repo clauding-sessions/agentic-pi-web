@@ -44,6 +44,9 @@ import { useI18n } from "@/hooks/useI18n";
 import { useChatAppearance } from "@/hooks/useChatAppearance";
 import { useFontPreferences } from "@/hooks/useFontPreferences";
 import type { ToolPreset } from "@/lib/tool-presets";
+import type { SandboxControlState } from "@/hooks/useSessionSandbox";
+import { SandboxControl } from "./SandboxControl";
+import { getUpwardMenuMaxHeight, subscribeUpwardMenuMaxHeight } from "@/lib/upward-menu";
 import { SelectorRow } from "./SelectorRow";
 import { ModelSelector, type ModelSelectorOption } from "./ModelSelector";
 
@@ -95,6 +98,8 @@ interface Props {
   compactResult?: CompactResultInfo | null;
   toolPreset?: ToolPreset;
   onToolPresetChange?: (preset: ToolPreset) => void;
+  /** The session's sandbox switch (T8.1). */
+  sandboxControl?: SandboxControlState;
   thinkingLevel?: "auto" | "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
   /** New session has not committed a thinking level; the button still shows the resolved default. */
   isAutoThinkingSelection?: boolean;
@@ -161,11 +166,7 @@ const TOOL_PRESET_MAP: Record<ToolPresetLabel, ToolPreset> = {
 };
 const COMPOSITION_END_ENTER_GRACE_MS = 100;
 const TEXT_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-const ANCHORED_MENU_GAP = 8;
-
-export function getUpwardMenuMaxHeight(menuBottom: number, visibleTop: number, gap = ANCHORED_MENU_GAP): number {
-  return Math.max(0, Math.floor(menuBottom - visibleTop - gap));
-}
+export { getUpwardMenuMaxHeight };
 
 export function cycleListIndex(index: number, length: number, delta: number): number {
   if (length <= 0) return 0;
@@ -345,60 +346,6 @@ export function autoGrowTextarea(ta: HTMLTextAreaElement): void {
  */
 export function scrollTextareaCaretIntoView(ta: HTMLTextAreaElement): void {
   if (ta.selectionEnd === ta.value.length) ta.scrollTop = ta.scrollHeight;
-}
-
-function getVisibleTopBoundary(element: HTMLElement): number {
-  let visibleTop = window.visualViewport?.offsetTop ?? 0;
-
-  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
-    const overflowY = window.getComputedStyle(parent).overflowY;
-    if (overflowY === "auto" || overflowY === "scroll" || overflowY === "hidden" || overflowY === "clip") {
-      visibleTop = Math.max(visibleTop, parent.getBoundingClientRect().top + parent.clientTop);
-    }
-  }
-
-  return visibleTop;
-}
-
-function subscribeUpwardMenuMaxHeight(
-  menu: HTMLElement,
-  onChange: (height: number) => void,
-): () => void {
-  let frameId: number | null = null;
-  const update = () => {
-    frameId = null;
-    onChange(getUpwardMenuMaxHeight(
-      menu.getBoundingClientRect().bottom,
-      getVisibleTopBoundary(menu),
-    ));
-  };
-  const scheduleUpdate = () => {
-    if (frameId !== null) cancelAnimationFrame(frameId);
-    frameId = requestAnimationFrame(update);
-  };
-
-  update();
-  const parent = menu.parentElement;
-  const layoutContainer = parent?.parentElement;
-  const anchorObserver = typeof ResizeObserver === "undefined" || !parent
-    ? null
-    : new ResizeObserver(scheduleUpdate);
-  if (parent) anchorObserver?.observe(parent);
-  if (layoutContainer) anchorObserver?.observe(layoutContainer);
-  const viewport = window.visualViewport;
-  viewport?.addEventListener("resize", scheduleUpdate);
-  viewport?.addEventListener("scroll", scheduleUpdate);
-  window.addEventListener("resize", scheduleUpdate);
-  window.addEventListener("scroll", scheduleUpdate, true);
-
-  return () => {
-    anchorObserver?.disconnect();
-    viewport?.removeEventListener("resize", scheduleUpdate);
-    viewport?.removeEventListener("scroll", scheduleUpdate);
-    window.removeEventListener("resize", scheduleUpdate);
-    window.removeEventListener("scroll", scheduleUpdate, true);
-    if (frameId !== null) cancelAnimationFrame(frameId);
-  };
 }
 
 const THINKING_LEVELS = ["auto", "off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
@@ -881,7 +828,7 @@ function paletteCardStyle(active: boolean): React.CSSProperties {
 export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatInput({
   onSend, onAbort, onSteer, onSideChat, onFollowUp, isStreaming, model, isAutoModelSelection, modelNames, modelList, modelError, missingCwd, onForkMissingCwd, modelScopeWarnings, allModelList, onLoadAllModels, onModelChange, modelSwitching,
   defaultModel, onSetDefaultModel,
-  onCompact, onAbortCompaction, isCompacting, compactError, onDismissCompactError, compactResult, toolPreset, onToolPresetChange,
+  onCompact, onAbortCompaction, isCompacting, compactError, onDismissCompactError, compactResult, toolPreset, onToolPresetChange, sandboxControl,
   thinkingLevel, isAutoThinkingSelection = false, onThinkingLevelChange, availableThinkingLevels, thinkingLevelMap,
   savedDefaultThinkingLevel, onSetDefaultThinkingLevel,
   retryInfo, queuedMessages, inputHistory = [], onRecallQueue,
@@ -3601,6 +3548,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
               </div>
             )}
 
+            {sandboxControl && <SandboxControl {...sandboxControl} disabled={isStreaming} isMobile={isMobile} controlSize={controlSize} showLabel={!isMobile || controlsMenuOpen} />}
             {(!isStreaming || isCompacting) && onCompact && (
               <div>
                 <button

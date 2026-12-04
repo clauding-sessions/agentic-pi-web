@@ -79,6 +79,8 @@ test("real pi: ~/.ssh is out of reach in the sandbox and readable without it; th
   // It ran, in the sandbox: the file is not there, not merely refused.
   assert.match(inside.text, /No such file or directory/, inside.text);
   assert.deepEqual((await json(call(`/api/agent/${id}`, { type: "get_sandbox" }))).data, { enabled: true, network: false, state: "on" });
+  // The session's detail names the stored choice (the composer shows it without starting pi).
+  assert.deepEqual((await json(call(`/api/sessions/${id}`))).sandbox, { enabled: true, network: false });
 
   assert.equal((await prompt(id, `run cat ${join(agentDir(), "models.json")}`)).text.includes("baseUrl"), false, "pi's folder is hidden");
   const read = await prompt(id, `read ${secret()}`);
@@ -100,7 +102,7 @@ test("real pi: ~/.ssh is out of reach in the sandbox and readable without it; th
   // A granted folder in the hidden home: writable once saved, in the running session; hidden again once taken back.
   const shared = join(home, "shared");
   mkdirSync(shared);
-  const grant = async (folders: unknown[]) => assert.equal((await call("/api/sandbox/folders", { settings: { version: 1, folders } }, "PUT")).status, 200);
+  const grant = async (folders: unknown[]) => assert.equal((await call("/api/sandbox/settings", { settings: { version: 1, folders, projects: [] } }, "PUT")).status, 200);
   await grant([{ path: shared, access: "write" }]);
   await prompt(id, `run echo shared > ${join(shared, "x.txt")}`);
   assert.equal(readFileSync(join(shared, "x.txt"), "utf8"), "shared\n");
@@ -109,6 +111,7 @@ test("real pi: ~/.ssh is out of reach in the sandbox and readable without it; th
 
   const off = await json(call(`/api/agent/${id}`, { type: "set_sandbox", enabled: false, network: true }));
   assert.deepEqual(off.data, { enabled: false, network: true, state: "off" });
+  assert.equal((await json(call(`/api/sessions/${id}`))).sandbox, undefined);
   assert.match((await prompt(id, `run cat ${secret()}`)).text, /secret key/, "without the sandbox the same read works");
 });
 
