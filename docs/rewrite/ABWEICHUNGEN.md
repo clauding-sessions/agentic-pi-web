@@ -1,0 +1,220 @@
+# Abweichungen
+
+Alle Abweichungen des Neuaufbaus (Pi2Web) vom Plan, von der Task-Beschreibung oder vom Verhalten von Pi Web, an einer Stelle. Grundlage: [PLAN.md](PLAN.md), [TASKS.md](TASKS.md).
+
+**Regeln (Vorgabe des Nutzers, 2026-12-04):**
+- Jede Task trägt ihre Abweichungen **hier** ein, im selben Commit wie die Task. Die Task in TASKS.md verweist nur noch auf ihren Abschnitt; Entscheidungen mit Sicherheitsbezug stehen zusätzlich in PLAN §8.
+- Jede Abweichung hat eine feste Kennung (`T<x.y>/<n>`) und einen Status. Nummern werden nicht neu vergeben, auch wenn ein Eintrag erledigt ist.
+- Ganz zum Schluss (vor T11.4) gehen Nutzer und Agent die Liste gemeinsam durch; jede offene Abweichung wird dann bestätigt, geändert oder zurückgenommen.
+
+**Status:**
+- **offen**: zur Bestätigung durch den Nutzer.
+- **bestätigt (Datum)**: der Nutzer hat zugestimmt.
+- **entschieden (Datum)**: der Nutzer hat es so vorgegeben.
+- **erledigt (Task)**: durch eine spätere Task aufgehoben; bleibt zur Nachverfolgung stehen.
+
+Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis dahin standen die Abweichungen nur verstreut bei den Tasks.
+
+## Übersicht
+
+| Task | offen | bestätigt / entschieden | erledigt |
+| --- | --- | --- | --- |
+| T1.6 |  | 1 |  |
+| T2.1 |  | 1 |  |
+| T3.2 |  | 1 |  |
+| T3.3 |  | 1 |  |
+| T3.5 | 1 |  |  |
+| T4.2 |  | 1 | 1 |
+| T4.3 | 3 |  | 2 |
+| T4.4 | 1 |  |  |
+| T5.1 |  | 2 |  |
+| T5.2 | 1 |  |  |
+| T5.3 |  | 1 |  |
+| T5.4 | 1 | 2 |  |
+| T6.1 | 5 |  |  |
+| T6.2 | 5 |  |  |
+| T6.3 | 2 |  |  |
+| T6.4 | 2 |  | 1 |
+| T6.5 | 7 |  |  |
+| T6.6 | 3 |  |  |
+| T7.2 | 1 |  |  |
+| T7.3 | 10 |  | 1 |
+| T7.4 | 7 |  |  |
+| T8.1 | 7 |  | 1 |
+| T9.1 | 8 |  | 1 |
+| T9.2 | 10 |  |  |
+| T9.3 | 10 |  |  |
+| **Summe** | **84** | **10** | **7** |
+
+---
+
+## Phase 1
+
+### T1.6 Messen und Go/No-Go
+- **T1.6/1** · entschieden (2026-12-01) · `ctx.ui.custom()` geht über RPC nicht (pi gibt `undefined` zurück); Pi Web zeigte solche TUI-Komponenten als Text mit Tastatureingabe. Architektur bleibt, die Lücke ist dokumentiert; Vorschlag an pi: `pi2web/docs/proposals/rpc-custom-ui.md` (reicht der Nutzer ein).
+
+## Phase 2
+
+### T2.1 Vite-Gerüst und Übernahme
+- **T2.1/1** · bestätigt (2026-12-01, PLAN §3) · Zeilenbudget: Die übernommenen UI-Dateien über 400 Zeilen stehen in `tools/loc-baseline.json` und dürfen nur schrumpfen, statt aufgeteilt zu werden. Neue Dateien: höchstens 400. (Für die Engine-Dateien siehe T9.1/9.)
+
+## Phase 3
+
+### T3.2 Slash-Befehle
+- **T3.2/1** · bestätigt (2026-12-01) · Keine Argument-Vervollständigung für Extension-Befehle: pi gibt `getArgumentCompletions` weder über RPC noch über die Extension-API heraus, also auch nicht über die Bridge. Der Server antwortet „keine Vorschläge“; Befehle mit Argumenten funktionieren. Vorschlag an pi: `pi2web/docs/proposals/rpc-argument-completions.md`.
+
+### T3.3 Extension-Dialoge
+- **T3.3/1** · bestätigt (2026-12-01, PLAN §8 E7) · Ein Dialog in `session_start` lässt den Start sofort mit Begründung scheitern (pi 1.7 liest stdin erst danach, eine Antwort beendet pi); Dialoge mit `timeout` werden abgewartet. Fehlerbericht: `pi2web/docs/proposals/rpc-session-start-dialogs.md`.
+
+### T3.5 Modelle (über RPC nicht erreichbar)
+- **T3.5/1** · offen · Eingebaute Provider erscheinen mit ihrer ID statt pi's Anzeigenamen (über RPC nicht erreichbar); siehe T6.1/1. Projekt-`settings.json` und pi's Modell-Ladefehler liest Pi2Web aus den Dateien (nur vertraute Ordner), den System-Prompt über die Bridge (T7.1).
+
+## Phase 4
+
+### T4.2 Sessions umbenennen, Titel
+- **T4.2/1** · entschieden (2026-12-01) · Der Menüpunkt „Titel erzeugen“ und `/api/sessions/:id/auto-name` entfallen. Jede neue Session bekommt beim Start einen Titel aus ihrer ersten Nachricht (Einmal-pi `--mode json -p --no-session`, ohne Tools, Skills, Kontextdateien und MCP, Extensions an), mit dem Titel-Modell der Einstellung (`/api/sessions/title-settings`, Standard: Modell der Session). Ein vom Nutzer vergebener Name gilt immer.
+- **T4.2/2** · erledigt (T4.3) · Eine Session mit gelöschtem Ordner ließ sich nicht umbenennen (409, pi öffnet sie nicht; Pi Web schrieb den Namen selbst). Weg seit T4.3: erst in einen anderen Ordner forken, dann umbenennen.
+
+### T4.3 Fork und Clone
+- **T4.3/1** · offen · Fork ab Nachricht und `/clone` während eines Laufs werden abgelehnt (pi's Fork bricht den Lauf ab); Pi Web ließ den Lauf weiterlaufen.
+- **T4.3/2** · offen · Der Sidebar-Fork kopiert mit `pi --fork` die ganze Datei mit allen Zweigen statt nur des aktuellen.
+- **T4.3/3** · offen · `/clone` nur auf dem Zweig, auf dem pi steht.
+- **T4.3/4** · erledigt (T7.2) · „Edit from here“ und Weiterschreiben eines anderen Zweigs waren bis T7.2 aus.
+- **T4.3/5** · erledigt (T7.3) · Side-Chats (`{ side: true }`) antworteten bis T7.3 mit 501.
+
+### T4.4 Export
+- **T4.4/1** · offen · Schärfer als die Task: Der Export bekommt zusätzlich `default-src 'none'` (nur Inline-Skripte und -Styles, `data:`/`blob:` für Bilder, Schriften, Medien), `base-uri`/`form-action 'none'`. Entfernte Bilder im Transkript laden im Export nicht.
+
+## Phase 5
+
+### T5.1 Datei-API
+- **T5.1/1** · entschieden (2026-12-01) · S7: vereinfachte Freigabeliste. Wurzeln sind die Ordner der Sessions mit ihren Projekten, die Ordner laufender pi-Prozesse und gewählte Ordner.
+- **T5.1/2** · entschieden (2026-12-01) · DOCX-Vorschau mit mammoth 1.13.0 (Pi Webs Version); die Vorschau lädt und führt nichts aus.
+
+### T5.2 Git und Worktrees
+- **T5.2/1** · offen · Die Änderungsansicht zeigt Änderungen in Submodulen nicht mehr (`--ignore-submodules=all`); ein Filter, den nur das Repo selbst definiert (nicht git-lfs aus der eigenen Konfiguration), wird nicht angewandt.
+
+### T5.3 Terminal
+- **T5.3/1** · entschieden (2026-12-01) · Das Terminal entfällt.
+
+### T5.4 Projektwahl, Dateimanager, Projekt-Vertrauen
+- **T5.4/1** · offen · `cwd/validate` lehnt relative Pfade ab, statt sie gegen den Serverordner aufzulösen; `~` geht weiter.
+- **T5.4/2** · entschieden (2026-12-01) · Pi2Web liest und schreibt pi's `trust.json` selbst (pi's Format und Lock); pi-CLI und Web teilen sich die Entscheidungen.
+- **T5.4/3** · entschieden (2026-12-01) · MCP-Liste im Trust-Dialog vorerst einfach aus `.pi/mcp.json` (Namen, Transport, was ein Wert ausführt oder liest); T6.5 ersetzt sie durch die volle Auswertung.
+
+## Phase 6
+
+### T6.1 Modelle, models.json, Katalog
+- **T6.1/1** · offen · Eingebaute Provider heißen in den Listen mit ihrer ID (pi's Anzeigenamen sind über RPC nicht erreichbar); models.json-Provider mit ihrem `name`.
+- **T6.1/2** · offen · Nach dem Speichern von models.json oder einem Katalog-Refresh sehen offene Sessions die Änderung erst nach `/reload` oder ihrem nächsten Start; Pi Web sah sie bei der nächsten Modellwahl.
+- **T6.1/3** · offen · Der Katalog-Refresh holt immer alle Provider (pi's Befehl kennt keinen einzelnen).
+- **T6.1/4** · offen · Der Modelltest meldet keinen HTTP-Status (pi gibt ihn nicht aus) und kann Provider aus Extensions nicht testen (wie Pi Web).
+- **T6.1/5** · offen · Discovery folgt keiner Weiterleitung (der Schlüssel ginge mit).
+
+### T6.2 Anmeldung bei Providern
+- **T6.2/1** · offen · Provider, die weder Modelle haben noch von einer Extension registriert sind (z. B. ein dynamischer Katalog, der vor dem Login leer ist), fehlen in der Liste.
+- **T6.2/2** · offen · Der Login liest pi's Menschentext; ändert pi ihn, muss `login-output.ts` angepasst werden (Vorschlag an pi: `pi2web/docs/proposals/cli-auth-json.md`).
+- **T6.2/3** · offen · llama.cpp lässt sich hier nicht einrichten (pi's CLI hat keinen API-Key-Login dafür); es bleibt models.json.
+- **T6.2/4** · offen · Der Gerätecode kommt ohne Intervall und Ablaufzeit (pi druckt sie nicht).
+- **T6.2/5** · offen · Braucht `script` auf dem Server (README).
+
+### T6.3 Skills
+- **T6.3/1** · offen · `diagnostics` bleibt leer (RPC meldet pi's Ladefehler von Skills nicht).
+- **T6.3/2** · offen · Kein Fallback auf `npx skills find`, wenn skills.sh nicht antwortet, und kein git-Fallback bei einem GitHub-Rate-Limit: beides wird gemeldet (mit Hinweis auf `GITHUB_TOKEN`).
+
+### T6.4 Plugins (Pakete)
+- **T6.4/1** · offen · Die Zählung folgt pi's Paketformat, ist aber nicht pi's Resolver: Globs über Node (`path.matchesGlob`, `fs.globSync`) statt minimatch, `.gitignore`/`.ignore` in Paketordnern unbeachtet, höchstens 20 000 Verzeichniseinträge je Paket. Nur die Anzeige kann in Randfällen abweichen.
+- **T6.4/2** · offen · Aktualisieren eines Pakets nach Quelle aktualisiert es in beiden Scopes, wenn es dort gleich heißt (pi's Verhalten).
+- **T6.4/3** · erledigt (T9.2) · Workflow-Knoten in Paketen (`workflowNodes`) kamen erst mit T9.2.
+
+### T6.5 Settings › MCP
+- **T6.5/1** · offen · Status nur aus Test und Anmeldung; `hostInactive` fehlt (was offene Sessions sehen, kommt über die Bridge).
+- **T6.5/2** · offen · Code modes Sandbox-Status ist immer „nicht geprüft“.
+- **T6.5/3** · offen · Der Test nennt Tools ohne Beschreibung, `readOnly` und `serverInfo` (pi meldet sie nicht).
+- **T6.5/4** · offen · Die Variable, die nie in einen Eintrag darf, ist `P2W_PASSWORD` statt `PI_WEB_PASSWORD`; einen Betreiber-Schalter `PI_WEB_DISABLE_MCP` gibt es nicht.
+- **T6.5/5** · offen · Keine Warteschlange für Tests mit `!command`, höchstens 4 gleichzeitig.
+- **T6.5/6** · offen · Beim Test liegt pi's Sperre für den Token-Refresh im temporären Agent-Ordner.
+- **T6.5/7** · offen · Die Built-in-Schalter (`-builtin:mcp` usw.) werden mit Node-Globs gelesen, nicht mit pi's Resolver.
+
+### T6.6 Allgemeine Einstellungen, Proxy, Update-Prüfung
+- **T6.6/1** · offen · `httpProxy` wirkt wie in pi auf pi's eigene HTTP-Clients; Pi2Webs eigene Anfragen (models.dev, skills.sh, npm, GitHub) nehmen den Proxy aus der Server-Umgebung (Pi Web setzte ihn auch für den eigenen Prozess).
+- **T6.6/2** · offen · Der npm-Name `pi2web` gehört einem anderen Projekt; die Update-Prüfung fragt erst, wenn das Paket veröffentlicht ist. **Der Paketname muss vor T11.2 entschieden werden.**
+- **T6.6/3** · offen · Live-Hinweise rechnen ab dem, was die Datei beim Start des Prozesses hielt; Cache-Warming-Einträge, die pi während eines Laufs schreibt, zählen erst im Verlauf.
+
+## Phase 7
+
+### T7.2 Tree-Navigation
+- **T7.2/1** · offen · Wie in Pi Web ohne Zusammenfassung des verlassenen Zweigs (`summarize` sendet die Seite nicht).
+
+### T7.3 Side-Chats und Subagents
+- **T7.3/1** · offen · Die Side-Chat-Kopie enthält alle Zweige der Datei (`--fork`), nicht nur den aktiven (wie T4.3/2).
+- **T7.3/2** · erledigt (T7.4) · Werkzeug-Pins des Eltern-pi zählten bis T7.4 nicht; jetzt spiegeln die aktiven Werkzeuge seinen Pin, ein Side-Chat eines Chat-only-Elternteils ist Chat only.
+- **T7.3/3** · offen · T7.3 kam in zwei Commits (Side-Chats, dann Subagents).
+- **T7.3/4** · offen · Subagents, nicht portiert: Worktree-Isolation, `input_files`, Code mode in Children, Eingrenzen per `ext:`-Selektor und per `skills:`/`extensions:`-Liste (samt Vorladen benannter Skills), `max_turns`, `inherit_context`, `persist_session`. Profile lesen und speichern diese Felder, Läufe ignorieren sie: Ein Profil schaltet Skills, Extensions und MCP nur ganz an oder aus; mit `ext:`-Selektoren bekommt ein Child keine Werkzeuge seiner Extensions.
+- **T7.3/5** · offen · Ein Bericht an einen laufenden Eltern-pi kommt als pi-Follow-up nach dessen Lauf, nicht bei `turn_end` hineingesteuert.
+- **T7.3/6** · offen · Ein Child läuft mit der Vertrauensentscheidung seines Ordners; Projekt-Profile nur in vertrauten Ordnern.
+- **T7.3/7** · offen · Die Kandidaten im „not found“-Text kommen aus der Session-Liste.
+- **T7.3/8** · offen · Eine Aufgabe, die mit `/` beginnt, bekommt das Präfix `Task: ` (nie ein Befehl oder eine Vorlage).
+- **T7.3/9** · offen · Die Behandlung einer Alt-Extension `pi-subagents` mit denselben Werkzeugnamen fehlt (pi meldet den Namenskonflikt selbst).
+- **T7.3/10** · offen · `/api/subagents/:id` (GET Zustand, POST steer/abort) entfällt; der Child-Chat nutzt `/api/agent/:id`.
+- **T7.3/11** · offen · Der Ergebnistext hat keine `context_edit`-Projektion.
+
+### T7.4 Werkzeug-Freigabe und Presets
+- **T7.4/1** · offen · Die Freigabe-Regeln gelten global für alle Projekte, nicht je Projekt.
+- **T7.4/2** · offen · Pfadregeln gelten nur für pi's Dateiwerkzeuge; was `bash` liest oder schreibt, sehen nur Befehlsregeln (Grenzen erst mit der Sandbox, T8.1).
+- **T7.4/3** · offen · „In dieser Session erlauben“ gilt, bis der Server neu startet, und nur für genau diesen Befehl oder Pfad.
+- **T7.4/4** · offen · T7.4 kam in zwei Commits (Regeln, dann Presets).
+- **T7.4/5** · offen · In Chat only gibt es kein Modell, das nur eine Extension anbietet (pi startet ohne Extensions); pi's eigene Fehlermeldung erreicht den Benutzer, Pi Webs eigene Meldung (#804) entfällt.
+- **T7.4/6** · offen · Die PowerShell-Fälle der Presets entfallen (nur Linux/macOS).
+- **T7.4/7** · offen · `PI_CODEMODE_MAX_WORKERS` bekommt keinen eigenen Pi2Web-Standard mehr; es gilt pi's.
+
+## Phase 8
+
+### T8.1 Session-Sandbox
+- **T8.1/1** · offen · Werkzeuge anderer Extensions und von pi gestartete MCP-Server laufen außerhalb der Sandbox.
+- **T8.1/2** · erledigt (T8.1 Teil 2b) · Sandbox nur pro Session statt pro Projekt; jetzt gibt es die Vorgabe pro Projekt.
+- **T8.1/3** · offen · Außerhalb der Home bleibt das System lesbar (`/etc`, `/opt`, `/srv`, `/mnt`); Werkzeuge in der Home (`~/.local/bin`, nvm, cargo) fehlen in der Sandbox.
+- **T8.1/4** · offen · macOS: Profil erzeugt und per Unit-Test geprüft, auf einem Mac noch nicht gelaufen.
+- **T8.1/8** · offen · Eine Schreib-Freigabe für die Home oder einen Ordner mit Startdateien lässt Befehle Dateien ändern, die später außerhalb der Sandbox laufen; eine Freigabe von `/run` oder einem Ordner mit Docker-Socket öffnet den Weg hinaus. Entscheidung des Nutzers; die UI warnt.
+- **T8.1/9** · offen · Die Liste freigegebener Ordner gilt global mit optionalem Projekt, nicht pro Session.
+- **T8.1/10** · offen · Ordner werden eingetippt, nicht ausgewählt.
+- **T8.1/11** · offen · Die Projekt-Vorgabe wendet der Browser an, nicht der Server: ein anderer Client, der `/api/agent/new` ohne `sandbox` ruft, startet ohne Sandbox.
+
+(T8.1/5–7 waren in TASKS.md nie vergeben.)
+
+## Phase 9: Workflows
+
+### T9.1 Engine
+- **T9.1/1** · offen · Der Git-Node führt bei `commit`/`checkout` keine Git-Hooks und keine Filter des Repos mehr aus (Härtung S5).
+- **T9.1/2** · offen · Die „geschriebenen Dateien“ eines Agent-Laufs erkennen `write`, `edit` und MCP-Varianten, nicht mehr `apply_patch`.
+- **T9.1/3** · offen · Umgebungsvariablen heißen `P2W_*` statt `PI_WEB_*` (`PI_WEB_PASSWORD` → `P2W_PASSWORD`, `PI_WEB_HOSTNAME` → `P2W_HOST`, sonst gleiches Suffix).
+- **T9.1/4** · offen · Die Warnung „ungeschützt erreichbar“ richtet sich nach `P2W_AUTH=none` und `P2W_HOST` statt nach `PI_WEB_PASSWORD`.
+- **T9.1/5** · offen · Den Workflow-Datenordner wählt der Server, nicht mehr pi's Agent-Ordner (siehe T9.2/1).
+- **T9.1/6** · offen · Schemafehler einer Workflow-Datei haben andere Texte (Zod statt typebox; Code `schema`, Pfad vorn, höchstens 20).
+- **T9.1/7** · erledigt (teils T9.2, T9.3; Rest geplant) · Verschoben: Builder und Ressourcen-Snapshot (erledigt in T9.3), Next-Handler (T9.2) und Proxy-Test (T9.4), `client/` und Editor-Tests (T9.6), Integrationstests mit pi (T9.3/T9.5), Workflow-SDK-Paket (T9.5).
+- **T9.1/8** · offen (wird in T9.4 geprüft) · Formular- und Chat-Trigger zählen nicht als unvertraute Auslöser (wie Pi Web).
+- **T9.1/9** · offen · Zeilenbudget der übernommenen Engine-Dateien über die Baseline statt Aufteilen (wie T2.1/1 bei der UI).
+
+### T9.2 Workflow-API
+- **T9.2/1** · offen · Workflow-Daten (`workflows.db`, `workflows/`, `workflow-data/`, `workflows.key`, Lock) liegen in Pi2Webs Zustandsordner (`P2W_STATE_DIR`, Standard `~/.pi/pi2web`) statt in pi's Agent-Ordner; Pi-Web-Daten lassen sich bei gestopptem Server dorthin kopieren.
+- **T9.2/2** · offen · `POST /api/workflows/:id/versions/:versionId/restore` entfällt (die UI stellt über `PUT … source: "restore"` wieder her).
+- **T9.2/3** · offen · Noch nicht im Host, bis dahin das Sichere: Push (T10.1), Pi-Session-Node und Löschen der Agent-Sessions beim Prunen (nach T9.5 verschoben, siehe T9.3/9), CLI-Sessions für den Session-Trigger und die Plugin-Suche samt gebündelter `workflow-plugins` (T9.5).
+- **T9.2/4** · offen · Health erkennt die Anmeldung am Cookie oder an Basic-Zugangsdaten; der Header `x-pi-web-authenticated` des Proxys entfällt.
+- **T9.2/5** · offen · Vertrauen, Agent-Profile und Subagent-Schalter liest die Engine synchron und ohne Lock; eine unlesbare Datei gilt als „nicht vertraut“ bzw. „keine Profile“.
+- **T9.2/6** · offen · Unbekannte Fehler antworten „Internal error“ (500) statt mit ihrer Meldung; ungültige Felder „Invalid field: x“ (400); ein Body ohne JSON-Content-Type 415. Eigene Meldungen behalten nur Engine-Fehler und die bekannten Ablehnungen (Import, `$vars`, Profilspeichern, Backup).
+- **T9.2/7** · offen · Ordner, die der Client nennt, gelten nur im Datei-Scope: Projekt-Agentenprofil speichern (Pi Web prüfte nicht), Profile und Skills für einen Ordner (sonst Home), Projekt-`mcp.json` (sonst nur die globale).
+- **T9.2/8** · offen · `PI_WEB_DISABLE_WORKFLOWS`/`PI_WEB_WORKFLOWS=0` entfällt: der Dienst startet mit dem Server; die Kommandozeile hat kein `--agent-dir` mehr.
+- **T9.2/9** · offen · Der Event-Stream hält die Verbindung mit SSE-Kommentaren alle 15 s statt `{ type: "heartbeat" }` alle 30 s.
+- **T9.2/10** · offen · Ladefehler von Plugins (`registryErrors`) gehen wie in Pi Web an angemeldete Nutzer.
+
+### T9.3 Agent-Node und „Build with pi“ über RPC
+- **T9.3/1** · offen · Builder- und Sub-Workflow-Werkzeuge registriert die Bridge, Definitionen und Ausführung liegen im Server; die Builder-Session lädt keine anderen Extensions.
+- **T9.3/2** · offen · Die Rückfrage vor einem echten Builder-Testlauf stellt die Bridge über pi's `confirm`-Dialog; ausgeführt wird nur mit einem Einmal-Token, gebunden an den pi-Prozess (24 h gültig, höchstens 4 offen); ohne UI gilt „Nein“.
+- **T9.3/3** · offen · Ressourcen-Snapshot eines Agent-Laufs: Codemode, `ext:`-Selektoren und Skills/Extensions nach Namen werden nicht unterstützt; die Werkzeugliste behält nur Built-ins (fail closed).
+- **T9.3/4** · offen · Die MCP-Serverauswahl wird über `mcp__<server>__*` in pi's Allow-List durchgesetzt; ist keiner der gewählten Server gültig, startet pi mit `--no-mcp`. Mit „alle Extension-Werkzeuge“ (`allExtensionTools`) lässt sie sich nicht durchsetzen.
+- **T9.3/5** · offen · Ein Side-Eintrag gewinnt über andere Beziehungs-Einträge: eine Side-Chat-Kopie einer Agent-Session bleibt ein Side-Chat.
+- **T9.3/6** · offen · Agent- und Builder-Sessions stehen in der Sidebar und zählen gegen das Prozesslimit (Pi Web: im Server-Prozess über das SDK).
+- **T9.3/7** · offen · `models_list` des Builders liefert keine Preise (RPC schickt keine mit).
+- **T9.3/8** · offen · Werkzeugfehler: Engine-Meldungen als „Error: …“, alles andere „The tool failed.“ statt `String(error)`; `/pi2web-bridge` als Builder-Nachricht 400, eine von pi abgelehnte Nachricht 502.
+- **T9.3/9** · offen · Auf T9.5 verschoben: Pi-Session-Node (`host.sessions`, bis dahin `sessions_unavailable`) und Löschen der Agent-Sessions beim Prunen (`host.deleteSessions`, bis dahin bleiben die Dateien); beide brauchen eine Übergabe aus dem Sessions-Modul.
+- **T9.3/10** · offen · Nicht gegen das echte pi übernommen: Golden-Prompt-Wiedergabe A3b.1 (aufgezeichnete Modellantworten) und aus A3.1/A3.2 alles außer „Sub-Workflow als Werkzeug“ (Subagents mit eigenen Modellen, Structured-Output-Korrektur, Fallback-Modell, persistente Session, Worktree, Budget, `forkTemplate`); deren Engine-Logik decken die Unit-Tests aus T9.1 ab.

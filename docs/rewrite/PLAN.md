@@ -110,6 +110,8 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 
 ## 5. Bekannte Lücken und Risiken (in Phase 1 prüfen)
 
+Alle Abweichungen mit Status stehen gesammelt in [ABWEICHUNGEN.md](ABWEICHUNGEN.md); die Tabelle hier nennt nur die Lücken, aus denen sie entstehen.
+
 | Thema | Risiko | Weg |
 | --- | --- | --- |
 | Speicher pro Session-Prozess | Viele offene Sessions | Messen (T1.6), Idle-Abschaltung, Limit |
@@ -118,12 +120,13 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 | Speicher pro Session | ~100 MB je offener Session (T1.6) | Idle-Abschaltung 10 min, Limit 20, LRU-Verdrängung |
 | OAuth-Login über `pi auth` | Gerätecode/URL aus der CLI lesen | Geprüft in T6.2 (2026-12-02): `pi auth login` braucht ein Terminal (Pseudo-Terminal über `script` geht), eine Provider-Liste mit Namen und Login-Art fehlt in CLI und RPC. **Entschieden:** T6.2 nach T7.1, Liste über die Bridge (`ctx.modelRegistry`); Vorschlag an pi: `pi2web/docs/proposals/cli-auth-json.md` Umgesetzt (T6.2, §8 E30). |
 | MCP-Sign-in, -Test, Code-Mode-Status | Heute über SDK-Interna | `pi mcp …`-Befehle; Lücken als Feature-Requests an pi |
-| Workflow-Agent und Builder nutzen In-Prozess-Extensions | Rückkanal zum Server | Bridge-Kanal (T7.1) |
+| Workflow-Agent und Builder nutzen In-Prozess-Extensions | Rückkanal zum Server | Bridge-Kanal (T7.1). Umgesetzt (T9.3, §8 E40) |
 | Session-Liste ohne SDK | Format-Drift | Eigener Leser nach `docs/session-format.md`, Test gegen echte pi-Dateien |
 | Argument-Vervollständigung von Extension-Befehlen | pi gibt `getArgumentCompletions` weder über RPC noch über die Extension-API heraus; auch die Bridge kommt nicht heran | **Bestätigte Abweichung (2026-12-01):** bis pi es anbietet keine Vorschläge, Befehle mit Argumenten funktionieren. Vorschlag an pi: `pi2web/docs/proposals/rpc-argument-completions.md` |
 | Dialog in `session_start` (pi 1.7) | pi liest stdin erst nach `session_start`; eine Antwort beendet pi | **Bestätigt (2026-12-01):** Start scheitert sofort mit Begründung, Dialoge mit `timeout` werden abgewartet. Fehlerbericht: `pi2web/docs/proposals/rpc-session-start-dialogs.md` |
 | Über RPC nicht erreichbar (T3.5) | Provider-Anzeigenamen, Projekt-`settings.json`, pi's Modell-Ladefehler, System-Prompt | T6.1: Projekt-Einstellungen (nur vertraute Ordner) und Ladefehler aus den Dateien, Namen aus models.json; die Namen eingebauter Provider bleiben IDs (offen zur Bestätigung). System-Prompt: über die Bridge (`ctx.getSystemPrompt()`, umgesetzt in T7.1) |
 | Fork und Clone über RPC (T4.3) | pi's `fork`/`clone` schalten den Prozess auf die Kopie um und brechen einen laufenden Lauf ab; RPC kann pi's Blatt nicht bewegen; Side-Chats brauchen die Bridge | **Abweichungen, offen zur Bestätigung (2026-12-01):** Fork ab Nachricht und `/clone` während eines Laufs abgelehnt (Pi Web ließ den Lauf weiterlaufen); der Sidebar-Fork kopiert mit `pi --fork` die ganze Datei samt aller Zweige statt nur des aktuellen; `/clone` nur auf dem Zweig, auf dem pi steht; „Edit from here“ und das Weiterschreiben eines anderen Zweigs bis T7.2 aus (Zweige ansehen und von dort forken geht; mit T7.2 freigeschaltet); Side-Chat (`{ side: true }`) erst mit T7.3 (umgesetzt, §8 E32) |
+| Agent-Node und Builder über RPC (T9.3) | Pi Web lud Workflow-Werkzeuge und Builder als In-Prozess-Extensions über das SDK; über RPC laufen sie als eigene pi-Prozesse mit der Bridge | Umgesetzt (§8 E40); Abweichungen T9.3/1–10 in ABWEICHUNGEN.md |
 | Cookies gelten für alle Ports eines Hosts | Ein vom Agenten gestarteter Dev-Server auf `localhost:3000` bekommt das Session-Cookie, wenn der Browser ihn aufruft | Ohne Sandbox ohnehin gleiche Rechte; mit Sandbox (T8.1) Netzwerk-Isolation, sonst wäre das ein Ausbruch |
 
 ## 6. Funktionsabdeckung (nichts geht verloren)
@@ -147,10 +150,10 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 | Skills, Plugins, Updates | T6.3, T6.4 |
 | MCP (Formulare, Import, Test, Sign-in, Exposure, Code mode) | T6.5 |
 | Proxy, Queue-Modi, Hinweise, Tool-Presets, Chat only, PowerShell entfällt (nur Linux/macOS) | T6.6, T7.4 |
-| Subagents, Agents-Streifen, Side-Chats | T7.3 (umgesetzt, §8 E32, E33; Abweichungen in TASKS T7.3) |
+| Subagents, Agents-Streifen, Side-Chats | T7.3 (umgesetzt, §8 E32, E33; Abweichungen in ABWEICHUNGEN.md) |
 | Push, PWA, Ton, Debug-Panel | T10.1 |
 | Themes, Design-Layer, Schriften, i18n | T2.1, T10.2 |
-| Workflows P0–P7 (Editor, Engine, Trigger, Code, Plugins, Hosted Forms/Chat, Insights, Evaluations, Vorlagen, Build with pi) | T9.1–T9.6 (Engine T9.1 umgesetzt, §8 E38; Workflow-API T9.2 umgesetzt, §8 E39; Agent-Node und Build with pi über RPC T9.3 umgesetzt, §8 E40; Abweichungen in TASKS T9.1–T9.3) |
+| Workflows P0–P7 (Editor, Engine, Trigger, Code, Plugins, Hosted Forms/Chat, Insights, Evaluations, Vorlagen, Build with pi) | T9.1–T9.6 (Engine T9.1 umgesetzt, §8 E38; Workflow-API T9.2 umgesetzt, §8 E39; Agent-Node und Build with pi über RPC T9.3 umgesetzt, §8 E40; Abweichungen in ABWEICHUNGEN.md) |
 | **Neu:** Werkzeug-Freigabe, Session-Sandbox, Token-Login | T7.4 (umgesetzt, §8 E34, E35), T8.1 (umgesetzt, §8 E36, E37), T1.3 |
 | **Neu: Orchestrator-Bedienung**, vollständig mit UI; nichts darf fehlen (Vorgabe des Nutzers, 2026-12-01) | Wird parallel im Plan ergänzt; Tasks folgen. Bis dahin hält jede Entscheidung Platz dafür frei: Agenten-Steuerung nur über den Server mit Auth, Freigaben und Protokoll; kein Weg an §4 vorbei |
 | **Neu:** Remote-Runner (andere PCs an einen Orchestrator anschließen, §7) | T12.0–T12.8 |

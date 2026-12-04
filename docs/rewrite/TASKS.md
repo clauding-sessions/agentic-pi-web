@@ -23,7 +23,7 @@ Neue Session starten und schreiben:
 3. Sicherheits-Checkliste der Task abgehakt (falls vorhanden).
 4. Ein Commit pro Task, Nachricht `T<x.y>: …`, gepusht, `main` per Fast-Forward nachgezogen (kein Pull Request).
 5. In dieser Datei: Kästchen abhaken und eine Zeile „Ergebnis/Notizen“ ergänzen.
-6. Abweichungen vom Plan erst mit dem Nutzer klären, dann in PLAN.md eintragen.
+6. **Abweichungen** (vom Plan, von der Task oder vom Verhalten von Pi Web) mit Kennung `T<x.y>/<n>` und Status in [ABWEICHUNGEN.md](ABWEICHUNGEN.md) eintragen, im Commit der Task; bei der Task hier nur darauf verweisen. Entscheidungen mit Sicherheitsbezug zusätzlich in PLAN §8. Alle offenen Abweichungen gehen Nutzer und Agent ganz zum Schluss gemeinsam durch (vor T11.4).
 
 **Kontrollpunkte** (⛳) heißen: anhalten und dem Nutzer berichten, bevor es weitergeht.
 
@@ -576,7 +576,7 @@ Neue Session starten und schreiben:
     - Noch offen laut Plan: Workflows (Phase 9), Push/PWA-Ton/Debug-Panel und Sprachen (Phase 10), Remote-Runner (Phase 12), Sicherheits-Review, Paketierung und Umstellung (Phase 11). Die Orchestrator-Bedienung hat noch keine Tasks.
     - Pi Webs Server-Tests, die noch nicht übernommen sind, gehören zu T9 (Workflows), T10.1 und T11.2 (`docs/tests-takeover.md`).
     - Offen zur Bestätigung sind die Abweichungen in T3.2, T4.3, T4.4, T5.2, T6.1–T6.6, T7.2, T7.3, T7.4 und T8.1 (je bei der Task).
-    - **Bestätigt vom Nutzer (2026-12-04).** Abweichungen werden weiterhin bei jeder Task notiert und am Ende gesammelt durchgegangen.
+    - **Bestätigt vom Nutzer (2026-12-04).** Abweichungen werden weiterhin bei jeder Task notiert und am Ende gesammelt durchgegangen. Seit 2026-12-04 gesammelt in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
 ## Phase 9: Workflows
 
@@ -721,6 +721,7 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
 - [ ] **T11.4 ⛳ Umstellung**
   - **Ziel:** `pi2web/` wird das Projekt.
   - **Schritte:**
+    - Vorher: [ABWEICHUNGEN.md](ABWEICHUNGEN.md) mit dem Nutzer durchgehen; jede offene Abweichung wird bestätigt, geändert oder zurückgenommen.
     - Den alten Code der Wurzel entfernen (`app/`, `components/`, `hooks/`, `lib/`, `bin/`, `demo/`, `e2e/`, Next-Konfiguration, alte Workflows).
     - Den Inhalt von `pi2web/` per `git mv` in die Wurzel verschieben, damit die Historie erhalten bleibt.
     - CI, README, LICENSE und `docs/rewrite/` anpassen; das letzte Release des alten Stands taggen.
