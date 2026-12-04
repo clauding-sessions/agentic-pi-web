@@ -174,7 +174,7 @@ Neue Session starten und schreiben:
     - Login-Seite für beide Modi: fragt `GET /api/web-auth`, zeigt im Token-Modus „Zugangstoken“ samt Hinweis auf den Start-Link, leitet weiter, wenn schon angemeldet oder Auth aus ist. Neue Texte in allen vier Sprachen.
     - Theme-Skript: der Server hasht beim Ausliefern die Inline-Skripte der HTML-Seite und setzt sie in `script-src`. So passt die CSP zu jedem Build, ohne `unsafe-inline`.
     - Manifest als Server-Route, Name aus `P2W_APP_NAME` (Standard `Pi2Web`). Service Worker: Cache-Präfix `pi2web`, Vite-Assets (`/assets/`) statt `/_next/static/`.
-    - Sichtbarer Produktname „Pi2Web“ in Titel, Marke, Login, Offline-Seite. Offen: Übersetzungstexte nennen noch „Pi Web“ und `PI_WEB_*`-Variablen (107 Stellen); anpassen, wenn die jeweilige Funktion portiert wird, spätestens T10.2.
+    - Sichtbarer Produktname „Pi2Web“ in Titel, Marke, Login, Offline-Seite. Offen: Übersetzungstexte nennen noch „Pi Web“ und `PI_WEB_*`-Variablen (107 Stellen); anpassen, wenn die jeweilige Funktion portiert wird, spätestens T10.2. Erledigt in T10.2.
     - `Permissions-Policy` ohne `bluetooth` (Chromium meldete das unbekannte Feature bei jedem Seitenaufruf als Warnung).
     - Zeilenbudget: Übersetzungskataloge (`messages/`) sind Daten und zählen nicht.
     - Tests: Server (CSP-Hash, Manifest), Browser-E2E `src/web.e2e.test.ts` (Start-Link, Login-Seite mit falschem und richtigem Token, keine Konsolenfehler oder -warnungen außer erwarteten 404 noch fehlender API-Routen). Die CI baut die App jetzt vor den Tests.
@@ -669,9 +669,14 @@ Neue Session starten und schreiben:
     - Tests: `modules/notify/src/*.test.ts`, `packages/server/src/debug.test.ts`, `src/push.integration.test.ts`, `src/debug.e2e.test.ts` (Panel im echten Browser), Ergänzungen in `routes.test.ts` (Chat) und `subagents.integration.test.ts`. `npm run check` in `pi2web/` grün mit gebauter Web-App: Typecheck, Lint, LOC-Budget; `npm test` 1 063 Tests (1 055 bestanden, 8 übersprungen, 0 fehlgeschlagen); `npm run test:slow` 14/14; Web-Tests 1 944/1 944. Die Wurzel ist unverändert (nur `docs/rewrite`).
     - **Abweichungen, offen zur Bestätigung:** T10.1/1–12 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md); T9.2/3 damit ganz erledigt. Am wichtigsten: S12-Grenzen (T10.1/3) und kein Push mehr für Workflow- und Builder-Sessions (T10.1/6).
 
-- [ ] **T10.2 Sprachen**
+- [x] **T10.2 Sprachen**
   - **Umfang:** en, de, zh-CN, zh-TW vollständig; fehlende Schlüssel per Test erkennen.
   - **Abnahme:** Der Schlüssel-Test ist grün.
+  - **Ergebnis:** Abnahme erfüllt: `packages/web/lib/i18n/keys.test.mjs` grün, neben `registry.test.mjs` (jede Sprache hat Englischs Schlüssel und Platzhalter, Workflow-Texte eingeschlossen).
+    - Der neue Test prüft die Gegenrichtung: Jeder Schlüssel, den der Client-Code als Literal nennt, steht in Englisch und damit in jeder Sprache; jeder aus einer Vorlage gebaute Schlüssel (`` `mcp.reason.${…}` ``) hat Texte unter seinem Präfix; kein Text nennt „Pi Web“, `pi-web` oder `PI_WEB_*`; kein Text ist leer. Beim Einführen fehlte kein Schlüssel.
+    - Alle vier Sprachen nennen Pi2Web statt Pi Web (je rund 105 Texte; damit ist der offene Punkt aus T2.2 erledigt); drei Texte, die Pi Webs Variable `PI_WEB_DISABLE_MCP` oder seine Auslieferung mit pi nannten, sind neu formuliert. Die Hinweistexte des Servers an das Modell (Subagent-Bericht) nennen ebenfalls Pi2Web.
+    - Tests: Web-Tests 1 948/1 948 (Erwartungen der MCP-, Vertrauens- und Datei-Tests auf den neuen Namen), `npm test`, Typecheck, Lint und LOC-Budget in `pi2web/` grün.
+    - **Abweichungen, offen zur Bestätigung:** T10.2/1–4 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
 ## Phase 12: Remote-Runner (vor Phase 11)
 

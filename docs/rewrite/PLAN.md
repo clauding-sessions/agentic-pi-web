@@ -153,7 +153,7 @@ Alle Abweichungen mit Status stehen gesammelt in [ABWEICHUNGEN.md](ABWEICHUNGEN.
 | Proxy, Queue-Modi, Hinweise, Tool-Presets, Chat only, PowerShell entfällt (nur Linux/macOS) | T6.6, T7.4 |
 | Subagents, Agents-Streifen, Side-Chats | T7.3 (umgesetzt, §8 E32, E33; Abweichungen in ABWEICHUNGEN.md) |
 | Push, PWA, Ton, Debug-Panel | T10.1 (umgesetzt, §8 E44; Abweichungen in ABWEICHUNGEN.md) |
-| Themes, Design-Layer, Schriften, i18n | T2.1, T10.2 |
+| Themes, Design-Layer, Schriften, i18n | T2.1, T10.2 (umgesetzt; Abweichungen in ABWEICHUNGEN.md) |
 | Workflows P0–P7 (Editor, Engine, Trigger, Code, Plugins, Hosted Forms/Chat, Insights, Evaluations, Vorlagen, Build with pi) | T9.1–T9.6 (Engine T9.1 umgesetzt, §8 E38; Workflow-API T9.2 umgesetzt, §8 E39; Agent-Node und Build with pi über RPC T9.3 umgesetzt, §8 E40; öffentlicher Listener und Read-only hinter öffentlichen Daten T9.4 umgesetzt, §8 E41; Trigger, Plugins, OAuth2 T9.5 umgesetzt, §8 E42; Workflow-UI und E2E P1–P7 T9.6 umgesetzt, §8 E43; Abweichungen in ABWEICHUNGEN.md) |
 | **Neu:** Werkzeug-Freigabe, Session-Sandbox, Token-Login | T7.4 (umgesetzt, §8 E34, E35), T8.1 (umgesetzt, §8 E36, E37), T1.3 |
 | **Neu: Orchestrator-Bedienung**, vollständig mit UI; nichts darf fehlen (Vorgabe des Nutzers, 2026-12-01) | Wird parallel im Plan ergänzt; Tasks folgen. Bis dahin hält jede Entscheidung Platz dafür frei: Agenten-Steuerung nur über den Server mit Auth, Freigaben und Protokoll; kein Weg an §4 vorbei |

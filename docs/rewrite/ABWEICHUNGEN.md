@@ -48,7 +48,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T9.5 | 10 |  | 1 |
 | T9.6 | 6 |  |  |
 | T10.1 | 12 |  |  |
-| **Summe** | **113** | **10** | **10** |
+| T10.2 | 4 |  |  |
+| **Summe** | **117** | **10** | **10** |
 
 ---
 
@@ -270,3 +271,9 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T10.1/10** · offen · Debug-Panel: `replacement` heißt „fork“ für jede kopierte Session (Pi Web unterschied die Art der Ersetzung). Der letzte Befehl zählt nur, was die Session ändert: reine Status-Lesebefehle (`get_state`, `get_session_stats`, `get_messages` …), die Seiten und das Panel abfragen, nicht.
 - **T10.1/11** · offen · Debug-Panel: Die Start-Historie hält wie Pi Web 1000 Session-IDs, vergisst aber die am längsten nicht gestartete, auch wenn ihr pi noch läuft (Pi Web: nur eine ohne Wrapper).
 - **T10.1/12** · offen · PWA und Ton brauchten keine Änderung: Manifest, Service Worker (`sw.js`, Push-Anzeige mit Tag), Offline-Seite und Abschlusston kommen aus T1.6/T2.1 und lesen das Payload-Format von Pi Web (`title`, `body`, `url`, `tag`), das `modules/notify` unverändert sendet. Die Browser-Prüfung des Debug-Panels (`src/debug.e2e.test.ts`) läuft mit Headless-Chromium; dessen Client-Name ist nach Pi Webs Regel nur „Linux“.
+
+### T10.2 Sprachen
+- **T10.2/1** · offen · Alle Texte nennen Pi2Web statt Pi Web, in allen vier Sprachen (deutsch „Pi2Web-Server“ statt „Pi-Web-Server“), auch Texte, die nur in Pi Webs Funktionen vorkommen und in Pi2Web nie erscheinen (sie bleiben, weil die übernommenen Komponenten ihre Schlüssel nennen). Ebenso der Hinweis, mit dem ein Subagent-Bericht beim Modell ankommt („delivered by Pi2Web“); ältere Sessions behalten ihren Text.
+- **T10.2/2** · offen · Neu formuliert, weil sie Pi Web beschrieben: `mcp.unavailable.operator-disabled` nennt nicht mehr `PI_WEB_DISABLE_MCP` („MCP ist aus: Es ist dort abgeschaltet, wo Pi2Web läuft.“; Pi2Web sendet diesen Grund nie, pi hostet MCP selbst); `models.refreshCatalogHint` spricht von der installierten pi-Version statt der, „mit der pi-web ausgeliefert wird“ (Pi2Web bringt kein pi mit); `models.catalogOffline` nennt Pi2Web.
+- **T10.2/3** · offen · `workflows.builder.conflictMessage` bleibt in allen Sprachen Englisch, wie in Pi Web: Der Text geht als Anweisung an das Builder-Modell (mit Werkzeugnamen), nicht an den Nutzer.
+- **T10.2/4** · offen · Grenzen des Schlüssel-Tests: Er erkennt Schlüssel, die als Literal im Client-Code stehen, und Präfixe von Vorlagen-Schlüsseln, nicht jeden einzelnen Wert eines Vorlagen-Schlüssels (z. B. jeden `mcp.reason.*`, den der Server senden kann); dafür prüfen die Komponententests die angezeigten Texte. Literale in einem Schlüssel-Namensraum, die keine Schlüssel sind (`mcp.json`, `skills.sh`, `codemode.mode` …), stehen in einer Ausnahmeliste. Fehlermeldungen des Servers bleiben wie in Pi Web Englisch.

@@ -17,7 +17,7 @@ test("texts name the session id; a report says it is not the user; a resumed run
   const run: RunInfo = { sessionId: "c1", sessionPath: "/s", parentSessionId: "p", parentToolCallId: "t", profile: "explore", description: "d", task: "x", runInBackground: true, status: "failed", createdAt: "", error: "boom", result: "part" };
   assert.equal(finalText(run), "Subagent c1 failed: boom\n\nPartial output:\n\npart");
   assert.equal(finalText({ ...run, status: "running" }), "Subagent c1 is running.");
-  assert.match(notificationText(run), /^The following is a background subagent's report delivered by Pi Web, not a message from the user\./);
+  assert.match(notificationText(run), /^The following is a background subagent's report delivered by Pi2Web, not a message from the user\./);
   assert.match(notificationText({ ...run, resumed: true }), /resumed run of subagent c1; it supersedes/);
   assert.equal(notFoundText("c9", [{ id: "c1", description: "Look" }]), "Subagent not found: c9\nThis session's latest subagents:\n- c1: Look");
 });
