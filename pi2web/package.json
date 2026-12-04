@@ -38,7 +38,9 @@
     "@pi2web/module-sessions": "0.0.0",
     "@pi2web/module-settings": "0.0.0",
     "@pi2web/module-subagents": "0.0.0",
-    "@pi2web/server": "0.0.0"
+    "@pi2web/module-workflows": "0.0.0",
+    "@pi2web/server": "0.0.0",
+    "@pi2web/workflows": "0.0.0"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -7,7 +7,7 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { readSettingsFile } from "@pi2web/pi-config";
+import { readJsonObjectSync, readSettingsFile } from "@pi2web/pi-config";
 
 export const DEFAULT_SUBAGENT_MAX_CONCURRENT = 10;
 export const MAX_SUBAGENT_MAX_CONCURRENT = 32;
@@ -40,6 +40,11 @@ const view = (stored: Record<string, unknown>): SubagentSettings => ({
 
 export async function readSubagentSettings(agentDir: string): Promise<SubagentSettings> {
   return view(await readSettingsFile(subagentSettingsPath(agentDir)));
+}
+
+/** The same, read synchronously for the workflow engine's checks; a file that cannot be read counts as the defaults (subagents off). */
+export function readSubagentSettingsSync(agentDir: string): SubagentSettings {
+  return view(readJsonObjectSync(subagentSettingsPath(agentDir), 1024 * 1024) ?? {});
 }
 
 let queue: Promise<unknown> = Promise.resolve();

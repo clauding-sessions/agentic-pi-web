@@ -34,7 +34,8 @@ export interface ServerContext {
   version: string;
 }
 
-export type AppEnv = { Variables: { ctx: ServerContext } };
+/** `authenticated`: whether the caller logged in; set on every request, and the one thing a module's public API path may vary by. */
+export type AppEnv = { Variables: { ctx: ServerContext; authenticated: boolean } };
 export type App = Hono<AppEnv>;
 
 export interface P2wModule {
@@ -43,7 +44,16 @@ export interface P2wModule {
   bodyLimits?: { path: RegExp; maxBytes: number }[];
   /** Paths a user may open from an opaque-origin page (see request-guard.ts). */
   navigationPaths?: RegExp[];
+  /**
+   * Exact API paths reachable without login (a health check). The route sees
+   * `c.get("authenticated")` and must answer an anonymous caller tersely.
+   */
+  publicApiPaths?: string[];
   routes(app: App, ctx: ServerContext): void;
+  /** Called once the server listens: background work that runs without a request (workflow triggers). */
+  start?(): Promise<void>;
+  /** Called once when the server stops, before the pi processes stop. */
+  close?(): Promise<void>;
 }
 
 const DEFAULT_BODY_LIMIT = 1024 * 1024;
@@ -59,6 +69,7 @@ export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): Ap
   const app = new Hono<AppEnv>();
   const navigationPaths = modules.flatMap((m) => m.navigationPaths ?? []);
   const bodyLimits = modules.flatMap((m) => m.bodyLimits ?? []);
+  const publicApi = new Set([...PUBLIC_API, ...modules.flatMap((m) => m.publicApiPaths ?? [])]);
 
   // Outermost, so refusals get the headers too.
   app.use(async (c, next) => {
@@ -84,8 +95,10 @@ export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): Ap
 
   app.use(async (c, next) => {
     const path = c.req.path;
-    if (!ctx.auth.enabled || PUBLIC_API.has(path) || (!isApi(path) && PUBLIC_PAGE.test(path))) return next();
-    if (ctx.auth.verifySession(getCookie(c, SESSION_COOKIE))) return next();
+    const authenticated = !ctx.auth.enabled || ctx.auth.verifySession(getCookie(c, SESSION_COOKIE));
+    c.set("authenticated", authenticated);
+    // A public path never reads Basic credentials: it would be an unthrottled guessing oracle.
+    if (authenticated || publicApi.has(path) || (!isApi(path) && PUBLIC_PAGE.test(path))) return next();
 
     const token = !isApi(path) && c.req.method === "GET" ? c.req.query("token") : undefined;
     if (token !== undefined) return tokenLogin(c, ctx, token);
@@ -96,7 +109,10 @@ export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): Ap
       // blocked even the right credential is refused, or the answer would leak.
       const retryAfterMs = ctx.throttle.retryAfterMs();
       if (retryAfterMs > 0) return tooManyAttempts(c, retryAfterMs);
-      if (ctx.auth.checkBasic(authorization)) return next();
+      if (ctx.auth.checkBasic(authorization)) {
+        c.set("authenticated", true);
+        return next();
+      }
       ctx.throttle.recordFailure();
     }
     if (isApi(path)) {

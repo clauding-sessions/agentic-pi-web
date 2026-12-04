@@ -28,7 +28,10 @@ workflow endpoints and the web manifest.
 | `/api/app-update` checks Pi2Web's own npm package | B4 |
 | The PowerShell switch in `/api/tools/settings` is gone | Linux and macOS only |
 | The terminal (`/api/terminal*`) is dropped, with its UI | Not needed (decided 2026-12-01) |
-| `/api/workflows/:id/versions/:versionId/restore` is dropped unless a caller appears | unused by the UI |
+| `/api/workflows/:id/versions/:versionId/restore` is dropped (T9.2); restoring saves the old version with `PUT /api/workflows/:id`, `source: "restore"` | unused by the UI |
+| `/api/workflows/health` answers an anonymous caller with `{ status }` only, decided by the login cookie or Basic credentials, not by a header the proxy sets | Pi2Web has no proxy in front; the server decides |
+| `/api/workflows/backup` writes only inside the file scope of `/api/files` (as before, the allowed roots); workflow data lives in Pi2Web's state folder, not in pi's | PLAN §8 E39 |
+| `/api/workflows/node-options` `mcpServers` and `/api/workflows/agents` read a project folder only when the file scope allows it (else the home folder, or no project file) | S7 |
 | Error bodies carry a short message only | S11 |
 | `/api/sessions/:id/auto-name` and its toolbar button are gone; a new session is named automatically from its first message (`/api/sessions/title-settings` picks the model) | Decided with the user, 2026-12-01 |
 | The sidebar state lives in Pi2Web's state directory (`session-ui-state.json`), not beside pi's files | PLAN §8 E14 |
@@ -138,7 +141,7 @@ workflow endpoints and the web manifest.
 | `/api/workflows/:id/test-webhook` | POST, GET, DELETE |  | workflows | Workflow engine (SQLite) | T9.2 |  |
 | `/api/workflows/:id/versions` | GET | `limit` | workflows | Workflow engine (SQLite) | T9.2 |  |
 | `/api/workflows/:id/versions/:versionId` | GET |  | workflows | Workflow engine (SQLite) | T9.2 |  |
-| `/api/workflows/:id/versions/:versionId/restore` | POST |  | workflows | Workflow engine (SQLite) | T9.2 | **unused** by the UI (restore saves via `PUT /api/workflows/:id` with `source: "restore"`); drop unless needed |
+| `/api/workflows/:id/versions/:versionId/restore` | POST |  | workflows | Workflow engine (SQLite) | — | **dropped** in T9.2 (restore saves via `PUT /api/workflows/:id` with `source: "restore"`) |
 | `/api/workflows/agents` | GET, POST | `cwd` | workflows | Workflow engine (SQLite) | T9.2 |  |
 | `/api/workflows/audit` | GET |  | workflows | Workflow engine (SQLite) | T9.2 |  |
 | `/api/workflows/backup` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |

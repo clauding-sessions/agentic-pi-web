@@ -410,7 +410,15 @@ Seventeen files moved to `packages/workflows/src/` at the same paths (126 tests)
 | `lib/workflows/plugins/loader.test.mjs` | The example plugin is a fixture in `plugins/fixtures/hello-plugin/` (the SDK package follows with T9.5) |
 | `lib/workflows/triggers/triggers.test.mjs` | The exposure warning follows `P2W_AUTH` (none) and `P2W_HOST` |
 
-### T9.2–T9.6
+### T9.2 (workflow API, done)
+
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/workflows/proxy.test.mjs` | `modules/workflows/src/auth.test.ts`: the workflow API answers 401 without a login, health answers anonymous callers with `{ status }` only (a header claiming a login changes nothing) and logged-in callers with counts; a service that cannot start answers 503. The matcher and page cases have no counterpart: Pi2Web guards every `/api` path in the server, and the public routes come with T9.4 |
+
+New: `modules/workflows/src/routes.test.ts` (create, save with the version check, rename, list, versions, export, duplicate, delete; fixed paths such as `/api/workflows/settings` are not taken for a workflow id; JSON and field checks; a manual run, its data, stop and retry refusals, binary ids of another execution; credentials masked and listed without values; project workflows only in an allowed and trusted folder, trusting from the Workflows page, backup targets inside the file scope), `src/workflow-cli.test.ts` (`pi2web workflows backup` and `rotate-key`, the CLI of `backup.test.mjs`), `packages/pi-config/src/trust.test.ts` (`decisionSync`) and a `listProfilesSync` case in `modules/subagents/src/profiles.test.ts`.
+
+### T9.3–T9.6
 
 - `lib/workflows/agent-profiles.integration.test.mjs`
 - `lib/workflows/agent.integration.test.mjs`
@@ -419,4 +427,3 @@ Seventeen files moved to `packages/workflows/src/` at the same paths (126 tests)
 - `lib/workflows/client/editor.test.mjs`
 - `lib/workflows/client/safari.test.mjs`
 - `lib/workflows/plugins/bundled.integration.test.mjs`
-- `lib/workflows/proxy.test.mjs`

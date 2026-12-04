@@ -5,7 +5,7 @@
 // the changed keys replaced, the rest kept as they are, written in place (a
 // linked settings.json stays a link). A file pi could not read is never
 // written, or its contents would be lost.
-import { constants } from "node:fs";
+import { closeSync, constants, fstatSync, openSync, readFileSync } from "node:fs";
 import { open, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, sep } from "node:path";
@@ -33,6 +33,33 @@ export function displayPath(path: string, home = homedir()): string {
   if (!home || !path.startsWith(home)) return path;
   const rest = path.slice(home.length);
   return rest === "" || rest.startsWith(sep) ? `~${rest}` : path;
+}
+
+/**
+ * A small JSON object file read synchronously, for callers that cannot wait
+ * (the workflow engine validates synchronously). No lock: a file being written
+ * reads as broken, and the caller fails closed. `{}` when missing; undefined
+ * when it cannot be used.
+ */
+export function readJsonObjectSync(path: string, maxBytes = MAX_SETTINGS_BYTES): Record<string, unknown> | undefined {
+  let fd: number;
+  try {
+    fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "ENOENT" ? {} : undefined;
+  }
+  try {
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.size > maxBytes) return undefined;
+    const text = readFileSync(fd, "utf8").replace(/^\uFEFF/, "");
+    if (!text.trim()) return {};
+    const parsed: unknown = JSON.parse(text);
+    return isRecord(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    closeSync(fd);
+  }
 }
 
 /** A settings file's object; `{}` when it is missing. Throws SettingsFileError when it cannot be used. */

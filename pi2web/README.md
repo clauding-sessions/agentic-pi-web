@@ -59,6 +59,7 @@ packages/
   web/       Vite + React single-page app: Pi Web's components, hooks and design layer
   bridge/    pi extension for features RPC lacks (tree navigation, subagents, approvals, the sandbox), and its channel to the server
   sandbox/   The tool sandbox: bubblewrap (Linux) or sandbox-exec (macOS) for a session's commands, and the same rule for pi's file tools
+  workflows/ The workflow engine: nodes, expressions, runner, database, credentials, triggers; knows nothing of pi or HTTP
 modules/     One package per feature area (chat, sessions, files, …): routes, schemas, tests
 ```
 
@@ -72,15 +73,20 @@ modules/     One package per feature area (chat, sessions, files, …): routes, 
 | `P2W_AUTH` | `token` | `token`, `password`, or `none` (loopback only) |
 | `P2W_ALLOWED_HOSTS` | unset | Extra host names the browser may use, comma-separated |
 | `P2W_FRAME_ANCESTORS` | unset | Origins that may embed the UI in a frame |
-| `P2W_STATE_DIR` | `~/.pi/pi2web` | Server key and access token (mode 0700) |
+| `P2W_STATE_DIR` | `~/.pi/pi2web` | Server key and access token (mode 0700); also the workflow data (`workflows.db`, `workflows/`, `workflow-data/`, `workflows.key`) |
 | `P2W_IDLE_TIMEOUT_MS` | `600000` | Stop an idle session's pi after this long; `0` never |
 | `P2W_MAX_PROCESSES` | `20` | Most pi session processes at once |
 | `P2W_PI_BIN` | `pi` on `PATH` | The pi executable |
 | `P2W_WEB_DIR` | `packages/web/dist` when built | The built web app; without one, a placeholder page |
 | `P2W_APP_NAME` | `Pi2Web` | Name of the installed web app (PWA manifest) |
 | `P2W_DEV` | `0` | `1` adds a bare chat page at `/dev/chat` |
+| `P2W_ENCRYPTION_KEY` | unset | Key for workflow credentials (32 bytes, Base64 or hex); without it, `workflows.key` in the state folder |
+| `P2W_WORKFLOW_SHUTDOWN_GRACE_MS` | `30000` | On shutdown, running workflow executions get this long to finish before they are canceled |
 
 `pi2web rotate-secrets` replaces the server key and access token, which logs every browser out.
+`pi2web workflows backup <folder> [--no-binary]` copies the workflow data into a new folder (never the
+credential key); `pi2web workflows rotate-key [--new-key <key>]` re-encrypts the workflow credentials
+with a new key. Run them with the server stopped.
 
 ## License
 

@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { ChosenFolders } from "@pi2web/files";
 import { fakePiTestApp } from "@pi2web/server/testing";
 import { createSubagentsModule } from "./index.ts";
-import { listProfiles, parseProfile } from "./profiles.ts";
+import { listProfiles, listProfilesSync, parseProfile } from "./profiles.ts";
 
 async function setup(t: { after(fn: () => unknown): void }) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "p2w-agents-")));
@@ -130,6 +130,9 @@ test("a run uses a project profile only in a trusted folder; a same-name file re
   assert.equal(untrusted.find((p) => p.name === "plan")?.enabled, false);
   const trusted = await listProfiles(source, join(base, "project"), true);
   assert.deepEqual(trusted.find((p) => p.name === "explore")?.tools, ["bash"]);
+  // The workflow engine's synchronous read gives the same list.
+  assert.deepEqual(listProfilesSync(source, join(base, "project"), false), untrusted);
+  assert.deepEqual(listProfilesSync(source, join(base, "project"), true), trusted);
 });
 
 test("profile files read leniently: tool spellings, lists, switches, a bad name", () => {

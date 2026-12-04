@@ -24,6 +24,7 @@ import {
   type ServerContext,
 } from "@pi2web/server";
 import { MODULES } from "./modules.ts";
+import { runWorkflowsCommand } from "./workflow-cli.ts";
 
 const log: Logger = {
   info: (message) => console.warn(`[pi2web] ${message}`),
@@ -58,8 +59,11 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
       log.info("New server key and access token created. Restart Pi2Web to use them.");
       return 0;
     }
+    if (argv[0] === "workflows") {
+      return runWorkflowsCommand(argv.slice(1), config.stateDir, { out: (text) => process.stdout.write(`${text}\n`), err: (text) => log.error(text) }, env);
+    }
     if (argv.length > 0) {
-      log.error(`Unknown command: ${argv[0]}. Usage: pi2web [rotate-secrets]`);
+      log.error(`Unknown command: ${argv[0]}. Usage: pi2web [rotate-secrets | workflows …]`);
       return 2;
     }
     const secrets = loadSecrets(config.stateDir);
@@ -97,6 +101,9 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
       server.once("listening", resolve);
       server.once("error", reject);
     });
+    for (const module of MODULES) {
+      await module.start?.().catch((error: unknown) => log.error(`${module.name} did not start`, error));
+    }
     const { port } = server.address() as AddressInfo;
     process.stdout.write(`Pi2Web ${ctx.version} is running.\nOpen: ${browserUrl(config, port, config.auth === "token" ? secrets.accessToken : undefined)}\n`);
 
@@ -104,7 +111,10 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
       process.once("SIGINT", resolve);
       process.once("SIGTERM", resolve);
     });
-    // pi sessions first: their runs end in order and write their session files.
+    // Modules first (workflow runs finish or stop), then pi sessions: their runs end in order and write their session files.
+    for (const module of MODULES) {
+      await module.close?.().catch((error: unknown) => log.error(`${module.name} did not stop cleanly`, error));
+    }
     await processes.closeAll();
     await bridge.close();
     await new Promise<void>((resolve) => server.close(() => resolve()));

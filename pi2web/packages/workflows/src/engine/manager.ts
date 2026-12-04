@@ -355,7 +355,7 @@ export class ExecutionManager {
     // A fresh resume token per run: the URL of a wait is valid once (08 §8).
     const resumeToken = randomBytes(32).toString("base64url");
     this.resumeTokens.set(executionId, resumeToken);
-    const base = configuredBaseUrl(settings.publicUrl) || `http://127.0.0.1:${process.env.P2W_PORT ?? "30141"}`;
+    const base = configuredBaseUrl(settings.publicUrl) || `http://127.0.0.1:${process.env.P2W_PORT ?? "31415"}`;
     const binary = this.deps.binary;
     const { runner, done } = runWorkflow({
       executionId,

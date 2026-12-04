@@ -5,6 +5,7 @@
 // reads it only while pi trusts the folder; Settings lists it either way.
 // The files are shared with other runtimes (pi-subagents): a save keeps the
 // keys this app does not own (profile-save.ts).
+import { lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { lstat, readdir, readFile, realpath } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
 import { load as parseYaml } from "js-yaml";
@@ -254,6 +255,53 @@ export async function listProfiles(source: ProfileSource, cwd: string, projectTr
   for (const [dir, scope] of profileDirectories(source.agentDir, cwd)) {
     if (scope !== "global" && !projectTrusted) continue;
     for (const profile of await readDirectory(dir, scope, cwd)) byName.set(profile.name.toLowerCase(), profile);
+  }
+  return [...byName.values()].sort((a, b) => a.displayName.localeCompare(b.displayName));
+}
+
+/** `insideRoot` for the synchronous listing below. */
+function insideRootSync(root: string, target: string): boolean {
+  try {
+    const realRoot = realpathSync(root);
+    const realTarget = realpathSync(target);
+    return realTarget === realRoot || realTarget.startsWith(realRoot.endsWith(sep) ? realRoot : realRoot + sep);
+  } catch {
+    return false;
+  }
+}
+
+function readDirectorySync(dir: string, scope: SubagentScope, cwd: string): SubagentProfile[] {
+  if (scope !== "global" && !insideRootSync(cwd, dir)) return [];
+  let names: string[];
+  try {
+    names = readdirSync(dir).filter((name) => name.endsWith(".md")).sort();
+  } catch {
+    return [];
+  }
+  const profiles: SubagentProfile[] = [];
+  for (const name of names) {
+    const file = join(dir, name);
+    try {
+      const info = lstatSync(file);
+      if (!info.isFile() || info.size > MAX_PROFILE_BYTES) continue;
+      const profile = parseProfile(readFileSync(file, "utf8"), file, scope);
+      if (profile) profiles.push(profile);
+    } catch {
+      // unreadable: not listed
+    }
+  }
+  return profiles;
+}
+
+/**
+ * `listProfiles`, read synchronously: the workflow engine checks a node's
+ * profile while it validates, which is synchronous (a few small files).
+ */
+export function listProfilesSync(source: ProfileSource, cwd: string, projectTrusted: boolean): SubagentProfile[] {
+  const byName = new Map(builtInProfiles(source.disabledBuiltIns).map((profile) => [profile.name.toLowerCase(), profile]));
+  for (const [dir, scope] of profileDirectories(source.agentDir, cwd)) {
+    if (scope !== "global" && !projectTrusted) continue;
+    for (const profile of readDirectorySync(dir, scope, cwd)) byName.set(profile.name.toLowerCase(), profile);
   }
   return [...byName.values()].sort((a, b) => a.displayName.localeCompare(b.displayName));
 }

@@ -8,6 +8,7 @@
 import { constants, existsSync, realpathSync } from "node:fs";
 import { open, writeFile } from "node:fs/promises";
 import { PiLockError, withPiLock } from "./lock.ts";
+import { readJsonObjectSync } from "./settings.ts";
 import { dirname, join, resolve } from "node:path";
 
 /** What pi gates behind trust under `<cwd>/.pi` (pi 1.7 trust-manager). */
@@ -136,6 +137,24 @@ export class TrustStore {
       Reflect.deleteProperty(data, key);
       await writeFile(this.path, `${JSON.stringify(data, null, 2)}\n`, "utf8");
     });
+  }
+
+  /**
+   * The nearest decision for `cwd` or an ancestor, read synchronously and
+   * without the lock, for the workflow engine's synchronous checks. A file
+   * that cannot be read (or is being written) counts as no decision: fail closed.
+   */
+  decisionSync(cwd: string): boolean | null {
+    const data = readJsonObjectSync(this.path, MAX_TRUST_FILE_BYTES);
+    if (!data) return null;
+    let current = canonical(cwd);
+    for (;;) {
+      const value = Object.hasOwn(data, current) ? data[current] : undefined;
+      if (value === true || value === false) return value;
+      const parent = dirname(current);
+      if (parent === current) return null;
+      current = parent;
+    }
   }
 
   /** The folder's trust as the dialog shows it (Pi Web's `getProjectTrustStatus`). */

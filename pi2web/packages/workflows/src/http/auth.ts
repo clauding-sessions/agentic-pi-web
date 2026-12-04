@@ -122,7 +122,7 @@ export async function testCredential(credential: CredentialForRequest, deps: Cre
       return { ok: true, message: "A token is available" };
     }
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+    return { ok: false, message: error instanceof Error ? error.message : "The test failed" };
   }
   return undefined;
 }

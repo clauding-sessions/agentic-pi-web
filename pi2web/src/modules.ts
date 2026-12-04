@@ -1,14 +1,56 @@
-// Every feature module, registered with one line each.
+// Every feature module, registered with one line each. Where one module needs
+// another's data (the workflow editor lists agent profiles and skills), it is
+// handed over here: modules do not import each other.
 import { chatModule } from "@pi2web/module-chat";
 import { filesModule } from "@pi2web/module-files";
 import { gitModule } from "@pi2web/module-git";
 import { permissionsModule } from "@pi2web/module-permissions";
 import { sandboxModule } from "@pi2web/module-sandbox";
 import { settingsModule } from "@pi2web/module-settings";
+import { SkillLister } from "@pi2web/module-settings/skill-list";
 import { sessionsModule } from "@pi2web/module-sessions";
-import { subagentsModule } from "@pi2web/module-subagents";
-import type { P2wModule } from "@pi2web/server";
+import { ProfileError, subagentsModule, workflowAgentProfiles } from "@pi2web/module-subagents";
+import { ProfileRefusal, createWorkflowsModule, shutdownGraceFromEnv, type AgentProfiles } from "@pi2web/module-workflows";
+import type { P2wModule, ServerContext } from "@pi2web/server";
+
+/** The subagents module's profiles as the workflow routes read and save them. */
+function agentProfiles(ctx: ServerContext): AgentProfiles {
+  const profiles = workflowAgentProfiles(ctx.config.piAgentDir);
+  return {
+    list: profiles.list,
+    sources: profiles.sources,
+    subagentsEnabled: profiles.subagentsEnabled,
+    save: async (cwd, scope, profile) => {
+      try {
+        const saved = await profiles.save(cwd, scope, profile);
+        return { name: saved.name, scope: saved.scope };
+      } catch (error) {
+        if (error instanceof ProfileError) throw new ProfileRefusal(error.message);
+        throw error;
+      }
+    },
+  };
+}
+
+const workflowsModule = createWorkflowsModule({
+  agentProfiles,
+  skills: (ctx) => {
+    const lister = new SkillLister(ctx);
+    return async (cwd) => (await lister.list(cwd)).skills;
+  },
+  shutdownGraceMs: shutdownGraceFromEnv(),
+});
 
 // Order matters where paths overlap: the sessions module's `/api/agent/running`
 // comes before the chat module's `/api/agent/:id`.
-export const MODULES: readonly P2wModule[] = [sessionsModule, chatModule, filesModule, gitModule, settingsModule, subagentsModule, permissionsModule, sandboxModule];
+export const MODULES: readonly P2wModule[] = [
+  sessionsModule,
+  chatModule,
+  filesModule,
+  gitModule,
+  settingsModule,
+  subagentsModule,
+  permissionsModule,
+  sandboxModule,
+  workflowsModule,
+];
