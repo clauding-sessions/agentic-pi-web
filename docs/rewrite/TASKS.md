@@ -682,12 +682,18 @@ Neue Session starten und schreiben:
 
 Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor Phase 11**. Setzt Phase 3–5, T7.4 und T8.1 voraus.
 
-- [ ] **T12.0 ⛳ Vorarbeit**
+- [x] **T12.0 ⛳ Vorarbeit**
   - **Umfang:**
     - Quellen von pi-tower und bkiu/pi-config lesen (PLAN.md §7.2): Protokoll, Wiederverbinden, Dialog-Spiegelung.
     - Prüfen, ob Node 22 ohne zusätzliche Abhängigkeit einen WebSocket-Server über TLS 1.3 mit mTLS trägt; sonst eine Abhängigkeit vorschlagen.
     - Bedrohungsmodell Remote entwerfen (`pi2web/docs/threat-model-remote.md`).
   - ⛳ Dem Nutzer berichten.
+  - **Ergebnis:** PLAN §7.12, §7.11 (offene Fragen F1–F3), §8 E45 (Vorschlag).
+    - pi-tower 0.3.0 (npm-Paket) und bkiu/pi-config `remote-control.ts` gelesen; was wir übernehmen und was nicht, steht in PLAN §7.12.
+    - Node 22.23 trägt TLS 1.3 mit mTLS über `node:tls` ohne Abhängigkeit (Prototyp mit zehn Fällen: fehlendes, fremdes, abgelaufenes Zertifikat, TLS 1.2, vertauschte Rollen per EKU, angehefteter Server-Schlüssel). Einen WebSocket-Server hat Node nicht, und sein WebSocket-Client kann kein Client-Zertifikat vorlegen. Vorschlag: reines TLS mit eigener Rahmung statt `ws` (F1). Zertifikate mit einem eigenen DER-Schreiber (im Prototyp von OpenSSL angenommen).
+    - Bedrohungsmodell: `pi2web/docs/threat-model-remote.md` (A1–A6, R1–R22, Prüfliste für T11.1). Wichtigster Befund: Wartungsbefehle des Orchestrators (`pi install`, selbst ausgeführte Skripte) umgehen Sandbox und Freigaben (R13, F2).
+    - Kein Code in `pi2web/` außer der Doku; die Checks sind davon nicht berührt.
+    - **Abweichungen, offen zur Bestätigung:** T12.0/1–7 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
 - [ ] **T12.1 Protokoll**
   - **Umfang:** `packages/remote-protocol`: Kontroll- und Datenkanal als Zod-Schemas, Protokollversion, Sequenznummern und Bestätigungen, Größenlimits.

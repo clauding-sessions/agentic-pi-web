@@ -1,0 +1,236 @@
+# Threat model: remote runners
+
+Draft from T12.0 (2026-12-04). It covers Phase 12: a Pi2Web **orchestrator**
+that drives pi on other machines through `pi2web-runner`. The plan's design is
+in `docs/rewrite/PLAN.md` §7 (outside `pi2web/`); this file is the part that
+ships with the product, and T11.1 reviews it together with the local threat
+model (`threat-model.md`). Items marked **(proposed)** wait for the user's
+decision at the T12.0 checkpoint.
+
+## 1. Scope and roles
+
+- **Orchestrator:** a Pi2Web server with "Orchestrator mode" switched on. Its
+  admin UI stays on `127.0.0.1:30141` (or behind its own token login). A
+  separate **remote listener** accepts runners.
+- **Runner:** `pi2web-runner`, a service of a normal user on a Linux or macOS
+  machine (the **remote PC**). It starts `pi --mode rpc` with the bridge for
+  each session, serves the session list, the file tree and Git of its
+  **allowed folders**, and runs the fixed package commands of pi's CLI.
+- Exactly one orchestrator per runner. The runner never listens on the
+  network; it only dials the orchestrator it was paired with.
+- Out of scope: Windows, an orchestrator reachable from the internet without
+  WireGuard, relays or brokers between the two (there is no third party).
+
+## 2. Assets
+
+| Asset | Where | Why it matters |
+| --- | --- | --- |
+| Device CA key | orchestrator | Signs device certificates: whoever has it can add devices |
+| Remote listener key | orchestrator | Whoever has it can pose as the orchestrator to every runner |
+| Device private key | each remote PC | Identifies the device; never leaves it |
+| The runner user's account | each remote PC | The agent works with these rights (less with the sandbox) |
+| Provider keys | orchestrator (`auth.json`), remote PC if it uses its own logins | Money and access to the model accounts |
+| Session contents | both | Prompts, code, tool output, file contents |
+| Audit logs | both | Evidence after an incident |
+
+## 3. Trust boundaries
+
+1. Network between orchestrator and remote PC (LAN or WireGuard).
+2. Remote listener ↔ orchestrator server: everything a runner sends is
+   untrusted input, even from a paired device.
+3. Runner ↔ the pi processes it starts and the agent inside them (bash,
+   extensions, MCP servers): the agent is untrusted; prompt injection is
+   assumed.
+4. Runner ↔ other local users of the remote PC.
+5. Orchestrator admin UI ↔ browser (as in the local threat model).
+
+## 4. Actors
+
+- **A1 Network attacker** in the LAN: reads, injects, replays, poses as
+  either side, floods the listener.
+- **A2 Holder of a leaked invitation** (a screenshot or a QR code someone
+  saw).
+- **A3 Compromised remote PC** or stolen device key: speaks the protocol as a
+  paired device.
+- **A4 Compromised orchestrator** (or its admin login): controls every
+  connected runner by design.
+- **A5 The agent** on a remote PC, steered by injected content.
+- **A6 Another local user** on the remote PC or the orchestrator.
+
+## 5. Design decisions with security impact
+
+### 5.1 Transport (proposed)
+
+**TLS 1.3 with mutual authentication, using `node:tls` only, and a small
+framing of our own: no WebSocket.** Checked in T12.0 with Node 22.23
+(OpenSSL 3.5):
+
+| Check | Result |
+| --- | --- |
+| `tls.createServer({ minVersion: "TLSv1.3", requestCert: true, rejectUnauthorized: true, ca })` with a valid device certificate | Handshake succeeds, `socket.authorized`, peer CN readable |
+| No client certificate | Refused in the handshake (`certificate required`) |
+| Certificate from another CA, expired certificate | Refused |
+| Client limited to TLS 1.2 | Refused (`protocol version`) |
+| A device certificate (EKU clientAuth) used as server certificate | The client refuses it (`unsuitable certificate purpose`) |
+| The server certificate used as client certificate | Refused |
+| A second valid server certificate, runner pins the first by fingerprint (`checkServerIdentity`) | Refused (`pin mismatch`) |
+| Node's built-in `WebSocket` (client) | Has no option for a client certificate or an own CA (only an undici dispatcher, which Node does not export) |
+| WebSocket server in Node core | None |
+
+A WebSocket would therefore need a dependency (`ws`) on both ends or our own
+implementation of RFC 6455. Both ends are our own programs, no browser and no
+HTTP proxy sits between them (mTLS ends at the orchestrator anyway), so
+WebSocket's HTTP upgrade only adds a parser to the pre-authentication attack
+surface. A length-prefixed frame (4-byte length, UTF-8 JSON, checked against
+a Zod schema) is about 100 lines and is tested in `packages/remote-protocol`.
+
+**Connections (proposed):** one TLS connection per channel, each with mTLS:
+a control connection, one data connection per open session (RPC frames
+unchanged, as in pi-tower), and short-lived connections for file transfers.
+TCP gives each channel its own back-pressure, so a large download does not
+hold up a session's events. Every connection opens with a `hello` frame
+(protocol version, channel kind); a different major version is refused with a
+message that names the side to update. TLS 1.3 session resumption keeps the
+extra handshakes cheap.
+
+In TLS 1.3 the client finishes the handshake before the server has checked
+its certificate (seen in the test: the client gets `secureConnect`, then the
+server resets). The runner therefore sends nothing before the server's
+`welcome` frame.
+
+### 5.2 Certificates without a dependency (proposed)
+
+Node can create keys but not X.509 certificates. A minimal DER encoder for
+the few fields we need (version 3, serial, Ed25519, names, validity, basic
+constraints, key usage, extended key usage, key identifiers) is about 80
+lines; a prototype in T12.0 produced certificates that `X509Certificate`
+parses and OpenSSL accepts in the checks above. It only writes; all
+verification stays with OpenSSL. A malformed certificate fails the handshake
+(fail closed). No CSR: the runner sends its public key and proves possession
+by signing the TLS exporter value of the pairing connection
+(`socket.exportKeyingMaterial`).
+
+**Keys:** Ed25519 everywhere. Files `0600` in a `0700` folder: on the
+orchestrator in Pi2Web's state folder, on the remote PC in the runner's
+config folder (hidden inside the sandbox, since the whole home is).
+
+**Server identity:** the runner pins the remote listener's public key (SHA-256
+of its SPKI), not only a CA; the listener's certificate is self-signed. The
+device CA signs device certificates only; the server certificate carries EKU
+serverAuth, device certificates carry EKU clientAuth (OpenSSL enforces both,
+see 5.1). Rotating the listener key: the orchestrator announces the next pin
+over the authenticated control channel, the runner accepts both until the
+switch.
+
+**Device certificates** live 30 days and are renewed over the control channel
+after two thirds. Revocation does not rely on expiry or a CRL: after the
+handshake the server looks the certificate's fingerprint up in its device
+list and closes the connection unless the device is active. Revoking a device
+closes all its connections at once.
+
+### 5.3 Pairing (proposed)
+
+1. The admin creates an invitation: listener addresses, the listener's key
+   pin, a 128-bit one-time code, expiry ≤ 10 minutes. Shown as text and QR.
+   The orchestrator keeps only a hash of the code.
+2. **A separate pairing listener** runs only while an invitation is open. It
+   asks for no client certificate. The main listener always runs with
+   `rejectUnauthorized: true`, so without a valid device certificate nothing
+   gets past the handshake there: OpenSSL enforces it, not our code.
+3. `pi2web-runner pair <invitation>` creates the device key, connects to the
+   pairing listener with the pin, and sends the code, its name, its public key
+   and the signature over the exporter value.
+4. The code is compared in constant time. A wrong code closes the connection;
+   after 5 wrong codes the invitation is void. A correct code claims the
+   invitation (single use).
+5. Both sides show a **verification code** derived from the listener key, the
+   device key and the exporter value. Only when the admin confirms it in
+   Settings › Remote does the CA sign the device certificate. Rejecting or
+   expiry voids the invitation.
+6. The allowed folders are set on the remote PC during pairing and can only be
+   changed in its local configuration.
+
+### 5.4 Protocol handling
+
+- Every frame is parsed with a Zod schema; unknown fields and kinds are
+  refused. Per-channel frame limits (control small, data large enough for
+  pi's RPC responses, which may carry images; bigger payloads in chunks).
+- Rate limits per device; limits on unauthenticated connections per address,
+  handshake timeout.
+- Sequence numbers and acknowledgements per channel. Commands carry ids, and
+  the runner ignores an id it has already run, so a prompt resent after a
+  reconnect does not run twice. The replay after a reconnect is bounded (disk
+  buffer size, then the session file).
+- Remote ids are namespaced by device (`<device>:<session>`): a runner cannot
+  collide with or replace local sessions, pins, read marks or workflow
+  triggers.
+- Paths a runner reports are display data on the orchestrator; they are never
+  joined with local paths.
+
+### 5.5 Network placement
+
+The remote listener binds to a chosen LAN or WireGuard address, never to
+`0.0.0.0` without explicit confirmation. It is separate from the admin UI
+and the public workflow listener, speaks no HTTP and reads no cookies.
+WireGuard keys of a remote PC are created on that PC (X25519 in `node:crypto`);
+only public keys are exchanged **(proposed; PLAN §7.5 says the orchestrator
+creates the keys for both sides)**.
+
+## 6. Threats
+
+| # | Actor | Threat | Mitigation | Remaining risk |
+| --- | --- | --- | --- | --- |
+| R1 | A1 | Read or change traffic | TLS 1.3 only, mTLS, pinned listener key | None known |
+| R2 | A1 | Pose as the orchestrator to a runner | Runner dials only the pinned address and key; it never listens | A1 can block the connection (sessions keep running, §7.9 of the plan) |
+| R3 | A1 | Connect as an unknown runner | Main listener refuses in the handshake; pairing only with an open invitation | — |
+| R4 | A1 | Flood the listener | Bound to a LAN/WireGuard address, connection limits, handshake timeout, pairing listener only while invited | DoS from inside the LAN |
+| R5 | A2 | Pair with a leaked invitation | Single use, ≤ 10 min, attempt limit, admin confirms the verification code and sees name, address and key | An admin who confirms without comparing |
+| R6 | A3 | Send malformed, huge or many frames | Zod, frame limits, rate limits, bounded replay | — |
+| R7 | A3 | Use its certificate as the orchestrator's | EKU clientAuth only, listener key pinned (tested) | — |
+| R8 | A3 | Reach other devices or local sessions | Ids namespaced per device; no channel between devices | — |
+| R9 | A3 | Attack the admin through content (transcripts, file previews, HTML, dialog texts) | Same rendering rules as local content (S3, S4: sandboxed HTML, text only in dialogs) | — |
+| R10 | A3 | Inject instructions into a delegating session through a `remote_task` result | The result is tool output, like any fetched content | Prompt injection is not solved in general |
+| R11 | A3 | Spend the orchestrator's model budget through the model proxy | Per-device switch, cost per device, limits, revocation; keys never leave the orchestrator | Spending up to the limit |
+| R12 | A4 | Run anything on every runner | By design. Sandbox and tool approvals on by default per device; allowed folders; local `pause`/`unpair`; local audit log | Devices with full rights are fully exposed; see R13 |
+| R13 | A4 | Bypass the sandbox through maintenance: `pi install` of any npm package (extensions run in pi, outside the sandbox, T8.1) and update scripts the runner executes itself | **Open question Q2** | Today this would be code execution as the runner user on every device, sandbox or not |
+| R14 | A5 | Read the device key, the bridge key or the model proxy token and act as the device | Sandbox on by default hides the home and pi's folders; the bridge key is deleted after reading (as local) | With full rights the agent can do what the device can: forge results, spend its model budget |
+| R15 | A5 | Change or delete the local audit log | Log outside the allowed folders, hidden in the sandbox | With full rights the log is not tamper-proof |
+| R16 | A5 | Reach the orchestrator's listener from the remote PC | Needs the device key (R14) | As R14 |
+| R17 | A5 | Leave the allowed folders | The runner enforces them with resolved paths (reusing `packages/files`); the sandbox limits bash | Without sandbox bash is not limited (plan §7.4.7) |
+| R18 | A6 | Read keys or talk to the runner on the remote PC | Key files `0600`; local control over a Unix socket in a `0700` folder; no TCP port | root on the remote PC |
+| R19 | A6 | Use the runner's local model proxy | Loopback only, a random token per pi process | Processes of the same user (as R14) |
+| R20 | — | Commands run twice or are lost on reconnect | Command ids, acknowledgements, idempotent replay | — |
+| R21 | — | Version skew between orchestrator and runner | Protocol version in `hello`, clear refusal, no fallback | — |
+| R22 | — | Clock skew makes certificates invalid | Validity starts a few minutes back; a clear message on expiry | — |
+
+## 7. Open questions for the T12.0 checkpoint
+
+- **Q1 Transport:** plain TLS with our own framing (recommended, 5.1) or
+  WebSocket with the `ws` package?
+- **Q2 Maintenance from the orchestrator (R13):** plan §7.8 lets the runner
+  run update scripts and `pi install` on the orchestrator's order. A checksum
+  sent by the same orchestrator proves only that the transfer was intact, not
+  who wrote the script. Proposal: these orders run only on devices with full
+  rights; otherwise the orchestrator shows the script and the command for the
+  user of the remote PC to run.
+- **Q3 WireGuard keys:** create the remote PC's key on the remote PC (5.5)
+  instead of on the orchestrator?
+
+## 8. Checklist for T11.1
+
+- [ ] Main listener: TLS 1.3 only, `rejectUnauthorized: true`, device list
+      checked after the handshake, revocation closes connections.
+- [ ] Pairing listener only while an invitation is open; code hashed, single
+      use, attempt limit, verification code confirmed by the admin.
+- [ ] Runner pins the listener key and dials only the pinned address.
+- [ ] Every frame checked by Zod with limits; rate limits per device.
+- [ ] Ids namespaced per device; no remote path joined with a local one.
+- [ ] Sandbox and tool approvals on by default per device; full rights only
+      by an explicit switch.
+- [ ] Allowed folders enforced on the runner, changeable only locally.
+- [ ] Key files `0600`, folders `0700`; nothing secret in arguments or logs.
+- [ ] Audit on both sides: pairing, sessions, prompts, tool calls,
+      disconnects, maintenance orders.
+- [ ] Bypass attempts repeated live: no certificate, foreign CA, expired,
+      revoked, device certificate as server, wrong pin, oversized frame,
+      replayed command id, wrong protocol version.
