@@ -10,10 +10,17 @@ import { localFileScope } from "@pi2web/files";
 import type { P2wModule, ServerContext } from "@pi2web/server";
 import { SessionCatalog } from "@pi2web/session-files";
 import { createWorkflowService, workflowHealthStatus, type WorkflowService } from "@pi2web/workflows";
+import { setAgentSessionDriver } from "@pi2web/workflows/agent/session";
 import { MigrationError } from "@pi2web/workflows/db/index";
 import { closeAllWorkflowEventStreams } from "@pi2web/workflows/engine/events";
 import { z } from "zod";
 import { adminRoutes } from "./admin-routes.ts";
+import { TO_SERVER } from "@pi2web/bridge";
+import { WorkflowBuilder } from "@pi2web/workflows/builder/host";
+import { availableModels, createRpcAgentDriver } from "./agent-driver.ts";
+import { builderRoutes } from "./builder-routes.ts";
+import { editorOptions } from "./editor-options.ts";
+import { WorkflowToolCalls } from "./tool-calls.ts";
 import { credentialRoutes } from "./credential-routes.ts";
 import { editorRoutes } from "./editor-routes.ts";
 import { executionRoutes } from "./execution-routes.ts";
@@ -46,6 +53,7 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
   let service: WorkflowService | undefined;
   let failure: "migration_failed" | "error" | undefined;
   let closing: Promise<void> | undefined;
+  let restoreDriver: (() => void) | undefined;
 
   return {
     name: "workflows",
@@ -64,11 +72,33 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
         runningCwds: () => ctx.processes.sessions().map((p) => p.cwd),
       });
       const profiles = deps.agentProfiles?.(ctx);
+      const host = createHost({ scope, piAgentDir: ctx.config.piAgentDir, profiles });
+      const models = availableModels(ctx.processes);
+      const options = editorOptions(ctx, scope);
+      const skills = deps.skills?.(ctx);
+      // One builder state per service (proposals and drafts in memory).
+      const builders = new WeakMap<WorkflowService, WorkflowBuilder>();
+      const builderOf = (current: WorkflowService) => {
+        let builder = builders.get(current);
+        if (!builder) builders.set(current, (builder = new WorkflowBuilder(current)));
+        return builder;
+      };
+      // Agent nodes run as sessions of the server's own pi processes (T9.3).
+      restoreDriver = setAgentSessionDriver(
+        createRpcAgentDriver({
+          ctx,
+          models,
+          service: () => service,
+          ...(profiles?.planProfiles ? { profiles: profiles.planProfiles } : {}),
+          isProjectTrusted: (cwd) => host.isProjectTrusted?.(cwd) === true,
+          subagentsEnabled: () => host.subagentsEnabled?.() === true,
+        }),
+      );
       open = () => {
         if (service || failure || closing) return service;
         try {
           mkdirSync(ctx.config.stateDir, { recursive: true, mode: 0o700 });
-          service = createWorkflowService({ agentDir: ctx.config.stateDir, host: createHost({ scope, piAgentDir: ctx.config.piAgentDir, profiles }), loadPlugins: true });
+          service = createWorkflowService({ agentDir: ctx.config.stateDir, host, loadPlugins: true });
           if (service.status !== "ready") ctx.log.warn(`Workflows: service status ${service.status}`);
         } catch (error) {
           failure = error instanceof MigrationError ? "migration_failed" : "error";
@@ -87,14 +117,24 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
           return current ? workflowHealthStatus(current) : (failure ?? "error");
         },
         scope,
+        options,
         ctx,
         profiles,
-        skills: deps.skills?.(ctx),
+        skills,
       };
+      // The tools of workflow agents and builder sessions, over the bridge (T9.3).
+      const toolCalls = new WorkflowToolCalls({ service: routeDeps.service, builder: builderOf, lists: { options, profiles, skills, models } });
+      ctx.processes.onStart((proc) => {
+        proc.bridge?.handle(TO_SERVER.workflowTools, () => toolCalls.config(proc));
+        proc.bridge?.handle(TO_SERVER.workflowCall, (params) => toolCalls.call(proc, params));
+        proc.bridge?.handle(TO_SERVER.workflowConfirm, (params) => toolCalls.confirm(proc, params));
+        proc.bridge?.handle(TO_SERVER.workflowCancel, (params) => toolCalls.cancel(proc, params));
+      });
       // Fixed paths first; the routes of one workflow (`/api/workflows/:id`) last.
       executionRoutes(app, routeDeps);
       credentialRoutes(app, routeDeps);
       editorRoutes(app, routeDeps);
+      builderRoutes(app, routeDeps, builderOf);
       adminRoutes(app, routeDeps);
       projectRoutes(app, routeDeps);
       evaluationRoutes(app, routeDeps);
@@ -115,7 +155,7 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
         current.triggers.drain();
         await current.manager.shutdown(deps.shutdownGraceMs ?? DEFAULT_GRACE_MS);
         await current.close();
-      })();
+      })().finally(() => restoreDriver?.());
       return closing;
     },
   };

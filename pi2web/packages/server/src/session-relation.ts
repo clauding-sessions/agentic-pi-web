@@ -5,15 +5,18 @@
 // tools, skills, extensions, MCP). pi's `--tools` allow-list keeps every other
 // tool out, an extension's included. A plain session pinned to Chat only
 // (T7.4) starts without tools, extensions, skills, templates, themes or MCP;
-// its bridge gives its runs the context files alone as their prompt.
+// its bridge gives its runs the context files alone as their prompt. A
+// workflow agent runs with the resources its node chose, a workflow's builder
+// with `read` and the builder tools (T9.3, @pi2web/shared/workflow-session).
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
 import { SIDE_FALLBACK_TOOLS, SIDE_META_TYPE, SIDE_TOOLS } from "@pi2web/shared/side-chat";
 import { parseSubagentSnapshot, SUBAGENT_META_TYPE, subagentLaunch } from "@pi2web/shared/subagent";
+import { builderLaunch, parseWorkflowBuilder, parseWorkflowRun, WORKFLOW_BUILDER_META_TYPE, WORKFLOW_RUN_META_TYPE, workflowRunLaunch, type WorkflowSessionInfo } from "@pi2web/shared/workflow-session";
 import { CLEARED, parseToolSelection, TOOL_SELECTION_TYPE } from "@pi2web/bridge/tool-selection";
 import { ProcessError } from "./process-errors.ts";
 
-export type RelationKind = "side" | "subagent" | "chat-only";
+export type RelationKind = "side" | "subagent" | "chat-only" | "workflow" | "builder";
 
 export interface SessionRelation {
   kind: RelationKind;
@@ -22,6 +25,8 @@ export interface SessionRelation {
   /** Prompt texts pi is given as files (process-manager writes them): never read as a path or an option. */
   systemPrompt?: string;
   appendSystemPrompt?: string[];
+  /** A workflow agent's or builder's entry: what the bridge may give the session (its sub-workflow tools, subagents, builder tools). */
+  workflow?: WorkflowSessionInfo;
 }
 
 const TOOL_NAME = /^[\w-]{1,64}$/;
@@ -37,8 +42,9 @@ export const CHAT_ONLY_RELATION: SessionRelation = {
 
 /** The relation the file's entries give; undefined for a plain session or a file that cannot be read (pi reports that). */
 export async function sessionRelation(sessionFile: string): Promise<SessionRelation | undefined> {
-  const found = await findEntries(sessionFile, [SIDE_META_TYPE, SUBAGENT_META_TYPE, TOOL_SELECTION_TYPE]).catch(() => []);
-  const own = found.find((entry) => entry.customType !== TOOL_SELECTION_TYPE);
+  const found = await findEntries(sessionFile, [SIDE_META_TYPE, SUBAGENT_META_TYPE, WORKFLOW_RUN_META_TYPE, WORKFLOW_BUILDER_META_TYPE, TOOL_SELECTION_TYPE]).catch(() => []);
+  // A side chat copies its parent's entries: its own entry decides, and is the stricter one.
+  const own = found.find((entry) => entry.customType === SIDE_META_TYPE) ?? found.find((entry) => entry.customType !== TOOL_SELECTION_TYPE);
   // The newest valid selection decides, as in the bridge (tool-selection.ts); a side chat copies its parent's.
   const pin = found.map((entry) => entry.customType === TOOL_SELECTION_TYPE ? parseToolSelection(entry.data) : undefined).filter((s) => s !== undefined).at(-1);
   const chatOnly = pin !== undefined && pin !== CLEARED && pin.length === 0;
@@ -46,7 +52,10 @@ export async function sessionRelation(sessionFile: string): Promise<SessionRelat
     const args = sideArgs(own);
     return { kind: "side", args: chatOnly ? CHAT_ONLY_RELATION.args : args };
   }
-  if (own) return { kind: "subagent", ...subagentArgs(own) };
+  if (own?.customType === SUBAGENT_META_TYPE) return { kind: "subagent", ...subagentArgs(own) };
+  if (own?.customType === WORKFLOW_BUILDER_META_TYPE) return builderRelation(own);
+  // The first workflow-run entry defines the session; later runs of a persistent session keep it.
+  if (own) return workflowRelation(own, chatOnly);
   return chatOnly ? CHAT_ONLY_RELATION : undefined;
 }
 
@@ -56,6 +65,21 @@ export function subagentArgs(entry: unknown): Omit<SessionRelation, "kind"> {
   const snapshot = isRecord(data) && data.version === 1 && typeof data.parentSessionId === "string" ? parseSubagentSnapshot(data.resourceSnapshot) : undefined;
   if (!snapshot) throw new ProcessError("This subagent's metadata cannot be read.", 409);
   return subagentLaunch(snapshot);
+}
+
+/** A workflow agent's launch from its entry; a damaged snapshot is refused, never opened with the full tools. A Chat-only pin (a node without tools) keeps its options. */
+export function workflowRelation(entry: unknown, chatOnly = false): SessionRelation {
+  const run = parseWorkflowRun(isRecord(entry) ? entry.data : undefined);
+  if (!run) throw new ProcessError("This workflow agent's metadata cannot be read.", 409);
+  if (chatOnly && !run.snapshot) return { ...CHAT_ONLY_RELATION, kind: "workflow", workflow: run.info };
+  return { kind: "workflow", ...workflowRunLaunch(run), workflow: run.info };
+}
+
+/** A builder session's launch; an entry that does not read is refused. */
+export function builderRelation(entry: unknown): SessionRelation {
+  const workflowId = parseWorkflowBuilder(isRecord(entry) ? entry.data : undefined);
+  if (!workflowId) throw new ProcessError("This builder session's metadata cannot be read.", 409);
+  return { kind: "builder", ...builderLaunch(), workflow: { kind: "builder", workflowId } };
 }
 
 /** A side chat's arguments; a damaged entry is refused, never opened with the full tools. */

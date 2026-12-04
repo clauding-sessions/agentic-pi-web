@@ -12,6 +12,7 @@ import { ToolPresets } from "./tools.ts";
 import { SessionSandbox } from "./sandbox.ts";
 import { setupSide } from "./side.ts";
 import { appendSubagentEntries, deliverSubagentReport, registerSubagentTools } from "./subagents.ts";
+import { registerWorkflowTools } from "./workflow-tools.ts";
 import { takeBridgeConfig, type BridgeConfig } from "./config.ts";
 import type { ExtensionApi, ExtensionContext, SessionStartEvent } from "./pi-api.ts";
 import { BRIDGE_COMMAND, BRIDGE_PROTOCOL, HANDSHAKE_TIMEOUT_MS, TO_BRIDGE, TO_SERVER, type BridgeSession } from "./protocol.ts";
@@ -66,7 +67,10 @@ export default function bridge(pi: ExtensionApi): void {
     // After connecting: the granted folders come from the server.
     await sandbox.load(ctx.sessionManager.getEntries(), ctx.cwd, ctx.sessionManager.getSessionDir());
     // Before session_start ends: pi then builds the first request's tools.
-    if (peer) await registerSubagentTools(pi, peer);
+    if (peer) {
+      await registerSubagentTools(pi, peer);
+      await registerWorkflowTools(pi, peer);
+    }
   });
 
   pi.on("session_shutdown", () => {

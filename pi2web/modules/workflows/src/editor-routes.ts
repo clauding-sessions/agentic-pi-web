@@ -2,8 +2,6 @@
 // parameter options, agent profiles, validation with computed ports and the
 // expression preview (Pi Web's node-types, node-options, agents, validate,
 // expression/preview routes and lib/workflows/editor-helpers.ts).
-import { join } from "node:path";
-import { TrustStore, readJsonObjectSync } from "@pi2web/pi-config";
 import { readJson, readQuery, type App } from "@pi2web/server";
 import { SessionCatalog } from "@pi2web/session-files";
 import type { RunData, WorkflowFile } from "@pi2web/workflows";
@@ -14,7 +12,6 @@ import { ProfileRefusal, assertFolderAllowed, type AgentProfileDraft } from "./h
 import { ApiError, handled, type RouteDeps } from "./http.ts";
 import { AgentsQuery, NodeOptionsBody, PreviewBody, SaveProfileBody, ValidateBody } from "./schemas.ts";
 
-const MCP_FILE_BYTES = 1024 * 1024;
 const DEFAULT_TOOLS = ["read", "bash", "edit", "write", "grep", "find", "ls"];
 
 /** Ports only for nodes whose type computes them from parameters; the catalog covers the rest. */
@@ -40,42 +37,7 @@ function valueType(value: unknown): string {
 export function editorRoutes(app: App, deps: RouteDeps): void {
   const { ctx, scope } = deps;
   const catalog = SessionCatalog.shared(ctx.config);
-  const trust = new TrustStore(ctx.config.piAgentDir);
-
-  /** A folder the client names, if the file scope allows it; else the home folder (profiles, skills). */
-  const folderOrHome = async (cwd: string | undefined) => {
-    const value = cwd?.trim();
-    return value && value.startsWith("/") && (await scope.allows(value)) ? value : ctx.config.home;
-  };
-
-  /** Folders Pi2Web works in, newest session first: the projects a Pi Agent node can use. */
-  const projectOptions = async () => {
-    const latest = new Map<string, number>();
-    for (const session of await catalog.list({ allowStale: true })) {
-      const time = Date.parse(session.modified) || 0;
-      for (const folder of [session.cwd, session.projectRoot]) {
-        if (folder) latest.set(folder, Math.max(latest.get(folder) ?? 0, time));
-      }
-    }
-    return [...latest.entries()]
-      .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
-      .map(([folder]) => ({ name: folder.split(/[\\/]/).filter(Boolean).pop() ?? folder, value: folder, description: folder }));
-  };
-
-  /** Server names in mcp.json, the global one and a trusted project's: the MCP sub-node's picker. */
-  const mcpServerNames = async (cwd: string | undefined) => {
-    const files = [join(ctx.config.piAgentDir, "mcp.json")];
-    if (cwd?.startsWith("/") && (await scope.allows(cwd))) {
-      const trusted = await trust.status(cwd, ctx.config.home).then((status) => status.trusted, () => false);
-      if (trusted) files.push(join(cwd, ".pi", "mcp.json"));
-    }
-    const names = new Set<string>();
-    for (const file of files) {
-      const servers = readJsonObjectSync(file, MCP_FILE_BYTES)?.mcpServers;
-      if (servers && typeof servers === "object" && !Array.isArray(servers)) for (const name of Object.keys(servers)) names.add(name);
-    }
-    return [...names].sort();
-  };
+  const { trust, folderOrHome, projectOptions, mcpServerNames } = deps.options;
 
   app.get(
     "/api/workflows/node-types",

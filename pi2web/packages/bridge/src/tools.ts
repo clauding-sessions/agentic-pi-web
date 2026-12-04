@@ -15,7 +15,8 @@ import { CLEARED, isReadOnlySelection, latestToolSelection, parseToolSelection, 
 const BUILTIN_TOOLS: readonly string[] = [...PRESET_TOOLS, "powershell"];
 /** pi's `defaultTools` when the setting is not there. */
 const PI_DEFAULT_TOOLS: readonly string[] = ["read", "bash", "edit", "write"];
-const SUBAGENT_META_TYPE = "pi-web:subagent";
+/** Entries whose resource snapshot names the session's built-in tools: a subagent's, a workflow agent's. */
+const SNAPSHOT_META_TYPES: readonly string[] = ["pi-web:subagent", "pi-web:workflow-run"];
 
 export interface ToolEntryView {
   name: string;
@@ -38,12 +39,14 @@ export function resolveDefaultTools(setting: unknown): string[] {
   return selection.filter((name) => BUILTIN_TOOLS.includes(name));
 }
 
-/** A subagent's profile tools from its metadata entry, for the MCP policy. */
+/** A subagent's or workflow agent's tools from its metadata entry, for the MCP policy; undefined without a snapshot. */
 function subagentTools(entries: readonly unknown[]): string[] | undefined {
   for (const entry of entries) {
     const e = entry as { type?: unknown; customType?: unknown; data?: { resourceSnapshot?: { tools?: unknown } } } | undefined;
-    if (e?.type !== "custom" || e.customType !== SUBAGENT_META_TYPE) continue;
-    const tools = e.data?.resourceSnapshot?.tools;
+    if (e?.type !== "custom" || typeof e.customType !== "string" || !SNAPSHOT_META_TYPES.includes(e.customType)) continue;
+    const snapshot = e.data?.resourceSnapshot;
+    if (snapshot === undefined) return undefined;
+    const tools = snapshot.tools;
     return Array.isArray(tools) ? tools.filter((name): name is string => typeof name === "string" && BUILTIN_TOOLS.includes(name)) : [];
   }
   return undefined;
@@ -109,7 +112,7 @@ export class ToolPresets {
     if (this.pi.getAllTools().find((tool) => tool.name === toolName)?.annotations?.readOnlyHint === true) return undefined;
     return this.pin
       ? `This session uses a read-only tool selection, and the MCP server does not mark "${toolName}" as read-only (readOnlyHint), so the call was blocked. Switch the session to a preset that allows changes to use it.`
-      : `This subagent's profile gives it read-only tools, and the MCP server does not mark "${toolName}" as read-only (readOnlyHint), so the call was blocked.`;
+      : `This agent's profile gives it read-only tools, and the MCP server does not mark "${toolName}" as read-only (readOnlyHint), so the call was blocked.`;
   }
 
   private apply(builtins: readonly string[]): void {

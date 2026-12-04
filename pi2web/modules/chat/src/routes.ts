@@ -222,11 +222,15 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
         sink.close();
         return undefined;
       }
-      const leave = adapterOf(proc).connect({ send: (event) => sink.send(event), close: () => sink.close() });
+      const watched = proc;
+      const leave = adapterOf(watched).connect({ send: (event) => sink.send(event), close: () => sink.close() });
+      // A workflow run lets a page that shows the session answer a dialog first.
+      watched.watchers++;
       // As data, not an SSE comment: the page's watchdog counts these.
       const heartbeat = setInterval(() => sink.send({ type: "heartbeat" }), HEARTBEAT_MS);
       return () => {
         clearInterval(heartbeat);
+        watched.watchers--;
         leave();
       };
     }, { isDroppable: isDroppableEvent });

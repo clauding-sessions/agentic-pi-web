@@ -5,11 +5,12 @@
 import { stat } from "node:fs/promises";
 import { BridgeError } from "@pi2web/bridge/channel";
 import { readSubagentSettings } from "@pi2web/module-settings/subagent-settings";
-import { TrustStore } from "@pi2web/pi-config";
+import { THINKING_LEVELS, TrustStore } from "@pi2web/pi-config";
 import { getState } from "@pi2web/pi-rpc";
 import type { ServerContext, SessionProcess } from "@pi2web/server";
 import { findSessionFile, SessionCatalog, sessionsDir } from "@pi2web/session-files";
 import { TO_BRIDGE, type SubagentToolAnswer, type SubagentToolConfig } from "@pi2web/bridge";
+import { allowedSubagentProfiles, type SubagentPolicy } from "@pi2web/shared/workflow-session";
 import { z } from "zod";
 import { createChildFile, readChildFile } from "./child-file.ts";
 import { profileSource } from "./profile-routes.ts";
@@ -51,12 +52,24 @@ export class SubagentTools {
     this.runs = runs;
   }
 
-  /** Whether a session gets the tools: the Settings switch is on, and it is no child, side chat or control process. */
+  /**
+   * Whether a session gets the tools: the Settings switch is on, and it is no child, side chat, builder or control
+   * process. A workflow agent gets them when its node allows subagents, and sees only the profiles it allows.
+   */
   async config(proc: SessionProcess): Promise<SubagentToolConfig> {
     const settings = await readSubagentSettings(this.ctx.config.piAgentDir).catch(() => undefined);
-    if (!settings?.builtInEnabled || proc.relation !== undefined || proc.sessionId === "control") return { enabled: false, agentDescription: "", subagentTypeDescription: "" };
-    const profiles = (await this.profiles(proc.cwd)).filter((p) => p.enabled);
+    const policy = policyOf(proc);
+    const allowedHere = proc.relation === undefined || (policy !== undefined && policy.mode !== "none");
+    if (!settings?.builtInEnabled || !allowedHere || proc.sessionId === "control") return { enabled: false, agentDescription: "", subagentTypeDescription: "" };
+    const profiles = await this.enabledProfiles(proc);
     return { enabled: true, agentDescription: agentDescription(profiles), subagentTypeDescription: typeDescription(profiles) };
+  }
+
+  /** The enabled profiles this session may start: a workflow agent's node narrows them. */
+  private async enabledProfiles(proc: SessionProcess): Promise<SubagentProfile[]> {
+    const profiles = (await this.profiles(proc.cwd)).filter((p) => p.enabled);
+    const policy = policyOf(proc);
+    return policy ? allowedSubagentProfiles(profiles, policy) : profiles;
   }
 
   async call(proc: SessionProcess, raw: unknown): Promise<SubagentToolAnswer> {
@@ -104,6 +117,7 @@ export class SubagentTools {
       if (args.model?.trim()) return error("model only applies to new subagents. Omit it to resume the existing session, or start a new subagent.");
       const child = await this.findChild(proc, resume);
       if (!child) return error(notFoundText(resume, await this.candidates(proc.sessionId)));
+      if (policyOf(proc) && !(await this.enabledProfiles(proc)).some((p) => p.name === child.meta.profile)) return error(notAllowedText(child.meta.profile, await this.enabledProfiles(proc)));
       if (this.runs.live(resume) || this.ctx.processes.get(resume)?.busy) return error(`Subagent ${resume} is still running. Steer it with steer_subagent or wait for its result.`);
       if (!(await stat(child.cwd).then((s) => s.isDirectory(), () => false))) return error(`Subagent ${resume} cannot be resumed: its folder no longer exists. Start a new subagent instead.`);
       if (sandbox.enabled && !(child.sandbox?.enabled && (sandbox.network || !child.sandbox.network))) return error(`Subagent ${resume} was started outside this session's sandbox and cannot be resumed in it. Start a new subagent instead.`);
@@ -115,11 +129,16 @@ export class SubagentTools {
         ...(description && description !== child.meta.description ? { name: description } : {}),
       });
     } else {
-      const profiles = (await this.profiles(proc.cwd)).filter((p) => p.enabled);
+      const profiles = await this.enabledProfiles(proc);
       const named = args.subagent_type?.trim();
-      const profile = named ? profiles.find((p) => p.name.toLowerCase() === named.toLowerCase()) : profiles.find((p) => p.name === "general-purpose");
+      const found = named ? profiles.find((p) => p.name.toLowerCase() === named.toLowerCase()) : profiles.find((p) => p.name === "general-purpose");
       const available = profiles.map((p) => p.name).join(", ") || "none";
-      if (!profile) return error(named ? `Unknown subagent type: ${named}. Available types: ${available}.` : `subagent_type is required: general-purpose is not enabled. Available types: ${available}.`);
+      if (!found) return error(named ? `Unknown subagent type: ${named}. Available types: ${available}.` : `subagent_type is required: general-purpose is not enabled. Available types: ${available}.`);
+      // A workflow agent's node may set the model, thinking and background mode per profile (06 §5.2); its model beats the call's.
+      const override = policyOf(proc)?.overrides[found.name];
+      const profile = override?.thinking && isThinking(override.thinking) ? { ...found, thinking: override.thinking } : found;
+      if (override?.model) args.model = override.model;
+      if (override?.runInBackground !== undefined) args.run_in_background = override.runInBackground;
       const state = await getState(proc.client, { timeoutMs: 5_000 }).catch(() => undefined);
       const sessionId = newChildId();
       const createdAt = new Date().toISOString();
@@ -230,6 +249,17 @@ export class SubagentTools {
       .slice(0, 10)
       .map((s) => ({ id: s.id, description: s.relation?.kind === "subagent" ? s.relation.description : "" }));
   }
+}
+
+/** A workflow agent's subagent policy (its file's entry, read by the server when pi started); undefined for any other session. */
+function policyOf(proc: SessionProcess): SubagentPolicy | undefined {
+  return proc.workflow?.kind === "workflow" ? proc.workflow.policy : undefined;
+}
+
+const isThinking = (level: string): level is (typeof THINKING_LEVELS)[number] => (THINKING_LEVELS as readonly string[]).includes(level);
+
+function notAllowedText(profile: string, allowed: readonly SubagentProfile[]): string {
+  return `This workflow agent may not start "${profile}". ${allowed.length > 0 ? `Allowed: ${allowed.map((p) => p.name).join(", ")}.` : "It may start no subagents."}`;
 }
 
 /** The promise's value, or undefined once `timeoutMs` passed or `signal` aborted. */

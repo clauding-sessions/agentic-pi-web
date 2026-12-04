@@ -1,6 +1,7 @@
 // One pi process serving one session, as the process manager keeps it.
 import type { RpcClient, UiRequest } from "@pi2web/pi-rpc";
 import type { BridgeLink } from "./bridge-host.ts";
+import type { WorkflowSessionInfo } from "@pi2web/shared/workflow-session";
 import type { RelationKind } from "./session-relation.ts";
 
 export class SessionProcess {
@@ -25,13 +26,18 @@ export class SessionProcess {
   bridge: BridgeLink | undefined;
   /** What the session is to another one (its file's relation entry, session-relation.ts); pi then runs with that relation's limits. */
   readonly relation: RelationKind | undefined;
+  /** A workflow agent's or builder's entry, as its file said when pi started (never what the bridge says). */
+  readonly workflow: WorkflowSessionInfo | undefined;
+  /** Pages streaming the session now (the chat's event streams); a workflow waits for them before it cancels a dialog. */
+  watchers = 0;
 
-  constructor(sessionId: string, cwd: string, client: RpcClient, created = false, relation?: RelationKind) {
+  constructor(sessionId: string, cwd: string, client: RpcClient, created = false, relation?: RelationKind, workflow?: WorkflowSessionInfo) {
     this.sessionId = sessionId;
     this.cwd = cwd;
     this.client = client;
     this.created = created;
     this.relation = relation;
+    this.workflow = workflow;
   }
 
   get busy(): boolean {

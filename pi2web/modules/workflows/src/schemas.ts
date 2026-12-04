@@ -163,3 +163,16 @@ export const InsightsQuery = z.object({
 export const ImportBody = z.object({ workflow: z.unknown() });
 export const TemplateBody = z.object({ name: Text(512).optional() });
 export const DatasetBody = z.object({ rows: z.unknown() });
+
+export const BuilderMessageBody = z.object({
+  message: z.string().trim().min(1).max(200_000),
+  provider: Text(200).optional(),
+  modelId: Text(300).optional(),
+  thinkingLevel: z.enum(["off", "minimal", "low", "medium", "high", "xhigh", "max"]).optional(),
+});
+export const ProposalActionBody = z.object({
+  action: z.enum(["accept", "reject"]),
+  versionId: VersionId.optional(),
+  nodeNames: z.array(Text(200)).max(1_000).optional(),
+});
+export const DraftBody = z.object({ workflow: Json });

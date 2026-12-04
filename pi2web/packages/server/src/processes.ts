@@ -274,7 +274,7 @@ export class ProcessManager {
       processGroup: true,
     });
     void client.exited.then(prompts.remove, prompts.remove);
-    const proc = new SessionProcess(sessionId, cwd, client, sessionArgs[0] === "--session-id", relation?.kind);
+    const proc = new SessionProcess(sessionId, cwd, client, sessionArgs[0] === "--session-id", relation?.kind, relation?.workflow);
     proc.bridge = bridge;
     this.track(proc);
     try {

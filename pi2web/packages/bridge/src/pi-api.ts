@@ -61,6 +61,7 @@ export interface DialogOptions {
 
 export interface ExtensionUi {
   select(title: string, options: string[], opts?: DialogOptions): Promise<string | undefined>;
+  confirm(title: string, message: string, opts?: DialogOptions): Promise<boolean>;
 }
 
 /** Fired before a tool runs; a nested call (a codemode script's) carries `parentToolCallId`. */
@@ -105,7 +106,7 @@ export interface ToolDefinitionView {
   exposure?: "direct" | "model-only";
   executionMode?: "sequential" | "parallel";
   parameters: Record<string, unknown>;
-  execute(toolCallId: string, params: unknown, signal: AbortSignal | undefined): Promise<ToolResult>;
+  execute(toolCallId: string, params: unknown, signal: AbortSignal | undefined, onUpdate?: unknown, ctx?: ExtensionContext): Promise<ToolResult>;
 }
 
 export interface ExtensionApi {

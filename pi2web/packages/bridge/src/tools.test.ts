@@ -71,7 +71,7 @@ test("Chat only: the context files alone are the prompt; other pins keep pi's", 
   assert.equal(presets.systemPrompt(prompt(["x"])), undefined);
 });
 
-test("a read-only pin or read-only subagent runs only MCP tools marked read-only", () => {
+test("a read-only pin, read-only subagent or workflow agent runs only MCP tools marked read-only", () => {
   const { pi } = fakePi(["read"]);
   const presets = new ToolPresets(pi);
   presets.load([]);
@@ -85,5 +85,12 @@ test("a read-only pin or read-only subagent runs only MCP tools marked read-only
 
   const child = new ToolPresets(fakePi(["read"]).pi);
   child.load([custom("pi-web:subagent", { version: 1, resourceSnapshot: { tools: ["read", "ls"] } })]);
-  assert.match(child.mcpBlock("mcp__docs__delete") ?? "", /subagent's profile/);
+  assert.match(child.mcpBlock("mcp__docs__delete") ?? "", /agent's profile gives it read-only tools/);
+
+  const agent = new ToolPresets(fakePi(["read"]).pi);
+  agent.load([custom("pi-web:workflow-run", { version: 1, resourceSnapshot: { tools: ["read"] } })]);
+  assert.match(agent.mcpBlock("mcp__docs__delete") ?? "", /agent's profile gives it read-only tools/);
+  const unpinned = new ToolPresets(fakePi(["read"]).pi);
+  unpinned.load([custom("pi-web:workflow-run", { version: 1 })]);
+  assert.equal(unpinned.mcpBlock("mcp__docs__delete"), undefined, "no snapshot: the pin decides");
 });

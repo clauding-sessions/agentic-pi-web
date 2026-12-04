@@ -127,10 +127,10 @@ workflow endpoints and the web manifest.
 | `/api/workflows` | GET, POST | `active`, `q`, `tag`, `scope`, `project`, `sort` | workflows | Workflow engine (SQLite) | T9.2 |  |
 | `/api/workflows/:id` | GET, PUT, PATCH, DELETE | `keepExecutions` | workflows | Workflow engine (SQLite) | T9.2 |  |
 | `/api/workflows/:id/activate` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
-| `/api/workflows/:id/builder` | GET, POST |  | workflows | RPC + Bridge | T9.3 |  |
-| `/api/workflows/:id/builder/draft` | PUT |  | workflows | RPC + Bridge | T9.3 |  |
-| `/api/workflows/:id/builder/proposal` | GET |  | workflows | RPC + Bridge | T9.3 |  |
-| `/api/workflows/:id/builder/proposal/:proposalId` | POST |  | workflows | RPC + Bridge | T9.3 |  |
+| `/api/workflows/:id/builder` | GET, POST |  | workflows | RPC + Bridge | T9.3 | Built: opens or creates the builder session (pi over RPC with the bridge) and sends the message; 201 when created. `/pi2web-bridge` is refused (400); a message pi does not take answers 502 |
+| `/api/workflows/:id/builder/draft` | PUT |  | workflows | RPC + Bridge | T9.3 | Built: the editor's unsaved draft, checked as a workflow; 204 |
+| `/api/workflows/:id/builder/proposal` | GET |  | workflows | RPC + Bridge | T9.3 | Built: `{ proposal? }`; proposals live in memory per service |
+| `/api/workflows/:id/builder/proposal/:proposalId` | POST |  | workflows | RPC + Bridge | T9.3 | Built: `{ action, versionId?, nodeNames? }`; accept saves with source `builder` (409 `version_conflict`), reject 204 |
 | `/api/workflows/:id/duplicate` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
 | `/api/workflows/:id/evaluations` | GET, POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |
 | `/api/workflows/:id/evaluations/dataset` | GET, PUT |  | workflows | Workflow engine (SQLite) | T9.2 |  |

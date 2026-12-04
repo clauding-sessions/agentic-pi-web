@@ -406,7 +406,7 @@ Seventeen files moved to `packages/workflows/src/` at the same paths (126 tests)
 | `lib/workflows/engine/flow.test.mjs`, `hosted/hosted.test.mjs` | The resume webhook is `handleResumeWebhook(service, request, executionId, token)`; the global service (`getWorkflowService`) is gone, the test keeps its own |
 | `lib/workflows/engine/hardening.test.mjs`, `nodes/data.test.mjs` | `jiti` replaced by `await import` |
 | `lib/workflows/backup.test.mjs` | The CLI (`bin/pi-web-workflows.js`) became `offline.ts` (`offlineBackup`, `rotateCredentialKey`, `P2W_ENCRYPTION_KEY`); the command line that calls it comes with T9.2 |
-| `lib/workflows/nodes/code-actions.test.mjs` | Git auth from `nodes/git.ts`; the Pi Session node runs against a fake `host.sessions` (the real one, over pi's files, comes with T9.2/T9.3) |
+| `lib/workflows/nodes/code-actions.test.mjs` | Git auth from `nodes/git.ts`; the Pi Session node runs against a fake `host.sessions` (the real one, over pi's files, comes with T9.5) |
 | `lib/workflows/plugins/loader.test.mjs` | The example plugin is a fixture in `plugins/fixtures/hello-plugin/` (the SDK package follows with T9.5) |
 | `lib/workflows/triggers/triggers.test.mjs` | The exposure warning follows `P2W_AUTH` (none) and `P2W_HOST` |
 
@@ -418,12 +418,19 @@ Seventeen files moved to `packages/workflows/src/` at the same paths (126 tests)
 
 New: `modules/workflows/src/routes.test.ts` (create, save with the version check, rename, list, versions, export, duplicate, delete; fixed paths such as `/api/workflows/settings` are not taken for a workflow id; JSON and field checks; a manual run, its data, stop and retry refusals, binary ids of another execution; credentials masked and listed without values; project workflows only in an allowed and trusted folder, trusting from the Workflows page, backup targets inside the file scope), `src/workflow-cli.test.ts` (`pi2web workflows backup` and `rotate-key`, the CLI of `backup.test.mjs`), `packages/pi-config/src/trust.test.ts` (`decisionSync`) and a `listProfilesSync` case in `modules/subagents/src/profiles.test.ts`.
 
-### T9.3–T9.6
+### T9.3 (agent node and Build with pi over RPC, done)
 
-- `lib/workflows/agent-profiles.integration.test.mjs`
-- `lib/workflows/agent.integration.test.mjs`
-- `lib/workflows/builder.integration.test.mjs`
-- `lib/workflows/builder/builder.test.mjs`
+| Pi Web | Pi2Web |
+| --- | --- |
+| `lib/workflows/agent.integration.test.mjs` | `src/workflow-agent.integration.test.ts` against the real pi with the mock LLM: A0.1 (manual trigger → set → agent → if → set; the read-only preset reaches pi; the workflow-run entry right after the header, the name, the external-data marking), A0.2 (reopened, the session keeps its model and tools), an unknown model fails before a session exists, `keepSessionAliveMs` ends the session's pi (the file stays), Stop aborts the session |
+| `lib/workflows/builder/builder.test.mjs` | `packages/workflows/src/builder/builder.test.mjs`: the same five tests, plus `WorkflowBuilder` (draft, one proposal per workflow, events, accept with the version check, reject, the dry test run, the session record) |
+| `lib/workflows/builder.integration.test.mjs` | `src/workflow-builder.integration.test.ts`: the builder session has only `read` and its tools and names its workflow after the header; it proposes through `workflow_propose`, test-runs dry through `workflow_test_run`, the person accepts (409 for a stale version), the draft route, a second message goes to the same session. The real run's question and token: `modules/workflows/src/tool-calls.test.ts` and `packages/bridge/src/workflow-tools.test.ts`. Not taken over: the golden-prompt replay A3b.1 (recorded model answers) |
+| `lib/workflows/agent-profiles.integration.test.mjs` | Only "a sub-workflow is a tool of the agent" (`src/workflow-builder.integration.test.ts`, with the tool's schema and the integrated execution). The rest (subagents on other models, structured output correction, fallback model, persistent session, worktree, budget, `forkTemplate`) is not run against the real pi; the engine logic is covered by T9.1's `agent/run.test.mjs` and `agent/plan.test.mjs` |
+
+New: `packages/shared/src/workflow-session.test.ts` (the workflow-run entry and the pi options it gives: allow-list, MCP patterns, subagent policy, the builder's options), `packages/server/src/session-relation.test.ts` (workflow and builder relations, a damaged entry refuses the start, a side entry wins), `modules/workflows/src/tool-calls.test.ts` (tools per session, refused calls, the builder works on its own workflow, the real run's one-time token), `packages/bridge/src/workflow-tools.test.ts` (registration, a call, the confirm dialog), and a workflow-run case in `packages/bridge/src/tools.test.ts` (read-only MCP policy).
+
+### T9.4–T9.6
+
 - `lib/workflows/client/editor.test.mjs`
 - `lib/workflows/client/safari.test.mjs`
 - `lib/workflows/plugins/bundled.integration.test.mjs`

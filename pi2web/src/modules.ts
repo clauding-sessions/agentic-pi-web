@@ -18,6 +18,7 @@ function agentProfiles(ctx: ServerContext): AgentProfiles {
   const profiles = workflowAgentProfiles(ctx.config.piAgentDir);
   return {
     list: profiles.list,
+    planProfiles: profiles.list,
     sources: profiles.sources,
     subagentsEnabled: profiles.subagentsEnabled,
     save: async (cwd, scope, profile) => {

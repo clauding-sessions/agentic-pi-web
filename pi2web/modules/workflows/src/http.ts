@@ -12,6 +12,7 @@ import { WorkflowError, type WorkflowService } from "@pi2web/workflows";
 import { WorkflowStoreError, type IndexedWorkflow } from "@pi2web/workflows/store";
 import { publicBaseUrl } from "@pi2web/workflows/triggers/urls";
 import { isValidId } from "@pi2web/workflows/ids";
+import type { EditorOptions } from "./editor-options.ts";
 import type { AgentProfiles } from "./host.ts";
 import type { ExecutionStatus, WorkflowFile } from "@pi2web/workflows";
 
@@ -23,6 +24,7 @@ export interface RouteDeps {
   /** The health status: the service's, or why it could not start. */
   status(): string;
   scope: FileScope;
+  options: EditorOptions;
   ctx: ServerContext;
   profiles?: AgentProfiles | undefined;
   skills?: SkillList | undefined;

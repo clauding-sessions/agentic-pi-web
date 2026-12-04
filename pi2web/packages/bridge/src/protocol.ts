@@ -173,7 +173,36 @@ export const TO_SERVER = {
   permissionSettled: "permission.settled",
   /** → SandboxGrants: the folders the user granted the sandbox for this process's project, and Pi2Web's own to hide. */
   sandboxFolders: "sandbox.folders",
+  /** → WorkflowToolsConfig: the tools of a workflow agent (its sub-workflows) or of a builder session; none elsewhere. */
+  workflowTools: "workflow.tools",
+  /** `{ tool, toolCallId, params }` → WorkflowToolAnswer: one call of such a tool. */
+  workflowCall: "workflow.call",
+  /** `{ token, confirmed }` → WorkflowToolAnswer: the person's answer to the question a call asked (`confirm`). */
+  workflowConfirm: "workflow.confirm",
+  /** `{ toolCallId }` → `{}`: the call was stopped; its run is stopped too. */
+  workflowCancel: "workflow.cancel",
 } as const;
+
+/** A tool the server defines for this session; `parameters` is JSON Schema. */
+export interface WorkflowToolDef {
+  name: string;
+  label: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  /** How long the bridge waits for the answer, in milliseconds. */
+  timeoutMs: number;
+}
+
+export interface WorkflowToolsConfig {
+  tools: WorkflowToolDef[];
+}
+
+/** A tool's result, or a question for the person first (the answer goes back with `workflow.confirm`). */
+export type WorkflowToolAnswer =
+  | { text: string; details?: Record<string, unknown>; isError?: boolean }
+  | { confirm: { title: string; message: string }; token: string };
+
+export const MAX_WORKFLOW_TOOLS = 64;
 
 /** What the server answers `sandbox.folders` with (packages/sandbox's SandboxFolder; at most MAX_SANDBOX_FOLDERS). */
 export interface SandboxGrants {

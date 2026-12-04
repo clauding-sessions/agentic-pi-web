@@ -3,13 +3,15 @@
 // trusted only with an explicit decision in pi's trust.json, and agent
 // profiles come from the subagents module (handed over in src/modules.ts:
 // modules do not import each other). Every part fails closed.
-// Not yet here: push (T10.1), the Pi Session node and pruned agent sessions
-// (T9.3), CLI sessions for the Session Trigger and plugin discovery (T9.5).
+// Agent nodes run through agent-driver.ts (T9.3). Not yet here: push (T10.1),
+// CLI sessions for the Session Trigger, plugin discovery, the Pi Session node
+// and deleting pruned agent sessions (T9.5).
 import { stat } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import type { FileScope } from "@pi2web/files";
 import { TrustStore, type THINKING_LEVELS } from "@pi2web/pi-config";
 import { WorkflowError, type WorkflowHost, type WorkflowService } from "@pi2web/workflows";
+import type { PlanProfile } from "@pi2web/workflows/agent/plan";
 
 /** A profile as the workflow routes list it (the subagents module's SubagentProfile). */
 export interface AgentProfileEntry {
@@ -65,6 +67,8 @@ export interface AgentProfiles {
   /** Throws `ProfileRefusal` for what the user can fix; any other error is internal. */
   save(cwd: string, scope: "global" | "project", profile: AgentProfileDraft): Promise<{ name: string; scope: string }>;
   subagentsEnabled(): boolean;
+  /** The profiles in full, as an agent node's plan reads them (prompt, resources, model). */
+  planProfiles?(cwd: string, projectTrusted: boolean): PlanProfile[];
 }
 
 export interface HostParts {
