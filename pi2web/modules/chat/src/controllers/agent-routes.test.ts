@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fakePiApp, has, stream } from "./test-support.ts";
+import { fakePiApp, has, stream } from "../test-support.ts";
 
 const setup = fakePiApp;
 

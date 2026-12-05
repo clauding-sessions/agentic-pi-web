@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { PiModel } from "@pi2web/pi-config";
-import { buildModelsData } from "./models.ts";
+import { buildModelsData } from "./model-list.ts";
 
 const available: PiModel[] = [
   { provider: "zeta", id: "fast", name: "Fast" },

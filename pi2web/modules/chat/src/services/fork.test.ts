@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fakePiApp, has, stream } from "./test-support.ts";
+import { fakePiApp, has, stream } from "../test-support.ts";
 
 async function newSession(call: ReturnType<typeof fakePiApp>["call"]): Promise<string> {
   return ((await (await call("/api/agent/new", { cwd: tmpdir(), type: "ensure_session" })).json()) as { sessionId: string }).sessionId;

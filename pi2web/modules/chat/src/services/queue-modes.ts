@@ -6,19 +6,13 @@
 // open session gets the change at once, as Pi Web applied it.
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { fail, type ServerContext, type SessionProcess } from "@pi2web/server";
-import { z } from "zod";
+import { ServiceError, type ServerContext, type SessionProcess } from "@pi2web/server";
 
-const QueueMode = z.enum(["one-at-a-time", "all"]);
-type QueueMode = z.infer<typeof QueueMode>;
+type QueueMode = "one-at-a-time" | "all";
 export interface QueueModes {
   steeringMode: QueueMode;
   followUpMode: QueueMode;
 }
-
-export const QueueModesSchema = z
-  .object({ steeringMode: QueueMode.optional(), followUpMode: QueueMode.optional() })
-  .refine((update) => update.steeringMode !== undefined || update.followUpMode !== undefined, "Nothing to change");
 
 const mode = (value: unknown): QueueMode => (value === "all" ? "all" : "one-at-a-time");
 
@@ -35,7 +29,7 @@ export async function readQueueModes(agentDir: string): Promise<QueueModes> {
     if (text.trim()) settings = JSON.parse(text);
   } catch {
     // pi refuses to write a broken file too; the user repairs it by hand.
-    fail(500, "pi's settings.json is not valid JSON");
+    throw new ServiceError("failed", "pi's settings.json is not valid JSON");
   }
   const s = typeof settings === "object" && settings !== null ? (settings as Record<string, unknown>) : {};
   // pi reads an older file's `queueMode` as `steeringMode`.

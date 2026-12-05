@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fakePiApp } from "./test-support.ts";
+import { fakePiApp } from "../test-support.ts";
 
 test("models: pi's available models with pi's default and reasoning levels", async (t) => {
   const agentDir = mkdtempSync(join(tmpdir(), "p2w-models-"));

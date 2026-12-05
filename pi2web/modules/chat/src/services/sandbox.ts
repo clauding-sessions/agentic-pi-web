@@ -4,12 +4,9 @@
 // refused when the sandbox cannot start here; nothing is recorded then.
 import { TO_BRIDGE } from "@pi2web/bridge";
 import { BridgeError } from "@pi2web/bridge/channel";
-import { fail, type SessionProcess } from "@pi2web/server";
+import { ServiceError, type SessionProcess } from "@pi2web/server";
 import { z } from "zod";
-
-export const SandboxChoiceSchema = z.object({ enabled: z.boolean(), network: z.boolean() });
-export const GetSandboxSchema = z.object({ type: z.literal("get_sandbox") });
-export const SetSandboxSchema = z.object({ type: z.literal("set_sandbox"), ...SandboxChoiceSchema.shape });
+import type { SandboxChoiceSchema } from "../models/schemas.ts";
 
 export const SandboxStatusSchema = z.object({
   enabled: z.boolean(),
@@ -25,7 +22,7 @@ const SET_TIMEOUT_MS = 20_000;
 
 async function bridgeOf(proc: SessionProcess) {
   const bridge = proc.bridge && (await proc.bridge.waitConnected(BRIDGE_WAIT_MS)) ? proc.bridge : undefined;
-  if (!bridge) fail(503, "The sandbox needs pi's bridge, which is not connected.");
+  if (!bridge) throw new ServiceError("unavailable", "The sandbox needs pi's bridge, which is not connected.");
   return bridge;
 }
 
@@ -35,12 +32,12 @@ export async function getSandbox(proc: SessionProcess): Promise<SandboxStatus> {
 
 /** Refused during a run: a command that started outside must not be mistaken for one inside, or the other way round. */
 export async function setSandbox(proc: SessionProcess, choice: z.infer<typeof SandboxChoiceSchema>): Promise<SandboxStatus> {
-  if (proc.running || proc.compacting) fail(409, "Wait for the current response to finish before changing the sandbox.");
+  if (proc.running || proc.compacting) throw new ServiceError("conflict", "Wait for the current response to finish before changing the sandbox.");
   try {
     return await (await bridgeOf(proc)).request(TO_BRIDGE.sandboxSet, choice, SandboxStatusSchema, SET_TIMEOUT_MS);
   } catch (error) {
     // The bridge's refusals are short texts of its own (packages/sandbox), meant for the user.
-    if (error instanceof BridgeError && ["refused", "unavailable", "bad_request"].includes(error.code)) fail(409, error.message);
+    if (error instanceof BridgeError && ["refused", "unavailable", "bad_request"].includes(error.code)) throw new ServiceError("conflict", error.message);
     throw error;
   }
 }

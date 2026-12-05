@@ -3,9 +3,27 @@
 // (`get_available_models`, which includes only providers with credentials);
 // the scope and the defaults come from pi's settings, read the way pi reads
 // them. The shape is Pi Web's (lib/models-cache.ts `ModelsData`).
+import { stat } from "node:fs/promises";
+import { isAbsolute } from "node:path";
 import { getAvailableModels } from "@pi2web/pi-rpc";
-import type { SessionProcess } from "@pi2web/server";
-import { resolveModelScope, supportedThinkingLevels, THINKING_LEVELS, type PiModel, type ScopedModel } from "@pi2web/pi-config";
+import { ServiceError, type ServerContext, type SessionProcess } from "@pi2web/server";
+import {
+  ModelsJsonError,
+  THINKING_LEVELS,
+  TrustStore,
+  globalSettingsPath,
+  mergeSettings,
+  projectSettingsPath,
+  providerNamesFrom,
+  readModelsJson,
+  readSettingsLenient,
+  resolveModelScope,
+  supportedThinkingLevels,
+  type PiModel,
+  type ScopedModel,
+} from "@pi2web/pi-config";
+import { cwdMissingBody } from "@pi2web/shared/missing-cwd";
+import { isRemotePath } from "@pi2web/shared/remote-ids";
 
 export interface ModelsData {
   models: Record<string, string>;
@@ -100,4 +118,33 @@ export function buildModelsData(available: PiModel[], settings: PiSettings, scop
 /** Asks pi for its available models. */
 export async function availableModels(proc: SessionProcess): Promise<PiModel[]> {
   return getAvailableModels(proc.client);
+}
+
+/**
+ * The model and reasoning selectors' data for `cwd`. An open session of the
+ * folder answers, else the control process. Settings: pi's global file, and
+ * the folder's own when pi trusts the folder; a models.json pi cannot read is
+ * named in `modelError`, as pi reports it.
+ */
+export async function selectorModels(ctx: ServerContext, cwd: string | undefined, all: boolean): Promise<ModelsData> {
+  // A session whose folder is gone (pi will not open it): the composer names the folder and offers a fork.
+  // A remote PC's folder is never looked up here (T12.4): its session's pi lists the PC's models.
+  const local = cwd !== undefined && isAbsolute(cwd) && !isRemotePath(cwd);
+  if (local && !(await stat(cwd).then((s) => s.isDirectory(), () => false))) {
+    const { error, ...details } = cwdMissingBody(cwd);
+    throw new ServiceError("invalid", error, details);
+  }
+  const proc = (cwd && ctx.processes.sessions().find((p) => p.cwd === cwd)) || (await ctx.processes.control());
+  const agentDir = ctx.config.piAgentDir;
+  const trusted = local ? await new TrustStore(agentDir).status(cwd, ctx.config.home).then((s) => s.trusted, () => false) : false;
+  const [models, global, project, modelsJson] = await Promise.all([
+    availableModels(proc),
+    readSettingsLenient(globalSettingsPath(agentDir)),
+    trusted && cwd ? readSettingsLenient(projectSettingsPath(cwd)) : {},
+    readModelsJson(agentDir).then((data) => ({ data }), (error: unknown) => ({ error })),
+  ]);
+  const providerNames = "data" in modelsJson ? providerNamesFrom(modelsJson.data) : new Map<string, string>();
+  const data = buildModelsData(models, mergeSettings(global, project), all, providerNames);
+  if ("error" in modelsJson) data.modelError = modelsJson.error instanceof ModelsJsonError ? modelsJson.error.message : "models.json cannot be read";
+  return data;
 }

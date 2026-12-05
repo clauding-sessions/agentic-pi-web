@@ -1,28 +1,23 @@
 // Routes behind the composer's input functions (T3.4): the full output of a
 // `!` command, and pi's queue modes (Settings › General).
-import { tmpdir } from "node:os";
+//   GET /api/agent/:id/bash-output?path=…[&download=1]  only a log the session's own `!` command names
+//   GET /api/queue-modes, PUT /api/queue-modes { steeringMode?, followUpMode? }
 import { Readable } from "node:stream";
 import { fail, readJson, readQuery, type App, type ServerContext } from "@pi2web/server";
+import { sessionsDir } from "@pi2web/session-files";
 import { z } from "zod";
-import { MAX_INLINE_BASH_OUTPUT_BYTES, isBashOutputReferenced, openRegularFileNoFollow, readUtf8FileWithinLimit, resolveBashOutputPath } from "./bash-output.ts";
-import { QueueModesSchema, applyQueueModes, readQueueModes } from "./queue-modes.ts";
-import { SessionIdSchema } from "./schemas.ts";
-import { findSessionFile, readSessionFile, sessionsDir } from "@pi2web/session-files";
+import { QueueModesSchema, SessionIdSchema } from "../models/schemas.ts";
+import { MAX_INLINE_BASH_OUTPUT_BYTES, openRegularFileNoFollow, readUtf8FileWithinLimit, sessionBashOutputPath } from "../services/bash-output.ts";
+import { applyQueueModes, readQueueModes } from "../services/queue-modes.ts";
 
 const BashOutputQuery = z.object({ path: z.string().min(1).max(4096), download: z.literal("1").optional() });
 
 export function inputRoutes(app: App, ctx: ServerContext): void {
-  // GET /api/agent/:id/bash-output?path=…[&download=1]: only a log the session's own `!` command names.
   app.get("/api/agent/:id/bash-output", async (c) => {
     const id = SessionIdSchema.safeParse(c.req.param("id"));
     if (!id.success) fail(400, "Invalid session id");
     const query = readQuery(c, BashOutputQuery);
-    // pi runs with the server's environment, so its temp directory is ours.
-    const path = resolveBashOutputPath(query.path, tmpdir());
-    if (!path) fail(400, "Invalid path");
-    const file = await findSessionFile(await sessionsDir(ctx.config), id.data);
-    const entries = file ? (await readSessionFile(file.path).catch(() => undefined))?.entries : undefined;
-    if (!entries || !isBashOutputReferenced(entries, path)) fail(403, "Forbidden");
+    const path = await sessionBashOutputPath(await sessionsDir(ctx.config), id.data, query.path);
     c.header("Cache-Control", "no-store");
     try {
       if (query.download) {

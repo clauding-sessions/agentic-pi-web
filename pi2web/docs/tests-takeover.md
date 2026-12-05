@@ -62,7 +62,7 @@ The terminal is dropped (2026-12-01), with its UI; in `packages/web` the tests o
 | `lib/debug-snapshot.test.mjs` | `packages/server/src/debug.test.ts` (the panel's own shape check, one summary per session with a process or a stream, a throwing source reads as missing, an unknown session's empty detail) |
 | `app/api/agent/debug-route.integration.test.mjs` | `debug.test.ts` (a read starts no pi), `src/subagents.integration.test.ts` (the detail of a real parent and its stopped child) |
 | `lib/rpc-manager-debug.test.mjs` | `debug.test.ts` (times, run flags, the idle deadline from the last activity, last event and command by type only, the lifecycle); `processes.test.ts` (start counts). Dropped: the cases on pending prompts, a liveness provider re-arming the idle check, Stop's forced deadline, stale wrappers and temporary keys: Pi2Web has none of them (ABWEICHUNGEN T10.1) |
-| `lib/stream-client.test.mjs`, `lib/page-stream-registry.test.mjs` | `debug.test.ts` (labels, addresses, a page's agent streams and file watches, gone with the browser); `modules/chat/src/routes.test.ts` (the chat stream with its holder) |
+| `lib/stream-client.test.mjs`, `lib/page-stream-registry.test.mjs` | `debug.test.ts` (labels, addresses, a page's agent streams and file watches, gone with the browser); `modules/chat/src/controllers/agent-routes.test.ts` (the chat stream with its holder) |
 | `lib/file-watch-registry.test.mjs` (moved from T5.1) | `debug.test.ts` (watches counted while open) |
 | `lib/app-update.test.mjs` | Already in T6.6: `modules/settings/src/general.test.ts` |
 | (new) | `src/debug.e2e.test.ts`: the panel in the real UI renders the server's snapshot |
@@ -80,7 +80,7 @@ The terminal is dropped (2026-12-01), with its UI; in `packages/web` the tests o
 
 | Pi Web | Pi2Web |
 | --- | --- |
-| `lib/bash-output.test.mjs` | `modules/chat/src/bash-output.test.ts`, `input-routes.test.ts` (the route), `input.integration.test.ts` (real pi) |
+| `lib/bash-output.test.mjs` | `modules/chat/src/services/bash-output.test.ts`, `input-routes.test.ts` (the route), `input.integration.test.ts` (real pi) |
 | `lib/session-reference.test.mjs`, `lib/session-markdown.test.mjs` (taken over in T2.3) | moved with their code to `modules/chat/src/*.test.ts`; the resolver reads session files without the SDK |
 | `lib/rpc-manager-session-reference.test.mjs` | `session-adapter.test.ts` (order of prompts), `input.integration.test.ts`, `chat-input.e2e.test.ts` |
 | `app/api/queue-modes/route.test.mjs` | `input-routes.test.ts`, `input.integration.test.ts` (pi saves and applies the mode) |
@@ -226,7 +226,7 @@ Not taken over:
 | `lib/session-fork.test.mjs`: naming | `packages/shared/src/session-fork-name.test.ts` (shortening, suffixes, the source's title); `packages/web/lib/session-fork-name.test.mjs` (the title equals the sidebar row's); `modules/sessions/src/fork.test.ts` (`forkName`: no title, blank title, a fork's suffix) |
 | `lib/session-fork.test.mjs`: the copy, refusals, Fork into another folder | `src/fork.integration.test.ts` against the real pi (pi makes every copy now); `modules/sessions/src/fork.test.ts` (refusals and their codes on the fake pi) |
 | `app/api/sessions/fork-route.test.mjs` | `modules/sessions/src/fork.test.ts`, `src/fork.integration.test.ts` (the copy's row, its origin, a source left as it was, `{ cwd }`) |
-| `lib/rpc-manager.test.mjs`: fork, clone, `session_before_fork` | `modules/chat/src/fork.test.ts` (the process follows pi, pages reconnect, refusals) and `src/fork.integration.test.ts` (fork, clone, a handler that cancels) |
+| `lib/rpc-manager.test.mjs`: fork, clone, `session_before_fork` | `modules/chat/src/services/fork.test.ts` (the process follows pi, pages reconnect, refusals) and `src/fork.integration.test.ts` (fork, clone, a handler that cancels) |
 | `hooks/fork-draft.test.mjs` | unchanged, reading `hooks/useSessionFork.ts` |
 | (new) | `src/fork.e2e.test.ts`: Fork, Fork from a message and /clone in the real UI |
 
@@ -287,7 +287,7 @@ Not taken over:
 | `app/api/models-config/test/route.test.mjs` | `models.test.ts`, `models-settings.integration.test.ts` (the real pi against the mock model) |
 | `lib/model-catalog-refresh.test.mjs`, `-refresh.integration` | `models.test.ts` (one pass for presses at once, offline); pi's own command does the fetching |
 | `lib/model-scope.test.mjs` | `packages/pi-config/src/model-scope.test.ts` (since T3.5) |
-| `app/api/models/route.test.mjs` | `modules/chat/src/model-routes.test.ts`, `models-settings.integration.test.ts` (names from models.json) |
+| `app/api/models/route.test.mjs` | `modules/chat/src/controllers/model-routes.test.ts`, `models-settings.integration.test.ts` (names from models.json) |
 
 Dropped, SDK in-process only: `lib/models-cache.test.mjs` (Pi2Web asks pi each time), `lib/deferred-provider-models.test.mjs`, `-deferred-provider-models.integration`, `lib/llama-cpp.integration.test.mjs`, `lib/model-runtime.integration.test.mjs` (pi composes its runtime itself), `lib/model-mid-run.integration.test.mjs` (pi applies `set_model` itself, T3.5).
 

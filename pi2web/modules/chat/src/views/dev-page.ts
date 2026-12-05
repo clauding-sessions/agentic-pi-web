@@ -1,8 +1,7 @@
 // A bare chat page for trying the server without the real UI (P2W_DEV=1).
 // Throwaway: the copied UI replaces it in Phase 2.
-import type { App } from "@pi2web/server";
 
-const HTML = `<!doctype html>
+export const DEV_PAGE_HTML = `<!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Pi2Web dev chat</title>
 <style>body{font:14px system-ui;margin:16px;max-width:900px}textarea,input{width:100%;box-sizing:border-box}
 #out{white-space:pre-wrap;border:1px solid #ccc;padding:8px;min-height:120px}#log{color:#666;font:12px monospace;white-space:pre-wrap}</style>
@@ -13,7 +12,7 @@ const HTML = `<!doctype html>
 <div id="out"></div><div id="log"></div>
 <script src="/dev/chat.js"></script></html>`;
 
-const SCRIPT = String.raw`
+export const DEV_PAGE_SCRIPT = String.raw`
 const $ = (s) => document.querySelector(s);
 const out = $("#out"), logEl = $("#log");
 let sessionId, events, running = false;
@@ -65,8 +64,3 @@ $("#send").onclick = async () => {
 $("#compact").onclick = async () => { const r = await send({ type: "compact" }); log("compact: " + r.data.summary.slice(0, 60)); };
 $("#abort").onclick = () => send({ type: "abort" });
 `;
-
-export function devRoutes(app: App): void {
-  app.get("/dev/chat", (c) => c.html(HTML));
-  app.get("/dev/chat.js", (c) => c.body(SCRIPT, 200, { "Content-Type": "text/javascript; charset=utf-8" }));
-}

@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { ToolNamesSchema } from "./tools.ts";
+
+/** A preset's built-ins; the bridge refuses any name that is not one. */
+export const ToolNamesSchema = z.array(z.string().regex(/^[a-z]{1,32}$/)).max(16);
 
 /**
  * pi RPC commands the browser may send (docs/rpc-commands.md). fork and clone
@@ -71,3 +73,21 @@ export const NewSessionSchema = z.looseObject({
   // The session sandbox (T8.1): started before the first command, or the session is not created.
   sandbox: z.object({ enabled: z.boolean(), network: z.boolean() }).optional(),
 });
+
+export const GetToolsSchema = z.object({ type: z.literal("get_tools") });
+export const SetToolsSchema = z.object({ type: z.literal("set_tools"), toolNames: ToolNamesSchema.optional() });
+
+export const SandboxChoiceSchema = z.object({ enabled: z.boolean(), network: z.boolean() });
+export const GetSandboxSchema = z.object({ type: z.literal("get_sandbox") });
+export const SetSandboxSchema = z.object({ type: z.literal("set_sandbox"), ...SandboxChoiceSchema.shape });
+
+export const ForkCommandSchema = z.object({ type: z.literal("fork"), entryId: EntryIdSchema });
+/** `leafId`: the branch the page shows; pi clones the branch it is on, so the two must agree. */
+export const CloneCommandSchema = z.object({ type: z.literal("clone"), leafId: EntryIdSchema.nullable().optional() });
+
+export const NavigateTreeSchema = z.object({ type: z.literal("navigate_tree"), targetId: EntryIdSchema });
+
+const QueueMode = z.enum(["one-at-a-time", "all"]);
+export const QueueModesSchema = z
+  .object({ steeringMode: QueueMode.optional(), followUpMode: QueueMode.optional() })
+  .refine((update) => update.steeringMode !== undefined || update.followUpMode !== undefined, "Nothing to change");

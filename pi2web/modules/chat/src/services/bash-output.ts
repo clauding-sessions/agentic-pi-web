@@ -5,7 +5,9 @@
 import { constants } from "node:fs";
 import { lstat, open, type FileHandle } from "node:fs/promises";
 import { basename, dirname, resolve } from "node:path";
-import type { SessionEntry } from "@pi2web/session-files";
+import { tmpdir } from "node:os";
+import { ServiceError } from "@pi2web/server";
+import { findSessionFile, readSessionFile, type SessionEntry } from "@pi2web/session-files";
 
 export const MAX_INLINE_BASH_OUTPUT_BYTES = 5 * 1024 * 1024;
 
@@ -56,4 +58,17 @@ export async function readUtf8FileWithinLimit(
   } finally {
     await handle.close();
   }
+}
+
+/**
+ * The log of a `!` command the session's own file names (pi runs with the
+ * server's environment, so its temp directory is ours). Refuses any other path.
+ */
+export async function sessionBashOutputPath(sessionsDirectory: string, sessionId: string, requested: string): Promise<string> {
+  const path = resolveBashOutputPath(requested, tmpdir());
+  if (!path) throw new ServiceError("invalid", "Invalid path");
+  const file = await findSessionFile(sessionsDirectory, sessionId);
+  const entries = file ? (await readSessionFile(file.path).catch(() => undefined))?.entries : undefined;
+  if (!entries || !isBashOutputReferenced(entries, path)) throw new ServiceError("forbidden", "Forbidden");
+  return path;
 }

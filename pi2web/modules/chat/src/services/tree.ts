@@ -4,25 +4,20 @@
 // bridge, sends the bridge's command with the token as a prompt, and reads the
 // outcome (packages/bridge/src/commands.ts, PLAN §8 E31).
 import { BRIDGE_COMMAND } from "@pi2web/bridge";
-import { BridgeActionError, fail, runBridgeAction } from "@pi2web/server";
-import { HTTPException } from "hono/http-exception";
-import { z } from "zod";
+import { ServiceError, BridgeActionError, runBridgeAction } from "@pi2web/server";
 import type { SessionAdapter } from "./session-adapter.ts";
-import { EntryIdSchema } from "./schemas.ts";
-
-export const NavigateTreeSchema = z.object({ type: z.literal("navigate_tree"), targetId: EntryIdSchema });
 
 /** Moves pi's leaf to `targetId`; `{ cancelled: true }` when a `session_before_tree` handler said no. */
 export async function navigateTree(adapter: SessionAdapter, targetId: string): Promise<{ cancelled: boolean }> {
   const proc = adapter.proc;
   // A run, a dialog or a `!` command appends to the leaf being moved.
-  if (proc.busy || adapter.liveState().isBashRunning) fail(409, "Wait for the current response to finish before moving to another branch.");
+  if (proc.busy || adapter.liveState().isBashRunning) throw new ServiceError("conflict", "Wait for the current response to finish before moving to another branch.");
   return adapter.exclusive(async () => {
     try {
       return await runBridgeAction(proc, { action: "navigate_tree", targetId });
     } catch (error) {
       if (!(error instanceof BridgeActionError)) throw error;
-      throw new HTTPException(400, { res: Response.json({ error: error.message }, { status: 400 }) });
+      throw new ServiceError("invalid", error.message);
     }
   }, "moved to another branch");
 }

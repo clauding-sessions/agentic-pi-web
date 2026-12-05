@@ -6,14 +6,10 @@
 // until its first message, like any new session, so the process must stay.
 import { existsSync } from "node:fs";
 import { RpcCommandError } from "@pi2web/pi-rpc";
-import { fail, type ProcessManager, type SessionProcess } from "@pi2web/server";
-import { z } from "zod";
+import { ServiceError, type ProcessManager, type SessionProcess } from "@pi2web/server";
+import type { z } from "zod";
 import type { SessionAdapter } from "./session-adapter.ts";
-import { EntryIdSchema, SessionIdSchema } from "./schemas.ts";
-
-export const ForkCommandSchema = z.object({ type: z.literal("fork"), entryId: EntryIdSchema });
-/** `leafId`: the branch the page shows; pi clones the branch it is on, so the two must agree. */
-export const CloneCommandSchema = z.object({ type: z.literal("clone"), leafId: EntryIdSchema.nullable().optional() });
+import { SessionIdSchema, type CloneCommandSchema, type ForkCommandSchema } from "../models/schemas.ts";
 
 export type CopyCommand = z.infer<typeof ForkCommandSchema> | z.infer<typeof CloneCommandSchema>;
 
@@ -36,7 +32,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  */
 export async function copySession(adapter: SessionAdapter, processes: ProcessManager, command: CopyCommand): Promise<CopyResult> {
   const proc = adapter.proc;
-  if (proc.busy || adapter.liveState().isBashRunning) fail(409, "Wait for the current response to finish before copying the session.");
+  if (proc.busy || adapter.liveState().isBashRunning) throw new ServiceError("conflict", "Wait for the current response to finish before copying the session.");
   return adapter.exclusive(async () => {
     if (command.type === "clone") {
       const refused = await cloneRefusal(proc, command.leafId);
@@ -93,9 +89,9 @@ async function cloneRefusal(proc: SessionProcess, leafId: string | null | undefi
     piLeaf = isRecord(data) ? data.leafId : undefined;
   } catch (error) {
     // pi does not know the entry the page named.
-    if (error instanceof RpcCommandError) fail(409, "The branch shown is not in this session.");
+    if (error instanceof RpcCommandError) throw new ServiceError("conflict", "The branch shown is not in this session.");
     throw error;
   }
-  if (leafId !== piLeaf) fail(409, "Only the branch the session is on can be cloned. Fork from a message to copy this one.");
+  if (leafId !== piLeaf) throw new ServiceError("conflict", "Only the branch the session is on can be cloned. Fork from a message to copy this one.");
   return undefined;
 }
