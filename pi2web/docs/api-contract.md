@@ -78,17 +78,17 @@ workflow endpoints and the web manifest.
 | `/api/push/config` | GET |  | notify | web-push | T10.1 |  |
 | `/api/push/subscribe` | POST |  | notify | web-push | T10.1 | S12: limit endpoints |
 | `/api/queue-modes` | GET, PUT |  | chat | File `settings.json` (read), RPC `set_steering_mode`/`set_follow_up_mode` (write) | T3.4 | Built with T3.4, where TASKS.md lists queue modes |
-| `/api/sessions` | GET | `force`, `summary` | sessions | File (session reader) | T4.1 |  |
+| `/api/sessions` | GET | `force`, `summary` | sessions | File (session reader) | T4.1 || Built (T4.1) |
 | `/api/sessions/:id` | GET, PATCH, DELETE | `force`, `tree`, `tail` | sessions | File (session reader) | T4.1 |  |
 | `/api/sessions/:id/auto-name` | POST |  | sessions | RPC (control process) | T4.2 |  |
-| `/api/sessions/:id/context` | GET | `leafId`, `tail`, `before` | sessions | File (session reader) | T4.1 |  |
-| `/api/sessions/:id/entries/:entryId/thinking` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
-| `/api/sessions/:id/entries/:entryId/tool-result-image` | GET | `blockIndex` | sessions | File (session reader) | T4.1 |  |
+| `/api/sessions/:id/context` | GET | `leafId`, `tail`, `before` | sessions | File (session reader) | T4.1 || Built (T4.1) |
+| `/api/sessions/:id/entries/:entryId/thinking` | GET | `blockIndex` | sessions | File (session reader) | T4.1 || Built (T4.1) |
+| `/api/sessions/:id/entries/:entryId/tool-result-image` | GET | `blockIndex` | sessions | File (session reader) | T4.1 || Built (T4.1) |
 | `/api/sessions/:id/export` | GET | `inline` | sessions | RPC `export_html` / `pi --export` | T4.4 | S3: always `Content-Security-Policy: sandbox` |
 | `/api/sessions/:id/fork` | POST |  | sessions | RPC `fork`/`clone`, files | T4.3 |  |
 | `/api/sessions/:id/state` | GET |  | chat | RPC `get_state` | T3.1 |  |
 | `/api/sessions/delete` | POST |  | sessions | File | T4.2 |  |
-| `/api/sessions/search` | GET | `q` | sessions | File (session reader) | T4.1 |  |
+| `/api/sessions/search` | GET | `q` | sessions | File (session reader) | T4.1 || Built (T4.1) |
 | `/api/sessions/stats` | POST |  | sessions | File | T4.2 |  |
 | `/api/sessions/ui-state` | GET, POST |  | sessions | File | T4.2 |  |
 | `/api/skills` | GET, PATCH | `cwd` | settings | Skill folders, `npx skills@<pinned>` | T6.3 |  |

@@ -1,7 +1,6 @@
 // Acceptance of T3.1–T3.3: chat in the real UI, the real server and the system pi
-// with a mock model, streaming and Stop included. Routes of later tasks the
-// page needs to get there (the project check of T5.4, the session list of
-// T4.1) are answered in the browser; every /api/agent route is the real one.
+// with a mock model, streaming and Stop included. The project check (T5.4) is
+// answered in the browser; the chat and session routes are the real ones.
 // Skipped without pi, Playwright or a build (`npm run build`).
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -109,7 +108,11 @@ test("an extension's dialogs, notices, status, widget and editor text in the rea
   assert.equal(await input.inputValue(), "text from the extension");
   assert.equal(await page.locator("[role=dialog]").count(), 0, "every dialog closed");
 
-  // After a reload the page opens the session through /api/sessions/:id (T4.1);
-  // that statuses and widgets come back is tested on the server until then.
+  // A reload opens the session through /api/sessions/:id: the history is
+  // there, and so are the extension's status and widget the server kept.
+  await page.reload();
+  await waitFor(page, (t) => t.includes("answers: Green true Ada my note") || t.includes("/p2w-ui"), "the history after a reload");
+  await waitFor(page, (t) => t.includes("status Green"), "the status after a reload");
+  assert.ok((await countUntil(page, "button.extension-widget-trigger[aria-label*=': p2w,']", (n) => n > 0)) > 0, "the widget after a reload");
   assert.deepEqual(errors, []);
 });

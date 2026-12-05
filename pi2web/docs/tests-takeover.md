@@ -133,7 +133,11 @@ Not taken over: `lib/extension-ui-theme.test.mjs` tests the theme Pi Web
 handed to `ctx.ui.custom()` components; RPC has no `custom()` (see
 [proposal](proposals/rpc-custom-ui.md)).
 
-### T4.1/T4.2
+### T4.1 (done)
+
+Ported: `lib/session-search.test.mjs`, `lib/session-list-scanner.test.mjs` (one dropped: a scanner per index file), `lib/project-tree.test.mjs`, `lib/session-reader.pagination.test.mjs`, the history tests of `lib/session-reader.test.mjs` (as `packages/session-files/src/*.test.mjs`). Rewritten for Pi2Web's own code: the SDK cache, entry-read and latest-entry tests (`files.test.ts`), `lib/worktree.test.mjs`'s project identity (`project.test.ts`, from git's files), the routes (`modules/sessions/src/routes.test.ts`, `src/sessions.integration.test.ts`).
+
+### T4.2 (remaining of T4.1/T4.2)
 
 - `app/api/sessions/delete-route.test.mjs`
 - `app/api/sessions/export-route.test.mjs`

@@ -60,7 +60,7 @@ test("real pi: a run as the page sees it, and a page joining mid-reply", { skip,
 });
 
 test("real pi: Stop ends the prompt as aborted", { skip, timeout: 60_000 }, async (t) => {
-  const { call } = setup(t);
+  const { call, processes } = setup(t);
   const { sessionId } = (await (await call("/api/agent/new", { cwd: home, type: "ensure_session" })).json()) as { sessionId: string };
   const page = await stream(call, sessionId);
   await page.until(has("connected"));
@@ -69,8 +69,7 @@ test("real pi: Stop ends the prompt as aborted", { skip, timeout: 60_000 }, asyn
   assert.equal((await call(`/api/agent/${sessionId}`, { type: "abort" })).status, 200);
   await page.until(has("prompt_done"));
   assert.deepEqual(page.events.find((e) => e.type === "prompt_done"), { type: "prompt_done", aborted: true });
-  const running = (await (await call("/api/agent/running")).json()) as { runningSessionIds: string[] };
-  assert.deepEqual(running.runningSessionIds, []);
+  assert.equal(processes.get(sessionId)?.running, false, "the run is over");
   await page.close();
 });
 

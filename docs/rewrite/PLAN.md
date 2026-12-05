@@ -166,3 +166,5 @@ Internet ──> Öffentlicher Listener (eigener Port, nur wenn Workflows mit We
 | E6 | Bilder vor pi prüfen (T3.4) | Höchstens 10, je ≤ 10 MB, nur striktes Base64 und `image/*`; Body-Limit 32 MiB |
 | E7 | Start mit `session_start`-Dialog scheitert sofort (T3.3) | Fail closed: keine halb gestartete Session, kein Hängen; die Meldung nennt den Dialogtitel, nicht mehr |
 | E8 | Aktive Zeit inkrementell aus der Session-Datei (T3.5) | Liest nur angehängte Bytes; eine Zeile, die pi noch schreibt, zählt erst ganz; kein wiederholtes Parsen großer Dateien bei jeder Abfrage |
+| E9 | Projektzuordnung der Session-Liste aus git-Dateien statt `git rev-parse` (T4.1) | Kein git-Prozess beim Auflisten, also kann keine Repo-Konfiguration (fsmonitor, Hooks) Code ausführen; gelesen werden höchstens 4 KiB aus `.git`, `HEAD`, `commondir`, verwendet wird nur ein Branch-Name |
+| E10 | Session-Index im Zustandsordner von Pi2Web (T4.1) | Enthält erste Nachrichten: Datei 0600 im Ordner 0700, nie in pi's Ordner; beim Laden Feld für Feld geprüft, kaputt = voller Scan. Eltern-Sessions werden nur über die bekannte Liste aufgelöst, nie durch Öffnen des Pfads aus der Datei |

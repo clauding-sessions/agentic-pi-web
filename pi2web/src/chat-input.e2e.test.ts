@@ -1,7 +1,7 @@
 // Acceptance of T3.4: each of the composer's input functions once in the real
 // UI, with the real server and the system pi (mock model). Stop is in
-// chat-ui.e2e.test.ts. The file index (T5.1) and the session list (T4.1) are
-// answered in the browser; what the model receives is checked at the model.
+// chat-ui.e2e.test.ts. The file index (T5.1) is answered in the browser; what
+// the model receives is checked at the model.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { countUntil, runEnded, skipE2e as skip, startUi, waitFor, type Page, type Ui } from "./e2e-support.ts";
@@ -108,12 +108,9 @@ test("# quotes another session to the model", { skip, timeout: 60_000 }, async (
   const { sessionId } = (await created.json()) as { sessionId: string };
   for (let i = 0; i < 200 && !ui.llm.requests.some((r) => JSON.stringify(r).includes("apples are red")); i++) await new Promise((r) => setTimeout(r, 50));
   await new Promise((r) => setTimeout(r, 1_000)); // the reply is written
-  const now = new Date().toISOString();
-  const listed = { id: sessionId, path: "", cwd: ui.project, name: "fruit talk", created: now, modified: now, messageCount: 2, firstMessage: "apples are red" };
-
-  const { page, errors } = await ui.openComposer(async (p) => {
-    await p.route(/\/api\/sessions(\?.*)?$/, (route) => route.fulfill({ json: { sessions: [listed], sessionListVersion: 1 } }));
-  });
+  // Named, so the # picker finds it by that name in the real session list.
+  await ui.api(`/api/agent/${sessionId}`, { body: { type: "set_session_name", name: "fruit talk" } });
+  const { page, errors } = await ui.openComposer();
   const input = composer(page);
   await input.fill("#fruit");
   await countUntil(page, "text=fruit talk", (n) => n > 0);

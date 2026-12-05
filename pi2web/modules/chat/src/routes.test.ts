@@ -138,23 +138,6 @@ test("a session whose pi cannot start streams startup_error", async (t) => {
   assert.match((events[0] as { errorMessage?: string }).errorMessage ?? "", /pi is not available/);
 });
 
-test("running lists busy sessions and those waiting for an answer", async (t) => {
-  const { call, processes } = setup();
-  t.after(() => processes.closeAll());
-  const { sessionId } = (await (await call("/api/agent/new", { cwd: tmpdir(), type: "ensure_session" })).json()) as { sessionId: string };
-  const idle = (await (await call("/api/agent/running")).json()) as Record<string, unknown>;
-  assert.deepEqual(idle.runningSessionIds, []);
-  assert.equal(typeof idle.serverNow, "number");
-  assert.equal(typeof idle.sessionListVersion, "number");
-  const proc = processes.get(sessionId)!;
-  await proc.client.request({ type: "hold" });
-  void proc.client.request({ type: "ask" }).catch(() => {});
-  await new Promise((r) => setTimeout(r, 50));
-  const busy = (await (await call("/api/agent/running")).json()) as Record<string, unknown>;
-  assert.deepEqual(busy.runningSessionIds, [sessionId]);
-  assert.deepEqual(busy.awaitingInputSessionIds, [sessionId]);
-});
-
 test("the control process is no session", async (t) => {
   const { call, processes } = setup();
   t.after(() => processes.closeAll());

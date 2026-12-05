@@ -249,10 +249,16 @@ Neue Session starten und schreiben:
 
 ## Phase 4: Sessions
 
-- [ ] **T4.1 Session-Dateien ohne SDK lesen**
+- [x] **T4.1 Session-Dateien ohne SDK lesen**
   - **Portieren:** `lib/session-reader.ts`, `lib/session-list-scanner.ts`, `lib/session-tree.ts` (ohne pi-Import), nach pi's `docs/session-format.md`.
   - **Routen:** `/api/sessions` (Liste), `/api/sessions/[id]`, `/api/sessions/[id]/context`, `/api/sessions/search`.
   - **Abnahme:** Tests mit echten pi-Session-Dateien (v3); die Liste ist so schnell wie in Pi Web.
+  - **Ergebnis:** Neue Pakete `packages/shared` (browser-sicher, Test erzwingt nur interne Importe) und `packages/session-files` (nur lesend), neues Modul `modules/sessions` (PLAN.md §7 E1, E9).
+    - Routen: `/api/sessions` (auch `summary=1`), `/api/sessions/:id` (GET; PATCH/DELETE in T4.2), `/context`, `/search`, `entries/:entryId/thinking` und `/tool-result-image` (nur Rasterbilder, `nosniff`). `/api/agent/running` zog ins Sessions-Modul, weil seine `sessionListVersion` die der Liste sein muss.
+    - Scanner wie Pi Web (inkrementell, Wiederaufsetzen nach Anhängen), Index in Pi2Webs Zustandsordner (0600), nie in pi's Ordner. Alte v1/v2-Dateien werden nur im Speicher migriert. Laufende Sessions: Datei plus pi's `get_entries` seit dem letzten Datei-Eintrag (Blatt von pi).
+    - Projektzuordnung aus `.git`/`HEAD`/`commondir` statt `git rev-parse`: kein git-Prozess, keine Repo-Konfiguration kann etwas ausführen.
+    - Abnahme: übernommene Tests (Suche 28, Scanner 14 inkl. Abgleich mit pi's eigenem `listAll()`, Baum, Seiten, Kontext) plus neue; `src/sessions.integration.test.ts` mit echten pi-v3-Dateien, warme Liste mit 500 Sessions unter 500 ms. Browser-Tests laufen jetzt gegen die echte Liste; Neuladen zeigt Verlauf, Status und Widget (offen aus T3.3).
+    - Verschoben: Transkript-Hinweise (`notices.*`) nach T6.6, `toolNames` der Session nach T7.4.
 
 - [ ] **T4.2 Sidebar-Zustand und Verwaltung**
   - **Routen:** `ui-state` (Pins, Archiv, Projektreihenfolge, Namen, Gelesen), Umbenennen, Löschen, `delete` (mehrere), `stats`, `auto-name`.

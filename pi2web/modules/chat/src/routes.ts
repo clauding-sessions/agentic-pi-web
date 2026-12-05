@@ -35,17 +35,11 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     return expandSessionReferences(text, (id, maxChars) => resolveSessionReferenceForSend(id, deps, maxChars));
   };
   const adapters = new WeakMap<SessionProcess, SessionAdapter>();
-  // Bumped whenever the session list may have changed; the sidebar reloads it then.
-  let sessionListVersion = 0;
   ctx.processes.onStart((proc) => {
     adapters.set(proc, new SessionAdapter(proc, ctx.processes, { expandReferences }));
-    proc.client.onEvent((event) => {
-      if (event.type === "agent_end" || event.type === "session_info_changed") sessionListVersion++;
-    });
   });
   ctx.processes.onExit((proc, reason) => {
     adapters.get(proc)?.end(reason);
-    sessionListVersion++;
   });
   const adapterOf = (proc: SessionProcess) => {
     const adapter = adapters.get(proc);
@@ -109,21 +103,6 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       sessionFile ? { sessionFile, cwd: proc.cwd, sessionId: proc.sessionId } : { cwd: proc.cwd, sessionId: proc.sessionId },
     );
   };
-
-  app.get("/api/agent/running", (c) => {
-    c.header("Cache-Control", "no-store");
-    const sessions = ctx.processes.sessions();
-    return c.json({
-      sessionListVersion,
-      runningSessionIds: sessions.filter((p) => p.running || p.compacting).map((p) => p.sessionId),
-      awaitingInputSessionIds: sessions.filter((p) => p.dialogs.size > 0).map((p) => p.sessionId),
-      completionNotificationSuppressedSessionIds: [],
-      subagentsActiveSessionIds: [],
-      // Pins and archive arrive with T4.2.
-      sessionUiStateRevision: null,
-      serverNow: Date.now(),
-    });
-  });
 
   /** pi's state plus what Pi Web's state also carried: context use, active time, queue, extension statuses and widgets. */
   const liveState = async (proc: SessionProcess): Promise<Record<string, unknown>> => {

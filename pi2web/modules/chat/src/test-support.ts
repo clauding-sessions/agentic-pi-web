@@ -1,69 +1,17 @@
 // For the tests of the chat routes: the app with the fake pi or with the real
 // system pi (and a mock model), and a page's event stream read in the background.
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
-import { spawnSync } from "node:child_process";
-import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
-import { FAKE_PI } from "@pi2web/pi-rpc/testing";
-import { AuthThrottle, Authenticator, ProcessManager, createApp, loadConfig, resolvePiPath, type ServerContext } from "@pi2web/server";
+import { fakePiTestApp, realPiTestApp, skipWithoutPi, type Call } from "@pi2web/server/testing";
 import { chatModule } from "./index.ts";
 
-export const piPath = resolvePiPath(process.env);
-export const skipWithoutPi = piPath === undefined || spawnSync(piPath, ["--version"]).status !== 0 ? "pi not installed" : false;
-
+export { skipWithoutPi, type Call };
 export type Event = { type: string } & Record<string, unknown>;
-export type Call = (path: string, body?: unknown, method?: string) => Response | Promise<Response>;
 
-const log = { info() {}, warn() {}, error() {} };
+/** The chat module on the system pi with `agentDir`. */
+export const realPiApp = (t: { after(fn: () => unknown): void }, home: string, agentDir: string) => realPiTestApp(t, [chatModule], home, agentDir);
 
-/** The chat module on a server whose pi uses `agentDir`; every pi stops after the test. */
-export function realPiApp(t: { after(fn: () => unknown): void }, home: string, agentDir: string): { call: Call; processes: ProcessManager } {
-  const processes = new ProcessManager({
-    piPath,
-    env: { PATH: process.env.PATH, HOME: home, PI_CODING_AGENT_DIR: agentDir, PI_OFFLINE: "1" },
-    idleTimeoutMs: 0,
-    maxProcesses: 4,
-    log,
-  });
-  t.after(() => processes.closeAll());
-  return app(loadConfig({ HOME: home, PI_CODING_AGENT_DIR: agentDir, P2W_AUTH: "none" }), processes, piPath ?? "");
-}
-
-/** The chat module with the fake pi (`@pi2web/pi-rpc/testing`); `piPath` "" makes pi unavailable. */
-export function fakePiApp(env: Record<string, string> = {}, path = "/usr/bin/pi"): { call: Call; processes: ProcessManager } {
-  const processes = new ProcessManager({
-    piPath: path,
-    env: { PATH: process.env.PATH },
-    idleTimeoutMs: 0,
-    maxProcesses: 4,
-    log,
-    shutdownGraceMs: 500,
-    createClient: (o: RpcClientOptions) => new RpcClient({ ...o, command: process.execPath, args: [FAKE_PI, ...o.args] }),
-  });
-  return app(loadConfig({ HOME: "/home/u", P2W_AUTH: "none", ...env }), processes, "/usr/bin/pi");
-}
-
-function app(config: ServerContext["config"], processes: ProcessManager, path: string): { call: Call; processes: ProcessManager } {
-  const server = createApp(
-    {
-      config,
-      auth: new Authenticator(undefined, randomBytes(32)),
-      throttle: new AuthThrottle(),
-      log,
-      pi: { ok: true, path, version: "1.7.0" },
-      processes,
-      version: "test",
-    },
-    [chatModule],
-  );
-  const call: Call = (path, body, method) =>
-    server.request(`http://127.0.0.1${path}`, {
-      method: method ?? (body === undefined ? "GET" : "POST"),
-      headers: { host: "127.0.0.1", ...(body === undefined ? {} : { "content-type": "application/json" }) },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-  return { call, processes };
-}
+/** The chat module on the fake pi. */
+export const fakePiApp = (env: Record<string, string> = {}, path?: string) => fakePiTestApp([chatModule], env, path);
 
 /** A page's event stream, read in the background. */
 export async function stream(call: Call, sessionId: string) {
