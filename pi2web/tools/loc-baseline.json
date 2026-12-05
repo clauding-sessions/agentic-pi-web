@@ -1,8 +1,7 @@
 {
   "packages/web/components/AgentsConfig.tsx": 694,
   "packages/web/components/AgentSessionPanel.tsx": 606,
-  "packages/web/components/AppShell.tsx": 2981,
-  "packages/web/components/BranchNavigator.tsx": 447,
+  "packages/web/components/AppShell.tsx": 2966,
   "packages/web/components/ChatInput.tsx": 3693,
   "packages/web/components/ChatMinimap.tsx": 854,
   "packages/web/components/ChatWindow.tsx": 2153,

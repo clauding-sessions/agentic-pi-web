@@ -6,7 +6,8 @@ const jiti = createJiti(import.meta.url, {
   jsx: { runtime: "automatic" },
   tsconfigPaths: true,
 });
-const { BranchNavigator, buildActivePath, compressChain, hasSessionBranches, selectTopLevelBranches } = await jiti.import("./BranchNavigator.tsx");
+const { BranchNavigator } = await jiti.import("./BranchNavigator.tsx");
+const { buildActivePath, compressChain, hasSessionBranches, selectTopLevelBranches } = await jiti.import("../lib/branch-tree.ts");
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");

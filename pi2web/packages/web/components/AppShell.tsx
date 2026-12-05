@@ -13,7 +13,8 @@ import { dropDeletedFileTabs, openFileTab, retargetFileTabId, retargetFileTabs, 
 import { SettingsPanel, SettingsSectionIcon } from "./SettingsPanel";
 import { ProjectTrustDialog } from "./ProjectTrustDialog";
 import { useProjectTrust } from "@/hooks/useProjectTrust";
-import { BranchNavigator, hasSessionBranches } from "./BranchNavigator";
+import { BranchNavigator } from "./BranchNavigator";
+import { useBranchNavigation } from "@/hooks/useBranchNavigation";
 import { SystemPromptPanel } from "./SystemPromptPanel";
 import { ToolDefinitionsPanel } from "./ToolDefinitionsPanel";
 import { AgentMiniStrip } from "./AgentMiniStrip";
@@ -68,7 +69,7 @@ import {
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
 } from "@/lib/panel-layout";
-import type { BlockingExtensionUiRequest, SessionInfo, SessionTreeNode } from "@/lib/types";
+import type { BlockingExtensionUiRequest, SessionInfo } from "@/lib/types";
 import { listSessions } from "@/lib/api/sessions";
 import { validateCwd } from "@/lib/api/folders";
 import type { ChatInputHandle } from "./ChatInput";
@@ -342,22 +343,15 @@ export function AppShell() {
   const topBarRef = useRef<HTMLDivElement>(null);
   const mobileToolbarRef = useRef<HTMLDivElement>(null);
   // Branch navigator state — populated by ChatWindow via onBranchDataChange
-  const [branchTree, setBranchTree] = useState<SessionTreeNode[]>([]);
-  const [branchActiveLeafId, setBranchActiveLeafId] = useState<string | null>(null);
-  const [branchSwitchLocked, setBranchSwitchLocked] = useState(false);
-  const branchLeafChangeFnRef = useRef<((leafId: string | null) => void) | null>(null);
-  const sessionHasBranches = hasSessionBranches(branchTree);
-
-  const handleBranchDataChange = useCallback((tree: SessionTreeNode[], activeLeafId: string | null, onLeafChange: (leafId: string | null) => void, locked: boolean) => {
-    setBranchTree(tree);
-    setBranchActiveLeafId(activeLeafId);
-    setBranchSwitchLocked(locked);
-    branchLeafChangeFnRef.current = onLeafChange;
-  }, []);
-
-  const handleBranchLeafChange = useCallback((leafId: string | null) => {
-    branchLeafChangeFnRef.current?.(leafId);
-  }, []);
+  const {
+    branchTree,
+    branchActiveLeafId,
+    branchSwitchLocked,
+    sessionHasBranches,
+    handleBranchDataChange,
+    handleBranchLeafChange,
+    clearBranches,
+  } = useBranchNavigation();
 
   const [systemPrompt, setSystemPrompt] = useState<string | null>(null);
   const [systemTools, setSystemTools] = useState<ToolEntry[] | null>(null);
@@ -911,9 +905,7 @@ export function AppShell() {
       return prev;
     });
     setSessionKey((k) => k + 1);
-    setBranchTree([]);
-    setBranchActiveLeafId(null);
-    setBranchSwitchLocked(false);
+    clearBranches();
     setSystemPrompt(null);
     setSystemTools(null);
     setSystemInfoLoading(false);
@@ -961,10 +953,7 @@ export function AppShell() {
     setNewSessionCwd(null);
     setSelectedSession(session);
     setSessionKey((k) => k + 1);
-    setBranchTree([]);
-    setBranchActiveLeafId(null);
-    setBranchSwitchLocked(false);
-    branchLeafChangeFnRef.current = null;
+    clearBranches();
     setSystemPrompt(null);
     setSystemTools(null);
     setSystemInfoLoading(false);
@@ -1019,9 +1008,7 @@ export function AppShell() {
     setSelectedSession(null);
     setNewSessionCwd(cwd);
     setSessionKey((k) => k + 1);
-    setBranchTree([]);
-    setBranchActiveLeafId(null);
-    setBranchSwitchLocked(false);
+    clearBranches();
     setSystemPrompt(null);
     setSystemTools(null);
     setSystemInfoLoading(false);
@@ -1237,9 +1224,7 @@ export function AppShell() {
       setSelectedSession(null);
       setNewSessionCwd(cwd ?? null);
       setSessionKey((k) => k + 1);
-      setBranchTree([]);
-      setBranchActiveLeafId(null);
-      setBranchSwitchLocked(false);
+      clearBranches();
       setSystemPrompt(null);
       setSystemTools(null);
       setSystemInfoLoading(false);
