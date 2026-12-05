@@ -81,7 +81,7 @@ test("a multi-page form: trigger page, a Form page over a one-time URL, the comp
   assert.equal((await handleFormWaiting(service, post(location, { Decision: "no" }), executionId, token)).status, 404, "the URL works once");
   // Only the form pages answer for a form trigger, not /webhook.
   assert.equal((await handleWebhook(service, post("/webhook/form/feedback", { Name: "x" }), "production", ["form", "feedback"])).status, 404);
-  const { publicRouteUrl } = await import("../triggers/manager.ts");
+  const { publicRouteUrl } = await import("../triggers/webhook-routes.ts");
   assert.ok(workflow.active);
   assert.equal(publicRouteUrl("https://pi.example", "form/feedback", "pi.formTrigger"), "https://pi.example/form/feedback");
   assert.equal(publicRouteUrl("https://pi.example", "chat/abc", "pi.chatTrigger", "test"), "https://pi.example/chat-test/abc");

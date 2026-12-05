@@ -184,7 +184,7 @@ export async function handleHostedForm(service: WorkflowService, request: Reques
     const code = (error as { code?: string }).code;
     return notice(503, "Not available", code === "queue_full" ? "Too many submissions right now. Please try again in a minute." : "The form could not be submitted. Please try again in a minute.");
   }
-  service.triggers.consumeTest(route);
+  service.triggers.testWebhooks.consume(route);
   console.warn(`[pi2web:workflow] wf=${route.workflow.id} node=${route.node.name} kind=${kind} exec=${started.executionId} form submitted`);
   if (byResponseNode) return answerByResponseNode(started, answered, () => answeredOnce);
   return answerAfterSubmit(service, route.workflow, started, hasFormPages(route.workflow) || params.responseMode === "lastNode");
@@ -312,7 +312,7 @@ export async function handleHostedChat(service: WorkflowService, request: Reques
     if (pageLimited) return pageLimited;
     const denied = await checkHostedAuth(ctx, { headers }, "Chat");
     if (denied) return respond(denied);
-    service.triggers.touchTest(route);
+    service.triggers.testWebhooks.touch(route);
     const nonce = randomBytes(16).toString("base64");
     const body = chatPage({
       title: String(params.title ?? "Chat"),
@@ -345,7 +345,7 @@ export async function handleHostedChat(service: WorkflowService, request: Reques
     const code = (error as { code?: string }).code;
     return jsonError(503, code === "queue_full" ? "queue_full" : "manager_unavailable", "The chat is busy, please try again in a minute", {}, { ...cors, "Retry-After": "30" });
   }
-  service.triggers.touchTest(route);
+  service.triggers.testWebhooks.touch(route);
   const executionId = started.executionId;
   const field = String(options.responseField ?? "").trim();
   const encoder = new TextEncoder();

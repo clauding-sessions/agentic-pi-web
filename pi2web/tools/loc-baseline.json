@@ -48,6 +48,5 @@
   "packages/workflows/src/nodes/pi-triggers.ts": 483,
   "packages/workflows/src/nodes/spreadsheet.ts": 420,
   "packages/workflows/src/nodes/webhook.ts": 488,
-  "packages/workflows/src/store.ts": 415,
-  "packages/workflows/src/triggers/manager.ts": 762
+  "packages/workflows/src/store.ts": 415
 }

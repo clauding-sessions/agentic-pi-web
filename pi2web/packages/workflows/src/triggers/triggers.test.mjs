@@ -375,7 +375,7 @@ test("test webhook: registered for the editor state, one call, then gone; runs m
   await service.started;
   const workflow = hookWorkflow(service, { path: "try" });
   assert.equal((await handleWebhook(service, webhookRequest("/webhook-test/try", { method: "POST" }), "test", ["try"])).status, 404);
-  const listener = service.triggers.registerTestWebhook(workflow, "Hook");
+  const listener = service.triggers.testWebhooks.register(workflow, "Hook");
   assert.equal(listener.path, "try");
   const response = await handleWebhook(service, webhookRequest("/webhook-test/try", { method: "POST" }), "test", ["try"]);
   assert.equal(response.status, 200);
@@ -559,7 +559,7 @@ test("expression preview evaluates against the editor's run data and pin data", 
 });
 
 test("12 §2.5: without a login on an exposed host, writing agents cannot be activated", async () => {
-  const { unsafeExposureIssues, unprotectedHost } = await import("./manager.ts");
+  const { unsafeExposureIssues, unprotectedHost } = await import("./activation-checks.ts");
   const workflow = { nodes: [
     { name: "Writer", type: "pi.agent", parameters: { tools: "configured" } },
     { name: "Reader", type: "pi.agent", parameters: { tools: "read-only" } },

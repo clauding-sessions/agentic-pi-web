@@ -7,7 +7,7 @@ import type { FileScope } from "@pi2web/files";
 import { backupWorkflows, type WorkflowService } from "@pi2web/workflows";
 import { computeInsights } from "@pi2web/workflows/insights";
 import { workflowsDbPath } from "@pi2web/workflows/paths";
-import { unprotectedHost } from "@pi2web/workflows/triggers/manager";
+import { unprotectedHost } from "@pi2web/workflows/triggers/activation-checks";
 import type { z } from "zod";
 import type { AuditQuery, InsightsQuery, VariablesBody } from "../models/schemas.ts";
 import { ApiError } from "./api-error.ts";

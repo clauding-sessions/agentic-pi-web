@@ -29,7 +29,7 @@ export function workflowBody(service: WorkflowService, workflow: WorkflowFile, c
   const location = service.store.scopeOf(workflow.id);
   const base = webhookBase(service, ctx, host);
   const state = service.triggers.activation(workflow.id, base);
-  const testWebhook = service.triggers.testWebhookOf(workflow.id);
+  const testWebhook = service.triggers.testWebhooks.of(workflow.id);
   return {
     workflow,
     issues,

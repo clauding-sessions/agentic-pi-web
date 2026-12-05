@@ -193,19 +193,19 @@ export class WorkflowActions {
     // The editor's nodes may lack a webhook id until saved: the saved one, or their own id.
     const savedIds = new Map(saved.nodes.map((node) => [node.id, node.webhookId]));
     const listening = { ...workflow, nodes: workflow.nodes.map((node) => (node.webhookId ? node : { ...node, webhookId: savedIds.get(node.id) ?? node.id })) };
-    const { path, expiresAt } = service.triggers.registerTestWebhook(listening, nodeName);
+    const { path, expiresAt } = service.triggers.testWebhooks.register(listening, nodeName);
     return { testUrl: `${webhookBase(service, this.#ctx, host)}/webhook-test/${path}`, expiresAt };
   }
 
   /** The test webhook the workflow listens on, if any. */
   testWebhook(id: string, host: string | undefined) {
     const service = this.#service();
-    const listener = service.triggers.testWebhookOf(id);
+    const listener = service.triggers.testWebhooks.of(id);
     return listener ? { testUrl: `${webhookBase(service, this.#ctx, host)}/webhook-test/${listener.path}`, expiresAt: listener.expiresAt } : {};
   }
 
   stopTestWebhooks(id: string): void {
-    this.#service().triggers.unregisterTestWebhooks(id);
+    this.#service().triggers.testWebhooks.unregister(id);
   }
 
   /** A manual run of the editor's state; with a destination and an earlier run, clean ancestors keep that run's data (02 §12). */

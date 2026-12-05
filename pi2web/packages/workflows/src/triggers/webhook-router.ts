@@ -257,7 +257,7 @@ export async function handleWebhook(service: WorkflowService, request: Request, 
     console.error(`[pi2web:workflow] ${label} could not start:`, error instanceof Error ? error.message : error);
     return jsonError(503, code ?? "manager_unavailable", "The workflow could not be started", {}, { ...cors, "Retry-After": "30" });
   }
-  triggers.consumeTest(route);
+  triggers.testWebhooks.consume(route);
   if (outcome.dedupeKey && kind === "production") triggers.triggerState.rememberDedupe(route.workflow.id, outcome.dedupeKey, started.executionId);
   console.warn(`[pi2web:workflow] ${label} exec=${started.executionId} ${method} /${prefix}/${path}`);
   const executionHeaders = { ...cors, "X-Pi-Execution-Id": started.executionId };

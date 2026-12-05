@@ -3,7 +3,9 @@
 // a lock untouched for `stale` ms is left over and may be taken. Same rules as the
 // proper-lockfile package Pi Web used, without the dependency.
 
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir, rm, stat, utimes } from "node:fs/promises";
+import { dirname } from "node:path";
 
 export class LockedError extends Error {
   readonly code = "ELOCKED";
@@ -65,4 +67,90 @@ export async function takeLock(path: string, options: LockOptions): Promise<() =
     clearInterval(timer);
     await rm(path, { recursive: true, force: true });
   };
+}
+
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+function lockOwner(lockPath: string): number | undefined {
+  try {
+    const parsed = JSON.parse(readFileSync(`${lockPath}.owner`, "utf8")) as { pid?: unknown };
+    return typeof parsed.pid === "number" ? parsed.pid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The trigger lock of this process, with its owner file (`<lock>.owner`, the holder's pid). A lock
+ * whose owner process is gone is taken at once instead of waiting for it to go stale.
+ */
+export class TriggerLock {
+  /** The process that holds the lock, as far as known. */
+  ownerPid: number | undefined;
+  private release: (() => Promise<void>) | undefined;
+  private brokeDeadLock = false;
+  private readonly path: string;
+  private readonly onCompromised: () => void;
+
+  constructor(path: string, onCompromised: () => void) {
+    this.path = path;
+    this.onCompromised = onCompromised;
+  }
+
+  /** Takes the lock; false while another live process holds it. */
+  async take(): Promise<boolean> {
+    mkdirSync(dirname(this.path), { recursive: true });
+    try {
+      this.release = await takeLock(this.path, {
+        stale: 30_000,
+        update: 10_000,
+        onCompromised: (error) => {
+          console.error("[pi2web:workflow] the workflow lock was compromised:", error.message);
+          this.release = undefined;
+          this.onCompromised();
+        },
+      });
+      writeFileSync(`${this.path}.owner`, `${JSON.stringify({ pid: process.pid, at: new Date().toISOString() })}\n`, { mode: 0o600 });
+      this.ownerPid = process.pid;
+      return true;
+    } catch (error) {
+      if ((error as { code?: string }).code !== "ELOCKED") {
+        console.error("[pi2web:workflow] could not take the workflow lock:", error instanceof Error ? error.message : error);
+      }
+      this.ownerPid = lockOwner(this.path);
+      // The owner was killed (kill -9, a crash): its lock is not stale yet, but nobody holds it.
+      // Same host only, which the agent dir is (one container, one machine).
+      if (this.ownerPid !== undefined && this.ownerPid !== process.pid && !processAlive(this.ownerPid) && !this.brokeDeadLock) {
+        console.warn(`[pi2web:workflow] the trigger lock of process ${this.ownerPid} is left over: taking it`);
+        this.brokeDeadLock = true;
+        rmSync(this.path, { recursive: true, force: true });
+        rmSync(`${this.path}.owner`, { force: true });
+        try {
+          return await this.take();
+        } finally {
+          this.brokeDeadLock = false;
+        }
+      }
+      return false;
+    }
+  }
+
+  /** Releases the lock if this process holds it. */
+  async free(): Promise<void> {
+    if (!this.release) return;
+    try {
+      await this.release();
+    } catch {
+      // already released
+    }
+    this.release = undefined;
+    rmSync(`${this.path}.owner`, { force: true });
+  }
 }
