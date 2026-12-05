@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { workflowApi, type EvaluationResult, type EvaluationRunSummary } from "@/lib/workflows/client/api";
-import { formatCost, formatTime } from "../format";
+import { formatCost, formatTime } from "@/lib/workflows/client/format";
 import { Spinner, WfIcon } from "../icons";
 
 const EXAMPLE = `[

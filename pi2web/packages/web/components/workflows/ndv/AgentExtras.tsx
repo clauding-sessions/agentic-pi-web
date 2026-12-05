@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { workflowApi } from "@/lib/workflows/client/api";
 import type { Item, WorkflowFile, WorkflowNode } from "@/lib/workflows/types";
-import { formatCost } from "../format";
+import { formatCost } from "@/lib/workflows/client/format";
 import { Spinner, WfIcon } from "../icons";
 import { invalidateDynamicOptions } from "@/lib/workflows/client/dynamic-options";
 

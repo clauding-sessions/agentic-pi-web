@@ -1,7 +1,7 @@
 // [agentic-fork] Connections (09-ui.md §3.2): bezier, a loop back to an earlier node as an arc
 // below both, "N items" after a run, and on hover "+" (insert a node) and delete.
 
-import { itemsLabel } from "../format";
+import { itemsLabel } from "@/lib/workflows/client/format";
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, type Edge, type EdgeProps } from "@xyflow/react";
 import { memo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";

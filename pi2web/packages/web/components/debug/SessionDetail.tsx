@@ -11,12 +11,12 @@ import {
   DEBUG_RUN_STATUS_KEYS,
   type DebugServerClock,
   formatAgo,
-  formatBytes,
   formatCountdown,
   formatDebugSeconds,
   shortDebugId,
   translateDebugCode,
 } from "@/lib/debug/format";
+import { formatBytes } from "@/lib/format-bytes";
 import type { DebugPageReading } from "@/lib/debug/poller";
 import {
   barFraction,

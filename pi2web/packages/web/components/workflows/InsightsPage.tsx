@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { workflowApi, type InsightsReport } from "@/lib/workflows/client/api";
-import { formatCost, formatDuration, formatTime } from "./format";
+import { formatCost, formatDuration, formatTime } from "@/lib/workflows/client/format";
 import { useWorkflows } from "./WorkflowsApp";
 
 const RANGES = [

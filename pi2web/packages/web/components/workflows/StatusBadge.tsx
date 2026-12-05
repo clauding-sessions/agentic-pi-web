@@ -2,7 +2,7 @@
 
 import { useI18n } from "@/hooks/useI18n";
 import type { ExecutionStatus } from "@/lib/workflows/types";
-import { STATUS_ICON } from "./format";
+import { STATUS_ICON } from "@/lib/workflows/client/format";
 import { Spinner, WfIcon } from "./icons";
 
 export function ExecutionStatusBadge({ status, compact = false }: { status: ExecutionStatus; compact?: boolean }) {

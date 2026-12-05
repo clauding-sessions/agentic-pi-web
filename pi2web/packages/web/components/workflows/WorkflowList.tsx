@@ -11,7 +11,7 @@ import type { Issue } from "@/lib/workflows/types";
 import { ActiveToggle } from "./ActiveToggle";
 import { useWorkflows } from "./WorkflowsApp";
 import { ExecutionStatusBadge } from "./StatusBadge";
-import { formatCost } from "./format";
+import { formatCost } from "@/lib/workflows/client/format";
 import { NodeTypeIcon, WfIcon } from "./icons";
 import { folderName, ProjectFolders } from "./ProjectFolders";
 

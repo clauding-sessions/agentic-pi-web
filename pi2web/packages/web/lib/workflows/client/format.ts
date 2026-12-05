@@ -1,6 +1,6 @@
 // [agentic-fork] Small display helpers of the workflow area.
 
-import type { ExecutionStatus } from "@/lib/workflows/types";
+import type { ExecutionStatus } from "../types";
 
 export function formatDuration(ms: number | undefined): string {
   if (ms === undefined || !Number.isFinite(ms)) return "–";
@@ -36,4 +36,10 @@ export const STATUS_ICON: Record<ExecutionStatus, string> = {
 /** "1 item" / "N items" in the current language. */
 export function itemsLabel(t: (key: string, params?: Record<string, string | number>) => string, count: number): string {
   return count === 1 ? t("workflows.data.item") : t("workflows.data.items", { count });
+}
+
+/** A step's execution time, short: "850 ms", "1.2 s". */
+export function formatMs(ms: number | undefined): string {
+  if (ms === undefined) return "";
+  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
 }

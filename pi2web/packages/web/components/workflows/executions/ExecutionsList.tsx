@@ -7,7 +7,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { subscribeExecutions, workflowApi, type ExecutionPage } from "@/lib/workflows/client/api";
 import type { ExecutionStatus, ExecutionSummary } from "@/lib/workflows/types";
 import { ExecutionStatusBadge } from "../StatusBadge";
-import { formatCost, formatDuration, formatTime } from "../format";
+import { formatCost, formatDuration, formatTime } from "@/lib/workflows/client/format";
 import { WfIcon } from "../icons";
 
 const MODES = ["manual", "trigger", "webhook", "retry", "integrated", "error", "builder_test", "evaluation"] as const;

@@ -15,7 +15,7 @@ import { NodeDetailsView } from "../ndv/NodeDetailsView";
 import { ItemsView } from "../ndv/DataPanel";
 import { ExecutionStatusBadge } from "../StatusBadge";
 import { useWorkflows } from "../WorkflowsApp";
-import { formatCost, formatDuration, formatTime, itemsLabel } from "../format";
+import { formatCost, formatDuration, formatTime, itemsLabel } from "@/lib/workflows/client/format";
 import { NodeTypeIcon, Spinner, WfIcon } from "../icons";
 
 const NOOP = () => {};

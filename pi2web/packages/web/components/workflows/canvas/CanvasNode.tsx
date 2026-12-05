@@ -2,7 +2,7 @@
 // trigger, the wide Pi Agent with its sub-node ports, and the sticky note. Status is shown as
 // symbol and text, never by colour alone (§12).
 
-import { itemsLabel } from "../format";
+import { itemsLabel } from "@/lib/workflows/client/format";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { memo } from "react";
 import { useI18n } from "@/hooks/useI18n";

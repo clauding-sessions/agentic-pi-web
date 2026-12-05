@@ -161,13 +161,6 @@ export function formatCountdown(ms: number, t: Translate): string {
   return ms > 0 ? t("debug.time.in", { time: formatDebugDuration(ms, t) }) : t("debug.time.due");
 }
 
-export function formatBytes(bytes: number): string {
-  const value = clampMs(bytes);
-  if (value < 1024) return `${Math.floor(value)} B`;
-  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
-  return `${(value / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 export function shortDebugId(id: string): string {
   return id.length > 8 ? id.slice(0, 8) : id;
 }

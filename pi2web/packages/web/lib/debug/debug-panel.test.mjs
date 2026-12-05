@@ -72,8 +72,6 @@ test("durations read in the panel's units and in a row's single unit", () => {
   assert.equal(state.formatCountdown(3 * SECOND, t), "in 3s");
   assert.equal(state.formatCountdown(0, t), "due");
   assert.equal(state.formatCountdown(-4 * SECOND, t), "due");
-  assert.equal(state.formatBytes(512), "512 B");
-  assert.equal(state.formatBytes(1536), "1.5 KB");
   assert.equal(state.shortDebugId("0123456789abcdef"), "01234567");
 });
 

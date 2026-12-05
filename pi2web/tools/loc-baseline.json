@@ -15,7 +15,6 @@
   "packages/web/components/SidebarMenu.tsx": 841,
   "packages/web/components/SkillsConfig.tsx": 1030,
   "packages/web/components/workflows/editor/WorkflowEditor.tsx": 1312,
-  "packages/web/components/workflows/ndv/NodeDetailsView.tsx": 602,
   "packages/web/hooks/useAgentSession.ts": 3510,
   "packages/web/lib/types.ts": 411
 }
