@@ -6,7 +6,6 @@
   "packages/web/components/ChatMinimap.tsx": 854,
   "packages/web/components/ChatWindow.tsx": 2153,
   "packages/web/components/FileExplorer.tsx": 1923,
-  "packages/web/components/MermaidBlock.tsx": 493,
   "packages/web/components/MessageView.tsx": 2441,
   "packages/web/components/PluginsConfig.tsx": 1034,
   "packages/web/components/ProjectWorktreePicker.tsx": 599,

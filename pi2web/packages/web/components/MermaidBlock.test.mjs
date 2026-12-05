@@ -8,7 +8,9 @@ const jiti = createJiti(import.meta.url, {
 });
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
-const { MermaidBlock, CodeBlock, downloadMermaidSvg } = await jiti.import("./MermaidBlock.tsx");
+const { MermaidBlock } = await jiti.import("./MermaidBlock.tsx");
+const { CodeBlock } = await jiti.import("./CodeBlock.tsx");
+const { downloadMermaidSvg } = await jiti.import("@/lib/svg-download");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { loadPrismLanguages } = await jiti.import("@/lib/prism-languages");
 

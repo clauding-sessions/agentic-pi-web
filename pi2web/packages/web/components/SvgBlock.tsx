@@ -1,13 +1,8 @@
 import { useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import {
-  CodeBlock,
-  DiagramZoomDialog,
-  PreviewFrame,
-  PreviewToggleButton,
-  SvgDownloadButton,
-  downloadSvgFile,
-} from "./MermaidBlock";
+import { CodeBlock } from "./CodeBlock";
+import { DiagramZoomDialog, PreviewFrame, PreviewToggleButton, SvgDownloadButton } from "./diagram/DiagramChrome";
+import { downloadSvgFile } from "@/lib/svg-download";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 

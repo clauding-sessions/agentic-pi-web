@@ -12,7 +12,8 @@ import { markdownPreviewRemarkPlugins } from "@/lib/markdown/remark";
 import { normalizeDisplayMath } from "@/lib/markdown/display-math";
 import { isPlantUmlLang } from "@/lib/plantuml";
 import { fileUrl } from "@/lib/api/files";
-import { CodeBlock, MermaidBlock } from "@/components/MermaidBlock";
+import { CodeBlock } from "@/components/CodeBlock";
+import { MermaidBlock } from "@/components/MermaidBlock";
 import { PlantUmlBlock } from "@/components/PlantUmlBlock";
 import { FrontmatterCard } from "@/components/FrontmatterCard";
 

@@ -12,7 +12,8 @@ import { normalizeDisplayMath } from "@/lib/markdown/display-math";
 import { parseFenceBlock, splitMarkdownBlocks } from "@/lib/markdown-blocks";
 import { isPlantUmlLang } from "@/lib/plantuml";
 import { ImagePreview } from "./ImagePreview";
-import { MermaidBlock, CodeBlock } from "./MermaidBlock";
+import { MermaidBlock } from "./MermaidBlock";
+import { CodeBlock } from "./CodeBlock";
 import { PlantUmlBlock } from "./PlantUmlBlock";
 import { SvgBlock } from "./SvgBlock";
 
