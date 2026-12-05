@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { HttpProxySettingsResponse } from "@/lib/api-types";
-import { readJsonOrThrow } from "@/lib/fetch-json";
+import { readJsonOrThrow } from "@/lib/api/http";
 import { ConfigButton, ConfigDetailActions, ConfigSwitch } from "./SettingsUi";
 
 const ERROR_KEYS = {

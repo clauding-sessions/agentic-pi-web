@@ -16,8 +16,11 @@ import { normalizeToolCalls } from "@/lib/normalize";
 import type { SandboxChoice } from "@/lib/sandbox-client";
 import { createNoticeId, noticeReducer, type NoticeType } from "@/lib/notice-queue";
 import { useSessionSandbox } from "@/hooks/useSessionSandbox";
-import { AgentCommandError, agentStatusUrl, EXTENSION_REPORTED_CODE, isPromptRejectedError, sendAgentCommand } from "@/lib/agent-client";
-import { createSideChat, SIDE_REFUSAL_MESSAGES } from "@/lib/side-chat-client";
+import { AgentCommandError, EXTENSION_REPORTED_CODE, isPromptRejectedError, openAgentEvents, readAgentState, readAgentStatus, renewSessionLease, sendAgentCommand, startNewSession, type AgentStateResponse } from "@/lib/api/agent";
+import { ApiError } from "@/lib/api/http";
+import { readAllModels, readModels, saveDefaultModel, type ModelEntry, type ModelsResponse, type SelectedModel } from "@/lib/api/models";
+import { readSession, readSessionContext, readSessionState, type SessionData } from "@/lib/api/sessions";
+import { createSideChat, SIDE_REFUSAL_MESSAGES } from "@/lib/api/side-chat";
 import { missingCwdFromBody } from "@/lib/missing-cwd";
 import { useSessionFork } from "@/hooks/useSessionFork";
 import {
@@ -75,34 +78,6 @@ import {
   type ClientAssistantMessageEvent,
 } from "@/lib/streaming-message";
 
-export interface SessionData {
-  sessionId: string;
-  filePath: string;
-  totalActiveMs: number;
-  tree: SessionTreeNode[];
-  leafId: string | null;
-  toolNames?: string[];
-  /** The session's sandbox choice when it is on (T8.1). */
-  sandbox?: SandboxChoice;
-  /** Opaque freshness token for the session view cache (summary tree reads). */
-  snapshotRevision?: string | null;
-  /** "summary" when `tree` carries the body-free navigation format. */
-  treeFormat?: "summary";
-  context: {
-    messages: AgentMessage[];
-    entryIds: string[];
-    oldestEntryId: string | null;
-    hasMore: boolean;
-    turnsBefore: number;
-    thinkingLevel: string;
-    model: { provider: string; modelId: string } | null;
-  };
-  /** Cumulative usage over ALL session-file entries (incl. compacted history). */
-  stats?: SessionFileStats;
-  /** True when GET ?force=1 dropped a stale live wrapper and rebuilt from disk. */
-  wrapperRebuilt?: boolean;
-}
-
 interface AgentEvent {
   type: string;
   [key: string]: unknown;
@@ -116,23 +91,6 @@ interface CompactCommandResult {
 interface LastAssistantTextResponse {
   text?: string;
 }
-
-type AgentStateResponse = {
-  model?: { provider: string; id: string };
-  contextUsage?: { percent: number | null; contextWindow: number; tokens: number | null } | null;
-  /** Active time over the live wrapper's entries (the snapshot carries the same field). */
-  totalActiveMs?: number;
-  systemPrompt?: string;
-  thinkingLevel?: string;
-  isStreaming?: boolean;
-  isPromptRunning?: boolean;
-  isBashRunning?: boolean;
-  isCompacting?: boolean;
-  autoCompactionEnabled?: boolean;
-  extensionStatuses?: ExtensionStatusItem[];
-  extensionWidgets?: ExtensionWidgetItem[];
-  queuedMessages?: { steering?: string[]; followUp?: string[] } | null;
-};
 
 export interface QueuedMessages {
   steering: string[];
@@ -305,9 +263,6 @@ const EVENT_STREAM_STALE_MS = AGENT_EVENT_HEARTBEAT_MS * 2.5;
 type SessionLeaseOutcome = SessionLeaseReply | "unanswered" | null;
 // This page's id, the `?holder=` of its event streams: lib/page-debug.ts.
 export { peekPageId };
-function sessionLeaseUrl(sid: string): string {
-  return `/api/agent/${encodeURIComponent(sid)}/lease`;
-}
 // Retry temporary model-list failures without requiring a page refresh.
 const MODELS_RETRY_DELAYS_MS = [2_000, 5_000, 10_000];
 const NOTICE_VISIBLE_MS = 5000;
@@ -344,7 +299,6 @@ export interface AttachedImage {
   previewUrl: string;
 }
 
-type SelectedModel = { provider: string; modelId: string };
 /**
  * A normal send whose prompt request failed without the server's refusal (#1432):
  * what to give back should the server turn out never to have got it.
@@ -370,21 +324,6 @@ type UnconfirmedSend = {
 };
 /** `clear_queue` and `abort`: queued texts, plus the images of prompts parked behind a compaction. */
 type RecalledPrompts = { steering?: string[]; followUp?: string[]; images?: Array<{ data: string; mimeType: string }> };
-type ModelEntry = { id: string; name: string; provider: string; providerName: string };
-type ModelsResponse = {
-  models: Record<string, string>;
-  modelList?: ModelEntry[];
-  defaultModel?: SelectedModel | null;
-  defaultThinkingLevel?: string | null;
-  savedDefaultThinkingLevel?: string | null;
-  thinkingLevels?: Record<string, string[]>;
-  thinkingLevelMaps?: Record<string, Record<string, string | null>>;
-  thinkingLevelPins?: Record<string, string>;
-  modelError?: string;
-  modelScopeWarnings?: string[];
-  isScoped?: boolean;
-};
-
 type SlashCommandsResponse = {
   commands?: SlashCommandInfo[];
 };
@@ -604,7 +543,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     eventConnectionRef.current = new AgentEventConnection({
       createSource: (sid) => trackEventSource(
         "agent",
-        new EventSource(`/api/agent/${encodeURIComponent(sid)}/events?holder=${encodeURIComponent(pageId())}`),
+        openAgentEvents(sid, pageId()),
         sid,
       ),
       onEvent: (event) => handleAgentEventRef.current?.(event as AgentEvent),
@@ -763,9 +702,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     const runId = promptRunIdRef.current;
     const requestId = ++contextUsageRequestIdRef.current;
     try {
-      const res = await fetch(agentStatusUrl(sid));
-      if (!res.ok) return;
-      const data = await res.json() as { state?: AgentStateResponse };
+      const data = await readAgentStatus(sid);
       applyLiveUsage(data.state, sid, runId, requestId);
     } catch {
       // A later message or the running-state poll retries the usage read.
@@ -788,8 +725,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       if (showLoading) setLoading(true);
       const params = new URLSearchParams({ deferThinking: "1", deferMedia: "1", tree: "summary" });
       if (options?.force) params.set("force", "1");
-      const res = await fetch(`/api/sessions/${encodeURIComponent(sid)}?${params}`);
-      if (res.status === 404) {
+      const d = await readSession(sid, params);
+      if (d === null) {
         if (showLoading) {
           setData(null);
           setActiveLeafId(null);
@@ -803,8 +740,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         deleteSessionViewSnapshot(sid);
         return null;
       }
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const d = await res.json() as SessionData;
       if (sessionIdRef.current !== sid) return null;
       if ((lastReadContextRef.current?.seq ?? 0) < readSeq) {
         lastReadContextRef.current = { sid, seq: readSeq, messages: d.context.messages, entryIds: d.context.entryIds ?? [] };
@@ -907,9 +842,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       try {
         const runId = promptRunIdRef.current;
         const usageRequestId = ++contextUsageRequestIdRef.current;
-        const stateRes = await fetch(`/api/sessions/${encodeURIComponent(sid)}/state`);
-        if (!stateRes.ok) throw new Error(`HTTP ${stateRes.status}`);
-        const agentState = await stateRes.json() as { running: boolean; state?: AgentStateResponse };
+        const agentState = await readSessionState(sid);
         if (sessionIdRef.current !== sid) return null;
 
         const liveState = agentState.state;
@@ -951,10 +884,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       // then prepend them. Omitting `before` fetches the most-recent `tail`.
       if (before) params.set("before", before);
       if (options?.tail) params.set("tail", String(options.tail));
-      const url = `/api/sessions/${encodeURIComponent(sid)}/context?${params}`;
-      const res = await fetch(url, { signal: options?.signal });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const d = await res.json() as { context: SessionData["context"] };
+      const d = await readSessionContext(sid, params, options?.signal);
       if (sessionIdRef.current !== sid || options?.signal?.aborted || !sessionHookMountedRef.current) return;
       setHistoryCursor(d.context.oldestEntryId);
       setHasEarlierMessages(d.context.hasMore);
@@ -1069,33 +999,14 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       const toolNames = getToolNamesForPreset(toolPreset);
       sessionToolsPinnedRef.current = toolNames !== undefined;
       const sandboxChoice = newSessionSandbox();
-      const res = await fetch("/api/agent/new", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cwd: newSessionCwd,
-          type: "ensure_session",
-          ...(toolNames !== undefined ? { toolNames } : {}),
-          ...(sandboxChoice ? { sandbox: sandboxChoice } : {}),
-          ...(selectedModel ? { provider: selectedModel.provider, modelId: selectedModel.modelId } : {}),
-          ...(selectedThinkingLevel
-            ? { thinkingLevel: selectedThinkingLevel }
-            : {}),
-        }),
+      const result = await startNewSession({
+        cwd: newSessionCwd,
+        type: "ensure_session",
+        ...(toolNames !== undefined ? { toolNames } : {}),
+        ...(sandboxChoice ? { sandbox: sandboxChoice } : {}),
+        ...(selectedModel ? { provider: selectedModel.provider, modelId: selectedModel.modelId } : {}),
+        ...(selectedThinkingLevel ? { thinkingLevel: selectedThinkingLevel } : {}),
       });
-      if (!res.ok) {
-        // The server's reason (a project folder that no longer exists, a model Chat only
-        // cannot load) beats a bare status.
-        const body = await res.json().catch(() => null) as { error?: unknown } | null;
-        const message = typeof body?.error === "string" ? body.error : `HTTP ${res.status}`;
-        const cwdGone = missingCwdFromBody(body);
-        throw cwdGone ? new AgentCommandError(message, res.status, undefined, undefined, cwdGone) : new Error(message);
-      }
-      const result = await res.json() as {
-        sessionId: string;
-        model?: SelectedModel | null;
-        thinkingLevel?: ThinkingLevelOption;
-      };
       const realId = result.sessionId;
       sessionIdRef.current = realId;
       applyNewSessionStartState(result, selectedModel, selectedThinkingLevel);
@@ -1279,9 +1190,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       leaseDebugRef.current.inFlightSince = startedAt;
       leaseDebugRef.current.requests += 1;
       try {
-        const response = await fetch(sessionLeaseUrl(sid), { method: "POST", cache: "no-store", signal: controller.signal });
-        httpStatus = response.status;
-        result = response.ok ? await response.json() as SessionLeaseReply : null;
+        const { status, reply } = await renewSessionLease(sid, controller.signal);
+        httpStatus = status;
+        result = reply;
         return result;
       } catch (error) {
         // Timed out (queued behind open streams) or no network. A body that is no
@@ -1608,9 +1519,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       ) return;
 
       try {
-        const res = await fetch(agentStatusUrl(sid));
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json() as { running?: boolean; state?: AgentStateResponse };
+        const data = await readAgentStatus(sid);
         if (
           generation !== eventStreamGraceGenerationRef.current
           || sessionIdRef.current !== sid
@@ -1693,9 +1602,11 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     while (agentRunningRef.current && Date.now() - startedAt < PROMPT_SETTLE_MAX_MS) {
       if (runId !== undefined && promptRunIdRef.current !== runId) return;
       try {
-        const res = await fetch(agentStatusUrl(sid));
-        if (res.ok) {
-          const data = await res.json() as { running?: boolean; state?: AgentStateResponse };
+        const data = await readAgentStatus(sid).catch((error: unknown) => {
+          if (error instanceof ApiError) return null;
+          throw error;
+        });
+        if (data) {
           const state = data.state;
           syncLiveModel(state);
           if (!data.running || !state || (!state.isStreaming && !state.isPromptRunning)) {
@@ -1721,9 +1632,11 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     ) {
       await delay(BASH_STATE_RECONCILE_MS);
       try {
-        const res = await fetch(agentStatusUrl(sid));
-        if (!res.ok) continue;
-        const data = await res.json() as { state?: AgentStateResponse };
+        const data = await readAgentStatus(sid).catch((error: unknown) => {
+          if (error instanceof ApiError) return null;
+          throw error;
+        });
+        if (!data) continue;
         syncLiveModel(data.state);
         if (data.state?.isBashRunning) continue;
 
@@ -1749,9 +1662,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     const runId = promptRunIdRef.current;
     const usageRequestId = ++contextUsageRequestIdRef.current;
     try {
-      const res = await fetch(agentStatusUrl(sid));
-      if (!res.ok) return;
-      const data = await res.json() as { running?: boolean; state?: AgentStateResponse };
+      const data = await readAgentStatus(sid);
       // A slow response can straddle a run boundary (previous run finished
       // and the user already started the next one while this request was in
       // flight) — everything in it is stale, drop it.
@@ -1777,10 +1688,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         if (state.extensionStatuses !== undefined) setExtensionStatuses(state.extensionStatuses ?? []);
         if (state.extensionWidgets !== undefined) setExtensionWidgets(state.extensionWidgets ?? []);
         // The poll leaves the prompt out: read the one the run ended with once, as agent_end does.
-        fetch(`/api/agent/${encodeURIComponent(sid)}`)
-          .then((r) => r.ok ? r.json() : null)
-          .then((d: { state?: AgentStateResponse } | null) => {
-            if (!d || !sessionHookMountedRef.current || sessionIdRef.current !== sid) return;
+        readAgentState(sid)
+          .then((d) => {
+            if (!sessionHookMountedRef.current || sessionIdRef.current !== sid) return;
             if (d.state?.systemPrompt !== undefined) setSystemPrompt(d.state.systemPrompt ?? null);
           })
           .catch(() => {});
@@ -1837,9 +1747,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const readIdleMessages = useCallback(async (sid: string) => {
     // `tail` counts user and assistant entries: 1 reads from the newest of them to the leaf.
     const params = new URLSearchParams({ deferThinking: "1", deferMedia: "1", tail: "1" });
-    const res = await fetch(`/api/sessions/${encodeURIComponent(sid)}/context?${params}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const { context, leafId } = await res.json() as { context: SessionData["context"]; leafId?: string | null };
+    const { context, leafId } = await readSessionContext(sid, params);
     // A run started meanwhile shows its own messages, and its end reads them all.
     if (!idleMessageReadWanted(sid)) return;
     // The window as it is now: a read that landed meanwhile started after the
@@ -1947,10 +1855,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           const runId = promptRunIdRef.current;
           const usageRequestId = ++contextUsageRequestIdRef.current;
           loadSession(sid);
-          fetch(`/api/agent/${encodeURIComponent(sid)}`)
-            .then((r) => r.ok ? r.json() : null)
-            .then((d: { state?: AgentStateResponse } | null) => {
-              if (!d || !sessionHookMountedRef.current || sessionIdRef.current !== sid || promptRunIdRef.current !== runId) return;
+          readAgentState(sid)
+            .then((d) => {
+              if (!sessionHookMountedRef.current || sessionIdRef.current !== sid || promptRunIdRef.current !== runId) return;
               syncLiveModel(d.state);
               applyLiveUsage(d.state, sid, runId, usageRequestId);
               if (d.state?.systemPrompt !== undefined) setSystemPrompt(d.state.systemPrompt ?? null);
@@ -2599,8 +2506,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     // run's end reads the file.
     const midRun = agentRunningRef.current || bashRunningRef.current;
     const syncLiveState = async () => {
-      const res = await fetch(agentStatusUrl(sid)).catch(() => null);
-      const d = res?.ok ? await res.json().catch(() => null) as { state?: AgentStateResponse } | null : null;
+      const d = await readAgentStatus(sid).catch(() => null);
       if (d?.state && sessionHookMountedRef.current && sessionIdRef.current === sid) syncLiveModel(d.state);
     };
     try {
@@ -2671,28 +2577,13 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
 
   const loadModels = useCallback(async (signal?: AbortSignal) => {
     const modelCwd = newSessionCwd ?? session?.cwd ?? "";
-    const modelsUrl = modelCwd ? `/api/models?cwd=${encodeURIComponent(modelCwd)}` : "/api/models";
     let d: ModelsResponse;
     let cwdGone: string | null = null;
     try {
-      const res = await fetch(modelsUrl, signal ? { signal } : undefined);
-      if (!res.ok) {
-        let detail = "";
-        try {
-          const body: unknown = await res.json();
-          if (body && typeof body === "object" && "error" in body && typeof body.error === "string") {
-            detail = body.error;
-          }
-          cwdGone = missingCwdFromBody(body);
-        } catch (e) {
-          if (e instanceof DOMException && e.name === "AbortError") throw e;
-          // Non-JSON error responses fall back to the HTTP status.
-        }
-        throw new Error(detail || `Failed to load models (HTTP ${res.status})`);
-      }
-      d = await res.json() as ModelsResponse;
+      d = await readModels(modelCwd, signal);
       signal?.throwIfAborted();
     } catch (e) {
+      if (e instanceof ApiError) cwdGone = missingCwdFromBody(e.body);
       if (!signal?.aborted && !(e instanceof DOMException && e.name === "AbortError")) {
         // A moved or deleted project folder is not a model problem (#1422).
         setModelsMissingCwd(cwdGone);
@@ -2755,10 +2646,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     const load = {};
     allModelsLoadRef.current = load;
     const modelCwd = newSessionCwd ?? session?.cwd ?? "";
-    fetch(`/api/models?scope=all${modelCwd ? `&cwd=${encodeURIComponent(modelCwd)}` : ""}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`Failed to load models (HTTP ${res.status})`);
-        const d = await res.json() as ModelsResponse;
+    readAllModels(modelCwd)
+      .then((d) => {
         if (allModelsLoadRef.current !== load) return;
         setModelNames((prev) => ({ ...d.models, ...prev }));
         setModelThinkingLevels((prev) => ({ ...d.thinkingLevels, ...prev }));
@@ -2785,20 +2674,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     edit: { provider: string; modelId: string } | { thinkingLevel: ConcreteThinkingLevel },
   ) => {
     const cwd = newSessionCwd ?? session?.cwd;
-    const res = await fetch("/api/models/default", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...(cwd ? { cwd } : {}), ...edit }),
-    });
-    if (res.ok) return;
-    let detail = "";
-    try {
-      const body: unknown = await res.json();
-      if (body && typeof body === "object" && "error" in body && typeof body.error === "string") detail = body.error;
-    } catch {
-      // Non-JSON error responses fall back to the HTTP status.
-    }
-    throw new Error(detail || `HTTP ${res.status}`);
+    await saveDefaultModel(cwd, edit);
   }, [newSessionCwd, session?.cwd]);
 
   const reloadModelsQuietly = useCallback(() => {

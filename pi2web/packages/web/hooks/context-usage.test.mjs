@@ -5,7 +5,9 @@ import { Script, createContext } from "node:vm";
 import ts from "typescript";
 import { createJiti } from "jiti";
 
-const { agentStatusUrl } = await createJiti(import.meta.url, { interopDefault: true }).import("../lib/agent-client.ts");
+const jiti = createJiti(import.meta.url, { interopDefault: true });
+const { agentStatusUrl } = await jiti.import("../lib/api/agent.ts");
+const { ApiError, readOkJson } = await jiti.import("../lib/api/http.ts");
 
 const source = ts.createSourceFile("useAgentSession.ts", await readFile(new URL("./useAgentSession.ts", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true);
 const nodes = [];
@@ -27,6 +29,8 @@ function setup() {
     setContextUsage: (value) => writes.push(value),
     setLiveTotalActiveMs: (value) => activeWrites.push({ sessionId: value.sessionId, value: value.value }), agentStatusUrl,
     fetch: (url) => { const request = Promise.withResolvers(); requests.push({ ...request, url }); return request.promise; },
+    // lib/api/agent's read, over this test's fetch.
+    readAgentStatus: async (sid) => readOkJson(await context.fetch(agentStatusUrl(sid))), ApiError,
     syncLiveModel() {}, setIsCompacting() {}, setAutoCompactionEnabled() {}, setQueuedMessages() {},
     normalizeQueuedMessages: (value) => value, finishPromptWithoutStream: () => { throw new Error("busy run settled"); },
   });

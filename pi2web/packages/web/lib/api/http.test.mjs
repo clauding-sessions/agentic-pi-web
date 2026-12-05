@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createJiti } from "jiti";
 
-const { readJsonOrThrow } = await createJiti(import.meta.url).import("./fetch-json.ts");
+const { readJsonOrThrow } = await createJiti(import.meta.url).import("./http.ts");
 
 const answer = (status, body) => ({
   ok: status >= 200 && status < 300,

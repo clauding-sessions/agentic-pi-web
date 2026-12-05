@@ -1,0 +1,85 @@
+// Reading sessions: GET /api/sessions/[id], its live state and pages of its
+// context (the chat transcript's reads).
+import type { SandboxChoice } from "../sandbox-client";
+import type { SessionFileStats } from "../session-stats";
+import type { AgentMessage, SessionInfo, SessionTreeNode } from "../types";
+import type { AgentStateResponse } from "./agent";
+import { jsonRequest, readAnswer, readOkJson, seg } from "./http";
+
+export interface SessionContext {
+  messages: AgentMessage[];
+  entryIds: string[];
+  oldestEntryId: string | null;
+  hasMore: boolean;
+  turnsBefore: number;
+  thinkingLevel: string;
+  model: { provider: string; modelId: string } | null;
+}
+
+export interface SessionData {
+  sessionId: string;
+  filePath: string;
+  totalActiveMs: number;
+  tree: SessionTreeNode[];
+  leafId: string | null;
+  toolNames?: string[];
+  /** The session's sandbox choice when it is on (T8.1). */
+  sandbox?: SandboxChoice;
+  /** Opaque freshness token for the session view cache (summary tree reads). */
+  snapshotRevision?: string | null;
+  /** "summary" when `tree` carries the body-free navigation format. */
+  treeFormat?: "summary";
+  context: SessionContext;
+  /** Cumulative usage over ALL session-file entries (incl. compacted history). */
+  stats?: SessionFileStats;
+  /** True when GET ?force=1 dropped a stale live wrapper and rebuilt from disk. */
+  wrapperRebuilt?: boolean;
+}
+
+/** The session as the chat view reads it; null when it does not exist (404). */
+export async function readSession(sessionId: string, params: URLSearchParams): Promise<SessionData | null> {
+  const res = await fetch(`/api/sessions/${seg(sessionId)}?${params}`);
+  if (res.status === 404) return null;
+  return readOkJson<SessionData>(res);
+}
+
+/** The live wrapper's state while pi runs the session. */
+export async function readSessionState(sessionId: string): Promise<{ running: boolean; state?: AgentStateResponse }> {
+  return readOkJson(await fetch(`/api/sessions/${seg(sessionId)}/state`));
+}
+
+/** A page of a leaf's context (`leafId`, `tail`, `before`); `leafId` in the answer names the leaf read. */
+export async function readSessionContext(sessionId: string, params: URLSearchParams, signal?: AbortSignal): Promise<{ context: SessionContext; leafId?: string | null }> {
+  return readOkJson(await fetch(`/api/sessions/${seg(sessionId)}/context?${params}`, signal ? { signal } : undefined));
+}
+
+/** GET /api/sessions: every session, and the running sets as the list was read. */
+export interface SessionList {
+  sessions: SessionInfo[];
+  sessionListVersion: number;
+  runningSessionIds?: string[];
+  awaitingInputSessionIds?: string[];
+  remoteDisconnectedSessionIds?: string[];
+  completionNotificationSuppressedSessionIds?: string[];
+}
+
+/** `summary`: rows without details where the file changed; `force`: scan every file again. */
+export async function listSessions(options: { summary?: boolean; force?: boolean } = {}): Promise<SessionList> {
+  const url = options.summary ? "/api/sessions?summary=1" : options.force ? "/api/sessions?force=1" : "/api/sessions";
+  return readOkJson<SessionList>(await fetch(url, { cache: "no-store" }));
+}
+
+/** Renames the session; false when refused. */
+export async function renameSession(sessionId: string, name: string): Promise<boolean> {
+  return (await fetch(`/api/sessions/${seg(sessionId)}`, jsonRequest("PATCH", { name }))).ok;
+}
+
+/** Deletes the session and its subagents; false when refused. */
+export async function deleteSession(sessionId: string): Promise<boolean> {
+  return (await fetch(`/api/sessions/${seg(sessionId)}`, { method: "DELETE" })).ok;
+}
+
+/** Copies the session's current branch into a new session; a refusal says why in `code`. */
+export async function forkSession(sessionId: string) {
+  return readAnswer<{ session: SessionInfo }>(await fetch(`/api/sessions/${seg(sessionId)}/fork`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }));
+}

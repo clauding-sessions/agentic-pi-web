@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { NewSessionContext, NewSessionTarget, ProjectChoice } from "@/lib/new-session-context";
 import { focusIfLost } from "@/lib/stacked-dialog";
+import { readHome } from "@/lib/api/folders";
 import { ProjectWorktreePicker, type ProjectWorktreeControl, type ProjectWorktreePickerHandle } from "./ProjectWorktreePicker";
 
 /** The bar's two controls. A move names the one it came from, which takes focus in the bar that replaces this one. */
@@ -27,20 +28,10 @@ interface Props {
 // The home folder the paths (the menus', a detached checkout's in the
 // worktree button) show as ~, asked for once per page: the bar mounts again
 // with every move of the fresh composer.
-let homeDirCheck: Promise<string> | null = null;
 let homeDirFound = "";
-function loadHomeDir(): Promise<string> {
-  homeDirCheck ??= fetch("/api/home")
-    .then((response) => response.json())
-    .then((data: { home?: string }) => {
-      homeDirFound = data.home ?? "";
-      return homeDirFound;
-    })
-    .catch(() => {
-      homeDirCheck = null;
-      return "";
-    });
-  return homeDirCheck;
+async function loadHomeDir(): Promise<string> {
+  homeDirFound = (await readHome()) ?? "";
+  return homeDirFound;
 }
 
 /**

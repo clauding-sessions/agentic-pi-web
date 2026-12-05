@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createJiti } from "jiti";
 
-const { createSideChat, deleteSideChat } = await createJiti(import.meta.url).import("./side-chat-client.ts");
+const { createSideChat, deleteSideChat } = await createJiti(import.meta.url).import("./side-chat.ts");
 
 function answer(t, status, body) {
   const calls = [];

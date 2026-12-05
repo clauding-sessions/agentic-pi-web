@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { errorMessage } from "@/lib/errors";
-import { readJsonOrThrow } from "@/lib/fetch-json";
+import { readJsonOrThrow } from "@/lib/api/http";
 import { ConfigButton, ConfigSwitch } from "./SettingsUi";
 
 type Action = "allow" | "ask" | "deny";

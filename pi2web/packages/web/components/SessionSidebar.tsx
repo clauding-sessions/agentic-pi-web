@@ -145,12 +145,9 @@ import {
   UploadIcon,
 } from "./SidebarIcons";
 import { errorMessage } from "@/lib/errors";
-
-interface FileManagerAvailability {
-  supported: boolean;
-  reason: string | null;
-  platform: string;
-}
+import { readRunningSessions } from "@/lib/api/agent";
+import { createDefaultCwd, createWorktree as createWorktreeIn, openInFileManager as openInFileManagerOf, readFileManager, readHome, readWorktrees, removeWorktree, validateCwd, type FileManagerAvailability } from "@/lib/api/folders";
+import { deleteSession, forkSession, listSessions, renameSession } from "@/lib/api/sessions";
 
 // Server error codes with a translation; any other code is shown verbatim.
 const FILE_MANAGER_ERROR_KEYS: Record<string, string> = {
@@ -217,12 +214,6 @@ function ToolbarIconButton({
       {children}
     </button>
   );
-}
-
-function sessionListUrl(summary: boolean, force: boolean): string {
-  if (summary) return "/api/sessions?summary=1";
-  if (force) return "/api/sessions?force=1";
-  return "/api/sessions";
 }
 
 /** How a pick in the sidebar opens a session. */
@@ -905,18 +896,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     const loadId = ++sessionLoadIdRef.current;
     try {
       if (showLoading) setLoading(true);
-      const res = await fetch(sessionListUrl(summary, force), {
-        cache: "no-store",
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json() as {
-        sessions: SessionInfo[];
-        sessionListVersion: number;
-        runningSessionIds?: string[];
-        awaitingInputSessionIds?: string[];
-        remoteDisconnectedSessionIds?: string[];
-        completionNotificationSuppressedSessionIds?: string[];
-      };
+      const data = await listSessions({ summary, force });
       if (loadId !== sessionLoadIdRef.current) return false;
       sessionListVersionRef.current = data.sessionListVersion;
       setAllSessions(data.sessions);
@@ -1001,8 +981,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   // label (Explorer / Finder / generic) and disable itself when unavailable.
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/open-in-explorer")
-      .then((res) => res.ok ? res.json() as Promise<FileManagerAvailability> : null)
+    readFileManager()
       .then((data) => { if (!cancelled && data) setFileManager(data); })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -1015,15 +994,8 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
    */
   const openInFileManager = useCallback(async (request: { cwd: string } | { reveal: string }): Promise<string | null> => {
     try {
-      const res = await fetch("/api/open-in-explorer", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
-      if (res.ok) return null;
-      const data = await res.json().catch(() => ({})) as { error?: string };
-      const code = data.error ?? `HTTP ${res.status}`;
-      return t(FILE_MANAGER_ERROR_KEYS[code] ?? code);
+      const code = await openInFileManagerOf(request);
+      return code === null ? null : t(FILE_MANAGER_ERROR_KEYS[code] ?? code);
     } catch (error) {
       return errorMessage(error);
     }
@@ -1099,23 +1071,10 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
       let outcome: "ok" | "error" | "aborted" = "error";
       let httpStatus: number | null = null;
       try {
-        const res = await fetch("/api/agent/running", {
-          cache: "no-store",
-          signal: current.signal,
-        });
-        httpStatus = res.status;
-        if (!res.ok) return;
+        const { status, reply: data } = await readRunningSessions(current.signal);
+        httpStatus = status;
+        if (!data) return;
         outcome = "ok";
-        const data = await res.json() as {
-          sessionListVersion: number;
-          runningSessionIds?: string[];
-          awaitingInputSessionIds?: string[];
-          remoteDisconnectedSessionIds?: string[];
-          completionNotificationSuppressedSessionIds?: string[];
-          subagentsActiveSessionIds?: string[];
-          sessionUiStateRevision?: number | null;
-          serverNow?: number;
-        };
         answeredAt = Date.now();
         if (stopped || controller !== current) return;
         runningPollAuthoritativeRef.current = true;
@@ -1285,9 +1244,9 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   }, [explorerRefreshKey]);
 
   useEffect(() => {
-    fetch("/api/home").then((r) => r.json()).then((d: { home?: string }) => {
-      if (d.home) setHomeDir(d.home);
-    }).catch(() => {});
+    void readHome().then((home) => {
+      if (home) setHomeDir(home);
+    });
   }, []);
 
   const restoredRef = useRef(false);
@@ -1346,9 +1305,8 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     }
     let cancelled = false;
     setWorktreeLoadingCwd(selectedCwd);
-    fetch(`/api/worktrees?cwd=${encodeURIComponent(selectedCwd)}`)
-      .then((r) => r.json())
-      .then((d: { projectRoot?: string; projectKey?: string; isGit?: boolean; isTopLevel?: boolean; currentWorktreePath?: string | null; worktrees?: WorktreeEntry[]; error?: string }) => {
+    readWorktrees(selectedCwd)
+      .then((d) => {
         if (cancelled) return;
         setWorktreeLoadingCwd(null);
         if (d.error || !d.projectRoot) {
@@ -1420,19 +1378,9 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     setCustomPathValidating(true);
     setCustomPathError(null);
     try {
-      const res = await fetch("/api/cwd/validate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cwd: path }),
-      });
-      const data = await res.json().catch(() => ({})) as {
-        cwd?: string;
-        projectRoot?: string;
-        projectKey?: string;
-        error?: string;
-      };
-      if (!res.ok || data.error || !data.cwd || !data.projectRoot || !data.projectKey) {
-        setCustomPathError(data.error ?? `HTTP ${res.status}`);
+      const { ok, status, data } = await validateCwd(path);
+      if (!ok || data.error || !data.cwd || !data.projectRoot || !data.projectKey) {
+        setCustomPathError(data.error ?? `HTTP ${status}`);
         return;
       }
       if (remember) {
@@ -1471,8 +1419,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   }, []);
   const handleDefaultCwd = useCallback(async (purpose: "files" | "new-session" = "files") => {
     try {
-      const res = await fetch("/api/default-cwd", { method: "POST" });
-      const data = await res.json() as { cwd?: string; error?: string };
+      const data = await createDefaultCwd();
       // Select it like any other directory, so validation, project identity and
       // the file allow-list all go through /api/cwd/validate. It is not a path
       // the user typed, so the custom-path picker does not remember it.
@@ -1490,14 +1437,9 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   // listed even when nobody moves there. The picker moves there itself.
   const createWorktree = useCallback(async (project: ProjectChoice, branch: string): Promise<{ path: string } | { error: string }> => {
     try {
-      const res = await fetch("/api/worktrees", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cwd: project.root, branch }),
-      });
-      const data = await res.json().catch(() => ({})) as { path?: string; error?: string; code?: string; branch?: string; worktreePath?: string };
-      if (!res.ok || data.error || !data.path) {
-        const failure = worktreeCreateFailure(data, res.status);
+      const { ok, status, data } = await createWorktreeIn(project.root, branch);
+      if (!ok || data.error || !data.path) {
+        const failure = worktreeCreateFailure(data, status);
         return "key" in failure
           ? { error: t(failure.key, { ...failure.params, path: shortenPath(failure.params.path) }) }
           : failure;
@@ -1517,15 +1459,10 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   // and the picker asks before retrying with force.
   const handleRemoveWorktree = useCallback(async (project: ProjectChoice, path: string, force: boolean): Promise<WorktreeRemoval> => {
     try {
-      const res = await fetch("/api/worktrees", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cwd: project.root, path, force }),
-      });
-      const data = await res.json().catch(() => ({})) as { error?: string; dirty?: boolean };
-      if (!res.ok) {
+      const { ok, status, data } = await removeWorktree(project.root, path, force);
+      if (!ok) {
         if (data.dirty && !force) return "dirty";
-        return { error: data.error ?? `HTTP ${res.status}` };
+        return { error: data.error ?? `HTTP ${status}` };
       }
       if (currentWorktreePath === path) setSelectedCwd(project.root);
       setWtRefreshKey((k) => k + 1);
@@ -2138,11 +2075,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     // skill-invoked session stays a no-op instead of persisting raw XML.)
     if (renameValue === title || name === (session.name ?? "")) return;
     try {
-      await fetch(`/api/sessions/${encodeURIComponent(session.id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
-      });
+      await renameSession(session.id, name);
       void loadSessions();
     } catch {
       // ignore
@@ -2173,9 +2106,9 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     setConfirmDeleteRootId((current) => (current === session.id ? null : current));
     try {
       // The server deletes the family's subagent sessions with it.
-      const res = await fetch(`/api/sessions/${encodeURIComponent(session.id)}`, { method: "DELETE" });
+      const deleted = await deleteSession(session.id);
       // Drafts are kept in this browser's storage: they go with their sessions.
-      if (res.ok) [session, ...family.subagents].forEach((member) => clearDraft(member.id));
+      if (deleted) [session, ...family.subagents].forEach((member) => clearDraft(member.id));
       onSessionDeleted?.(session.id);
       void loadSessions();
     } catch {
@@ -2308,14 +2241,9 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     forkingIdsRef.current.add(source.id);
     const selectedAtClick = selectedSessionIdRef.current;
     try {
-      const res = await fetch(`/api/sessions/${encodeURIComponent(source.id)}/fork`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: "{}",
-      });
-      const data = await res.json().catch(() => ({})) as { session?: SessionInfo; code?: string; error?: string };
-      if (!res.ok || !data.session) {
-        const { key, params } = forkFailureMessage(data.code, data.error ?? `HTTP ${res.status}`);
+      const { ok, status, data } = await forkSession(source.id);
+      if (!ok || !data.session) {
+        const { key, params } = forkFailureMessage(data.code, data.error ?? `HTTP ${status}`);
         showToast(t(key, params));
         // Deleted elsewhere (the pi CLI, another window): its row goes.
         if (data.code === "not_found") void loadSessions();

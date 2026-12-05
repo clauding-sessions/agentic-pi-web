@@ -16,11 +16,11 @@ import {
   isImagePath,
   isVideoPath,
 } from "@/lib/file-types";
-import { encodeFilePathForApi, getFileDirectory, getFileName, getRelativeFilePath } from "@/lib/file-paths";
+import { getFileDirectory, getFileName, getRelativeFilePath } from "@/lib/file-paths";
 import { FILE_WATCH_HEARTBEAT_MS, fileVersion, fileVersionChanged } from "@/lib/file-version";
 import { injectSandboxedHtmlPolyfill } from "@/lib/html-sandbox-polyfill";
 import { HIDDEN_PAGE_GRACE_MS, usePageHiddenFor } from "@/hooks/usePageHidden";
-import { pageId, trackEventSource } from "@/lib/page-debug";
+import { trackEventSource } from "@/lib/page-debug";
 import { resolveLocalFileHref, resolveLocalFileLink, shouldOpenLocalFileInApp, type FileLineRange, type FileLinkTarget } from "@/lib/file-links";
 import { parseFrontmatter } from "@/lib/frontmatter";
 import { isExternalMarkdownHref, jumpToMarkdownFragment, markdownAppUrlTransform, markdownPreviewRehypePlugins, markdownPreviewRemarkPlugins, markdownUrlTransform, normalizeDisplayMath } from "@/lib/markdown";
@@ -33,6 +33,8 @@ import { FrontmatterCard } from "./FrontmatterCard";
 import { MentionIcon } from "./SidebarIcons";
 import { diffGapLabel, parseUnifiedPatch, unifiedDiffLines, type SplitDiffCell, type SplitDiffCellType, type SplitDiffGap, type SplitDiffRow, type UnifiedDiffLine } from "@/lib/patch";
 import type { GitFileDiffResponse } from "@/lib/git-types";
+import { downloadFileText, fileUrl, readFileMeta, readFileText, watchFile, type FileText } from "@/lib/api/files";
+import { readGitDiff } from "@/lib/api/git";
 import { useI18n } from "@/hooks/useI18n";
 import {
   resolveInitialFileDisplayMode,
@@ -60,16 +62,6 @@ interface Props {
   initialState?: FileViewerState;
   onStateChange?: (state: FileViewerState) => void;
   watchEnabled?: boolean;
-}
-
-interface FileData {
-  content: string;
-  language: string;
-  size: number;
-  nextOffset: number;
-  truncated: boolean;
-  // A NUL in the first bytes (lib/text-preview.ts): no text view, only the download.
-  binary?: boolean;
 }
 
 const SOURCE_HIGHLIGHT_MAX_LINES = 1_000;
@@ -276,23 +268,6 @@ function SourceCodeRenderer({ rows, stylesheet, useInlineStyles, wrapLines, targ
   });
 }
 
-function getFileApiUrl(
-  filePath: string,
-  type: "read" | "download" | "meta" | "preview" | "watch",
-  sourceSessionId?: string | null,
-  params: Record<string, string | number | undefined> = {},
-): string {
-  const encoded = encodeFilePathForApi(filePath);
-  const searchParams = new URLSearchParams({ type });
-  if (sourceSessionId) searchParams.set("sessionId", sourceSessionId);
-  // A watch is a stream: the page that holds it, for the Debug panel's connected pages.
-  if (type === "watch") searchParams.set("holder", pageId());
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined) searchParams.set(key, String(value));
-  }
-  return `/api/files/${encoded}?${searchParams.toString()}`;
-}
-
 // Each load of a media or document preview gets a URL new to this page. The
 // browser shows an image it already holds for a URL again, whatever the
 // response's Cache-Control, so a counter local to one viewer (1 on every mount)
@@ -300,7 +275,7 @@ function getFileApiUrl(
 let previewLoads = 0;
 function usePreviewUrl(filePath: string, type: "read" | "preview", sourceSessionId: string | null | undefined, bust: number): string {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a new `bust` asks for a new load
-  return useMemo(() => getFileApiUrl(filePath, type, sourceSessionId, { v: ++previewLoads }), [filePath, type, sourceSessionId, bust]);
+  return useMemo(() => fileUrl(filePath, type, sourceSessionId, { v: ++previewLoads }), [filePath, type, sourceSessionId, bust]);
 }
 
 /**
@@ -338,7 +313,7 @@ function DownloadLink({ filePath, sourceSessionId }: { filePath: string; sourceS
   const { t } = useI18n();
   return (
     <a
-      href={getFileApiUrl(filePath, "download", sourceSessionId)}
+      href={fileUrl(filePath, "download", sourceSessionId)}
       download={getFileName(filePath)}
       title={t("i18n.downloadFile")}
       aria-label={t("i18n.downloadFile")}
@@ -805,9 +780,8 @@ function ImageViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Pr
     let active = true;
     const synchronize = () => {
       const requestId = ++syncRequestRef.current;
-      fetch(getFileApiUrl(filePath, "meta", sourceSessionId))
-        .then((response) => response.json())
-        .then((next: { size?: number; mtime?: string; error?: string }) => {
+      readFileMeta(filePath, sourceSessionId)
+        .then((next) => {
           if (!active || requestId !== syncRequestRef.current) return;
           if (next.error) {
             setError(next.error);
@@ -826,7 +800,7 @@ function ImageViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Pr
         });
     };
 
-    const es = trackEventSource("file-watch", new EventSource(getFileApiUrl(filePath, "watch", sourceSessionId)), filePath);
+    const es = trackEventSource("file-watch", watchFile(filePath, sourceSessionId), filePath);
     esRef.current = es;
     const stopSupervising = superviseWatch(es);
 
@@ -988,9 +962,8 @@ function AudioViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Pr
     let active = true;
     const synchronize = () => {
       const requestId = ++syncRequestRef.current;
-      fetch(getFileApiUrl(filePath, "meta", sourceSessionId))
-        .then((response) => response.json())
-        .then((next: { size?: number; mtime?: string; error?: string }) => {
+      readFileMeta(filePath, sourceSessionId)
+        .then((next) => {
           if (!active || requestId !== syncRequestRef.current) return;
           if (next.error) {
             setError(next.error);
@@ -1009,7 +982,7 @@ function AudioViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Pr
         });
     };
 
-    const es = trackEventSource("file-watch", new EventSource(getFileApiUrl(filePath, "watch", sourceSessionId)), filePath);
+    const es = trackEventSource("file-watch", watchFile(filePath, sourceSessionId), filePath);
     esRef.current = es;
     const stopSupervising = superviseWatch(es);
 
@@ -1152,9 +1125,8 @@ function VideoViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Pr
     let active = true;
     const synchronize = () => {
       const requestId = ++syncRequestRef.current;
-      fetch(getFileApiUrl(filePath, "meta", sourceSessionId))
-        .then((response) => response.json())
-        .then((next: { size?: number; mtime?: string; error?: string }) => {
+      readFileMeta(filePath, sourceSessionId)
+        .then((next) => {
           if (!active || requestId !== syncRequestRef.current) return;
           if (next.error) {
             setError(next.error);
@@ -1173,7 +1145,7 @@ function VideoViewer({ filePath, cwd, sourceSessionId, watchEnabled = true }: Pr
         });
     };
 
-    const es = trackEventSource("file-watch", new EventSource(getFileApiUrl(filePath, "watch", sourceSessionId)), filePath);
+    const es = trackEventSource("file-watch", watchFile(filePath, sourceSessionId), filePath);
     esRef.current = es;
     const stopSupervising = superviseWatch(es);
 
@@ -1307,9 +1279,8 @@ function DocumentViewer({ filePath, cwd, sourceSessionId, initialPage, watchEnab
 
     let active = true;
     const requestId = ++syncRequestRef.current;
-    fetch(getFileApiUrl(filePath, "meta", sourceSessionId))
-      .then((r) => r.json())
-      .then((d: { size?: number; error?: string }) => {
+    readFileMeta(filePath, sourceSessionId)
+      .then((d) => {
         if (!active || requestId !== syncRequestRef.current) return;
         if (d.error) setError(d.error);
         if (typeof d.size === "number") {
@@ -1341,9 +1312,8 @@ function DocumentViewer({ filePath, cwd, sourceSessionId, initialPage, watchEnab
     let active = true;
     const synchronize = () => {
       const requestId = ++syncRequestRef.current;
-      fetch(getFileApiUrl(filePath, "meta", sourceSessionId))
-        .then((r) => r.json())
-        .then((d: { size?: number; mtime?: string; error?: string }) => {
+      readFileMeta(filePath, sourceSessionId)
+        .then((d) => {
           if (!active || requestId !== syncRequestRef.current) return;
           if (d.error) {
             setError(d.error);
@@ -1367,7 +1337,7 @@ function DocumentViewer({ filePath, cwd, sourceSessionId, initialPage, watchEnab
         });
     };
 
-    const es = trackEventSource("file-watch", new EventSource(getFileApiUrl(filePath, "watch", sourceSessionId)), filePath);
+    const es = trackEventSource("file-watch", watchFile(filePath, sourceSessionId), filePath);
     esRef.current = es;
     const stopSupervising = superviseWatch(es);
 
@@ -1529,7 +1499,7 @@ function TextFileViewer({
 }: Props) {
   const { isDark } = useTheme();
   const { t } = useI18n();
-  const [data, setData] = useState<FileData | null>(null);
+  const [data, setData] = useState<FileText | null>(null);
   const [gitDiff, setGitDiff] = useState<GitFileDiffResponse | null>(null);
   const [gitDiffLoading, setGitDiffLoading] = useState(false);
   const [gitDiffResolved, setGitDiffResolved] = useState(false);
@@ -1623,9 +1593,8 @@ function TextFileViewer({
 
   const fetchContent = useCallback((filePath: string, offset = 0) => {
     const requestId = ++contentRequestRef.current;
-    return fetch(getFileApiUrl(filePath, "read", sourceSessionId, { offset: offset || undefined }))
-      .then((r) => r.json())
-      .then((d: FileData & { mtime?: string; error?: string }) => {
+    return readFileText(filePath, sourceSessionId, offset)
+      .then((d) => {
         if (requestId !== contentRequestRef.current) return null;
         if (d.error) {
           setError(d.error);
@@ -1656,11 +1625,9 @@ function TextFileViewer({
     }
 
     try {
-      const params = new URLSearchParams({ cwd, path: targetPath });
-      const response = await fetch(`/api/git/diff?${params.toString()}`);
-      const next = await response.json() as GitFileDiffResponse & { error?: string };
+      const next = await readGitDiff(cwd, targetPath);
       if (requestId !== gitDiffRequestRef.current) return;
-      setGitDiff(response.ok && next.supported && typeof next.patch === "string" ? next : null);
+      setGitDiff(next);
     } catch {
       if (requestId === gitDiffRequestRef.current) setGitDiff(null);
     } finally {
@@ -1708,7 +1675,7 @@ function TextFileViewer({
       void fetchGitDiff(filePath);
     };
 
-    const es = trackEventSource("file-watch", new EventSource(getFileApiUrl(filePath, "watch", sourceSessionId)), filePath);
+    const es = trackEventSource("file-watch", watchFile(filePath, sourceSessionId), filePath);
     esRef.current = es;
     const stopSupervising = superviseWatch(es);
 
@@ -1723,9 +1690,8 @@ function TextFileViewer({
         synchronize();
         return;
       }
-      fetch(getFileApiUrl(filePath, "meta", sourceSessionId))
-        .then((response) => response.json())
-        .then((meta: { size?: number; mtime?: string }) => {
+      readFileMeta(filePath, sourceSessionId)
+        .then((meta) => {
           if (!active) return;
           if (fileVersionChanged(shownVersionRef.current, fileVersion(meta))) synchronize();
           else void fetchGitDiff(filePath);
@@ -1793,11 +1759,8 @@ function TextFileViewer({
       return;
     }
     const controller = new AbortController();
-    fetch(getFileApiUrl(filePath, "download", sourceSessionId), { signal: controller.signal })
-      .then(async (r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        setHtmlFull({ text: await r.text() });
-      })
+    downloadFileText(filePath, sourceSessionId, controller.signal)
+      .then((text) => setHtmlFull({ text }))
       .catch((e) => {
         if (!controller.signal.aborted) setHtmlFull({ error: String(e) });
       });
@@ -2078,7 +2041,7 @@ function TextFileViewer({
           ? resolveLocalFileHref(src, markdownDirectory, cwd ?? markdownDirectory)
           : null;
         const imageSrc = imagePath
-          ? getFileApiUrl(imagePath, "read", sourceSessionId)
+          ? fileUrl(imagePath, "read", sourceSessionId)
           : src;
         // Dynamic local paths are served directly by the file API.
         // eslint-disable-next-line @next/next/no-img-element
@@ -2322,7 +2285,7 @@ function TextFileViewer({
           <div style={{ height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, padding: 24, color: "var(--text-muted)", fontSize: 13, textAlign: "center" }}>
             <span>{t("files.binaryNoPreview")}</span>
             <a
-              href={getFileApiUrl(filePath, "download", sourceSessionId)}
+              href={fileUrl(filePath, "download", sourceSessionId)}
               download={getFileName(filePath)}
               className="file-viewer-mode-button"
               style={{ display: "inline-flex", alignItems: "center", border: "1px solid var(--border)", borderRadius: 6, color: "var(--text)", textDecoration: "none" }}

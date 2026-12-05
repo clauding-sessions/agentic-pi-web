@@ -1,5 +1,5 @@
 import { useCallback, useState, type RefObject } from "react";
-import { sendAgentCommand } from "@/lib/agent-client";
+import { sendAgentCommand } from "@/lib/api/agent";
 import { rekeyDraft, setDraft, type ChatDraft } from "@/lib/draft-store";
 import { forkFailureMessage } from "@/lib/sidebar-actions";
 import type { TranslationParams } from "@/lib/i18n/types";

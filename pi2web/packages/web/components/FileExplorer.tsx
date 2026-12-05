@@ -37,7 +37,8 @@ import { useI18n } from "@/hooks/useI18n";
 import type { Translate } from "@/lib/i18n/types";
 import { errorMessage } from "@/lib/errors";
 import { buildAtMentionText } from "@/lib/file-fuzzy";
-import { createFolder, deleteFileEntry, FILE_ENTRY_DRAG_MIME, fileEntryDragData, moveFileEntry } from "@/lib/file-manage-client";
+import { createFolder, deleteFileEntry, moveFileEntry } from "@/lib/api/files";
+import { FILE_ENTRY_DRAG_MIME, fileEntryDragData } from "@/lib/file-entry-drag";
 /** Why a listed entry is normally left out; only listings with `hidden=1` report it. */
 type HiddenReason = Exclude<FileTreeHiddenReason, "always">;
 

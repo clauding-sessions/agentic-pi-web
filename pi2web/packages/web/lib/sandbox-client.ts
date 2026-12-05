@@ -3,7 +3,7 @@
 // set_sandbox, the session detail's `sandbox`), and the rules the page shows:
 // which project choice a new session starts from, and which granted folders
 // deserve a warning.
-import { readJsonOrThrow } from "./fetch-json";
+import { readJsonOrThrow } from "./api/http";
 
 /** A session's choice. */
 export interface SandboxChoice {

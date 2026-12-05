@@ -2,7 +2,7 @@
 // the paired PCs (their LLM credentials and cost, pi and runner updates) and WireGuard, read from
 // and written to /api/remote. Folders and rights of a
 // PC are set on that PC only (PLAN E48); here they are shown.
-import { readJsonOrThrow } from "./fetch-json";
+import { readJsonOrThrow } from "./api/http";
 import { formatCostShort } from "./session-stats-format";
 
 export interface RemoteSettings {

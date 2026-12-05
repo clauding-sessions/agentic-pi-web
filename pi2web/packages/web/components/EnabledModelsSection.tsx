@@ -10,7 +10,7 @@ import {
 } from "./enabled-models-helpers";
 import { ConfigButton, ConfigSwitch } from "./SettingsUi";
 import { ModelContextWindow, type ModelContextSettings } from "./ModelContextWindow";
-import { readJsonOrThrow } from "@/lib/fetch-json";
+import { readJsonOrThrow } from "@/lib/api/http";
 import { errorMessage } from "@/lib/errors";
 
 /**

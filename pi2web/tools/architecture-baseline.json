@@ -23,9 +23,6 @@
   "packages/web/components/FileExplorer.tsx": {
     "web-fetch": 5
   },
-  "packages/web/components/FileViewer.tsx": {
-    "web-fetch": 14
-  },
   "packages/web/components/HttpProxyForm.tsx": {
     "web-fetch": 2
   },
@@ -34,9 +31,6 @@
   },
   "packages/web/components/ModelsConfig.tsx": {
     "web-fetch": 12
-  },
-  "packages/web/components/NewSessionContextBar.tsx": {
-    "web-fetch": 1
   },
   "packages/web/components/PermissionsConfig.tsx": {
     "web-fetch": 2
@@ -55,9 +49,6 @@
   },
   "packages/web/components/SessionSearch.tsx": {
     "web-fetch": 1
-  },
-  "packages/web/components/SessionSidebar.tsx": {
-    "web-fetch": 13
   },
   "packages/web/components/SettingsPanel.tsx": {
     "web-fetch": 8
@@ -85,9 +76,6 @@
   },
   "packages/web/components/workflows/parameters/dynamic-options.ts": {
     "web-fetch": 1
-  },
-  "packages/web/hooks/useAgentSession.ts": {
-    "web-fetch": 18
   },
   "packages/web/hooks/useSessionFork.ts": {
     "web-fetch": 1

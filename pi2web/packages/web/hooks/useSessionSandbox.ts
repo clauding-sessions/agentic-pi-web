@@ -5,7 +5,7 @@
 // session starts from its project's choice in Settings › Sandbox and sends it
 // with /api/agent/new. A refusal is shown in the switch's menu.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { sendAgentCommand } from "@/lib/agent-client";
+import { sendAgentCommand } from "@/lib/api/agent";
 import { errorMessage } from "@/lib/errors";
 import {
   fetchSandboxSettings,

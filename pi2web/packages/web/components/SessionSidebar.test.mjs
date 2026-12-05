@@ -122,8 +122,7 @@ test("a deleted family's stored drafts go with it, only once the server deleted 
     const deleted = [];
     const performDelete = vm.runInNewContext(code, {
       useCallback: (callback) => callback,
-      encodeURIComponent,
-      fetch: async () => ({ ok }),
+      deleteSession: async () => ok,
       clearDraft: (id) => cleared.push(id),
       onSessionDeleted: (id) => deleted.push(id),
       setConfirmDeleteRootId() {},

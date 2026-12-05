@@ -7,6 +7,10 @@ import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, { interopDefault: true, moduleCache: false });
 const { missingCwdFromBody } = await jiti.import("../lib/missing-cwd.ts");
+// One module graph, so the hook's `instanceof ApiError` sees the class readModels throws.
+const api = createJiti(import.meta.url, { interopDefault: true });
+const { ApiError } = await api.import("../lib/api/http.ts");
+const { readModels } = await api.import("../lib/api/models.ts");
 
 const source = ts.createSourceFile(
   "useAgentSession.ts",
@@ -33,6 +37,8 @@ const loadScript = script(`(${loader.initializer.arguments[0].getText(source)})`
 const retryScript = script(retry.getText(source));
 
 function setup(fetchImpl) {
+  // lib/api/models reads through the global fetch.
+  globalThis.fetch = fetchImpl;
   const writes = [];
   const delays = [];
   const context = {
@@ -42,7 +48,7 @@ function setup(fetchImpl) {
     sessionIdRef: { current: null }, thinkingLevelOverrideRef: { current: null }, newSessionModelOverrideRef: { current: null },
     thinkingLevelPinsRef: { current: {} }, defaultThinkingLevelRef: { current: null }, allModelsLoadRef: { current: null },
     asConcreteThinkingLevel: (value) => (!value || value === "auto" ? null : value),
-    fetch: fetchImpl,
+    readModels, ApiError,
     missingCwdFromBody,
     MODELS_RETRY_DELAYS_MS: script(schedule.initializer.getText(source)).runInNewContext(),
     delay: async (ms) => { delays.push(ms); },
@@ -59,7 +65,8 @@ test("model-load failures stay visible through bounded retries and clear on reco
     [async () => { throw new TypeError("Failed to fetch"); }, "Failed to fetch"],
     [async () => Response.json({ error: "Access denied" }, { status: 403 }), "Access denied"],
     [async () => new Response("Unavailable", { status: 503 }), "Failed to load models (HTTP 503)"],
-    [async () => ({ ok: true, json: async () => { throw new SyntaxError("Invalid JSON"); } }), "Invalid JSON"],
+    // An OK answer that is no JSON (a proxy's page) says the status, never the parser's message.
+    [async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError("Invalid JSON"); } }), "Failed to load models (HTTP 200)"],
   ]) {
     const state = setup(fetchImpl);
     await state.run();

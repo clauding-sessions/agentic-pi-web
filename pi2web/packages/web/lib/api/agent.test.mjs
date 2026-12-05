@@ -6,7 +6,7 @@ const jiti = createJiti(import.meta.url, {
   interopDefault: true,
   moduleCache: false,
 });
-const { AgentCommandError, isPromptRejectedError, sendAgentCommand } = await jiti.import("./agent-client.ts");
+const { AgentCommandError, isPromptRejectedError, sendAgentCommand } = await jiti.import("./agent.ts");
 
 test("agent command HTTP rejections are distinguishable from transport failures", async (t) => {
   const originalFetch = globalThis.fetch;
@@ -57,7 +57,7 @@ test("a prompt refused for a missing folder carries the folder (#1422)", async (
   t.after(() => {
     globalThis.fetch = originalFetch;
   });
-  const { cwdMissingError, cwdMissingBody, missingCwdFromBody } = await jiti.import("./missing-cwd.ts");
+  const { cwdMissingError, cwdMissingBody, missingCwdFromBody } = await jiti.import("../missing-cwd.ts");
   const refusal = cwdMissingError("/old/app");
   assert.equal(refusal.message, "Directory does not exist: /old/app");
   // The route reads the thrown error by its fields, never its class.
