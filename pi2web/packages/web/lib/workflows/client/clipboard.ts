@@ -144,3 +144,15 @@ export function pasteFragment(workflow: WorkflowFile, fragment: WorkflowFragment
     droppedCredentials,
   };
 }
+
+// The last copied fragment, for a paste where the system clipboard is not readable.
+let lastCopied: string | null = null;
+
+/** Keeps a copied fragment's text for `lastCopiedFragment()`. */
+export function rememberCopiedFragment(text: string): void {
+  lastCopied = text;
+}
+
+export function lastCopiedFragment(): string | null {
+  return lastCopied;
+}

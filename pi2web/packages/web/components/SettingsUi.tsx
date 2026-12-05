@@ -8,7 +8,7 @@ import {
   type Ref,
   useContext,
 } from "react";
-import { ConfigDetailNavigationContext, useConfigDetailNavigation, useReportDetailTitle } from "../hooks/useConfigDetailNavigation";
+import { ConfigDetailNavigationContext, useConfigDetailNavigation, useReportDetailTitle } from "@/hooks/useConfigDetailNavigation";
 import { ConfigSwitch } from "./settings-ui/ConfigControls";
 
 interface ConfigPanelShellProps {

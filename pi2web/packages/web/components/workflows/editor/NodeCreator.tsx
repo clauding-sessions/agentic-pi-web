@@ -7,14 +7,10 @@ import { useI18n } from "@/hooks/useI18n";
 import type { NodeTypeDescription } from "@/lib/workflows/node-types";
 import type { AgentCatalogEntry } from "@/lib/api/workflows";
 import { CREATOR_CATEGORIES, categoryOf, scoreNodeType, searchNodeTypes, type CreatorCategory } from "@/lib/workflows/client/node-search";
-import type { ConnectionType, Params } from "@/lib/workflows/types";
+import type { ConnectionType } from "@/lib/workflows/types";
 import { NodeTypeIcon, WfIcon } from "../icons";
 import { safeColor } from "../canvas/CanvasNode";
-
-export interface CreatorPreset {
-  name: string;
-  parameters: Params;
-}
+import type { CreatorPreset } from "@/lib/workflows/client/node-placement";
 
 export interface NodeCreatorProps {
   types: readonly NodeTypeDescription[];

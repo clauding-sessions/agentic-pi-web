@@ -22,7 +22,7 @@ import {
   ConfigSplitView,
 } from "./SettingsUi";
 import { ConfigButton } from "./settings-ui/ConfigControls";
-import { useConfigDetailNavigation } from "../hooks/useConfigDetailNavigation";
+import { useConfigDetailNavigation } from "@/hooks/useConfigDetailNavigation";
 import { EnabledModelsBanner } from "./models/EnabledModelsSwitches";
 import { useEnabledModels } from "@/hooks/models-settings/useEnabledModels";
 import { ProviderIcon } from "./ProviderIcon";

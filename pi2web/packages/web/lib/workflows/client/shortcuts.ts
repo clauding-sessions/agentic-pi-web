@@ -122,3 +122,18 @@ export const SHORTCUT_TABLE: readonly [string, string][] = [
   ["← → ↑ ↓", "workflows.shortcut.navigate"],
   ["Esc", "workflows.shortcut.escape"],
 ];
+
+/** The canvas is read-only while a proposal or an old version is shown (10 §4); these actions still work. */
+const PREVIEW_ACTIONS: ReadonlySet<EditorAction> = new Set(["zoomFit", "zoomReset", "zoomIn", "zoomOut", "escape", "help", "builder", "save"]);
+
+export function allowedWhilePreviewing(action: EditorAction): boolean {
+  return PREVIEW_ACTIONS.has(action);
+}
+
+/** An open node or rename dialog keeps its keys but Save and Execute; the Node Creator also lets Esc through. */
+export function reachesCanvas(action: EditorAction, open: { dialog: boolean; creator: boolean }): boolean {
+  const global = action === "save" || action === "executeWorkflow";
+  if (open.dialog) return global;
+  if (open.creator) return global || action === "escape";
+  return true;
+}

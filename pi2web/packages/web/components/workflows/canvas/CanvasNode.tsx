@@ -6,13 +6,13 @@ import { itemsLabel } from "@/lib/workflows/client/format";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { memo } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import type { ConnectionType } from "@/lib/workflows/types";
+import type { ConnectionType, Issue, WorkflowNode } from "@/lib/workflows/types";
 import type { NodeTypeDescription, PortSpec } from "@/lib/workflows/node-types";
 import { mainInputs, mainOutputs, outputLabel, type ResolvedPorts } from "@/lib/workflows/client/ports";
 import type { NodeRunView } from "@/lib/workflows/client/run-state";
-import type { Issue, WorkflowNode } from "@/lib/workflows/types";
 import { MarkdownBody } from "@/components/MarkdownBody";
 import { NodeTypeIcon, Spinner, WfIcon } from "../icons";
+import { AGENT_SIZE, NODE_SIZE } from "@/lib/workflows/client/node-box";
 
 export interface CanvasNodeData extends Record<string, unknown> {
   node: WorkflowNode;
@@ -50,17 +50,6 @@ export function safeColor(value: string | undefined): string | undefined {
 }
 
 export type WfFlowNode = Node<CanvasNodeData, "wfNode" | "wfSticky">;
-
-export const NODE_SIZE = { width: 100, height: 100 };
-/** Wide enough for its eight sub-node ports with their short labels (06 §13). */
-export const AGENT_SIZE = { width: 400, height: 100 };
-
-export function nodeBox(node: Pick<WorkflowNode, "type" | "parameters">, description?: NodeTypeDescription): { width: number; height: number } {
-  if (node.type === "core.stickyNote") return { width: Number(node.parameters.width) || 240, height: Number(node.parameters.height) || 160 };
-  if (description?.group.includes("agent")) return AGENT_SIZE;
-  if (description?.group.includes("subnode")) return { width: 70, height: 70 };
-  return NODE_SIZE;
-}
 
 function spread(index: number, count: number): string {
   return `${((index + 1) / (count + 1)) * 100}%`;

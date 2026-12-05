@@ -4,13 +4,14 @@
 import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useNow } from "@/hooks/useNow";
-import { useCredentialTypes } from "../../../hooks/workflows/useCredentialTypes";
+import { useCredentialTypes } from "@/hooks/workflows/useCredentialTypes";
 import type { CredentialListItem } from "@/lib/api/workflows";
 import type { NodeTypeDescription } from "@/lib/workflows/node-types";
 import { matchesDisplayOptions, withDefaults } from "@/lib/workflows/parameters";
 import type { WorkflowNode } from "@/lib/workflows/types";
 import { CredentialDialog } from "../credentials/CredentialDialog";
 import { Spinner, WfIcon } from "../icons";
+import type { WebhookAddress } from "@/lib/workflows/client/webhook-address";
 
 export function CredentialsBlock({ node, description, credentials, readOnly, onChange, onCreated }: {
   node: WorkflowNode;
@@ -68,14 +69,7 @@ export function CredentialsBlock({ node, description, credentials, readOnly, onC
   );
 }
 
-export interface WebhookInfo {
-  path: string;
-  methods: string[];
-  baseUrl: string;
-  /** Hosted form and chat pages have their own addresses (P6); a link opens them. */
-  testUrl: string;
-  productionUrl: string;
-  hosted?: boolean;
+export interface WebhookInfo extends WebhookAddress {
   active: boolean;
   listening?: { url: string; expiresAt: string };
   onListen: () => void;

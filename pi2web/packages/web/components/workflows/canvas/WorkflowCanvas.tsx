@@ -21,7 +21,8 @@ import type { ConnectInput } from "@/lib/workflows/client/editor-ops";
 import type { ConnectionType, Issue, WorkflowFile } from "@/lib/workflows/types";
 import { entryOf } from "@pi2web/shared/map-entry";
 import { CanvasEdge, type WfFlowEdge } from "./CanvasEdge";
-import { CanvasNode, StickyNode, nodeBox, type CanvasNodeActions, type WfFlowNode } from "./CanvasNode";
+import { CanvasNode, type CanvasNodeActions, StickyNode, type WfFlowNode } from "./CanvasNode";
+import { nodeBox } from "@/lib/workflows/client/node-box";
 
 const NODE_TYPES = { wfNode: CanvasNode, wfSticky: StickyNode };
 const EDGE_TYPES = { wfEdge: CanvasEdge };

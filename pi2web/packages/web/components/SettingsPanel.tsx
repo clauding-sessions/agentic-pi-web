@@ -16,7 +16,7 @@ import { PermissionsConfig } from "./PermissionsConfig";
 import { RemoteConfig } from "./RemoteConfig";
 import { SandboxConfig } from "./SandboxConfig";
 import { SettingsSectionIcon } from "./SettingsSectionIcon";
-import { type ConfigDetailNavigation, ConfigDetailNavigationContext } from "../hooks/useConfigDetailNavigation";
+import { type ConfigDetailNavigation, ConfigDetailNavigationContext } from "@/hooks/useConfigDetailNavigation";
 import { GeneralSettings } from "./settings-general/GeneralSettings";
 
 interface Props {
