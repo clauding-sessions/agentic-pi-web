@@ -5,7 +5,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { TO_BRIDGE } from "@pi2web/bridge";
-import { fail, type BridgeLink, type ServerContext } from "@pi2web/server";
+import { ServiceError, type BridgeLink, type ServerContext } from "@pi2web/server";
 import { buildApiKeyProviderList, buildOAuthProviderList, type ProviderCredentialType, type ProviderListingInput } from "@pi2web/shared/provider-listing";
 import { z } from "zod";
 
@@ -58,9 +58,12 @@ export async function controlBridge(ctx: ServerContext): Promise<BridgeLink | un
 
 /** pi's providers as listing inputs; 503 when the control process's bridge does not connect. */
 export async function providerInputs(ctx: ServerContext): Promise<ProviderListingInput[]> {
-  const bridge = (await controlBridge(ctx)) ?? fail(503, "The provider list is unavailable: pi's bridge is not connected.");
+  const bridge = await controlBridge(ctx);
+  if (!bridge) throw new ServiceError("unavailable", "The provider list is unavailable: pi's bridge is not connected.");
   const [answer, types] = await Promise.all([
-    bridge.request(TO_BRIDGE.authProviders, undefined, ProvidersAnswer, 10_000).catch(() => fail(502, "pi did not list its providers.")),
+    bridge.request(TO_BRIDGE.authProviders, undefined, ProvidersAnswer, 10_000).catch(() => {
+      throw new ServiceError("upstream", "pi did not list its providers.");
+    }),
     credentialTypes(ctx.config.piAgentDir),
   ]);
   return answer.providers.map((provider) => {

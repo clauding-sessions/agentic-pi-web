@@ -7,7 +7,7 @@ import { globalSettingsPath, modifySettingsFile, projectSettingsPath } from "@pi
 import { isRecord } from "@pi2web/shared/is-record";
 import { isDisabledEntry } from "./plugin-list.ts";
 import { RESOURCE_TYPES } from "./plugin-resources.ts";
-import type { PluginScope, PluginToggleResult } from "./plugin-types.ts";
+import type { PluginScope, PluginToggleResult } from "../models/plugin-types.ts";
 
 export const UNTRUSTED_PROJECT = "Project resources must be trusted before modifying project plugins";
 const FILTERED = "Has resource filters, which disabling would remove; use the package's own switch";

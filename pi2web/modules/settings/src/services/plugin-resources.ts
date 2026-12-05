@@ -9,7 +9,7 @@
 import { globSync, readdirSync, readFileSync, statSync, type Dirent } from "node:fs";
 import { basename, dirname, extname, join, matchesGlob, normalize, relative, resolve, sep } from "node:path";
 import { isRecord } from "@pi2web/shared/is-record";
-import type { PluginResourceInfo, PluginResourceKind } from "./plugin-types.ts";
+import type { PluginResourceInfo, PluginResourceKind } from "../models/plugin-types.ts";
 
 export const RESOURCE_TYPES = ["extensions", "skills", "prompts", "themes"] as const;
 export type ResourceType = (typeof RESOURCE_TYPES)[number];

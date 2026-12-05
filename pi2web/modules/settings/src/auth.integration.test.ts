@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
 import { realPiTestApp, skipWithoutPi as skip } from "@pi2web/server/testing";
-import { createSettingsModule } from "../index.ts";
+import { createSettingsModule } from "./index.ts";
 
 let llm: MockLlm;
 let home: string;

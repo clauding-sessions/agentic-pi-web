@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { runGit } from "@pi2web/git";
 import { isRecord } from "@pi2web/shared/is-record";
 import { compareVersions, isGitSource, isSourceCheckable, parseNpmSource } from "./plugin-source.ts";
-import type { PluginScope, PluginUpdateResult } from "./plugin-types.ts";
+import type { PluginScope, PluginUpdateResult } from "../models/plugin-types.ts";
 
 export interface CheckedPackage {
   source: string;

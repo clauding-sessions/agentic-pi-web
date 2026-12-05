@@ -5,6 +5,7 @@
 // key is typed into pi's hidden prompt and never put on a command line.
 import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { ServiceError } from "@pi2web/server";
 import { LoginOutput, terminalAnswer, type LoginEvent } from "./login-output.ts";
 
 export const LOGIN_TIMEOUT_MS = 10 * 60_000;
@@ -23,14 +24,6 @@ export type PageEvent =
   | { type: "success" }
   | { type: "error"; message: string }
   | { type: "cancelled" };
-
-export class LoginError extends Error {
-  readonly status: 400 | 404 | 409 | 429;
-  constructor(message: string, status: 400 | 404 | 409 | 429) {
-    super(message);
-    this.status = status;
-  }
-}
 
 class Flow {
   readonly provider: string;
@@ -85,9 +78,9 @@ class Flow {
   /** Types an answer into pi's question; refused when pi is not asking. */
   answer(text: string, secret = false): void {
     const value = terminalAnswer(text);
-    if (value === undefined) throw new LoginError("Enter a single line.", 400);
-    if (!this.waiting) throw new LoginError("No question is waiting.", 409);
-    if (this.waiting === "select" && !this.options.includes(value)) throw new LoginError("Choose one of the options.", 400);
+    if (value === undefined) throw new ServiceError("invalid", "Enter a single line.");
+    if (!this.waiting) throw new ServiceError("conflict", "No question is waiting.");
+    if (this.waiting === "select" && !this.options.includes(value)) throw new ServiceError("invalid", "Choose one of the options.");
     this.waiting = undefined;
     if (secret) this.secrets.push(value);
     else this.output.answered(value);
@@ -119,7 +112,7 @@ const flows = new Map<string, Flow>();
 function begin(provider: string, args: readonly string[], spawnTerminal: SpawnTerminal, onEvent: (flow: Flow, event: LoginEvent) => void): Flow {
   // A new login for the provider replaces one still open (a second tab, a page that came back).
   for (const flow of flows.values()) if (flow.provider === provider) flow.cancel();
-  if (flows.size >= MAX_FLOWS) throw new LoginError("Too many logins are open. Finish or cancel one.", 429);
+  if (flows.size >= MAX_FLOWS) throw new ServiceError("too_many", "Too many logins are open. Finish or cancel one.");
   const flow = new Flow(provider, spawnTerminal(args), onEvent);
   flows.set(flow.token, flow);
   void flow.done.then(() => flows.delete(flow.token));
@@ -146,8 +139,8 @@ export function startAccountLogin(provider: string, spawnTerminal: SpawnTerminal
 /** The page's answer to the open question of the login with this token. */
 export function answerLogin(provider: string, token: string, code: string): void {
   const flow = flows.get(token);
-  if (!flow?.active) throw new LoginError("No pending login for this token.", 404);
-  if (flow.provider !== provider) throw new LoginError("The token does not match the provider.", 400);
+  if (!flow?.active) throw new ServiceError("not_found", "No pending login for this token.");
+  if (flow.provider !== provider) throw new ServiceError("invalid", "The token does not match the provider.");
   flow.answer(code);
 }
 
@@ -159,16 +152,16 @@ export async function saveApiKey(provider: string, apiKey: string, spawnTerminal
     try {
       if (event.type === "select") {
         const option = event.options.find((o) => /\b(api key|bearer token)\b/i.test(o.label));
-        if (!option) throw new LoginError(`${provider} needs a setup step this page cannot answer. Run "pi auth login ${provider} --api-key" in a terminal.`, 400);
+        if (!option) throw new ServiceError("invalid", `${provider} needs a setup step this page cannot answer. Run "pi auth login ${provider} --api-key" in a terminal.`);
         current.answer(option.id);
       } else if (event.type === "prompt" && !typed) {
         typed = true;
         current.answer(apiKey, true);
       } else if (event.type === "prompt" || event.type === "auth" || event.type === "device_code") {
-        throw new LoginError(`${provider} needs more settings than an API key. Run "pi auth login ${provider} --api-key" in a terminal.`, 400);
+        throw new ServiceError("invalid", `${provider} needs more settings than an API key. Run "pi auth login ${provider} --api-key" in a terminal.`);
       }
     } catch (error) {
-      failure = error instanceof LoginError ? error.message : "The API key could not be saved.";
+      failure = error instanceof ServiceError ? error.message : "The API key could not be saved.";
       current.cancel();
     }
   });

@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { importSystemPi, skipWithoutPi } from "../../../packages/web/test-support/system-pi.mjs";
+import { importSystemPi, skipWithoutPi } from "../../../../packages/web/test-support/system-pi.mjs";
 
 import { setDisableModelInvocation } from "./skill-frontmatter.ts";
 

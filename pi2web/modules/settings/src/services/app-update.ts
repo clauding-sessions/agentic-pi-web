@@ -26,7 +26,7 @@ export function isNewerStableVersion(candidate: string, current: string): boolea
 }
 
 async function ownPackage(): Promise<{ name: string; private: boolean }> {
-  const parsed = JSON.parse(await readFile(new URL("../../../package.json", import.meta.url), "utf8")) as { name?: unknown; private?: unknown };
+  const parsed = JSON.parse(await readFile(new URL("../../../../package.json", import.meta.url), "utf8")) as { name?: unknown; private?: unknown };
   return { name: typeof parsed.name === "string" ? parsed.name : "", private: parsed.private === true };
 }
 

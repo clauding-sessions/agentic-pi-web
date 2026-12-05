@@ -12,9 +12,9 @@ import { getCommands } from "@pi2web/pi-rpc";
 import { TrustStore } from "@pi2web/pi-config";
 import type { ServerContext } from "@pi2web/server";
 import { isRecord } from "@pi2web/shared/is-record";
-import { isModelInvocationDisabled, readFrontmatter } from "./skill-frontmatter.ts";
-import { annotateSkillsWithInstallInfo } from "./skill-lock.ts";
-import type { SkillInfo } from "./skill-types.ts";
+import { isModelInvocationDisabled, readFrontmatter } from "../models/skill-frontmatter.ts";
+import { annotateSkillsWithInstallInfo } from "../models/skill-lock.ts";
+import type { SkillInfo } from "../models/skill-types.ts";
 
 export const SKILL_FILE_MAX_BYTES = 1024 * 1024;
 

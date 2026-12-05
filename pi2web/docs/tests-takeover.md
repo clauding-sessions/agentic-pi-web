@@ -277,7 +277,7 @@ Not taken over:
 
 | Pi Web | Pi2Web |
 | --- | --- |
-| `lib/enabled-models.test.mjs` | `modules/settings/src/enabled-models.test.mjs` (unchanged but the imports) |
+| `lib/enabled-models.test.mjs` | `modules/settings/src/services/enabled-models.test.mjs` (unchanged but the imports) |
 | `lib/enabled-models-runtime.test.mjs` | `models.test.ts` (the switches through the route, pi's resolver), `models-settings.integration.test.ts` |
 | `lib/default-preferences.test.mjs` | `models.test.ts` (defaults, project scope) |
 | `lib/model-catalog.test.mjs` | `packages/shared/src/model-catalog.test.mjs` |
@@ -297,8 +297,8 @@ Moved: `lib/subagent-model.test.mjs` to T7.3; `lib/provider-credential-store.tes
 
 | Pi Web | Pi2Web |
 | --- | --- |
-| `lib/provider-usage.test.mjs` | `modules/settings/src/auth/usage-normalize.test.mjs` (the normalizers unchanged; the origin check now lives in the bridge, `packages/bridge/src/auth.ts`), `packages/bridge/src/auth.test.ts` (only the official endpoint, pi's credential, small object answers) |
-| `lib/provider-listing-runtime.integration.test.mjs` | `modules/settings/src/auth/auth.integration.test.ts` (the lists from the real pi through the bridge), `packages/bridge/src/auth.test.ts` (every model type, extension registrations) |
+| `lib/provider-usage.test.mjs` | `modules/settings/src/services/auth/usage-normalize.test.mjs` (the normalizers unchanged; the origin check now lives in the bridge, `packages/bridge/src/auth.ts`), `packages/bridge/src/auth.test.ts` (only the official endpoint, pi's credential, small object answers) |
+| `lib/provider-listing-runtime.integration.test.mjs` | `modules/settings/src/auth.integration.test.ts` (the lists from the real pi through the bridge), `packages/bridge/src/auth.test.ts` (every model type, extension registrations) |
 | `lib/provider-credential-store.test.mjs` | Dropped: pi stores and removes credentials itself (`pi auth login`, `pi auth logout`); `auth.integration.test.ts` checks what lands in auth.json |
 | `app/api/web-auth/route.test.mjs`, `lib/web-auth.test.mjs`, `lib/web-auth-proxy.test.mjs`, `lib/auth-throttle.test.mjs` | Covered since T1.3 by `packages/server/src/auth.test.ts` (credential, Basic, signed sessions, throttle) and `app.test.ts` (login, throttle with the right password, Basic for APIs only, CSRF) |
 
@@ -306,7 +306,7 @@ Moved: `lib/subagent-model.test.mjs` to T7.3; `lib/provider-credential-store.tes
 
 | Pi Web | Pi2Web |
 | --- | --- |
-| `lib/skill-frontmatter.test.mjs` | `modules/settings/src/skill-frontmatter.test.mjs`, still checked with the system pi's parser |
+| `lib/skill-frontmatter.test.mjs` | `modules/settings/src/models/skill-frontmatter.test.mjs`, still checked with the system pi's parser |
 | `lib/skill-lock.test.mjs` | `skill-lock.test.mjs` |
 | `lib/skill-updates.test.mjs` | `skill-updates.test.mjs` (a rate limit is reported instead of a git fallback; the source after `--`) |
 | `app/api/skills/route.test.mjs`, `app/api/skills/content/route.test.mjs`, `lib/skills-service.integration.test.mjs` | `skills.integration.test.ts` (the real pi lists the skills; switch and documents), `skills.test.ts` (install, update, search, check) |
@@ -324,7 +324,7 @@ Moved to T7.3: `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.
 
 | Pi Web | Pi2Web |
 | --- | --- |
-| `lib/mcp-config-file.test.mjs` (moved from T5.1) | `modules/settings/src/mcp/mcp.test.ts` (pi's bytes, defaults, overrides, `__proto__`, a broken file untouched, the link rule) |
+| `lib/mcp-config-file.test.mjs` (moved from T5.1) | `modules/settings/src/services/mcp/mcp.test.ts` (pi's bytes, defaults, overrides, `__proto__`, a broken file untouched, the link rule) |
 | `lib/regular-file.test.mjs` (moved from T5.1) | `mcp.test.ts`, `project-trust.test.ts` (a link outside, a broken file) |
 | `lib/project-trust.test.mjs` (fresh-folder step, moved from T5.4) | `mcp.test.ts` (root, home, a folder Pi2Web knows, a project below without a decision) |
 | `lib/mcp-undo.test.mjs` | `mcp.test.ts` |

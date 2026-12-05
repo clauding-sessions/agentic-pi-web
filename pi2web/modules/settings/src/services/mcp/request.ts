@@ -17,13 +17,19 @@ import { VALUE_PARSERS } from "./validate.ts";
 
 export type Params = Omit<McpErrorResponse, "error" | "reason">;
 
-/** A typed refusal: the whole answer of a request, or one server's result in a bulk switch. */
-export class Refusal {
+/**
+ * A typed refusal: the whole answer of a request, or one server's result in a
+ * bulk switch. Helpers return it; the MCP services throw it (`must`), and the
+ * MCP controllers answer it with `body()` and its status.
+ */
+export class Refusal extends Error {
+  override name = "Refusal";
   readonly status: number;
   readonly reason: McpRefusalReason;
   readonly error: string;
   readonly params: Params;
   constructor(status: number, reason: McpRefusalReason, error: string, params: Params = {}) {
+    super(error);
     [this.status, this.reason, this.error, this.params] = [status, reason, error, params];
   }
   body(): McpErrorResponse {
@@ -32,6 +38,12 @@ export class Refusal {
   item(server: { scope: McpScope; name: string }) {
     return { ...server, error: this.error, reason: this.reason };
   }
+}
+
+/** The value, or the refusal thrown. */
+export function must<T>(value: T | Refusal): T {
+  if (value instanceof Refusal) throw value;
+  return value;
 }
 
 export interface McpProject {

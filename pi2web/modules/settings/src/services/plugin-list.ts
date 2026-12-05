@@ -10,7 +10,7 @@ import type { ServerContext } from "@pi2web/server";
 import { isRecord } from "@pi2web/shared/is-record";
 import { packageResources, RESOURCE_TYPES, resourceInfo, topLevelExtensions, type PackageFilter } from "./plugin-resources.ts";
 import { configuredVersion, isSourceCheckable, packageIdentity } from "./plugin-source.ts";
-import type { PluginDiagnostic, PluginPackageInfo, PluginResourceCounts, PluginScope, PluginsResponse } from "./plugin-types.ts";
+import type { PluginDiagnostic, PluginPackageInfo, PluginResourceCounts, PluginScope, PluginsResponse } from "../models/plugin-types.ts";
 
 /** A package entry of one settings file. */
 export interface PackageEntry {

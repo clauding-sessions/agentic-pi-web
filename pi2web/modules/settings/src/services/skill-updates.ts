@@ -3,7 +3,7 @@
 // folder's Git tree hash with GitHub's; a project skill its hash with skills.sh.
 // Pi Web fell back to a git fetch when GitHub limited the API; here a limit is
 // reported with how to lift it (GITHUB_TOKEN), so no git runs for a check.
-import type { SkillInstallInfo, SkillUpdateResult } from "./skill-types.ts";
+import type { SkillInstallInfo, SkillUpdateResult } from "../models/skill-types.ts";
 
 const CHECK_TIMEOUT_MS = 15_000;
 export const SKILLS_SH = "https://skills.sh";

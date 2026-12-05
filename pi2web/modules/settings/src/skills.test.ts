@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { ChosenFolders } from "@pi2web/files";
 import { fakePiTestApp } from "@pi2web/server/testing";
 import { createSettingsModule } from "./index.ts";
-import { SKILLS_CLI, cliEnvironment, type RunSkillsCli } from "./skills-cli.ts";
+import { SKILLS_CLI, cliEnvironment, type RunSkillsCli } from "./services/skills-cli.ts";
 
 async function setup(t: { after(fn: () => unknown): void }, runSkillsCli: RunSkillsCli, fetchImpl?: typeof fetch) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "p2w-skills-")));

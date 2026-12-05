@@ -1,16 +1,25 @@
 import type { P2wModule } from "@pi2web/server";
-import { authRoutes } from "./auth/routes.ts";
-import { cwdChecker } from "./cwd.ts";
-import { generalRoutes } from "./general-routes.ts";
-import { modelRoutes } from "./model-routes.ts";
-import { mcpConnectRoutes } from "./mcp/connect-routes.ts";
-import { mcpRoutes } from "./mcp/routes.ts";
-import { modelsConfigRoutes, type ModelsConfigOptions } from "./models-config-routes.ts";
-import { pluginRoutes } from "./plugin-routes.ts";
-import type { RunCommand } from "./plugin-updates.ts";
-import { projectTrustRoutes } from "./project-trust.ts";
-import { skillRoutes } from "./skill-routes.ts";
-import { runSkillsCli, type RunSkillsCli } from "./skills-cli.ts";
+import { authRoutes } from "./controllers/auth-routes.ts";
+import { cwdChecker } from "./services/cwd.ts";
+import { generalRoutes } from "./controllers/general-routes.ts";
+import { modelRoutes } from "./controllers/model-routes.ts";
+import { mcpConnectRoutes } from "./controllers/mcp-connect-routes.ts";
+import { mcpRoutes } from "./controllers/mcp-routes.ts";
+import { McpConnections } from "./services/mcp/mcp-connections.ts";
+import { McpSettings } from "./services/mcp/mcp-settings.ts";
+import { modelsConfigRoutes } from "./controllers/models-config-routes.ts";
+import { ModelsConfigService, type ModelsConfigOptions } from "./services/models-config-service.ts";
+import { pluginRoutes } from "./controllers/plugin-routes.ts";
+import type { RunCommand } from "./services/plugin-updates.ts";
+import { projectTrustRoutes } from "./controllers/project-trust-routes.ts";
+import { GeneralSettings } from "./services/general-settings.ts";
+import { ModelSettingsService } from "./services/model-settings-service.ts";
+import { PluginsService } from "./services/plugins-service.ts";
+import { ProjectTrust } from "./services/project-trust.ts";
+import { SkillsService } from "./services/skills-service.ts";
+import { ProviderAccounts } from "./services/auth/provider-accounts.ts";
+import { skillRoutes } from "./controllers/skill-routes.ts";
+import { runSkillsCli, type RunSkillsCli } from "./services/skills-cli.ts";
 
 export interface SettingsModuleOptions extends ModelsConfigOptions {
   /** The skills CLI; tests answer it. */
@@ -23,16 +32,16 @@ export function createSettingsModule(options: SettingsModuleOptions = {}): P2wMo
   return {
     name: "settings",
     routes(app, ctx) {
-      projectTrustRoutes(app, ctx);
       const cwds = cwdChecker(ctx);
-      modelRoutes(app, ctx, cwds);
-      modelsConfigRoutes(app, ctx, options);
-      skillRoutes(app, ctx, cwds, { runCli: options.runSkillsCli ?? runSkillsCli, fetch: options.fetch ?? fetch });
-      generalRoutes(app, ctx);
-      authRoutes(app, ctx);
-      mcpRoutes(app, ctx, cwds);
-      mcpConnectRoutes(app, ctx, cwds);
-      pluginRoutes(app, ctx, cwds, options.runPluginCommand ? { runCommand: options.runPluginCommand } : {});
+      projectTrustRoutes(app, new ProjectTrust(ctx, cwds));
+      modelRoutes(app, new ModelSettingsService(ctx), cwds);
+      modelsConfigRoutes(app, new ModelsConfigService(ctx, options));
+      skillRoutes(app, new SkillsService(ctx, { runCli: options.runSkillsCli ?? runSkillsCli, fetch: options.fetch ?? fetch }), cwds);
+      generalRoutes(app, new GeneralSettings(ctx.config.piAgentDir, ctx.version));
+      authRoutes(app, new ProviderAccounts(ctx));
+      mcpRoutes(app, new McpSettings(ctx, cwds));
+      mcpConnectRoutes(app, new McpConnections(ctx, cwds));
+      pluginRoutes(app, new PluginsService(ctx, options.runPluginCommand ? { runCommand: options.runPluginCommand } : {}), cwds);
     },
   };
 }

@@ -13,10 +13,10 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { ChosenFolders } from "@pi2web/files";
 import { realPiTestApp, skipWithoutPi as skip, systemPi } from "@pi2web/server/testing";
-import { createSettingsModule } from "../index.ts";
-import { startOAuthMcpServer } from "./testing/oauth-server.ts";
+import { createSettingsModule } from "./index.ts";
+import { startOAuthMcpServer } from "./mcp-oauth-server.test-support.ts";
 
-const ECHO = fileURLToPath(new URL("./testing/echo-server.ts", import.meta.url));
+const ECHO = fileURLToPath(new URL("./mcp-echo-server.test-support.ts", import.meta.url));
 const paste = (name: string, extra: Record<string, unknown> = {}) => JSON.stringify({ mcpServers: { [name]: { command: "node", args: [ECHO], ...extra } } });
 
 async function setup(t: { after(fn: () => unknown): void }) {

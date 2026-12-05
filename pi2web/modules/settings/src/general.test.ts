@@ -9,8 +9,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fakePiTestApp } from "@pi2web/server/testing";
-import { checkAppUpdate, isNewerStableVersion } from "./app-update.ts";
-import { builtinToolsOf, withBuiltinTools } from "./builtin-tools.ts";
+import { checkAppUpdate, isNewerStableVersion } from "./services/app-update.ts";
+import { builtinToolsOf, withBuiltinTools } from "./services/builtin-tools.ts";
 import { createSettingsModule } from "./index.ts";
 
 type T = { after(fn: () => unknown): void };

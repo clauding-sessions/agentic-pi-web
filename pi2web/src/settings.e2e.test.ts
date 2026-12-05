@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { after, before, test } from "node:test";
 import { countUntil, skipE2e as skip, startUi, waitFor, type Ui } from "./e2e-support.ts";
 
-const ECHO = fileURLToPath(new URL("../modules/settings/src/mcp/testing/echo-server.ts", import.meta.url));
+const ECHO = fileURLToPath(new URL("../modules/settings/src/mcp-echo-server.test-support.ts", import.meta.url));
 let ui: Ui;
 
 before(async () => {

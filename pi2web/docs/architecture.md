@@ -56,8 +56,8 @@ Rules:
   or a second step is involved, the work belongs in a service.
 - **Services report errors without HTTP.** They throw `ServiceError`
   (`@pi2web/server`) with a kind (`invalid`, `forbidden`, `not_found`,
-  `conflict`, `too_large`, `unsupported`, `unavailable`, `upstream`,
-  `failed`); the server's error handler turns the kind into a status code.
+  `conflict`, `unprocessable`, `too_large`, `too_many`, `unsupported`,
+  `unavailable`, `upstream`, `timeout`, `failed`); the server's error handler turns the kind into a status code.
   Errors of the packages that are the user's to see (`FileError`) extend
   `ClientError` (`@pi2web/shared`) and carry their status; the same handler
   answers them.
