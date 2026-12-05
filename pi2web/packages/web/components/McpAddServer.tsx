@@ -36,7 +36,7 @@ import {
   type McpAddDraft,
   type McpAddSubmitBlock,
 } from "./mcp-add-helpers";
-import type { McpActionFailure, McpActionRequest } from "./mcp-config-helpers";
+import type { McpActionFailure, McpActionRequest } from "@/lib/api/mcp";
 import { scopeLabel } from "./settings-ui-helpers";
 import type { Translate } from "@/lib/i18n/types";
 

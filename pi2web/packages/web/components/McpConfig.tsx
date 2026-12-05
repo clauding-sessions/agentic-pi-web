@@ -77,7 +77,6 @@ import {
   MCP_TEST_REFUSAL_KEYS,
   MCP_TEST_SERIAL_KEY,
   isBlockingFileProblem,
-  loadMcpOverview,
   mcpCodemodeAlwaysUnavailableNotice,
   mcpCodemodeAutomaticNotice,
   mcpCodemodeBuiltinNotice,
@@ -123,23 +122,14 @@ import {
   mcpWriteBlock,
   mcpWritesOff,
   pickMcpSelection,
-  postMcpAction,
-  postMcpTest,
   mcpInlineBudgetDraftChanges,
   mcpInlineBudgetDraftOf,
   parseMcpInlineBudgetDraft,
-  saveMcpCodemodeInlineBudget,
-  saveMcpCodemodeMode,
-  saveMcpCodemodePreference,
   withMcpCodemodeInlineBudget,
   withMcpCodemodeMode,
   withMcpCodemodePreference,
-  type McpActionFailure,
-  type McpActionRequest,
-  type McpActionResult,
   type McpAutoEnableCodemode,
   type McpInProjectView,
-  type McpLoadFailure,
   type McpNoticeText,
   type McpRowContext,
   type McpServerGroup,
@@ -149,13 +139,21 @@ import {
   type McpTestRun,
   type McpWriteBlock,
 } from "./mcp-config-helpers";
+import {
+  loadMcpOverview,
+  postMcpAction,
+  postMcpTest,
+  type McpActionFailure,
+  type McpActionRequest,
+  type McpActionResult,
+  type McpLoadFailure,
+} from "@/lib/api/mcp";
+import { saveMcpCodemodeInlineBudget, saveMcpCodemodeMode, saveMcpCodemodePreference } from "@/lib/api/mcp-codemode";
 import { McpAddServer, type McpAddActionRequest } from "./McpAddServer";
 import { EMPTY_MCP_ADD_DRAFT, type McpAddDraft } from "./mcp-add-helpers";
 import { McpSignInRow } from "./McpSignIn";
 import {
   MCP_SIGN_IN_POLL_MS,
-  cancelMcpSignInFlow,
-  getMcpSignIn,
   mcpSignInActive,
   mcpSignInBlock,
   mcpSignInJustEnded,
@@ -164,10 +162,9 @@ import {
   mcpSignInRunAfterPoll,
   mcpSignInRunAfterStart,
   mcpSignOutBlock,
-  pasteMcpSignIn,
-  postMcpSignIn,
   type McpSignInRun,
 } from "./mcp-sign-in-helpers";
+import { cancelMcpSignInFlow, getMcpSignIn, pasteMcpSignIn, postMcpSignIn } from "@/lib/api/mcp-sign-in";
 import { projectTrustReloadKey, scopeLabel } from "./settings-ui-helpers";
 import type { Translate } from "@/lib/i18n/types";
 

@@ -44,12 +44,6 @@
   "packages/web/components/debug-panel-state.ts": {
     "web-fetch": 1
   },
-  "packages/web/components/mcp-config-helpers.ts": {
-    "web-fetch": 6
-  },
-  "packages/web/components/mcp-sign-in-helpers.ts": {
-    "web-fetch": 4
-  },
   "packages/web/components/workflows/ndv/NodeDetailsView.tsx": {
     "web-fetch": 1
   },

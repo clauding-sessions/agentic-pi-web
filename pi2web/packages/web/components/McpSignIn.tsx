@@ -5,7 +5,8 @@ import { revealHiddenCharacters } from "@/lib/mcp-server-display";
 import { focusIfLost } from "@/lib/stacked-dialog";
 import { OAuthPastePanel } from "./OAuthPastePanel";
 import { ConfigButton, ConfigDetailGridRow } from "./SettingsUi";
-import type { McpActionFailure, McpTestBlock } from "./mcp-config-helpers";
+import type { McpTestBlock } from "./mcp-config-helpers";
+import type { McpActionFailure } from "@/lib/api/mcp";
 import {
   MCP_SIGN_IN_BLOCK_KEYS,
   MCP_SIGN_IN_PHASE_KEYS,

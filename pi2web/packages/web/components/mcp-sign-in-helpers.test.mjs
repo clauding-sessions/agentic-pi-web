@@ -26,7 +26,7 @@ const {
   mcpSignOutBlock,
   pasteMcpSignIn,
   postMcpSignIn,
-} = await jiti.import("./mcp-sign-in-helpers.ts");
+} = { ...(await jiti.import("./mcp-sign-in-helpers.ts")), ...(await jiti.import("@/lib/api/mcp-sign-in.ts")) };
 const { MCP_SIGN_IN_SUMMARY_KEYS, MCP_TEST_SUMMARY_KEYS, mcpTestSummaryKey } = await jiti.import("./mcp-config-helpers.ts");
 const { enLocale } = await jiti.import("@/lib/i18n/messages/en.ts");
 const messages = enLocale.messages;
