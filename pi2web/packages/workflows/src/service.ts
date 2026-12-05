@@ -25,6 +25,7 @@ import { BinaryStore } from "./engine/binary.ts";
 import type { NodeTypeRegistry } from "./registry.ts";
 import { loadWorkflowPlugin, type LoadedPlugin } from "./plugins/loader.ts";
 import { agentIssues, credentialIssues, enabledProfileNames, privilegeProfile, untrustedInputIssues } from "./service-checks.ts";
+import { recordNodeProgress } from "./service-progress.ts";
 import { createRecovery } from "./service-recovery.ts";
 import { WorkflowStore } from "./store.ts";
 import { TriggerManager } from "./triggers/manager.ts";
@@ -118,39 +119,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
   };
 
   const publish = (event: ExecutionEvent) => {
-    if (event.type === "node_progress" && event.progress.kind === "agent_run") {
-      const progress = event.progress;
-      try {
-        agentRuns.upsert({
-          executionId: event.executionId,
-          nodeName: event.node,
-          runIndex: event.runIndex,
-          itemIndex: progress.itemIndex,
-          sessionId: progress.sessionId,
-          sessionPath: progress.sessionPath,
-          status: progress.status,
-          ...(progress.provider ? { provider: progress.provider } : {}),
-          ...(progress.modelId ? { modelId: progress.modelId } : {}),
-          costUsd: progress.costUsd,
-          tokensInput: progress.tokensInput,
-          tokensOutput: progress.tokensOutput,
-          startedAt: progress.startedAt,
-          ...(progress.stoppedAt ? { stoppedAt: progress.stoppedAt } : {}),
-        });
-      } catch (error) {
-        console.error("[workflow] could not record agent run:", error instanceof Error ? error.message : error);
-      }
-    }
-    if (event.type === "node_progress" && event.progress.kind === "resolved_profile") {
-      // The profile as the agent ran it, frozen with the execution (06 §2).
-      try {
-        const current = executions.getData(event.executionId)?.resolvedProfiles ?? {};
-        executions.setResolvedProfiles(event.executionId, { ...current, [event.node]: event.progress.profile });
-      } catch (error) {
-        console.error("[workflow] could not record the agent profile:", error instanceof Error ? error.message : error);
-      }
-      return;
-    }
+    if (recordNodeProgress(event, { executions, agentRuns })) return;
     publishExecutionEvent(event);
   };
 
