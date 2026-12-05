@@ -1,3 +1,4 @@
+import { agentTabId } from "./file-tab-state";
 import type { SessionInfo } from "./types";
 
 export interface SideTab {
@@ -21,7 +22,7 @@ export function appendSideTab(raw: string | null, sessionId: string, label: stri
     const saved = JSON.parse(raw ?? "null");
     if (Array.isArray(saved?.tabs)) tabs = saved.tabs;
   } catch { /* a broken entry is replaced */ }
-  return JSON.stringify({ tabs: [...tabs, { sessionId, label, side: true }], activeId: `agent:${sessionId}`, open: true });
+  return JSON.stringify({ tabs: [...tabs, { sessionId, label, side: true }], activeId: agentTabId(sessionId), open: true });
 }
 
 export function restoreSideTabs(raw: string | null, rootSessionId: string, sessions: readonly SessionInfo[]): SideTabsState {
@@ -34,7 +35,7 @@ export function restoreSideTabs(raw: string | null, rootSessionId: string, sessi
       if (session?.relation?.kind !== "side" || session.relation.parentSessionId !== rootSessionId || tabs.some((item) => item.sessionId === tab.sessionId)) continue;
       tabs.push({ sessionId: tab.sessionId, label: tab.label, side: true });
     }
-    const activeId = tabs.some((tab) => `agent:${tab.sessionId}` === saved?.activeId) ? saved.activeId as string : null;
+    const activeId = tabs.some((tab) => agentTabId(tab.sessionId) === saved?.activeId) ? saved.activeId as string : null;
     return { tabs, activeId, open: saved?.open === true };
   } catch {
     return { tabs: [], activeId: null, open: false };

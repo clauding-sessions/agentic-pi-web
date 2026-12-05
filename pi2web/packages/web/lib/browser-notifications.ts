@@ -1,5 +1,5 @@
 import { isBlockingExtensionUiRequest } from "./extension-ui-queue";
-import type { BlockingExtensionUiRequest, ExtensionUiRequest } from "./types";
+import type { BlockingExtensionUiRequest, ExtensionUiRequest } from "@/lib/extension-ui-types";
 
 interface WindowNotificationLike {
   onclick: Notification["onclick"];

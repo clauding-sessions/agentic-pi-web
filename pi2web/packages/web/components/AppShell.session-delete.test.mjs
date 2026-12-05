@@ -3,8 +3,10 @@ import { readFile } from "node:fs/promises";
 import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
 import vm from "node:vm";
+import { createJiti } from "jiti";
 
 const source = await readFile(new URL("./AppShell.tsx", import.meta.url), "utf8");
+const { agentTabId } = await createJiti(import.meta.url, { tsconfigPaths: true }).import("@/lib/file-tab-state.ts");
 
 function handleSessionDeletedBody() {
   const start = source.indexOf("  const handleSessionDeleted = useCallback");
@@ -47,6 +49,7 @@ function runHandleSessionDeleted(capturedSelectedSession, active) {
     setSystemInfoLoading() {},
     setActiveTopPanel() {},
     useCallback: (callback) => callback,
+    agentTabId,
   });
   vm.runInContext(stripTypeScriptTypes(`${handleSessionDeletedBody()}
     handleSessionDeleted("gone-session");
@@ -61,6 +64,7 @@ test("an extension's session end leaves the session and closes only its panel", 
   const state = { deleted: [], closed: [] };
   const context = vm.createContext({
     useCallback: (callback) => callback,
+    agentTabId,
     handleSessionDeleted: (id) => state.deleted.push(id),
     handleCloseFileTab: (id) => state.closed.push(id),
   });
@@ -102,6 +106,7 @@ test("a side chat's stored draft goes only once its delete succeeded", async () 
     const cleared = [];
     const context = vm.createContext({
       useCallback: (callback) => callback,
+    agentTabId,
       deleteSideChat: async () => refusal,
       clearDraft: (id) => cleared.push(id),
       handleCloseFileTab() {},

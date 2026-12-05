@@ -1,11 +1,10 @@
 {
-  "packages/web/components/AgentsConfig.tsx": 694,
-  "packages/web/components/AppShell.tsx": 2961,
+  "packages/web/components/AppShell.tsx": 2956,
   "packages/web/components/ChatInput.tsx": 3683,
   "packages/web/components/ChatMinimap.tsx": 753,
-  "packages/web/components/ChatWindow.tsx": 2004,
+  "packages/web/components/ChatWindow.tsx": 1379,
   "packages/web/components/FileExplorer.tsx": 1923,
-  "packages/web/components/MessageView.tsx": 2387,
+  "packages/web/components/MessageView.tsx": 2375,
   "packages/web/components/PluginsConfig.tsx": 1020,
   "packages/web/components/SessionSidebar.tsx": 3418,
   "packages/web/components/SessionTree.tsx": 1204,
@@ -14,6 +13,5 @@
   "packages/web/components/SidebarMenu.tsx": 791,
   "packages/web/components/SkillsConfig.tsx": 1017,
   "packages/web/components/workflows/editor/WorkflowEditor.tsx": 1312,
-  "packages/web/hooks/useAgentSession.ts": 3500,
-  "packages/web/lib/types.ts": 411
+  "packages/web/hooks/useAgentSession.ts": 3491
 }

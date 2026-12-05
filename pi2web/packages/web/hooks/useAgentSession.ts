@@ -1,16 +1,7 @@
 import { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo, useReducer } from "react";
 import { stripAnsi } from "@pi2web/shared/ansi";
-import type {
-  AgentMessage,
-  BlockingExtensionUiRequest,
-  ExtensionStatusItem,
-  ExtensionUiRequest,
-  ExtensionWidgetItem,
-  SessionInfo,
-  SessionTreeNode,
-  ToolResultMessage,
-  UserMessage,
-} from "@/lib/types";
+import type { AgentMessage, SessionInfo, SessionTreeNode, ToolResultMessage, UserMessage } from "@/lib/types";
+import type { BlockingExtensionUiRequest, ExtensionStatusItem, ExtensionUiRequest, ExtensionWidgetItem } from "@/lib/extension-ui-types";
 import { isBlockingExtensionUiRequest } from "@/lib/extension-ui-queue";
 import { normalizeToolCalls } from "@pi2web/shared/normalize";
 import { createNoticeId, noticeReducer, type NoticeType } from "@/lib/notice-queue";

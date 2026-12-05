@@ -20,6 +20,16 @@ export interface Tab {
   viewerRevision?: number;
 }
 
+/** The tab id of a subagent's or side chat's session. */
+export const agentTabId = (sessionId: string) => `agent:${sessionId}`;
+export const isAgentTabId = (id: string) => id.startsWith("agent:");
+
+/** The id of the last of these tabs, or null when there is none. */
+export function lastAgentTabId(tabs: readonly { sessionId: string }[]): string | null {
+  const last = tabs.at(-1);
+  return last ? agentTabId(last.sessionId) : null;
+}
+
 export interface FileWorkspaceState {
   tabs: Tab[];
   activeTabId: string | null;

@@ -34,19 +34,7 @@ import { mcpToolLabel, prettyMcpResultText } from "@/lib/mcp-tool-display";
 import { streamRateKey, streamRateStart, streamTokensPerSecond, type StreamRateStart } from "@/lib/stream-token-rate";
 import { formatNoticeTokens, getTranscriptNotices } from "@pi2web/shared/transcript-notices";
 import { TRANSCRIPT_NOTICE_WARNING_COLOR, transcriptNoticeText } from "@/components/TranscriptNotices";
-import type {
-  AgentMessage,
-  UserMessage,
-  AssistantMessage,
-  CustomMessage,
-  ToolResultMessage,
-  BashExecutionMessage,
-  AssistantContentBlock,
-  TextContent,
-  ImageContent,
-  ToolCallContent,
-  ThinkingContent,
-} from "@/lib/types";
+import type { AgentMessage, UserMessage, AssistantMessage, CustomMessage, ToolResultMessage, BashExecutionMessage, AssistantContentBlock, TextContent, ImageContent, ToolCallContent, ThinkingContent } from "@/lib/types";
 import { isRecord } from "@pi2web/shared/is-record";
 import { errorMessage } from "@/lib/errors";
 import { readThinking } from "@/lib/api/sessions";

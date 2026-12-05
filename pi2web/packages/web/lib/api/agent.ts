@@ -9,7 +9,7 @@
 
 import type { SessionLeaseReply } from "../agent-event-connection";
 import { missingCwdFromBody } from "@pi2web/shared/missing-cwd";
-import type { ExtensionStatusItem, ExtensionWidgetItem } from "../types";
+import type { ExtensionStatusItem, ExtensionWidgetItem } from "@/lib/extension-ui-types";
 import { errorText, jsonRequest, readOkJson, seg } from "./http";
 
 /** A session's live state, as GET /api/agent/[id] answers it. */

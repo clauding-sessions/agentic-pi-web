@@ -12,6 +12,7 @@ assert.ok(start !== -1 && end > start);
 const effect = stripTypeScriptTypes(source.slice(start, end));
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
 const { restoreSideTabs, sideTabsKey } = await jiti.import("@/lib/side-tab-state.ts");
+const { agentTabId, isAgentTabId } = await jiti.import("@/lib/file-tab-state.ts");
 const { sideChatTitle } = await jiti.import("../lib/session-family.ts");
 
 const sessions = [
@@ -23,7 +24,7 @@ test("switching main sessions swaps their side tabs without removing subagent ta
   const store = new Map([[sideTabsKey("main-b"), JSON.stringify({ tabs: [{ sessionId: "side-b", label: "B", side: true }], activeId: "agent:side-b", open: true })]]);
   const context = vm.createContext({
     activeSessionFamily: { root: { id: "main-b" } },
-    selectedSession: { id: "main-b" },
+    selectedSessionId: "main-b",
     sideTabOwnerRef: { current: "main-a" },
     sideTabsReadyRef: { current: true },
     sideTabsSavedOnWorkspaceSwitchRef: { current: false },
@@ -36,7 +37,7 @@ test("switching main sessions swaps their side tabs without removing subagent ta
     catalogLoaded: true,
     initialSessionRestored: true,
     fileTabs: [], sessionCatalog: sessions,
-    restoreSideTabs, sideTabsKey,
+    restoreSideTabs, sideTabsKey, agentTabId, isAgentTabId,
     window: { sessionStorage: { getItem: (key) => store.get(key) ?? null } },
     rememberSideTabs(key) {
       store.set(sideTabsKey(key), JSON.stringify({ tabs: context.agentTabs.filter((tab) => tab.side), activeId: context.activeFileTabId, open: context.rightPanelOpen }));
@@ -54,7 +55,7 @@ test("switching main sessions swaps their side tabs without removing subagent ta
   assert.equal(JSON.parse(store.get(sideTabsKey("main-a"))).activeId, "agent:side-a");
 
   context.activeSessionFamily = { root: { id: "main-a" } };
-  context.selectedSession = { id: "main-a" };
+  context.selectedSessionId = "main-a";
   run();
   assert.deepEqual(Array.from(context.agentTabs, (tab) => tab.sessionId), ["child-a", "side-a"]);
   assert.equal(context.activeFileTabId, "agent:side-a");
@@ -66,6 +67,7 @@ test("two unnamed side tabs match the Agents list regardless of open order", () 
   assert.ok(start !== -1 && end > start);
   const context = vm.createContext({
     useCallback: (callback) => callback,
+    agentTabId,
     tabs: [],
     setAgentTabs(update) { context.tabs = update(context.tabs); },
     setActiveFileTabId() {}, setRightPanelOpen() {},
@@ -88,6 +90,7 @@ test("a project switch still drops subagent tabs but saves the current side tabs
   const store = new Map();
   const context = vm.createContext({
     useCallback: (callback) => callback,
+    agentTabId, isAgentTabId,
     activeFileTabId: "agent:side-a",
     agentTabs: [
       { sessionId: "side-a", label: "A", side: true },

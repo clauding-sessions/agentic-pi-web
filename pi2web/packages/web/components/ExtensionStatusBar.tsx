@@ -1,5 +1,5 @@
 import { stripAnsi } from "@pi2web/shared/ansi";
-import type { ExtensionStatusItem, ExtensionWidgetItem } from "@/lib/types";
+import type { ExtensionStatusItem, ExtensionWidgetItem } from "@/lib/extension-ui-types";
 import { AnsiText } from "./AnsiText";
 import { ExtensionWidgets } from "./ExtensionWidgets";
 

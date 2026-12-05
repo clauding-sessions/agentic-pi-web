@@ -9,7 +9,7 @@ import type { ChatScrollPosition } from "@/lib/chat-scroll-position";
 import { FileViewer } from "./FileViewer";
 import { TabBar } from "./TabBar";
 import { movePanelTab, orderPanelTabs } from "@/lib/panel-tab-order";
-import { dropDeletedFileTabs, openFileTab, retargetFileTabId, retargetFileTabs, saveFileViewerState, saveParkedFileViewerState, switchFileWorkspace, type ParkedFileWorkspace, type Tab } from "@/lib/file-tab-state";
+import { agentTabId, dropDeletedFileTabs, isAgentTabId, lastAgentTabId, openFileTab, retargetFileTabId, retargetFileTabs, saveFileViewerState, saveParkedFileViewerState, switchFileWorkspace, type ParkedFileWorkspace, type Tab } from "@/lib/file-tab-state";
 import { SettingsPanel } from "./SettingsPanel";
 import { SettingsSectionIcon } from "./SettingsSectionIcon";
 import { ProjectTrustDialog } from "./ProjectTrustDialog";
@@ -70,7 +70,8 @@ import {
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
 } from "@/lib/panel-layout";
-import type { BlockingExtensionUiRequest, SessionInfo } from "@/lib/types";
+import type { SessionInfo } from "@/lib/types";
+import type { BlockingExtensionUiRequest } from "@/lib/extension-ui-types";
 import { listSessions, sessionExportUrl } from "@/lib/api/sessions";
 import { validateCwd } from "@/lib/api/folders";
 import type { ChatInputHandle } from "./ChatInput";
@@ -98,12 +99,6 @@ const AGENT_PANEL_WIDTH = 420;
 // pi's built-in tools that never change a file; any other tool may (#1144).
 const READ_ONLY_TOOL_NAMES = new Set(PRESET_READ_ONLY);
 const TOOL_END_REFRESH_MS = 1000;
-
-/** Panel tab id of the last sub-agent tab, or null when there is none. */
-function lastAgentTabId(tabs: readonly { sessionId: string }[]): string | null {
-  const last = tabs.at(-1);
-  return last ? `agent:${last.sessionId}` : null;
-}
 
 export function AppShell() {
   const router = useRouter();
@@ -158,6 +153,7 @@ export function AppShell() {
     if (soundEnabledRef.current && claimDoneChime(sessionIds, since)) playDoneSound();
   }, [playDoneSound, soundEnabledRef]);
   const [selectedSession, setSelectedSession] = useState<SessionInfo | null>(null);
+  const selectedSessionId = selectedSession?.id;
   // Latest selection readable from async callbacks whose captured state is
   // stale (e.g. a delete that completes after the user navigated away).
   const selectedSessionRef = useRef(selectedSession);
@@ -595,7 +591,7 @@ export function AppShell() {
       const session = tab.side ? sessionCatalog.find((item) => item.id === tab.sessionId) : undefined;
       const label = session ? sideChatTitle(session, translate("agentSwitcher.sideChat"), activeSessionFamily?.subagents ?? []) : tab.label;
       return {
-        id: `agent:${tab.sessionId}`,
+        id: agentTabId(tab.sessionId),
         label,
         filePath: label,
         kind: (tab.side ? "side" : "agent") as "agent" | "side",
@@ -619,7 +615,7 @@ export function AppShell() {
       }
       window.sessionStorage.setItem(sideTabsKey(key), JSON.stringify({
         tabs,
-        activeId: tabs.some((tab) => `agent:${tab.sessionId}` === activeFileTabId) ? activeFileTabId : null,
+        activeId: tabs.some((tab) => agentTabId(tab.sessionId) === activeFileTabId) ? activeFileTabId : null,
         open: rightPanelOpen,
       }));
     } catch { /* storage is optional */ }
@@ -715,8 +711,8 @@ export function AppShell() {
         catch { /* storage is optional */ }
       }
       setAgentTabs((tabs) => [...tabs.filter((tab) => !tab.side), ...restored.tabs]);
-      const nextId = restored.activeId === `agent:${selectedSession?.id}` ? null : restored.activeId;
-      if (nextId || activeFileTabId?.startsWith("agent:") || !activeFileTabId) {
+      const nextId = selectedSessionId && restored.activeId === agentTabId(selectedSessionId) ? null : restored.activeId;
+      if (nextId || !activeFileTabId || isAgentTabId(activeFileTabId)) {
         setActiveFileTabId(nextId ?? fileTabs.at(-1)?.id ?? null);
         setRightPanelOpen(nextId ? restored.open : Boolean(fileTabs.length) && rightPanelOpen);
       }
@@ -724,7 +720,7 @@ export function AppShell() {
     }
     if (sideTabOwner) rememberSideTabs(sideTabOwner);
     sideTabsSavedOnWorkspaceSwitchRef.current = false;
-  }, [activeFileTabId, catalogLoaded, fileTabs, initialSessionRestored, rememberSideTabs, rightPanelOpen, selectedSession?.id, sessionCatalog, sideTabOwner]);
+  }, [activeFileTabId, catalogLoaded, fileTabs, initialSessionRestored, rememberSideTabs, rightPanelOpen, selectedSessionId, sessionCatalog, sideTabOwner]);
   // sessionStorage is empty during SSR. Applying the tab's remembered session
   // in the useState initializer made the first client tree differ from the
   // server HTML (sidebar "select project" vs ""). Restore after mount instead.
@@ -1301,7 +1297,7 @@ export function AppShell() {
     setAgentTabs((prev) => prev.some((tab) => tab.sessionId === sessionId)
       ? prev
       : [...prev, { sessionId, label, ...(side ? { side: true } : {}) }]);
-    setActiveFileTabId(`agent:${sessionId}`);
+    setActiveFileTabId(agentTabId(sessionId));
     setRightPanelOpen(true);
     if (isMobile) setSidebarOpen(false);
   }, [isMobile]);
@@ -1316,7 +1312,7 @@ export function AppShell() {
   );
   const handleToggleSubagentTab = (sessionId: string, label: string, side?: boolean) => {
     if (openSubagentTabIds.has(sessionId)) {
-      handleCloseFileTab(`agent:${sessionId}`);
+      handleCloseFileTab(agentTabId(sessionId));
       return;
     }
     if (isMobile) setActiveTopPanel(null);
@@ -1380,8 +1376,8 @@ export function AppShell() {
   }, [runningSideTabs]);
 
   const handleCloseFileTab = useCallback((tabId: string) => {
-    if (tabId.startsWith("agent:")) {
-      const remainingAgents = agentTabs.filter((tab) => `agent:${tab.sessionId}` !== tabId);
+    if (isAgentTabId(tabId)) {
+      const remainingAgents = agentTabs.filter((tab) => agentTabId(tab.sessionId) !== tabId);
       setAgentTabs(remainingAgents);
       setActiveFileTabId((cur) => {
         if (cur !== tabId) return cur;
@@ -1406,7 +1402,7 @@ export function AppShell() {
   // way a deleted session is left (the refreshed list shows whether its file remains).
   const handleSessionEnded = useCallback((sessionId: string) => {
     handleSessionDeleted(sessionId);
-    handleCloseFileTab(`agent:${sessionId}`);
+    handleCloseFileTab(agentTabId(sessionId));
   }, [handleSessionDeleted, handleCloseFileTab]);
 
   // The Agents switcher's Delete on a side chat: its tab goes with it, and the
@@ -1416,7 +1412,7 @@ export function AppShell() {
     const result = await deleteSideChat(sessionId);
     if (result) return result.error;
     clearDraft(sessionId);
-    handleCloseFileTab(`agent:${sessionId}`);
+    handleCloseFileTab(agentTabId(sessionId));
     if (selectedSessionRef.current?.id === sessionId) {
       handleSelectSession(root);
       setRefreshKey((key) => key + 1);
@@ -1427,9 +1423,8 @@ export function AppShell() {
   }, [handleCloseFileTab, handleSelectSession, handleSessionDeleted]);
 
   // One session, one chat: opening a subagent or side chat in the main chat closes its tab.
-  const selectedSessionId = selectedSession?.id;
   useEffect(() => {
-    if (agentTabs.some((tab) => tab.sessionId === selectedSessionId)) handleCloseFileTab(`agent:${selectedSessionId}`);
+    if (selectedSessionId && agentTabs.some((tab) => tab.sessionId === selectedSessionId)) handleCloseFileTab(agentTabId(selectedSessionId));
   }, [agentTabs, handleCloseFileTab, selectedSessionId]);
 
   const handleViewFullHistory = useCallback(() => {
@@ -1521,7 +1516,7 @@ export function AppShell() {
 
   const activeFileTab = fileTabs.find((tab) => tab.id === activeFileTabId) ?? null;
   // Subagent work tabs: like files, only the active one is mounted.
-  const activeAgentTab = agentTabs.find((tab) => `agent:${tab.sessionId}` === activeFileTabId) ?? null;
+  const activeAgentTab = agentTabs.find((tab) => agentTabId(tab.sessionId) === activeFileTabId) ?? null;
   const activeCwdName = activeCwd ? getFileName(activeCwd) || activeCwd : null;
   const windowTitle = activeCwdName ? `${activeCwdName} - Pi2Web` : "Pi2Web";
 

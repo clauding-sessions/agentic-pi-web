@@ -4,11 +4,13 @@ import test from "node:test";
 import { readSources } from "../test-support/sources.mjs";
 
 const configSources = await Promise.all(
-  ["SkillsConfig", "AgentsConfig", "PluginsConfig"].map(async (name) => [
+  ["SkillsConfig", "PluginsConfig"].map(async (name) => [
     name,
     await readFile(new URL(`./${name}.tsx`, import.meta.url), "utf8"),
   ]),
 );
+// The agents panel and its parts in agents/.
+configSources.push(["AgentsConfig", await readSources(import.meta.url, "./AgentsConfig.tsx", "./agents/AgentProfileForm.tsx", "./agents/AgentProfileList.tsx", "./agents/SubagentSettingRow.tsx")]);
 // The MCP panel and its parts in mcp/, but not its add pane, which is checked as a pane of its own.
 configSources.push(["McpConfig", await readSources(import.meta.url, "./McpConfig.tsx", "./mcp/McpConfigView.tsx", "./mcp/McpConfigNotices.tsx", "./mcp/McpServerList.tsx", "./mcp/McpServerDetail.tsx", "./mcp/McpServerStatus.tsx", "./mcp/McpCodemodeDetail.tsx", "./mcp/McpSignIn.tsx")]);
 
