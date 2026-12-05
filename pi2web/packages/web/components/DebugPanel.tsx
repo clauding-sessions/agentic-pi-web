@@ -3,7 +3,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { copyText } from "@/lib/clipboard";
 import type { DebugClientSession } from "@/lib/debug-types";
 import type { SessionInfo } from "@/lib/types";
-import { sessionRowTitle } from "./SessionTree";
+import { sessionRowTitle } from "@/lib/session-tree/title";
 import { debugServerClock } from "@/lib/debug/format";
 import {
   createDebugPoller,

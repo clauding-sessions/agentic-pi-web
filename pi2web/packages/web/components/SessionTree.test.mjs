@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { createJiti } from "jiti";
+import { readSources } from "../test-support/sources.mjs";
 
 const jiti = createJiti(import.meta.url, {
   jsx: { runtime: "automatic" },
@@ -10,11 +11,12 @@ const jiti = createJiti(import.meta.url, {
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
-const { SessionTree, sessionRowTitle } = await jiti.import("./SessionTree.tsx");
+const { SessionTree } = await jiti.import("./SessionTree.tsx");
+const { sessionRowTitle } = await jiti.import("@/lib/session-tree/title.ts");
 const { buildSessionTree } = await jiti.import("@/lib/session-tree/build.ts");
 const { ROW_SIZES, SIDEBAR_ROW_HEIGHTS } = await jiti.import("@/lib/session-tree/types.ts");
 const { TOUCH_ROWS_QUERY } = await jiti.import("@/hooks/useIsMobile.ts");
-const source = await readFile(new URL("./SessionTree.tsx", import.meta.url), "utf8");
+const source = await readSources(import.meta.url, "./SessionTree.tsx", "./session-tree/", "../hooks/useSessionTreeReveal.ts", "../hooks/useSessionTreeViewport.ts");
 const css = await readFile(new URL("../app/sidebar.css", import.meta.url), "utf8");
 const globalCss = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
 

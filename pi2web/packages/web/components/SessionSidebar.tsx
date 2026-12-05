@@ -101,10 +101,12 @@ import { ProjectWorktreePicker } from "./ProjectWorktreePicker";
 import type { ProjectWorktreePickerHandle } from "@/hooks/useWorktreeMenu";
 import { useWorktreeListing } from "@/hooks/useWorktreeListing";
 import { SessionSearch } from "./SessionSearch";
-import { SessionTree, sessionRowTitle, type SessionTreeReveal } from "./SessionTree";
+import { SessionTree } from "./SessionTree";
+import { sessionRowTitle } from "@/lib/session-tree/title";
+import type { SessionTreeReveal } from "@/lib/session-tree/types";
 import { SidebarMenu, SidebarMenuQuestion } from "./SidebarMenu";
 import type { SidebarMenuItem } from "./SidebarMenuSurface";
-import type { SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
+import { elementMenuAnchor, type SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
 import { SidebarToast, type SidebarToastAction, type SidebarToastData } from "./SidebarToast";
 import {
   ArchiveIcon,
@@ -448,11 +450,6 @@ function useLocalDayStart(): number {
 }
 
 /** A menu placed below (or above) a button, lined up with one of its edges. */
-function buttonAnchor(element: HTMLElement, align: "start" | "end"): SidebarMenuAnchor {
-  const rect = element.getBoundingClientRect();
-  return { kind: "rect", rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }, align };
-}
-
 export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSideChat, onNewSession, controlRef, onNewSessionContextChange, initialSessionId, initialSessionLinked, skipInitialProjectSelection, onInitialRestoreDone, refreshKey, onSessionDeleted, selectedCwd: selectedCwdProp, onCwdChange, onOpenFile, onFileEntryMoved, onFileEntryDeleted, explorerRefreshKey, onExplorerRefresh, onAtMention, onAtMentions, onInsertSessionReference, onBackgroundTaskDone, hiddenFinishedSessionIds, onRunningSessionIdsChange, onSessionsChange }: Props) {
   const { t } = useI18n();
   const isMobile = useIsMobile();
@@ -2170,7 +2167,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     const rowElement = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     // The keyboard's context-menu key reports no pointer position.
     const anchor: SidebarMenuAnchor = event.clientX === 0 && event.clientY === 0 && rowElement
-      ? buttonAnchor(rowElement, "start")
+      ? elementMenuAnchor(rowElement, "start")
       : { kind: "point", x: event.clientX, y: event.clientY };
     // Focus goes back into the row it came from (the keyboard case). An
     // element elsewhere (the composer) is not made the menu's opener, whose
@@ -2193,7 +2190,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
 
   const handleGroupMenu = useCallback((project: SidebarProject, opener: HTMLElement) => {
     const olderCount = familiesToArchive(treeSelectionInput, project.key, ARCHIVE_OLDER_THAN_MS, Date.now()).length;
-    setMenu({ kind: "group", project, olderCount, anchor: buttonAnchor(opener, "end"), opener });
+    setMenu({ kind: "group", project, olderCount, anchor: elementMenuAnchor(opener, "end"), opener });
   }, [treeSelectionInput]);
 
   const archiveOlderSessions = useCallback((project: SidebarProject) => {
@@ -2266,11 +2263,11 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   }), [familyByRootId]);
 
   const handleArchiveGroupMenu = useCallback((project: SidebarProject, opener: HTMLElement) => {
-    setMenu({ kind: "archive-group", project, anchor: buttonAnchor(opener, "end"), opener });
+    setMenu({ kind: "archive-group", project, anchor: elementMenuAnchor(opener, "end"), opener });
   }, []);
 
   const openArchiveMenu = useCallback((opener: HTMLElement) => {
-    setMenu((current) => (current?.kind === "archive" ? null : { kind: "archive", anchor: buttonAnchor(opener, "end"), opener }));
+    setMenu((current) => (current?.kind === "archive" ? null : { kind: "archive", anchor: elementMenuAnchor(opener, "end"), opener }));
   }, []);
 
   const askArchiveDelete = useCallback((askDelete: ArchiveDeleteScope | undefined) => {
@@ -2876,7 +2873,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
       onClick={() => {
         const opener = uploadButtonRef.current;
         if (!opener) return;
-        setMenu((current) => (current?.kind === "upload" ? null : { kind: "upload", anchor: buttonAnchor(opener, "end"), opener }));
+        setMenu((current) => (current?.kind === "upload" ? null : { kind: "upload", anchor: elementMenuAnchor(opener, "end"), opener }));
       }}
       disabled={!explorerCwd || explorerUploadBusy}
       menu

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createJiti } from "jiti";
 
-const { placeSidebarMenu } = await createJiti(import.meta.url).import("./sidebar-menu-placement.ts");
+const { elementMenuAnchor, placeSidebarMenu } = await createJiti(import.meta.url).import("./sidebar-menu-placement.ts");
 
 test("desktop placement: at a point, flipping like a native context menu, then clamped", () => {
   const viewport = { left: 0, top: 0, width: 1000, height: 800 };
@@ -29,4 +29,9 @@ test("desktop placement: below a button, aligned by edge, flipping above when it
   // Too tall for either side: stays below, clamped to the bottom margin.
   const tall = { width: 208, height: 700 };
   assert.deepEqual(placeSidebarMenu({ kind: "rect", rect, align: "start" }, tall, viewport), { left: 220, top: 92 });
+});
+
+test("a menu opens beside an element, lined up with the edge asked for", () => {
+  const element = { getBoundingClientRect: () => ({ left: 1, top: 2, right: 3, bottom: 4, width: 2, height: 2 }) };
+  assert.deepEqual(elementMenuAnchor(element, "end"), { kind: "rect", rect: { left: 1, top: 2, right: 3, bottom: 4 }, align: "end" });
 });

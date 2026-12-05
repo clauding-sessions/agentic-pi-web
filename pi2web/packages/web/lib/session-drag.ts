@@ -41,3 +41,17 @@ export function readSessionDrag(dataTransfer: DragSource): SessionReferenceTarge
     return null;
   }
 }
+/**
+ * Starts dragging a session row: the session under our own type (for the
+ * composer), and its title as plain text for any other drop target (an
+ * editor, a terminal).
+ */
+export function writeSessionDrag(
+  dataTransfer: Pick<DataTransfer, "setData"> & { effectAllowed: DataTransfer["effectAllowed"] },
+  session: { id: string; name?: string; firstMessage: string; cwd: string; modified: string },
+): void {
+  const title = session.name || session.firstMessage || session.id;
+  dataTransfer.effectAllowed = "copy";
+  dataTransfer.setData(SESSION_DRAG_MIME, sessionDragData({ id: session.id, title, cwd: session.cwd, modified: session.modified }));
+  dataTransfer.setData("text/plain", title);
+}

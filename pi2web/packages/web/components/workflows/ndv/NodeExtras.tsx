@@ -1,8 +1,9 @@
 // [agentic-fork] NDV blocks above the parameters: the node's credentials (choose or create one)
 // and a webhook node's Test / Production URLs with "Listen for test event" (07 §4, 09 §5).
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import { useNow } from "@/hooks/useNow";
 import { useCredentialTypes } from "../../../hooks/workflows/useCredentialTypes";
 import type { CredentialListItem } from "@/lib/api/workflows";
 import type { NodeTypeDescription } from "@/lib/workflows/node-types";
@@ -102,12 +103,7 @@ function CopyField({ label, url, open }: { label: string; url: string; open?: bo
 
 export function WebhookBlock({ info, readOnly }: { info: WebhookInfo; readOnly?: boolean }) {
   const { t } = useI18n();
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!info.listening) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [info.listening]);
+  const now = useNow(info.listening ? 1000 : null);
   const left = info.listening ? Math.max(0, Math.round((Date.parse(info.listening.expiresAt) - now) / 1000)) : 0;
   const methods = info.methods.join(", ");
   return (

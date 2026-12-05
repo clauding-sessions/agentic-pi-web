@@ -4,8 +4,7 @@
   "packages/web/components/ChatWindow.tsx": 1379,
   "packages/web/components/FileExplorer.tsx": 1870,
   "packages/web/components/MessageView.tsx": 2375,
-  "packages/web/components/SessionSidebar.tsx": 3363,
-  "packages/web/components/SessionTree.tsx": 1204,
+  "packages/web/components/SessionSidebar.tsx": 3360,
   "packages/web/components/workflows/editor/WorkflowEditor.tsx": 1312,
   "packages/web/hooks/useAgentSession.ts": 3491
 }

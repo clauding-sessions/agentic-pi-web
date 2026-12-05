@@ -177,3 +177,37 @@ export interface SessionTreeModel {
    */
   projectKeysToRecord: string[];
 }
+
+/**
+ * A request to bring one row into view, made by the parent after a change
+ * that puts it somewhere the user may not be looking (the row of a session
+ * just opened, however it was opened; a moved group). Until it is handled
+ * the row is kept mounted. It is handled once:
+ * scrolled to when its row is in the rows, or dropped (revealStep(): its row
+ * missed REVEAL_MAX_MISSES rows updates, or it is older than
+ * REVEAL_EXPIRY_MS), so it never fires later, when that row shows up for
+ * another reason (its group expanded minutes after). Either way the tree
+ * calls onRevealHandled(id), and the parent drops the request: kept, a tree
+ * mounted again (search results replace it while a query is typed) would
+ * take it for a new one.
+ */
+export interface SessionTreeReveal {
+  /** Unique: a new number for every request. */
+  id: number;
+  /** When it was made (Date.now()). */
+  at: number;
+  /** Any row's key: a session row, a group header. */
+  rowKey: string;
+  /**
+   * "start": the row goes to the top (a group header with its rows below it);
+   * "nearest": a row partly in view scrolls only as far as it takes to show
+   * it whole; else centred when out of view (revealScrollTop()).
+   */
+  block?: "start" | "nearest";
+  /**
+   * Also focus the row's first control once it is on the page: when focus has
+   * fallen to <body>, or when this says the element that has it may give it
+   * up (it is still where the request came from). Omitted: focus stays put.
+   */
+  takeFocusFrom?: (active: Element) => boolean;
+}

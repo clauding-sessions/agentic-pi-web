@@ -1,11 +1,12 @@
 // A pi extension asks in a dialog over the chat: a choice, a yes or no, a line or a longer text
 // (ctx.ui.select / confirm / input / editor), as pi's TUI asks it in the terminal.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { ExtensionUiRequest } from "@/lib/extension-ui-types";
 import { stripAnsi } from "@pi2web/shared/ansi";
 import { EXTENSION_DIALOG_BASE_WIDTH, fitExtensionDialogWidth } from "@/lib/extension-dialog-fit";
 import { MarkdownBody } from "../MarkdownBody";
 import { useI18n } from "@/hooks/useI18n";
+import { useNow } from "@/hooks/useNow";
 import { ExtensionSizeIcon, ExtensionWaitingCount } from "./ExtensionDialogParts";
 
 type ExtensionDialogRequest = Extract<ExtensionUiRequest, { method: "select" | "confirm" | "input" | "editor" }>;
@@ -40,7 +41,8 @@ export function ExtensionDialog({
   const [fitWidth, setFitWidth] = useState<number | null>(null);
   const [full, setFull] = useState(false);
   const toggleFull = useCallback(() => setFull((prev) => !prev), []);
-  const [now, setNow] = useState(() => Date.now());
+  // The server closes expired requests via extension_ui_closed.
+  const now = useNow(request.expiresAt === undefined ? null : 1000);
   const focusFirstOption = useCallback((element: HTMLDivElement | null) => element?.focus(), []);
   const summary = getExtensionDialogSummary(request);
   const remainingSeconds = request.expiresAt === undefined
@@ -78,13 +80,6 @@ export function ExtensionDialog({
       mutations.disconnect();
     };
   }, [collapsed]);
-
-  useEffect(() => {
-    if (request.expiresAt === undefined) return;
-    // The server closes expired requests via extension_ui_closed.
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [request.expiresAt]);
 
   const countdown = remainingSeconds !== null && (
     <span style={{ fontSize: 11, color: "var(--text-dim)", whiteSpace: "nowrap", flexShrink: 0 }}>

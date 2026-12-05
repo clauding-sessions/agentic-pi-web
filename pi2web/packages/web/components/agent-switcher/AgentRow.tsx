@@ -6,7 +6,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { type SessionUsageSummary } from "@/lib/session-stats";
 import { formatActiveDuration, formatCompactCount, formatCostShort } from "@/lib/session-stats-format";
 import type { SessionInfo, SubagentSessionStatus } from "@/lib/types";
-import { DeleteConfirm } from "@/components/SessionTree";
+import { DeleteConfirm } from "@/components/session-tree/RowEditors";
 import { TrashIcon } from "@/components/SidebarIcons";
 import { formatRelativeTime, hasUsage, sessionTitle, statusColor, subagentTitle, usageTooltip } from "@/lib/agent-switcher";
 import { AgentKindIcon, StatusIcon } from "./AgentIcons";

@@ -6,7 +6,7 @@ const jiti = createJiti(import.meta.url, {
   interopDefault: true,
   moduleCache: false,
 });
-const { SESSION_DRAG_MIME, readSessionDrag, sessionDragData } = await jiti.import("./session-drag.ts");
+const { SESSION_DRAG_MIME, readSessionDrag, sessionDragData, writeSessionDrag } = await jiti.import("./session-drag.ts");
 
 const UUID = "01a1d03f-83b1-7311-b88e-4fa7a73ace2f";
 
@@ -43,4 +43,15 @@ test("a broken or empty payload reads as no session", () => {
     cwd: undefined,
     modified: undefined,
   });
+});
+
+test("a dragged session row writes our type and a plain-text title", () => {
+  const data = new Map();
+  const transfer = { effectAllowed: "none", setData: (type, value) => data.set(type, value) };
+  writeSessionDrag(transfer, { id: "s1", name: "", firstMessage: "Hello", cwd: "/p", modified: "2026-01-01" });
+  assert.equal(transfer.effectAllowed, "copy");
+  assert.equal(data.get("text/plain"), "Hello");
+  const read = readSessionDrag({ types: [...data.keys()], getData: (type) => data.get(type) });
+  assert.deepEqual(read, { id: "s1", title: "Hello", cwd: "/p", modified: "2026-01-01" });
+  assert.ok(data.has(SESSION_DRAG_MIME));
 });

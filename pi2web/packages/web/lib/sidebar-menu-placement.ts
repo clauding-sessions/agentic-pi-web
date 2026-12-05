@@ -6,6 +6,12 @@ export type SidebarMenuAnchor =
   | { kind: "point"; x: number; y: number }
   | { kind: "rect"; rect: { left: number; top: number; right: number; bottom: number }; align: "start" | "end" };
 
+/** A menu opening beside `element`, lined up with its left (`start`) or right (`end`) edge. */
+export function elementMenuAnchor(element: Element, align: "start" | "end"): SidebarMenuAnchor {
+  const rect = element.getBoundingClientRect();
+  return { kind: "rect", rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }, align };
+}
+
 export interface SidebarMenuViewport {
   left: number;
   top: number;
