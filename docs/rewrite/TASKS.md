@@ -985,6 +985,24 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
   - **Ergebnis:** [REVIEW-GESAMT.md](REVIEW-GESAMT.md): zehn Befunde behoben (u. a. offene Weiterleitung nach dem Token-Login, fehlender Tastaturfokus an 11 Feldern, Status-Farben unter WCAG-Kontrast im hellen Theme, unübersetzte Texte, Build-Warnung, veraltete README), fünf offen zur Entscheidung (dort am Ende). Bedrohungsmodell ergänzt (`pi2web/docs/threat-model.md`).
   - Typecheck, Lint, LOC-Budget, `npm test` (1 230, 136 ohne `pi`/`bwrap` übersprungen) und Web-Tests (1 956) grün; `npm run build` ohne Warnung; `test:slow` nicht gelaufen (kein `pi` in der Umgebung). Keine Abweichung vom Plan.
 
+- [x] **T11.1b Zielarchitektur Controller/Service/Model/View** (auf Wunsch des Nutzers, 2026-12-05)
+  - **Umfang:** eine Schichtung für Server und Web festlegen, die man am Ordner erkennt, und sie automatisch prüfen.
+  - **Ergebnis:** `pi2web/docs/architecture.md` (Schichten, Ordner, Regeln, Benennung); `pi2web/tools/architecture.ts` prüft in `npm test` sechs Regeln (Modul-Layout, HTTP nur im Controller, keine Datei-/Prozess-I/O im Controller, nur abwärts, keine Modul-zu-Modul-Importe, `fetch` im Web nur in `lib/api`). Altbestand in `tools/architecture-baseline.json`, der nur schrumpfen darf (`--update`).
+
+- [x] **T11.1c Server-Module geschichtet**
+  - **Umfang:** alle elf Module in `controllers/`, `services/`, `models/`, `views/`; Controller dünn, Fachlogik in Services, Fehler als `ServiceError` statt HTTP-Status im Service.
+  - **Ergebnis:** [REVIEW-ARCHITEKTUR.md](REVIEW-ARCHITEKTUR.md). Baseline von 189 Dateien (360 Verstöße) auf 32 Dateien, nur noch die 140 direkten `fetch`-Aufrufe der Web-UI (T11.1d). Ein Commit je Modul. Antworten, Status und Texte der Routen unverändert; ein dabei gefundener Fehler behoben (siehe Bericht). Keine Abweichung vom Plan.
+
+- [ ] **T11.1d Web-UI geschichtet**
+  - **Ziel:** Die Web-App folgt der Tabelle in `pi2web/docs/architecture.md` (View `components/`, Controller `hooks/`, Service `lib/api/`, Model übriges `lib/`); die Architektur-Baseline ist danach leer.
+  - **Schritte** (je ein Commit, nach jedem Schritt Typecheck, Lint, `npm test`, `npm run test:web`, Baseline mit `--update` senken):
+    1. **`lib/api/` anlegen:** ein gemeinsamer Helfer (`request<T>()`: JSON, Fehler als `Error` mit der Meldung der Route, `AbortSignal`) und je API-Bereich eine Datei (`sessions`, `agent`, `files`, `git`, `models`, `settings`, `mcp`, `skills`, `plugins`, `subagents`, `remote`, `notify`, `terminal`). `lib/workflows/client/api.ts` bleibt der Service des Editors.
+    2. **Aufrufe umziehen**, die meisten zuerst: `useAgentSession.ts` (17), `SessionSidebar.tsx` (13), `ModelsConfig.tsx` (11), `FileViewer.tsx` (9), `SkillsConfig.tsx`, `SettingsPanel.tsx`, `AgentsConfig.tsx` (je 8), dann der Rest (zusammen 140 in 41 Dateien). `EventSource`-Streams ebenfalls in `lib/api/`.
+    3. **Große Dateien teilen** (über 2 000 Zeilen, Stand 2026-12-05): `ChatInput.tsx` (3 708), `useAgentSession.ts` (3 635), `SessionSidebar.tsx` (3 609), `AppShell.tsx` (3 042), `ModelsConfig.tsx` (2 730), `MessageView.tsx` (2 447), `FileViewer.tsx` (2 352). Je Datei: Zustand und Ablauf in Hooks, reine Logik nach `lib/`, Darstellung in Teilkomponenten. Kein Umbau des Verhaltens; die Browser-Tests aus Pi Web sind das Netz.
+    4. **`lib/` ordnen:** 152 Dateien flach; nach Bereich in Unterordner (wie schon `lib/i18n`, `lib/workflows`), Modelle ohne React und ohne `fetch`.
+  - **Abnahme:** `tools/architecture-baseline.json` ohne `web-fetch`-Einträge; keine Datei der Web-App über dem Zeilenbudget, die vorher darunter lag, und die sieben großen unter 1 000 Zeilen; Web-Tests und E2E grün.
+  - **Vorher klären:** ob die Datei-Aufteilung (Schritt 3) vor T11.2 nötig ist oder nach der Umstellung (T11.4) folgen darf. Schritte 1 und 2 sind mechanisch und risikoarm.
+
 - [ ] **T11.2 Doku und Paketierung**
   - **Doku:** README mit Positionierung und Vergleich, Installation, Konfiguration, Docker (fail closed), Bedrohungsmodell.
   - **Paket:** npm-Paket `pi2web`, Docker-Image, `CHANGELOG.md`.
