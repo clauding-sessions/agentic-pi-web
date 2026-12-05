@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readSources } from "../test-support/sources.mjs";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { createJiti } from "jiti";
@@ -10,17 +10,17 @@ import { createJiti } from "jiti";
 const shimPath = fileURLToPath(new URL("./__fixtures__/react-hook-shim.mjs", import.meta.url));
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true, alias: { react: shimPath } });
 const { renderHook } = await import(pathToFileURL(shimPath).href);
+const { useGroupDrag } = await jiti.import("./useGroupDrag.ts");
 const {
   AUTO_SCROLL_MAX_STEP,
   DRAG_START_PX,
   GHOST_GAP_PX,
   LONG_PRESS_MS,
   LONG_PRESS_SLOP_PX,
-  useGroupDrag,
-} = await jiti.import("./useGroupDrag.ts");
+} = await jiti.import("@/lib/group-drag/machine.ts");
 const { buildSessionTree } = await jiti.import("@/lib/session-tree/build.ts");
 const { getRowOffsets } = await jiti.import("@/lib/session-tree/layout.ts");
-const source = await readFile(new URL("./useGroupDrag.ts", import.meta.url), "utf8");
+const source = await readSources(import.meta.url, "./useGroupDrag.ts", "../lib/group-drag/");
 
 function emitter(extra = {}) {
   const listeners = new Map();

@@ -1,4 +1,4 @@
-// The geometry of dragging a sidebar group (hooks/useGroupDrag.ts): how fast
+// The geometry of dragging a sidebar group (lib/group-drag/machine.ts): how fast
 // the list scrolls near its edges and where the drag ghost goes. Pure
 // functions of coordinates, one space for all.
 
