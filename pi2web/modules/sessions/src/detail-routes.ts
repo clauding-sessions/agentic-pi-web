@@ -26,6 +26,7 @@ import { fail, readQuery, type App, type ServerContext } from "@pi2web/server";
 import { latestToolSelection } from "@pi2web/bridge/tool-selection";
 import { latestSandboxSetting } from "@pi2web/sandbox/setting";
 import { readLiveSession, type LiveSession } from "./live.ts";
+import { isRemotePath } from "@pi2web/shared/remote-ids";
 import { BlockQuery, ContextQuery, DetailQuery, EntryIdSchema, SessionIdSchema } from "./schemas.ts";
 
 const DEFAULT_TAIL = 50;
@@ -55,7 +56,8 @@ async function revision(session: LiveSession, notices: NoticeFlags): Promise<str
 
 /** pi's `notices.*` for the session's folder (a trusted project's over the global ones). */
 async function noticeSettings(ctx: ServerContext, cwd: unknown): Promise<NoticeFlags> {
-  const folder = typeof cwd === "string" && cwd ? cwd : undefined;
+  // A remote PC's folder has no settings here.
+  const folder = typeof cwd === "string" && cwd && !isRemotePath(cwd) ? cwd : undefined;
   const trusted = folder ? await new TrustStore(ctx.config.piAgentDir).status(folder, ctx.config.home).then((s) => s.trusted, () => false) : false;
   return readNoticeSettings(ctx.config.piAgentDir, folder, trusted);
 }
@@ -115,7 +117,8 @@ export function detailRoutes(app: App, ctx: ServerContext, catalog: SessionCatal
       // The composer's tool preset when the session pins one (T7.4).
       ...(toolNames ? { toolNames } : {}),
       // The session's sandbox choice when it is on (T8.1); whether it starts is the bridge's to say.
-      ...(sandbox.enabled ? { sandbox } : {}),
+      // A remote PC's sandbox is the PC's to set (PLAN E48): on when it requires one, with the network.
+      ...(remoteSandbox(ctx, id) ?? (sandbox.enabled ? { sandbox } : {})),
     });
   });
 
@@ -206,4 +209,10 @@ function decodeBounded(data: string): Uint8Array<ArrayBuffer> | undefined {
   const copy = new Uint8Array(new ArrayBuffer(bytes.length));
   copy.set(bytes);
   return copy;
+}
+
+/** A remote session's sandbox as its PC reported it (undefined for a local session: its file says). */
+function remoteSandbox(ctx: ServerContext, id: string): { sandbox?: { enabled: true; network: true } } | undefined {
+  if (!ctx.remote?.ownsSession(id)) return undefined;
+  return ctx.remote.rights(id)?.sandbox ? { sandbox: { enabled: true, network: true } } : {};
 }

@@ -9,10 +9,11 @@ import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions } from "@pi2
 import type { BridgeLink } from "@pi2web/bridge/host";
 import { CrashLog } from "./crash-log.ts";
 import { Lifecycles, observeForDebug } from "./lifecycle.ts";
-import { ProcessError, piStartError, startupDialogError } from "./process-errors.ts";
+import { ProcessError, piStartError, waitStarted } from "./process-errors.ts";
 import { SessionProcess } from "./session-process.ts";
 import { writePromptFiles } from "./prompt-files.ts";
 import { CHAT_ONLY_RELATION, sessionRelation, type SessionRelation } from "./session-relation.ts";
+import { startRemote, type RemoteSessionHost } from "./remote-host.ts";
 import { PiOnceError, exportPiHtml, runPiCli, runPiOnce, spawnPiCli, stopPiCliChildren, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli, type RunPiOnce } from "./pi-once.ts";
 
 export { ProcessError, piStartError } from "./process-errors.ts";
@@ -51,8 +52,8 @@ export type OpenTarget =
   | { sessionFile: string; cwd: string; sessionId: string; args?: readonly string[] }
   /** A new session `sessionId` in `cwd`, a copy of the whole file `forkFrom` (pi's `--fork`). */
   | { forkFrom: string; cwd: string; sessionId: string }
-  /** `chatOnly`: a new session pinned to Chat only, started without tools (session-relation.ts). */
-  | { cwd: string; sessionId?: string; chatOnly?: boolean };
+  /** `chatOnly`: a new session pinned to Chat only, started without tools (session-relation.ts). `toolNames`: a remote session's preset, given at its start. */
+  | { cwd: string; sessionId?: string; chatOnly?: boolean; toolNames?: readonly string[] };
 
 /** Why a process ended: `stopped` by us (idle, limit, shutdown), `exited` cleanly on its own (`ctx.shutdown()`), `crashed`, or `failed` before its first answer. */
 export type ExitReason = "stopped" | "exited" | "crashed" | "failed";
@@ -71,6 +72,7 @@ export class ProcessManager {
   private readonly replaceListeners = new Set<(proc: SessionProcess, previousId: string) => void>();
   private readonly dismissListeners = new Set<(proc: SessionProcess, id: string) => void>();
   private stopped = false;
+  private remoteHost: RemoteSessionHost | undefined;
   /** Subagent runs going (queued or running); the subagents module answers it, the session routes report it. */
   activeSubagents: () => readonly { sessionId: string; parentSessionId: string }[] = () => [];
 
@@ -78,8 +80,13 @@ export class ProcessManager {
     this.options = options;
   }
 
+  /** Sessions on remote PCs open through `host` (modules/remote, T12.4). */
+  setRemoteHost(host: RemoteSessionHost | undefined): void { this.remoteHost = host; }
+
   /** Returns the session's process, starting pi if needed. */
   open(target: OpenTarget): Promise<SessionProcess> {
+    const host = this.remoteHost;
+    if (host && ((target.sessionId && host.ownsSession(target.sessionId)) || host.ownsPath(target.cwd))) return this.openRemote(host, target);
     const sessionId = target.sessionId ?? randomUUID();
     if (sessionId === CONTROL_ID) return Promise.reject(new ProcessError("Invalid session id.", 400));
     const existing = this.procs.get(sessionId);
@@ -106,6 +113,18 @@ export class ProcessManager {
           : Promise.resolve(target.chatOnly ? CHAT_ONLY_RELATION : undefined);
     const start = relation.then((r) => this.start(sessionId, target.cwd, args, r)).finally(() => this.starting.delete(sessionId));
     this.starting.set(sessionId, start);
+    return start;
+  }
+
+  /** A session on a remote PC: the host starts or resumes it there; kept here like a local one, outside the local limit. */
+  private openRemote(host: RemoteSessionHost, target: OpenTarget): Promise<SessionProcess> {
+    const known = target.sessionId ? (this.get(target.sessionId) ?? this.starting.get(target.sessionId)) : undefined;
+    if (known) return Promise.resolve(known).then((proc) => (this.touch(proc), proc));
+    if (this.stopped) return Promise.reject(new ProcessError("The server is shutting down."));
+    const key = target.sessionId ?? `remote-new-${randomUUID()}`;
+    const manager = { track: (proc: SessionProcess) => this.track(proc), startTimeoutMs: this.options.startTimeoutMs ?? 30_000 };
+    const start = startRemote(host, target, manager).then((proc) => (this.touch(proc), proc)).finally(() => this.starting.delete(key));
+    this.starting.set(key, start);
     return start;
   }
 
@@ -220,12 +239,12 @@ export class ProcessManager {
     await proc.client.close(this.options.shutdownGraceMs ?? 5_000);
   }
 
-  /** Stops every process; called once when the server shuts down. */
+  /** Stops every process; called once when the server shuts down. A remote PC's pi works on and reports after the next start (PLAN §7.9). */
   async closeAll(): Promise<void> {
     this.stopped = true;
     stopPiCliChildren();
     await Promise.allSettled([...this.starting.values()]);
-    await Promise.all([...this.procs.keys()].map((id) => this.close(id)));
+    await Promise.all([...this.procs.values()].filter((p) => !p.remote).map((p) => this.close(p.sessionId)));
   }
 
   /** For the Debug panel: every process held (closing ones and the control process too), and the session ids starting now. */
@@ -278,7 +297,7 @@ export class ProcessManager {
     proc.bridge = bridge;
     this.track(proc);
     try {
-      await this.started(proc);
+      await waitStarted(proc, this.options.startTimeoutMs ?? 30_000);
     } catch (error) {
       proc.closing = true;
       await client.close(1_000);
@@ -289,28 +308,6 @@ export class ProcessManager {
     proc.ready = true;
     this.touch(proc);
     return proc;
-  }
-
-  /** Resolves at pi's first get_state. A session_start dialog can never be answered (pi 1.7; docs/proposals/rpc-session-start-dialogs.md): fail at once; one with a timeout is waited for. */
-  private async started(proc: SessionProcess): Promise<void> {
-    const { client } = proc;
-    let offDialog = () => {};
-    try {
-      await Promise.race([
-        getState(client, { timeoutMs: this.options.startTimeoutMs ?? 30_000 }).then((state) => {
-          proc.sessionFile = state.sessionFile;
-          proc.running ||= state.isStreaming;
-          proc.compacting ||= state.isCompacting;
-        }),
-        new Promise<never>((_, reject) => {
-          offDialog = client.onUiRequest((request) => {
-            if (DIALOG_METHODS.has(request.method) && typeof request.timeout !== "number") reject(startupDialogError(request));
-          });
-        }),
-      ]);
-    } finally {
-      offDialog();
-    }
   }
 
   private track(proc: SessionProcess): void {
@@ -379,6 +376,8 @@ export class ProcessManager {
 
   private async reapIfIdle(proc: SessionProcess): Promise<void> {
     if (proc.closing || !proc.client.running) return;
+    // A remote session out of reach is not stopped: the stop would wait for the PC.
+    if (proc.remote && !proc.remote.connected) return this.touch(proc);
     // Our flags come from events; ask pi too, in case an extension command is working.
     const state = await getState(proc.client, { timeoutMs: 5_000 }).catch(() => undefined);
     if (proc.busy || state?.isStreaming || state?.isCompacting) {
@@ -390,7 +389,8 @@ export class ProcessManager {
 
   /** At the limit, stops the least recently used idle session; refuses when all are busy. `starting`, the one starting now, does not count. */
   private async makeRoom(starting: string): Promise<void> {
-    const sessions = [...this.procs.values()].filter((p) => p.sessionId !== CONTROL_ID && !p.closing);
+    // Remote sessions run on their PC: its runner keeps its own limit.
+    const sessions = [...this.procs.values()].filter((p) => p.sessionId !== CONTROL_ID && !p.closing && !p.remote);
     const startingSessions = [...this.starting.keys()].filter((id) => id !== CONTROL_ID && id !== starting).length;
     if (sessions.length + startingSessions < this.options.maxProcesses) return;
     const idle = sessions.filter((p) => !p.busy).sort((a, b) => a.lastActivityAt - b.lastActivityAt)[0];

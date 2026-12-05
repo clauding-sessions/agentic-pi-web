@@ -3037,3 +3037,112 @@ select.mcp-add-input {
     }
   }
 }
+
+/* Settings › Remote (T12.4): the listener's fields, invitations and paired PCs. */
+.remote-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.sandbox-row.remote-listener {
+  grid-template-columns: minmax(0, 1fr) 90px 90px auto;
+  margin-top: 10px;
+}
+
+.remote-listener input[aria-invalid="true"] {
+  border-color: #dc2626;
+}
+
+.remote-card {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-panel);
+  font-size: 13px;
+}
+
+.remote-card.is-pending {
+  border-color: #d97706;
+}
+
+.remote-card.is-revoked {
+  opacity: 0.6;
+}
+
+.remote-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.remote-card-title > .config-button {
+  margin-left: auto;
+}
+
+.remote-muted {
+  color: var(--text-muted);
+  font-weight: normal;
+}
+
+.remote-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+
+.remote-dot.is-online {
+  background: #16a34a;
+}
+
+.remote-code {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  letter-spacing: 0.12em;
+}
+
+.remote-command {
+  display: block;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  user-select: all;
+}
+
+.remote-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.remote-facts dt {
+  color: var(--text-muted);
+}
+
+.remote-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .sandbox-row.remote-listener {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .remote-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

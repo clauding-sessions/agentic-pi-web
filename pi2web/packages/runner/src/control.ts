@@ -9,7 +9,6 @@ import {
   parseParams,
   type ControlRequest,
   type ControlResponse,
-  type ErrorCode,
   type Method,
   type MethodParams,
   type RunnerStatus,
@@ -19,20 +18,18 @@ import { findSessionFile } from "@pi2web/session-files";
 import type { TLSSocket } from "node:tls";
 import { checkFolder } from "./folders.ts";
 import type { RunnerSettings } from "./settings.ts";
+import { RequestError } from "./control-error.ts";
+import { WORKSPACE_METHOD_NAMES, type Workspace, type WorkspaceMethod } from "./workspace.ts";
 
-export class RequestError extends Error {
-  readonly code: ErrorCode;
-  constructor(code: ErrorCode, message: string) {
-    super(message);
-    this.code = code;
-  }
-}
+export { RequestError } from "./control-error.ts";
 
 /** What a request may use of the runner. */
 export interface ControlHost {
   identity: RunnerIdentity;
   settings(): RunnerSettings;
-  status(): RunnerStatus;
+  /** The status for a connection with this negotiated minor version. */
+  status(minor: number): RunnerStatus;
+  workspace: Workspace;
   sessionsDir(): Promise<string>;
   liveSession(id: string): { id: string } | undefined;
   /** A run of this session whose end the orchestrator has not acknowledged yet. */
@@ -82,9 +79,10 @@ export class ControlAnswers {
     if (!methodAvailable(check.method, connection.minor)) throw new RequestError("unsupported_method", `${check.method} needs a newer protocol.`);
     const { host } = this;
     const method: Method = check.method;
+    if (this.isWorkspace(method)) return host.workspace.answer(method, check.params as never);
     switch (method) {
       case "status.get":
-        return host.status();
+        return host.status(connection.minor);
       case "session.start":
         return this.startSession(check.params as MethodParams<"session.start">);
       case "session.stop": {
@@ -109,6 +107,10 @@ export class ControlAnswers {
         }
         return {};
     }
+  }
+
+  private isWorkspace(method: Method): method is WorkspaceMethod {
+    return (WORKSPACE_METHOD_NAMES as readonly string[]).includes(method);
   }
 
   private async startSession(params: MethodParams<"session.start">): Promise<{ sessionId: string }> {

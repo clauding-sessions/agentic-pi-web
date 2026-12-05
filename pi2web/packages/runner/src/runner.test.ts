@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { TLSSocket } from "node:tls";
 import type { ControlRequest } from "@pi2web/remote-protocol";
+import { Workspace } from "./workspace.ts";
 import { RunnerIdentity } from "@pi2web/remote-tls";
 import { piEnv } from "./cli.ts";
 import { refuseCommand } from "./commands.ts";
@@ -91,6 +92,7 @@ function host(dir: string, started: string[]): ControlHost {
     settings: () => ({ ...DEFAULT_SETTINGS, folders: [dir] }),
     status: () => ({ software: "0", pi: null, platform: "linux", folders: [dir], sessions: [] }),
     sessionsDir: () => Promise.resolve(join(dir, "sessions")),
+    workspace: new Workspace({ folders: () => [dir], sessionsDir: () => Promise.resolve(join(dir, "sessions")) }),
     liveSession: () => undefined,
     endingSession: () => false,
     liveSessionCount: () => started.length,
@@ -123,7 +125,9 @@ test("control errors name their kind; nothing outside the folders, no method the
     const answer = await answers.answer(r, { ...connection, minor });
     return answer.ok ? undefined : answer.error.code;
   };
-  assert.equal(await error(request("a", "files.list", {})), "unsupported_method");
+  assert.equal(await error(request("a", "terminal.open", {})), "unsupported_method");
+  assert.equal(await error(request("a2", "files.list", { path: dir, hidden: false }), 1), "unsupported_method");
+  assert.equal(await error(request("a3", "files.list", { path: "/", hidden: false }), 2), "not_allowed");
   assert.equal(await error(request("b", "session.start", { cwd: "relative" })), "invalid_params");
   assert.equal(await error(request("c", "session.start", { cwd: "/" })), "not_allowed");
   assert.equal(await error(request("d", "device.key", {}), 0), "unsupported_method");

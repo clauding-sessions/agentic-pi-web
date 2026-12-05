@@ -6,6 +6,7 @@ import { stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { readQuery, type App, type ServerContext } from "@pi2web/server";
 import { cwdMissingBody } from "@pi2web/shared/missing-cwd";
+import { isRemotePath } from "@pi2web/shared/remote-ids";
 import { z } from "zod";
 import { ModelsJsonError, TrustStore, globalSettingsPath, mergeSettings, projectSettingsPath, providerNamesFrom, readModelsJson, readSettingsLenient } from "@pi2web/pi-config";
 import { availableModels, buildModelsData } from "./models.ts";
@@ -16,10 +17,11 @@ export function modelRoutes(app: App, ctx: ServerContext): void {
   app.get("/api/models", async (c) => {
     const { cwd, scope } = readQuery(c, ModelsQuery);
     // A session whose folder is gone (pi will not open it): the composer names the folder and offers a fork.
-    if (cwd && isAbsolute(cwd) && !(await stat(cwd).then((s) => s.isDirectory(), () => false))) return c.json(cwdMissingBody(cwd), 400);
+    // A remote PC's folder is never looked up here (T12.4): its session's pi lists the PC's models.
+    if (cwd && !isRemotePath(cwd) && isAbsolute(cwd) && !(await stat(cwd).then((s) => s.isDirectory(), () => false))) return c.json(cwdMissingBody(cwd), 400);
     const proc = (cwd && ctx.processes.sessions().find((p) => p.cwd === cwd)) || (await ctx.processes.control());
     const agentDir = ctx.config.piAgentDir;
-    const trusted = cwd && isAbsolute(cwd) ? await new TrustStore(agentDir).status(cwd, ctx.config.home).then((s) => s.trusted, () => false) : false;
+    const trusted = cwd && isAbsolute(cwd) && !isRemotePath(cwd) ? await new TrustStore(agentDir).status(cwd, ctx.config.home).then((s) => s.trusted, () => false) : false;
     const [models, global, project, modelsJson] = await Promise.all([
       availableModels(proc),
       readSettingsLenient(globalSettingsPath(agentDir)),

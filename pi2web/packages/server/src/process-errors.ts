@@ -1,6 +1,7 @@
 // The errors a session process start or command answers with: short, meant
 // for the user, never pi's raw stderr (S11).
-import type { UiRequest } from "@pi2web/pi-rpc";
+import { DIALOG_METHODS, getState, type UiRequest } from "@pi2web/pi-rpc";
+import type { SessionProcess } from "./session-process.ts";
 
 export class ProcessError extends Error {
   override name = "ProcessError";
@@ -32,4 +33,27 @@ export function startupDialogError(request: UiRequest): ProcessError {
       "and pi cannot take an answer that early in RPC mode. Run pi in a terminal in this folder to answer it there, or turn the extension off.",
     500,
   );
+}
+
+/** Resolves at pi's first get_state. A session_start dialog can never be answered (pi 1.7; docs/proposals/rpc-session-start-dialogs.md): fail at once; one with a timeout is waited for. */
+export async function waitStarted(proc: SessionProcess, timeoutMs: number): Promise<void> {
+  const { client } = proc;
+  let offDialog = () => {};
+  try {
+    await Promise.race([
+      getState(client, { timeoutMs }).then((state) => {
+        // A remote session's file is a path on its PC, never one to open here.
+        if (!proc.remote) proc.sessionFile = state.sessionFile;
+        proc.running ||= state.isStreaming;
+        proc.compacting ||= state.isCompacting;
+      }),
+      new Promise<never>((_, reject) => {
+        offDialog = client.onUiRequest((request) => {
+          if (DIALOG_METHODS.has(request.method) && typeof request.timeout !== "number") reject(startupDialogError(request));
+        });
+      }),
+    ]);
+  } finally {
+    offDialog();
+  }
 }

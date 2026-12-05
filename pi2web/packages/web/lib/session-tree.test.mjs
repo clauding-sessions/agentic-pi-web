@@ -10,7 +10,6 @@ const {
   SHOW_MORE_STEP,
   SIDEBAR_ROW_HEIGHTS,
   adjacentProjectMove,
-  autoScrollDelta,
   archivedFamilyIds,
   buildArchiveRows,
   buildSessionTree,
@@ -22,7 +21,6 @@ const {
   forgetShownMoreOfFolded,
   getRowOffsets,
   getVisibleRowIndices,
-  ghostTopFor,
   groupBlocks,
   groupDropAt,
   isFamilyArchived,
@@ -42,6 +40,7 @@ const {
   shownMoreFor,
   projectNameOf,
 } = await jiti.import("./session-tree.ts");
+const { autoScrollDelta, ghostTopFor } = await jiti.import("./group-drag-geometry.ts");
 const { listSessionFamilies } = await jiti.import("./session-family.ts");
 const {
   MAX_PROJECT_ORDER_KEYS,
@@ -157,6 +156,25 @@ test("folded headers split running and awaiting families, pinned section include
   assert.equal(group.running, 1);
   assert.equal(group.awaiting, 2);
   assert.equal(group.unread, 1);
+});
+
+test("a remote PC's folder is its own group with the PC's name; a disconnected run is flagged", () => {
+  const remote = "/@remote/d-abcdefghijkl/home/u/app";
+  const sessions = [
+    session("local"),
+    session("remote.d-abcdefghijkl.r1", { project: remote, remote: { deviceId: "d-abcdefghijkl", deviceName: "Build box", online: false } }),
+  ];
+  const model = buildSessionTree(input({
+    sessions,
+    runningIds: new Set(["remote.d-abcdefghijkl.r1"]),
+    disconnectedIds: new Set(["remote.d-abcdefghijkl.r1"]),
+    groupExpansion: { [remote]: true, "/work/alpha": true },
+  }));
+  const devices = new Map(model.rows.filter((item) => item.kind === "group").map((group) => [group.project.name, group.project.device]));
+  assert.deepEqual(Object.fromEntries(devices), { app: { name: "Build box", online: false }, alpha: undefined });
+  const rows = model.rows.filter((item) => item.kind === "session");
+  assert.equal(rows.find((row) => row.family.root.id === "remote.d-abcdefghijkl.r1").status.disconnected, true);
+  assert.equal(rows.find((row) => row.family.root.id === "local").status.disconnected, undefined);
 });
 
 test("family ids list the root first, then every subagent", () => {

@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createJiti } from "jiti";
+
+const jiti = createJiti(import.meta.url);
+const { daysLeft, liveInvitations, parsePort, sortedDevices, verificationGroups } = await jiti.import("./remote-client.ts");
+
+test("live invitations: a PC waiting for confirmation first, then open ones, newest first; settled ones are left out", () => {
+  const at = (minute) => `2026-12-05T10:${String(minute).padStart(2, "0")}:00.000Z`;
+  const invitations = [
+    { id: "a", createdAt: at(1), expiresAt: at(11), state: "open" },
+    { id: "b", createdAt: at(2), expiresAt: at(12), state: "open" },
+    { id: "c", createdAt: at(0), expiresAt: at(10), state: "claimed", pending: { name: "Box", verification: "12345678", address: "10.0.0.2" } },
+    { id: "d", createdAt: at(3), expiresAt: at(13), state: "paired" },
+    { id: "e", createdAt: at(4), expiresAt: at(14), state: "expired" },
+  ];
+  assert.deepEqual(liveInvitations(invitations).map((i) => i.id), ["c", "b", "a"]);
+});
+
+test("PCs: connected first, then not connected, revoked last; by name within", () => {
+  const device = (name, state, online) => ({ id: name, name, state, online });
+  const sorted = sortedDevices([device("z", "active", false), device("y", "revoked", false), device("b", "active", true), device("a", "active", false)]);
+  assert.deepEqual(sorted.map((d) => d.name), ["b", "a", "z", "y"]);
+});
+
+test("verification code in two groups; certificate days; ports", () => {
+  assert.equal(verificationGroups("12345678"), "1234 5678");
+  assert.equal(verificationGroups("abc"), "abc");
+  const now = Date.parse("2026-12-05T00:00:00Z");
+  assert.equal(daysLeft("2026-12-15T12:00:00Z", now), 10);
+  assert.equal(daysLeft("2026-12-01T00:00:00Z", now), 0);
+  assert.equal(daysLeft(null, now), null);
+  assert.equal(daysLeft("soon", now), null);
+  assert.equal(parsePort("0"), 0);
+  assert.equal(parsePort(" 47100 "), 47100);
+  for (const bad of ["", "-1", "65536", "1e3", "80a"]) assert.equal(parsePort(bad), null, bad);
+});

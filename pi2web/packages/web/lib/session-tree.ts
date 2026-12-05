@@ -73,8 +73,10 @@ export const PINNED_MORE_KEY = "pinned";
  * `name` is what the sidebar shows: the user's display name for the project
  * (`customName`, from its group menu's Rename…), else its folder's name.
  */
-export interface SidebarProject { key: string; root: string; name: string; customName: string | null; pinned: boolean; current: boolean }
-export interface SidebarFamilyStatus { running: boolean; awaiting: boolean; unread: boolean; selected: boolean; transient: boolean }
+/** `device`: the remote PC whose folder this is (T12.4); its name leads the group's header. */
+export interface SidebarProject { key: string; root: string; name: string; customName: string | null; pinned: boolean; current: boolean; device?: { name: string; online: boolean } }
+/** `disconnected`: a remote session whose PC is out of reach; pi works on there. */
+export interface SidebarFamilyStatus { running: boolean; awaiting: boolean; unread: boolean; selected: boolean; transient: boolean; disconnected?: boolean }
 /** Where a session row is: the pinned section, its project's group, the recent list, the archive view. */
 export type SessionRowContext = "pinned" | "group" | "recent" | "archive";
 
@@ -104,6 +106,8 @@ export interface SessionTreeInput {
   runningIds: ReadonlySet<string>;
   /** Members parked on an extension's blocking dialog, a subset of runningIds (/api/agent/running). */
   awaitingIds?: ReadonlySet<string>;
+  /** Remote sessions open here whose PC is out of reach (/api/agent/running). */
+  disconnectedIds?: ReadonlySet<string>;
   unreadIds: ReadonlySet<string>;
   selectedSessionId: string | null;
   /** projectFor(selectedCwd); shown as a group even without sessions. */
@@ -163,7 +167,7 @@ export interface SessionTreeModel {
   projectKeysToRecord: string[];
 }
 
-type FamilyFlagsInput = Pick<SessionTreeInput, "uiState" | "runningIds" | "awaitingIds" | "unreadIds" | "selectedSessionId">;
+type FamilyFlagsInput = Pick<SessionTreeInput, "uiState" | "runningIds" | "awaitingIds" | "disconnectedIds" | "unreadIds" | "selectedSessionId">;
 
 function familyEntry(state: SessionUiState, rootId: string): SessionUiFamilyState | undefined {
   // Session ids such as "constructor" must not resolve to Object.prototype members.
@@ -299,6 +303,7 @@ function familyStatus(family: SessionFamily, input: FamilyFlagsInput): SidebarFa
     unread: anyMemberIn(family, input.unreadIds),
     selected: isMember(family, input.selectedSessionId),
     transient: family.root.transient === true,
+    ...(input.disconnectedIds && anyMemberIn(family, input.disconnectedIds) ? { disconnected: true } : {}),
   };
 }
 
@@ -335,12 +340,15 @@ function createProjectResolver(
   currentProject: { key: string; root: string } | null,
 ) {
   const roots = new Map<string, string>();
+  const devices = new Map<string, { name: string; online: boolean }>();
   const projects = new Map<string, SidebarProject>();
 
   return {
     noteFamily(family: SessionFamily) {
       const key = familyProjectKey(family);
       if (!roots.has(key)) roots.set(key, familyProjectRoot(family));
+      const remote = family.root.remote;
+      if (remote && !devices.has(key)) devices.set(key, { name: remote.deviceName, online: remote.online });
     },
     get(key: string): SidebarProject {
       const cached = projects.get(key);
@@ -359,6 +367,7 @@ function createProjectResolver(
         customName,
         pinned: pinnedEntry !== undefined,
         current,
+        ...(devices.has(key) ? { device: devices.get(key) } : {}),
       };
       projects.set(key, project);
       return project;
@@ -741,7 +750,7 @@ export function nextProjectKeysToRecord(toRecord: readonly string[], sent: Reado
  * own choice, lib/sidebar-prefs.ts); folded, only its header shows.
  */
 export function buildArchiveRows(
-  input: Pick<SessionTreeInput, "sessions" | "uiState" | "runningIds" | "awaitingIds" | "unreadIds" | "selectedSessionId" | "currentProject">
+  input: Pick<SessionTreeInput, "sessions" | "uiState" | "runningIds" | "awaitingIds" | "disconnectedIds" | "unreadIds" | "selectedSessionId" | "currentProject">
     & { collapsed?: ReadonlySet<string> },
 ): SidebarRow[] {
   const { uiState, runningIds } = input;
@@ -959,76 +968,6 @@ export function adjacentProjectMove(
   const neighbour = band[direction === "up" ? index - 1 : index + 1];
   if (!neighbour) return null;
   return { anchorKey: neighbour.key, position: direction === "up" ? "before" : "after" };
-}
-
-/**
- * Auto-scroll while a group is dragged near an edge of the list (`top` and
- * `bottom` of its box, `clientY` the pointer): up to `maxStep` px a frame,
- * faster the deeper into the `edge` band (at most half the box), at full
- * speed past it; negative scrolls up, 0 outside both bands.
- */
-export function autoScrollDelta(clientY: number, top: number, bottom: number, edge: number, maxStep: number): number {
-  const band = Math.min(edge, (bottom - top) / 2);
-  if (!(band > 0) || !Number.isFinite(clientY)) return 0;
-  const speed = (depth: number) => Math.ceil(maxStep * Math.min(1, depth / band));
-  if (clientY < top + band) return -speed(top + band - clientY);
-  if (clientY > bottom - band) return speed(clientY - (bottom - band));
-  return 0;
-}
-
-/** Where the drag ghost goes; one coordinate space for all (the hook uses the page's). */
-export interface GhostPlacement {
-  pointerY: number;
-  /** The drop line, or null without a drop target. */
-  lineY: number | null;
-  ghostHeight: number;
-  /** Space kept between the ghost and the pointer. */
-  pointerGap: number;
-  /** Space kept between the ghost and the drop line. */
-  lineGap: number;
-  /** The list's visible top. */
-  minTop: number;
-  /** The lowest top that keeps the ghost in the list: its visible bottom less ghostHeight. */
-  maxTop: number;
-}
-
-/**
- * The drag ghost's top while a group is dragged. It follows the pointer, its
- * bottom `pointerGap` above it, and moves only as far as keeping clear of the
- * pointer and the drop line (`lineGap`) and inside the list takes: to the
- * nearest top that does. A line far from the pointer leaves it where it is;
- * a line just above the pointer puts it above the line, or below the pointer
- * when there is no room up there; at the list's top it goes below the
- * pointer, and below the line too when that is just under the pointer. A
- * line outside the visible box is scrolled away and cannot be covered: only
- * the pointer counts, as without a drop target. Only a list too short to
- * hold the ghost clear of both puts it over the pointer (over the line only
- * when no top in the list keeps clear of it), and one shorter than the ghost
- * keeps its top.
- */
-export function ghostTopFor({ pointerY, lineY, ghostHeight, pointerGap, lineGap, minTop, maxTop }: GhostPlacement): number {
-  const bottom = Math.max(minTop, maxTop);
-  const wanted = pointerY - pointerGap - ghostHeight;
-  const line = lineY !== null && lineY >= minTop && lineY <= bottom + ghostHeight ? lineY : null;
-  const inList = (top: number) => top >= minTop && top <= bottom;
-  // Tops at which the ghost comes closer than its gap to the pointer or the line.
-  const nearPointer = (top: number) => top > wanted && top < pointerY + pointerGap;
-  const nearLine = (top: number) => line !== null && top > line - lineGap - ghostHeight && top < line + lineGap;
-  // The nearest top that fits is the one the pointer wants or one at the edge
-  // of what it keeps clear of; on a tie the first listed, above before below.
-  const candidates = line === null
-    ? [wanted, minTop, pointerY + pointerGap, bottom]
-    : [wanted, line - lineGap - ghostHeight, minTop, pointerY + pointerGap, line + lineGap, bottom];
-  const nearest = (fits: (top: number) => boolean): number | null => {
-    let best: number | null = null;
-    for (const top of candidates) {
-      if (fits(top) && (best === null || Math.abs(top - wanted) < Math.abs(best - wanted))) best = top;
-    }
-    return best;
-  };
-  return nearest((top) => inList(top) && !nearPointer(top) && !nearLine(top))
-    ?? nearest((top) => inList(top) && !nearLine(top))
-    ?? Math.min(bottom, Math.max(minTop, wanted));
 }
 
 const UNMEASURED_VIEWPORT_HEIGHT = 600;

@@ -25,6 +25,8 @@ export interface ConnectionsOptions {
   renew?(deviceId: string, socket: TLSSocket, publicKey: string, proof: string): string;
   timing?: Partial<LinkTiming>;
   log?: { warn(message: string): void };
+  /** A session channel opened for a run this orchestrator did not know (it restarted). */
+  onUnknownRun?(deviceId: string, sessionId: string): void;
 }
 
 interface DeviceEntry {
@@ -80,8 +82,15 @@ export class RemoteConnections {
 
   /** The device was revoked: waiting requests fail, its sessions are forgotten. */
   forget(deviceId: string): void {
-    this.devices.get(deviceId)?.control.close("The device was revoked.");
+    const entry = this.devices.get(deviceId);
+    entry?.control.close("The device was revoked.");
+    for (const stream of entry?.sessions.values() ?? []) stream.abandon();
     this.devices.delete(deviceId);
+  }
+
+  /** The device's run of a session, if the orchestrator has one (no new stream). */
+  existingSession(deviceId: string, sessionId: string): RemoteSessionStream | undefined {
+    return this.devices.get(deviceId)?.sessions.get(sessionId);
   }
 
   async accept(device: DeviceRecord, socket: TLSSocket): Promise<void> {
@@ -101,6 +110,7 @@ export class RemoteConnections {
       return framed.finish({ type: "refuse", reason: "busy", message: "Too many sessions of this device." });
     }
     // A run this orchestrator does not know (it restarted, or forgot the run at its exit) goes on from what the runner has.
+    const unknown = !sessions.has(channel.sessionId);
     const stream = this.session(device.id, channel.sessionId, channel.received);
     // A newer connection of the same session wins: the old one is usually one the network dropped silently.
     stream.link?.close("replaced");
@@ -121,7 +131,9 @@ export class RemoteConnections {
       stream.attach(link, channel.received);
     } catch {
       link.close("protocol_error", "The runner reports commands this orchestrator never sent.");
+      return;
     }
+    if (unknown) this.options.onUnknownRun?.(device.id, channel.sessionId);
   }
 
   private openControl(device: DeviceRecord, framed: FramedSocket, minor: number): void {

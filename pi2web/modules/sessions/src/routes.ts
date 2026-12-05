@@ -2,7 +2,8 @@
 // and JSON shapes follow the API contract (docs/api-contract.md), so the
 // sidebar reads them unchanged. `/api/agent/running` lives here because its
 // `sessionListVersion` must be the list's own: the sidebar compares the two.
-import { SessionCatalog, resolveProject, searchSessionContents, withProject, type SessionInfo } from "@pi2web/session-files";
+import { SessionCatalog, projectIdentityKey, resolveProject, searchSessionContents, withProject, type SessionInfo } from "@pi2web/session-files";
+import type { RemoteSessionRow } from "@pi2web/server";
 import { readQuery, type App, type ServerContext } from "@pi2web/server";
 import { ListQuery, SearchQuery } from "./schemas.ts";
 import type { UiStateStore } from "./ui-state-store.ts";
@@ -27,7 +28,15 @@ export function listRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog
       runningSessionIds: sessions.filter((p) => p.running || p.compacting).map((p) => p.sessionId),
       awaitingInputSessionIds: sessions.filter((p) => p.dialogs.size > 0).map((p) => p.sessionId),
       completionNotificationSuppressedSessionIds: [] as string[],
+      // A remote session whose PC is out of reach: pi works on there (PLAN §7.9), the row says so.
+      remoteDisconnectedSessionIds: sessions.filter((p) => p.remote && !p.remote.connected).map((p) => p.sessionId),
     };
+  };
+
+  /** The paired PCs' sessions as rows; their project is their folder (Git and worktrees of a remote PC are not resolved here). */
+  const remoteRows = async (): Promise<SessionInfo[]> => {
+    const rows = await (ctx.remote?.listSessions() ?? Promise.resolve([] as RemoteSessionRow[])).catch(() => []);
+    return rows.map((row) => ({ ...row, path: "", projectRoot: row.cwd, projectKey: projectIdentityKey(row.cwd), transient: false }));
   };
 
   /** Sessions pi runs whose file is not written yet (a new session before its first reply). */
@@ -38,12 +47,12 @@ export function listRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog
       ctx.processes
         .sessions()
         .filter((p) => !known.has(p.sessionId))
-        .map(async (p) =>
-          withProject(
-            { path: p.sessionFile ?? "", id: p.sessionId, cwd: p.cwd, created: now, modified: now, messageCount: 0, firstMessage: "", transient: true },
-            await resolveProject(p.cwd),
-          ),
-        ),
+        .map(async (p) => {
+          const row: SessionInfo = { path: p.sessionFile ?? "", id: p.sessionId, cwd: p.cwd, created: now, modified: now, messageCount: 0, firstMessage: "", transient: true };
+          if (!p.remote) return withProject(row, await resolveProject(p.cwd));
+          const { deviceId, deviceName, connected } = p.remote;
+          return { ...row, projectRoot: p.cwd, projectKey: projectIdentityKey(p.cwd), remote: { deviceId, deviceName, online: connected } };
+        }),
     );
   };
 
@@ -75,7 +84,8 @@ export function listRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog
     const { force, summary } = readQuery(c, ListQuery);
     // Read before the scan: a change during it still asks for a later refresh.
     const sessionListVersion = catalog.version;
-    const listed = summary === "1" ? await catalog.summaries() : await catalog.list({ force: force === "1" });
+    const [local, remote] = await Promise.all([summary === "1" ? catalog.summaries() : catalog.list({ force: force === "1" }), remoteRows()]);
+    const listed = [...local, ...remote];
     const sessions = [...(await unsaved(listed)), ...settleSubagents(listed)].sort((a, b) => b.modified.localeCompare(a.modified));
     c.header("Cache-Control", "no-store");
     return c.json({ sessions, sessionListVersion, ...running() });

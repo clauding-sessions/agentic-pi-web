@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useI18n } from "@/hooks/useI18n";
 import { readJsonOrThrow } from "@/lib/fetch-json";
 import { errorMessage } from "@/lib/errors";
+import { RemotePlaces } from "./RemotePlaces";
 
 interface DirectoryEntry {
   name: string;
@@ -67,10 +68,7 @@ const secondaryActionStyle: CSSProperties = {
 };
 
 async function loadDirectories(directory?: string): Promise<BrowseResponse> {
-  const query = directory ? `?path=${encodeURIComponent(directory)}` : "";
-  const response = await fetch(`/api/cwd/browse${query}`);
-  const data = await readJsonOrThrow<BrowseResponse>(response);
-  return data;
+  return readJsonOrThrow<BrowseResponse>(await fetch(`/api/cwd/browse${directory ? `?path=${encodeURIComponent(directory)}` : ""}`));
 }
 
 async function createDirectory(parentPath: string, name: string): Promise<string> {
@@ -302,6 +300,7 @@ export function DirectoryPicker({ onCancel, onSelect, initialPath, busy = false,
             {t("directoryPicker.go")}
           </button>
         </form>
+        <RemotePlaces currentPath={currentPath} onNavigate={(path) => void navigateTo(path)} />
 
         <div className="directory-picker-list" style={{ flex: 1, minHeight: 0, overflow: "auto", padding: "8px 10px" }}>
           {loading ? (

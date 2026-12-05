@@ -1,13 +1,14 @@
 // The orchestrator's end of one remote session's stream: pi's records from
 // the runner, numbered and acknowledged, and the commands for pi, kept until
 // the runner has them (so a command sent while the PC is away arrives once,
-// after the reconnect). T12.4 feeds it into the session adapter; until then
-// the records are kept here (the newest 10 000) and handed to listeners.
+// after the reconnect). The records are kept here (the newest 10 000) for the
+// client that takes the run over (transport.ts) and handed to listeners.
 // A stream is one run of pi: resuming the session later is a new stream.
 import type { Dropped, Exit, RpcFrame, RpcMessage } from "@pi2web/remote-protocol";
 import { ReliableStream, type Link } from "@pi2web/remote-tls";
 
-export type SessionRecord = RpcMessage | Dropped | Exit | { type: "resync"; next: number };
+/** `gone`: the device was revoked; nothing more comes for this run. */
+export type SessionRecord = RpcMessage | Dropped | Exit | { type: "resync"; next: number } | { type: "gone" };
 
 const KEPT = 10_000;
 
@@ -36,6 +37,19 @@ export class RemoteSessionStream {
       // The runner lost frames (its replay buffer overflowed): the transcript comes from the session file (T12.4).
       onResync: (next) => this.record({ type: "resync", next }),
     });
+  }
+
+  /** The device was revoked: the run's client ends. */
+  get gone(): boolean {
+    return this.isGone;
+  }
+  private isGone = false;
+
+  abandon(): void {
+    if (this.isGone) return;
+    this.isGone = true;
+    this.stream.detach();
+    for (const listener of [...this.listeners]) listener({ type: "gone" });
   }
 
   get connected(): boolean {

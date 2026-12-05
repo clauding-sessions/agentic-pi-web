@@ -52,6 +52,7 @@ import {
   SpinnerIcon,
   TrashIcon,
 } from "./SidebarIcons";
+import { ActivitySummary, DeviceLabel } from "./SessionTreeBadges";
 
 /**
  * The sessions tab's tree: the pinned section, every project as a group of
@@ -629,7 +630,12 @@ const SessionRowView = memo(function SessionRowView({
   let meta: ReactNode;
   let metaState = "";
   let metaTitle: string | undefined;
-  if (status.awaiting) {
+  if (status.disconnected) {
+    // A remote PC out of reach: pi works on there, and the row says so in the spinner's place.
+    meta = <span className="session-tree-disconnected" role="img" aria-label={t("sidebar.remoteDisconnected")} />;
+    metaState = " is-disconnected";
+    metaTitle = t("sidebar.remoteDisconnected");
+  } else if (status.awaiting) {
     // The run is parked on a dialog only the user can answer: the same slot as
     // the spinner, in the unread dot's shape, in warning amber. The tooltip says
     // which of the two it is, since the row keeps its running actions.
@@ -855,52 +861,6 @@ export function DeleteConfirm({
   );
 }
 
-/**
- * Spinner + count, amber dot + count (awaiting input) and dot + count; the
- * label carries the count for screen readers. Also a project's badge in the
- * project menus (ProjectWorktreePicker), which counts no awaiting.
- */
-export function ActivitySummary({ running, awaiting = 0, unread, t }: { running: number; awaiting?: number; unread: number; t: (key: string) => string }) {
-  if (running === 0 && awaiting === 0 && unread === 0) return null;
-  return (
-    <span className="session-tree-summary">
-      {running > 0 && (
-        <span
-          className="session-tree-summary-running"
-          role="img"
-          title={t("sidebar.agentRunning")}
-          aria-label={`${t("sidebar.agentRunning")} (${running})`}
-        >
-          <SpinnerIcon size={10} />
-          {running}
-        </span>
-      )}
-      {awaiting > 0 && (
-        <span
-          className="session-tree-summary-awaiting"
-          role="img"
-          title={t("sidebar.agentAwaitingInput")}
-          aria-label={`${t("sidebar.agentAwaitingInput")} (${awaiting})`}
-        >
-          <span className="session-tree-summary-dot is-awaiting" />
-          {awaiting}
-        </span>
-      )}
-      {unread > 0 && (
-        <span
-          className="session-tree-summary-unread"
-          role="img"
-          title={t("sidebar.newSessionActivity")}
-          aria-label={`${t("sidebar.newSessionActivity")} (${unread})`}
-        >
-          <span className="session-tree-summary-dot" />
-          {unread}
-        </span>
-      )}
-    </span>
-  );
-}
-
 const GroupRowView = memo(function GroupRowView({
   row,
   top,
@@ -984,6 +944,7 @@ const GroupRowView = memo(function GroupRowView({
             column of its own, so the name starts where the session titles
             below it do and every header's chevron lines up. */}
         <ChevronIcon size={12} strokeWidth={3} className={`session-tree-chevron${expanded ? " is-open" : ""}`} />
+        <DeviceLabel project={project} t={t} />
         <span className="session-tree-group-name">{project.name}</span>
         {project.pinned && <PinIcon size={10} className="session-tree-group-pin" label={t("sidebar.pinnedProject")} />}
         {!expanded && <ActivitySummary running={row.running} awaiting={row.awaiting} unread={row.unread} t={t} />}
@@ -1224,6 +1185,7 @@ const ArchiveGroupRowView = memo(function ArchiveGroupRowView({
         onClick={(event) => handlers.current.onToggleArchiveGroup?.(project.key, event.altKey)}
       >
         <ChevronIcon size={12} strokeWidth={3} className={`session-tree-chevron${expanded ? " is-open" : ""}`} />
+        <DeviceLabel project={project} t={t} />
         <span className="session-tree-group-name">{project.name}</span>
         <span className="session-tree-archive-group-count">· {row.count}</span>
       </button>

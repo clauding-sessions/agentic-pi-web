@@ -100,7 +100,8 @@ with a new key. Run them with the server stopped.
 ## Remote runner
 
 `pi2web-runner` (`packages/runner`) runs pi sessions on another PC for an orchestrator
-(PLAN §7; the orchestrator's interface follows in T12.4):
+(PLAN §7). On the orchestrator, Settings › Remote turns orchestrator mode on (a LAN or WireGuard
+address), invites a PC and shows the paired PCs with their folders and rights:
 
 ```bash
 pi2web-runner pair '<invitation>' --folder ~/projects   # confirm the same code on both sides
@@ -111,7 +112,9 @@ pi2web-runner status | pause | resume | unpair | folders [add|remove <dir>]
 Sandbox and tool approval are on unless `pair` gets `--no-sandbox` or `--no-approvals`. Its folder
 (identity, settings, audit, `tool-permissions.json`, the local socket) is `P2W_RUNNER_DIR`, else
 `$XDG_CONFIG_HOME/pi2web-runner` on Linux and `~/Library/Application Support/pi2web-runner` on macOS.
-The protocol: `docs/remote-protocol.md`.
+A PC's sessions then show in the sidebar under its name and are led like local ones; the folder
+picker offers its allowed folders, and the file tree and Git read them (read only). A session
+whose PC is out of reach is marked and goes on there. The protocol: `docs/remote-protocol.md`.
 
 ## License
 

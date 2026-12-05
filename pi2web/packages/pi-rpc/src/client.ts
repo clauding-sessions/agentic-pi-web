@@ -1,10 +1,8 @@
 // One `pi --mode rpc` child process: correlates command responses by id,
 // fans out session events and extension UI requests, honors backpressure in
 // both directions and settles everything when the process ends.
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { once } from "node:events";
-import { JsonlDecoder, encodeRecord } from "./jsonl.ts";
-import { classify, type RpcCommand, type RpcEvent, type UiRequest, type UiResponse } from "./protocol.ts";
+import { ChildTransport, type RpcTransport } from "./transport.ts";
+import { classifyValue, type RpcCommand, type RpcEvent, type UiRequest, type UiResponse } from "./protocol.ts";
 import { RpcCommandError, RpcExitError, RpcTimeoutError, type ExitInfo } from "./errors.ts";
 
 export interface RpcClientOptions {
@@ -51,15 +49,12 @@ export interface RpcResponseInfo {
   data: unknown;
 }
 
-const STDERR_TAIL_BYTES = 8 * 1024;
-
 export class RpcClient {
   readonly pid: number | undefined;
   /** Resolves once the process has ended and its stdout is fully read. */
   readonly exited: Promise<ExitInfo>;
 
-  private readonly child: ChildProcessWithoutNullStreams;
-  private readonly processGroup: boolean;
+  private readonly transport: RpcTransport;
   private readonly requestTimeoutMs: number;
   private readonly pending = new Map<string, Pending>();
   private readonly eventListeners = new Set<Listener<RpcEvent>>();
@@ -69,49 +64,22 @@ export class RpcClient {
   private nextId = 1;
   private writeChain: Promise<void> = Promise.resolve();
   private exitInfo: ExitInfo | undefined;
-  private stderrTail = "";
 
-  constructor(options: RpcClientOptions) {
+  /** A pi child process (`RpcClientOptions`), or records over another transport (a remote PC's session, T12.4). */
+  constructor(options: RpcClientOptions | { transport: RpcTransport; requestTimeoutMs?: number }) {
     this.requestTimeoutMs = options.requestTimeoutMs ?? 30_000;
-    this.processGroup = options.processGroup ?? false;
-    this.child = spawn(options.command, options.args, {
-      cwd: options.cwd,
-      env: options.env,
-      stdio: ["pipe", "pipe", "pipe"],
-      detached: this.processGroup,
-    });
-    this.pid = this.child.pid;
-
-    const decoder = new JsonlDecoder({
-      onLine: (line) => this.handleLine(line),
-      onOverflow: (bytes) => this.report(`dropped a ${bytes}-byte record over the size limit`),
-      maxLineBytes: options.maxLineBytes ?? 256 * 1024 * 1024,
-    });
-    this.child.stdout.on("data", (chunk: Buffer) => decoder.push(chunk));
-    this.child.stderr.on("data", (chunk: Buffer) => {
-      this.stderrTail = (this.stderrTail + chunk.toString("utf8")).slice(-STDERR_TAIL_BYTES);
-    });
-    // EPIPE after pi exits surfaces as a stream error; the exit path reports it.
-    this.child.stdin.on("error", () => {});
-
-    this.exited = new Promise((resolve) => {
-      const finish = (info: ExitInfo) => {
-        if (this.exitInfo) return;
-        if (decoder.pendingBytes > 0) this.report("pi exited in the middle of a record");
-        this.exitInfo = info;
-        const error = new RpcExitError(info);
-        for (const pending of this.pending.values()) {
-          clearTimeout(pending.timer);
-          pending.reject(error);
-        }
-        this.pending.clear();
-        resolve(info);
-      };
-      // 'close' waits for stdout to drain, so no record is lost.
-      this.child.on("close", (code, signal) => finish({ code, signal }));
-      this.child.on("error", (spawnError) => {
-        if (this.child.pid === undefined) finish({ code: null, signal: null, spawnError });
-      });
+    this.transport = "transport" in options ? options.transport : new ChildTransport(options);
+    this.pid = this.transport.pid;
+    this.transport.start({ onRecord: (value) => this.handleRecord(value), onProblem: (problem) => this.report(problem) });
+    this.exited = this.transport.exited.then((info) => {
+      this.exitInfo = info;
+      const error = new RpcExitError(info);
+      for (const pending of this.pending.values()) {
+        clearTimeout(pending.timer);
+        pending.reject(error);
+      }
+      this.pending.clear();
+      return info;
     });
   }
 
@@ -121,7 +89,7 @@ export class RpcClient {
 
   /** Last few KB of stderr, for diagnostics only; never parsed. */
   get stderr(): string {
-    return this.stderrTail;
+    return this.transport.stderr;
   }
 
   /** Sends a command and resolves with its `data`, or rejects with an Rpc*Error. */
@@ -178,15 +146,9 @@ export class RpcClient {
    * Orderly shutdown as pi documents it: close stdin, then SIGTERM, then
    * SIGKILL, each after `graceMs` without an exit.
    */
-  async close(graceMs = 3_000): Promise<ExitInfo> {
-    if (this.exitInfo) return this.exitInfo;
-    this.child.stdin.end();
-    for (const signal of ["SIGTERM", "SIGKILL"] as const) {
-      const exit = await withTimeout(this.exited, graceMs);
-      if (exit) return exit;
-      this.kill(signal);
-    }
-    return this.exited;
+  close(graceMs = 3_000): Promise<ExitInfo> {
+    if (this.exitInfo) return Promise.resolve(this.exitInfo);
+    return this.transport.close(graceMs).then(() => this.exited);
   }
 
   /**
@@ -194,30 +156,20 @@ export class RpcClient {
    * group can outlive its leader when a tool left a command running.
    */
   kill(signal: NodeJS.Signals = "SIGTERM"): void {
-    const pid = this.child.pid;
-    if (pid === undefined) return;
-    try {
-      if (this.processGroup) process.kill(-pid, signal);
-      else if (this.running) this.child.kill(signal);
-    } catch {
-      // ESRCH: nothing left to signal.
-    }
+    this.transport.kill(signal);
   }
 
   private write(record: Record<string, unknown>): Promise<void> {
-    const line = encodeRecord(record);
     const result = this.writeChain.then(async () => {
       if (this.exitInfo) throw new RpcExitError(this.exitInfo);
-      if (!this.child.stdin.write(line)) {
-        await Promise.race([once(this.child.stdin, "drain"), this.exited]);
-      }
+      await this.transport.write(record);
     });
     this.writeChain = result.catch(() => {});
     return result;
   }
 
-  private handleLine(line: string): void {
-    const inbound = classify(line);
+  private handleRecord(value: unknown): void {
+    const inbound = classifyValue(value);
     switch (inbound.kind) {
       case "response": {
         const { id, command, success, data, error } = inbound.record;
@@ -270,17 +222,5 @@ function emit<T>(set: Set<Listener<T>>, value: T, onError?: (error: unknown) => 
     } catch (error) {
       onError?.(error);
     }
-  }
-}
-
-async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<undefined>((resolve) => {
-    timer = setTimeout(() => resolve(undefined), ms);
-  });
-  try {
-    return await Promise.race([promise, timeout]);
-  } finally {
-    clearTimeout(timer);
   }
 }

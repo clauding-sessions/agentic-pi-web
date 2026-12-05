@@ -9,6 +9,7 @@ export const SETTINGS_SECTION_VALUES = [
   "mcp",
   "permissions",
   "sandbox",
+  "remote",
 ] as const;
 
 export type SettingsSection = (typeof SETTINGS_SECTION_VALUES)[number];

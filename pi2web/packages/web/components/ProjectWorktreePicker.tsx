@@ -12,7 +12,7 @@ import {
   type WorktreeChoice,
 } from "@/lib/new-session-context";
 import { projectNameOf } from "@/lib/session-tree";
-import { ActivitySummary } from "./SessionTree";
+import { ActivitySummary } from "./SessionTreeBadges";
 import { SidebarMenu, type SidebarMenuAnchor, type SidebarMenuItem } from "./SidebarMenu";
 import { BranchIcon, ChevronIcon, FolderIcon, FolderPlusIcon, PlusIcon, TrashIcon } from "./SidebarIcons";
 import { WorktreeCreateForm } from "./WorktreeCreateForm";

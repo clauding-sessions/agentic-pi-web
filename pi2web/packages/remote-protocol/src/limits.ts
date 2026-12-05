@@ -25,6 +25,12 @@ export const LIMITS = {
   folders: 100,
   sessions: 1000,
   toolNames: 100,
+  /** Raw bytes of one read chunk on the control channel (1.2): base64 of it fits a control frame. */
+  readChunkBytes: 512 * KiB,
+  /** Entries of a folder listing or a Git status (1.2). */
+  listEntries: 5000,
+  /** Sessions in the PC's list (1.2). */
+  sessionList: 500,
   /** Bytes a sender keeps for replay after a reconnect (per stream, in memory). */
   replayBytes: 64 * MiB,
 } as const;

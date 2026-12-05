@@ -286,6 +286,14 @@ a.session-tree-main {
   background: #d97706;
 }
 
+.session-tree-disconnected {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1.4px dashed var(--text-muted);
+  border-radius: 50%;
+}
+
 .session-tree-awaiting::after {
   content: "";
   position: absolute;
@@ -737,6 +745,24 @@ a.session-tree-main {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* A remote PC's name before its folder (T12.4). */
+.session-tree-group-device {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.85em;
+  color: var(--text-muted);
+}
+
+.session-tree-group-device.is-offline {
+  border-style: dashed;
+  color: var(--text-dim);
 }
 
 /* 5px off the name: the toggle's 3px gap is the chevron's. */

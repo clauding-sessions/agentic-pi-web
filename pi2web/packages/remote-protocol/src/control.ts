@@ -12,6 +12,7 @@ import { z } from "zod";
 import { MessageTextSchema, ReceivedSchema, RemotePathSchema, SessionIdSchema, SoftwareSchema, TokenIdSchema, ByeSchema, PingSchema, PongSchema } from "./common.ts";
 import { LIMITS } from "./limits.ts";
 import { CertificatePemSchema, KeyPinSchema, PublicKeySchema, SignatureSchema } from "./pairing.ts";
+import { WORKSPACE_METHODS } from "./workspace.ts";
 
 const ModelFields = {
   provider: z.string().min(1).max(200).optional(),
@@ -46,6 +47,8 @@ export const RunnerStatusSchema = z.strictObject({
   /** The allowed folders, set on the remote PC. */
   folders: z.array(RemotePathSchema).max(LIMITS.folders),
   sessions: z.array(RunnerSessionSchema).max(LIMITS.sessions),
+  /** 1.2: the rights the remote PC set (sandbox, tool approvals, remote maintenance), for Settings › Remote. */
+  rights: z.strictObject({ sandbox: z.boolean(), approvals: z.boolean(), maintenance: z.boolean() }).optional(),
 });
 
 const Empty = z.strictObject({});
@@ -61,6 +64,8 @@ export const METHODS = {
   "device.certificate": { since: 1, params: z.strictObject({ certificate: CertificatePemSchema }), result: Empty },
   // The listener keys the runner accepts: the current one, and the next one while the listener's key changes.
   "listener.pins": { since: 1, params: z.strictObject({ pins: z.array(KeyPinSchema).min(1).max(2) }), result: Empty },
+  // 1.2 (T12.4): the PC's sessions, files and Git for the orchestrator's UI (workspace.ts).
+  ...WORKSPACE_METHODS,
 } as const;
 
 export type Method = keyof typeof METHODS;

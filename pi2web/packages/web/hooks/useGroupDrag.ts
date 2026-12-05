@@ -11,9 +11,8 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
+import { autoScrollDelta, ghostTopFor } from "@/lib/group-drag-geometry";
 import {
-  autoScrollDelta,
-  ghostTopFor,
   groupBlocks,
   groupDropAt,
   type GroupBlock,

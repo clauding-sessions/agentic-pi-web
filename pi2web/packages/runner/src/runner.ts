@@ -12,6 +12,7 @@ import { Link, RunnerIdentity, type LinkTiming } from "@pi2web/remote-tls";
 import { sessionsDir } from "@pi2web/session-files";
 import { ChannelRefused, openChannel } from "./channel.ts";
 import { ControlAnswers, RequestError } from "./control.ts";
+import { Workspace } from "./workspace.ts";
 import { RunnerGate } from "./gate.ts";
 import { RunnerSession, SessionStartError } from "./session.ts";
 import { readSettings, updateSettings, type RunnerSettings } from "./settings.ts";
@@ -64,8 +65,9 @@ export class Runner {
     this.answers = new ControlAnswers({
       identity: this.identity,
       settings: () => this.settings(),
-      status: () => this.status(),
-      sessionsDir: () => sessionsDir({ home: options.env.HOME ?? "/", piAgentDir: agentDir(options.env), piSessionDir: options.env.PI_CODING_AGENT_SESSION_DIR }),
+      status: (minor) => this.status(minor),
+      workspace: new Workspace({ folders: () => this.settings().folders, sessionsDir: () => this.sessionsDir() }),
+      sessionsDir: () => this.sessionsDir(),
       liveSession: (id) => (this.sessions.get(id)?.pi.alive ? this.sessions.get(id) : undefined),
       endingSession: (id) => this.sessions.get(id)?.pi.alive === false,
       liveSessionCount: () => [...this.sessions.values()].filter((s) => s.pi.alive).length,
@@ -84,13 +86,21 @@ export class Runner {
     this.identity.audit.record("runner.started", { software: this.options.software });
   }
 
-  status(): RunnerStatus {
+  private sessionsDir(): Promise<string> {
+    const { env } = this.options;
+    return sessionsDir({ home: env.HOME ?? "/", piAgentDir: agentDir(env), piSessionDir: env.PI_CODING_AGENT_SESSION_DIR });
+  }
+
+  /** `minor`: the control connection's; the rights go only to an orchestrator that knows them (1.2). */
+  status(minor = 0): RunnerStatus {
+    const settings = this.settings();
     return {
       software: this.options.software,
       pi: this.options.piVersion,
       platform: process.platform === "darwin" ? "darwin" : "linux",
-      folders: this.settings().folders,
+      folders: settings.folders,
       sessions: [...this.sessions.values()].map((s) => s.status()),
+      ...(minor >= 2 ? { rights: { sandbox: settings.sandbox, approvals: settings.approvals, maintenance: settings.maintenance } } : {}),
     };
   }
 
@@ -183,7 +193,7 @@ export class Runner {
     this.control = { link, pin: opened.pin, minor: opened.welcome.minor };
     this.connection = "connected";
     this.identity.audit.record("connection.opened");
-    link.send({ type: "status", status: this.status() });
+    link.send({ type: "status", status: this.status(opened.welcome.minor) });
     for (const session of this.sessions.values()) void this.openSession(session);
     return whenClosed;
   }
@@ -270,7 +280,7 @@ export class Runner {
   private statusChanged(): void {
     this.statusTimer ??= setTimeout(() => {
       this.statusTimer = undefined;
-      this.control?.link.send({ type: "status", status: this.status() });
+      if (this.control) this.control.link.send({ type: "status", status: this.status(this.control.minor) });
     }, 50);
   }
 

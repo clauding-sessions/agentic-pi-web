@@ -1,7 +1,7 @@
 # Remote protocol
 
 The messages between a Pi2Web orchestrator and `pi2web-runner` (PLAN §7),
-version **1.1**. Code and tests: `packages/remote-protocol` (only `zod`).
+version **1.2**. Code and tests: `packages/remote-protocol` (only `zod`).
 Security reasoning: `threat-model-remote.md`. Certificates, the listeners
 and the runner's identity: `packages/remote-tls` (T12.2); the runner itself:
 `packages/runner`, command `pi2web-runner` (T12.3; see "The runner" below).
@@ -16,6 +16,7 @@ version.
 | --- | --- |
 | 1.0 (T12.1) | handshake, control, session and transfer channels |
 | 1.1 (T12.2) | `device.key`, `device.certificate`, `listener.pins` |
+| 1.2 (T12.4) | the UI's reads (`sessions.list`, `session.read`, `files.*`, `git.*`), `rights` in the status |
 
 ## Connections and framing
 
@@ -83,12 +84,19 @@ comes as a full status.
 
 | Method | Params | Result |
 | --- | --- | --- |
-| `status.get` | `{}` | the status: software, pi, platform, allowed folders, sessions (id, cwd, state, last `seq` sent) |
+| `status.get` | `{}` | the status: software, pi, platform, allowed folders, sessions (id, cwd, state, last `seq` sent); from 1.2 also `rights` (sandbox, approvals, maintenance) |
 | `session.start` | `cwd`, `sessionId?` (resume), `provider?`, `modelId?`, `thinkingLevel?`, `toolNames?` | `{ sessionId }` |
 | `session.stop` | `sessionId` | `{}` |
 | `device.key` (1.1) | `{}` | `{ publicKey, proof }`: a new device key, signed over this connection's TLS exporter value |
 | `device.certificate` (1.1) | `{ certificate }` | `{}`: the runner installs it if it is for the new key and names this device |
 | `listener.pins` (1.1) | `{ pins }` (1–2) | `{}`: the listener keys to accept; refused unless the key of this connection stays in the list |
+| `sessions.list` (1.2) | `{}` | `{ sessions, truncated }`: at most 500, newest first, only those whose folder is in an allowed one |
+| `session.read` (1.2) | `{ sessionId, offset }` | `{ data, size, eof }`: the session file from `offset`, at most 512 KiB, base64 |
+| `files.list` (1.2) | `{ path, hidden }` | `{ entries, truncated }`: at most 5 000; a folder link leading out of the allowed folders is left out |
+| `files.text` (1.2) | `{ path, offset }` | `{ content, nextOffset, truncated, binary, size, mtime }`: a text chunk as the local file viewer reads it |
+| `files.bytes` (1.2) | `{ path, offset }` | `{ data, size, mtime, eof }`: at most 512 KiB, base64 |
+| `git.status` (1.2) | `{ cwd }` | the local Git status's shape; files outside the allowed folders and a repository root above them are left out |
+| `git.diff` (1.2) | `{ cwd, path }` | `{ supported, status?, patch? }`; the patch cut at 512 KiB |
 
 Renewing a device certificate: `device.key`, then `device.certificate` with
 what the CA signed. The old certificate stays valid until it expires. A
@@ -96,12 +104,45 @@ change of the listener key: `listener.pins` with both keys, the switch on the
 orchestrator, then `listener.pins` with the new key alone.
 
 A method the runner does not know is answered with `unsupported_method`, not
-a protocol error, so a minor version can add methods (files, Git, session
-lists, models, maintenance follow in T12.3–T12.7). Error codes:
+a protocol error, so a minor version can add methods (models and maintenance
+follow in T12.6–T12.7). Error codes:
 `unsupported_method`, `invalid_params`, `not_allowed`, `not_found`, `busy`,
 `failed`. Paths are absolute remote paths, display data on the orchestrator,
 never joined with a local path; the runner checks them against its allowed
 folders.
+
+The 1.2 reads go through the runner's file layer with `readOutsideRoots:
+false` (`packages/files`): every path, links resolved, must lie in an allowed
+folder; a refusal is `not_allowed` or `not_found` with a fixed text, never a
+path. They only read. A runner before 1.2 answers `unsupported_method`, and
+the orchestrator shows its sessions only once it ran them.
+
+## The orchestrator's side (T12.4)
+
+A remote session is a session of the orchestrator like a local one: the
+process manager holds it with an RPC client whose transport is the session
+channel (`modules/remote/src/transport.ts`), so the event stream, dialogs,
+running flags and notifications are the local ones. Names, so the browser
+treats them as ids and absolute paths:
+
+- session id `remote.<deviceId>.<sessionId>` (at most 128 characters);
+- folder `/@remote/<deviceId>/<path on the PC>`.
+
+The server never joins such a path with a local one: the remote module answers
+the file tree, file viewer, folder picker and Git for these paths before the
+local modules (`workspace-routes.ts`) and hands every other path on. Remote
+files are read only here.
+
+The transport prefixes the ids of its own commands (`o<random>-…`) and
+ignores responses without its prefix, so a run taken over after an
+orchestrator restart never answers a request of this client with an older
+client's response. A dialog's answer keeps pi's id. A run the runner still
+has and the orchestrator does not know is taken over as soon as its channel
+comes back; a run started here is not taken over twice.
+
+When the PC is out of reach, the session stays open and pi works on there
+(PLAN §7.9); `/api/agent/running` lists it in `remoteDisconnectedSessionIds`
+and the sidebar marks it. Stopping the orchestrator leaves remote runs alone.
 
 ## Session channel
 

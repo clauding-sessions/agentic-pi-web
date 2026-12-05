@@ -89,13 +89,13 @@ import {
 import { countFaviconUnread, syncFaviconBadge } from "@/lib/favicon-badge";
 import { focusIfLost, type FocusDocument } from "@/lib/stacked-dialog";
 import { noteRunningPoll } from "@/lib/page-debug";
+import { loadLastCustomCwd, loadUnreadMarks, saveLastCustomCwd, saveUnreadMarks } from "@/lib/sidebar-storage";
 import {
   createServerClock,
   manualMarkTime,
   needsRead,
   parseUnreadMarks,
   sameMarksOr,
-  serializeUnreadMarks,
   unreadIdsOf,
   UNREAD_SESSIONS_STORAGE_KEY,
   withoutReadMarks,
@@ -352,7 +352,6 @@ type SidebarMenuState =
 /** The archive bar's deletes: every archived session, or those archived over 30 days ago. */
 type ArchiveDeleteScope = "all" | "old";
 
-const LAST_CUSTOM_CWD_STORAGE_KEY = "pi-web:last-custom-cwd";
 const RUNNING_SESSIONS_POLL_MS = 2500;
 const SESSION_DETAILS_HYDRATION_DELAY_MS = 750;
 // How long the running poll leaves an unknown list version to the first summary (a cold disk).
@@ -406,44 +405,6 @@ function sessionActionIcon(id: SessionMenuActionId): ReactNode {
     case "archive": return <ArchiveIcon />;
     case "unarchive": return <RestoreIcon />;
     case "delete": return <TrashIcon />;
-  }
-}
-
-function loadLastCustomCwd(): string {
-  if (typeof window === "undefined") return "";
-  try {
-    return window.localStorage.getItem(LAST_CUSTOM_CWD_STORAGE_KEY) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-function saveLastCustomCwd(cwd: string): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(LAST_CUSTOM_CWD_STORAGE_KEY, cwd);
-  } catch {
-    // Persistence is best-effort.
-  }
-}
-
-function loadUnreadMarks(): Map<string, number> {
-  if (typeof window === "undefined") return new Map();
-  try {
-    return parseUnreadMarks(window.localStorage.getItem(UNREAD_SESSIONS_STORAGE_KEY));
-  } catch {
-    return new Map();
-  }
-}
-
-function saveUnreadMarks(marks: ReadonlyMap<string, number>): void {
-  if (typeof window === "undefined") return;
-  try {
-    const value = serializeUnreadMarks(marks);
-    if (value === null) window.localStorage.removeItem(UNREAD_SESSIONS_STORAGE_KEY);
-    else window.localStorage.setItem(UNREAD_SESSIONS_STORAGE_KEY, value);
-  } catch {
-    // ignore storage quota / privacy-mode errors
   }
 }
 
@@ -628,6 +589,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   const [fileManager, setFileManager] = useState<FileManagerAvailability | null>(null);
   const [runningSessionIds, setRunningSessionIds] = useState<Set<string>>(() => new Set());
   const [awaitingInputSessionIds, setAwaitingInputSessionIds] = useState<Set<string>>(() => new Set());
+  const [remoteDisconnectedSessionIds, setRemoteDisconnectedSessionIds] = useState<Set<string>>(() => new Set());
   // Sessions whose subagents can still report back with a run there: not done yet (#1434).
   const [subagentsActiveSessionIds, setSubagentsActiveSessionIds] = useState<Set<string>>(() => new Set());
   // This browser's unread markers, each dated on the server's clock (lib/unread-markers.ts).
@@ -954,6 +916,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
         sessionListVersion: number;
         runningSessionIds?: string[];
         awaitingInputSessionIds?: string[];
+        remoteDisconnectedSessionIds?: string[];
         completionNotificationSuppressedSessionIds?: string[];
       };
       if (loadId !== sessionLoadIdRef.current) return false;
@@ -973,6 +936,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
         runningObservedAtRef.current = { latest: Date.now(), before: runningObservedAtRef.current.latest };
         setRunningSessionIds((previous) => sameIdsOr(previous, data.runningSessionIds ?? []));
         setAwaitingInputSessionIds((previous) => sameIdsOr(previous, data.awaitingInputSessionIds ?? []));
+        setRemoteDisconnectedSessionIds((previous) => sameIdsOr(previous, data.remoteDisconnectedSessionIds ?? []));
       }
       // Drop markers for deleted sessions and for hidden family members
       // (subagents, side chats), whose completion is intentionally silent
@@ -1148,6 +1112,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
           sessionListVersion: number;
           runningSessionIds?: string[];
           awaitingInputSessionIds?: string[];
+          remoteDisconnectedSessionIds?: string[];
           completionNotificationSuppressedSessionIds?: string[];
           subagentsActiveSessionIds?: string[];
           sessionUiStateRevision?: number | null;
@@ -1172,6 +1137,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
           applied = true;
           setRunningSessionIds((previous) => sameIdsOr(previous, data.runningSessionIds ?? []));
           setAwaitingInputSessionIds((previous) => sameIdsOr(previous, data.awaitingInputSessionIds ?? []));
+          setRemoteDisconnectedSessionIds((previous) => sameIdsOr(previous, data.remoteDisconnectedSessionIds ?? []));
           setSubagentsActiveSessionIds((previous) => sameIdsOr(previous, data.subagentsActiveSessionIds ?? []));
         };
         // Pins and archive changed in another window: reload them.
@@ -1748,6 +1714,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     uiState,
     runningIds: runningSessionIds,
     awaitingIds: awaitingInputSessionIds,
+    disconnectedIds: remoteDisconnectedSessionIds,
     unreadIds: unreadSessionIds,
     selectedSessionId,
     currentProject,
@@ -1757,7 +1724,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     listMode,
     recent: recentList,
     workflowRunsExpanded, // [agentic-fork]
-  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, unreadSessionIds, selectedSessionId, currentProject, shownGroupExpansion, moreShown, pinnedCollapsed, listMode, recentList, workflowRunsExpanded]);
+  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, remoteDisconnectedSessionIds, unreadSessionIds, selectedSessionId, currentProject, shownGroupExpansion, moreShown, pinnedCollapsed, listMode, recentList, workflowRunsExpanded]);
   // Built while the archive view is rendered, its way out included: it
   // leaves as it was, not empty.
   const archiveMounted = archiveMotion.archiveMounted;
@@ -1767,11 +1734,12 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     uiState,
     runningIds: runningSessionIds,
     awaitingIds: awaitingInputSessionIds,
+    disconnectedIds: remoteDisconnectedSessionIds,
     unreadIds: unreadSessionIds,
     selectedSessionId,
     currentProject,
     collapsed: archiveCollapsedSet,
-  }) : []), [archiveMounted, allSessions, uiState, runningSessionIds, awaitingInputSessionIds, unreadSessionIds, selectedSessionId, currentProject, archiveCollapsedSet]);
+  }) : []), [archiveMounted, allSessions, uiState, runningSessionIds, awaitingInputSessionIds, remoteDisconnectedSessionIds, unreadSessionIds, selectedSessionId, currentProject, archiveCollapsedSet]);
   // The archive's projects, top to bottom, folded or not.
   const archiveGroups = useMemo(
     () => archiveRows.flatMap((row) => (row.kind === "archive-group" ? [row] : [])),
@@ -2457,9 +2425,10 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     uiState,
     runningIds: runningSessionIds,
     awaitingIds: awaitingInputSessionIds,
+    disconnectedIds: remoteDisconnectedSessionIds,
     unreadIds: unreadSessionIds,
     selectedSessionId,
-  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, unreadSessionIds, selectedSessionId]);
+  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, remoteDisconnectedSessionIds, unreadSessionIds, selectedSessionId]);
 
   const handleGroupMenu = useCallback((project: SidebarProject, opener: HTMLElement) => {
     const olderCount = familiesToArchive(treeSelectionInput, project.key, ARCHIVE_OLDER_THAN_MS, Date.now()).length;

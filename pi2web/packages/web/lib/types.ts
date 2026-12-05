@@ -368,8 +368,7 @@ export interface SessionInfo {
   /** True while the sidebar has only header/stat metadata for this session. */
   detailsPending?: boolean;
   parentSessionId?: string; // source session for a fork, or parent session for a subagent or side chat
-  /** How this session relates to another session. Forks remain top-level in the
-   *  UI; subagent and side relations form a visible parent/child tree. */
+  /** How this session relates to another: forks stay top-level, subagent and side relations form a parent/child tree. */
   relation?:
     | { kind: "fork"; originSessionId?: string }
     | {
@@ -394,9 +393,10 @@ export interface SessionInfo {
   branch?: string;
   /** True when cwd is a linked git worktree (not the main checkout) */
   isWorktree?: boolean;
-  /** True while the runtime session exists only in memory and its JSONL file
-   *  has not been created yet. Disk-backed actions must wait until this clears. */
+  /** True while the session exists only in memory, before its JSONL file: disk-backed actions wait until this clears. */
   transient?: boolean;
+  /** A session on a paired remote PC (T12.4): its id and cwd are in the remote namespace. */
+  remote?: { deviceId: string; deviceName: string; online: boolean };
 }
 
 export interface SessionContext {

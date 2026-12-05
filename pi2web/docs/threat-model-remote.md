@@ -165,11 +165,22 @@ closes all its connections at once.
   the runner ignores an id it has already run, so a prompt resent after a
   reconnect does not run twice. The replay after a reconnect is bounded (disk
   buffer size, then the session file).
-- Remote ids are namespaced by device (`<device>:<session>`): a runner cannot
-  collide with or replace local sessions, pins, read marks or workflow
-  triggers.
+- Remote ids are namespaced by device (`remote.<device>.<session>`, done in
+  T12.4): a runner cannot collide with or replace local sessions, pins, read
+  marks or workflow triggers. A session id a runner reports that does not fit
+  the pattern or the length is dropped.
 - Paths a runner reports are display data on the orchestrator; they are never
-  joined with local paths.
+  joined with local paths. Done in T12.4: a remote folder is
+  `/@remote/<device>/<path>`; `.`/`..` segments, NUL and a malformed device are
+  refused; the remote module answers files, Git, the folder picker and the
+  model list for these paths, and the local file scope drops them as roots, so
+  no local route opens `/@remote/…` on the orchestrator's disk.
+- The UI's reads (protocol 1.2, T12.4) go through the runner's file layer with
+  `readOutsideRoots: false`: only inside the allowed folders, links resolved;
+  session lists and files only for sessions whose folder is allowed; Git
+  results cut to the allowed folders; chunks of at most 512 KiB; read only.
+  The orchestrator puts a download together up to 64 MiB and serves remote
+  files with `nosniff` and, for SVG and HTML, a CSP sandbox without script.
 
 ### 5.5 Network placement
 
@@ -193,7 +204,7 @@ the orchestrator create the keys for both sides).
 | R6 | A3 | Send malformed, huge or many frames | Zod, frame limits, rate limits, bounded replay | — |
 | R7 | A3 | Use its certificate as the orchestrator's | EKU clientAuth only, listener key pinned (tested) | — |
 | R8 | A3 | Reach other devices or local sessions | Ids namespaced per device; no channel between devices | — |
-| R9 | A3 | Attack the admin through content (transcripts, file previews, HTML, dialog texts) | Same rendering rules as local content (S3, S4: sandboxed HTML, text only in dialogs) | — |
+| R9 | A3 | Attack the admin through content (transcripts, file previews, HTML, dialog texts, device and session names) | Same rendering rules as local content (S3, S4: sandboxed HTML, text only in dialogs); remote files with `nosniff` and a CSP sandbox; names shown as text (T12.4) | — |
 | R10 | A3 | Inject instructions into a delegating session through a `remote_task` result | The result is tool output, like any fetched content | Prompt injection is not solved in general |
 | R11 | A3 | Spend the orchestrator's model budget through the model proxy | Per-device switch, cost per device, limits, revocation; keys never leave the orchestrator | Spending up to the limit |
 | R12 | A4 | Run anything on every runner | By design. Sandbox and tool approvals on by default per device; allowed folders; local `pause`/`unpair`; local audit log | Devices with full rights are fully exposed; see R13 |
@@ -204,6 +215,7 @@ the orchestrator create the keys for both sides).
 | R17 | A5 | Leave the allowed folders | The runner enforces them with resolved paths (reusing `packages/files`); the sandbox limits bash. Done in T12.3: `session.start` only in allowed folders (real paths), resume only in the same folder, pi commands that name paths outside the session refused, the sandbox required by the device unless turned off on the remote PC | Without sandbox bash is not limited (plan §7.4.7) |
 | R18 | A6 | Read keys or talk to the runner on the remote PC | Key files `0600`; local control over a Unix socket in a `0700` folder; no TCP port (done in T12.3: `runner.sock`, `0600`, a second runner on the same folder is refused) | root on the remote PC |
 | R19 | A6 | Use the runner's local model proxy | Loopback only, a random token per pi process | Processes of the same user (as R14) |
+| R23 | A3 | Answer the orchestrator's requests for another session, or with a stale response after a takeover | Each orchestrator-side client prefixes its command ids and drops responses without its prefix (T12.4); a run is matched to its device's stream only | — |
 | R20 | — | Commands run twice or are lost on reconnect | Command ids, acknowledgements, idempotent replay (done in T12.3: the runner keeps the answers to its last 256 request ids; numbered session streams resent after a reconnect; tested with a connection cut in the middle of a run) | — |
 | R21 | — | Version skew between orchestrator and runner | Protocol version in `hello`, clear refusal, no fallback | — |
 | R22 | — | Clock skew makes certificates invalid | Validity starts a few minutes back; a clear message on expiry | — |

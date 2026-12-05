@@ -78,6 +78,8 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
   const sessionProcess = async (id: string, type = ""): Promise<SessionProcess> => {
     const live = ctx.processes.get(id);
     if (live) return live;
+    // A remote PC's session (T12.4): its PC starts, resumes or still runs it; never a local file.
+    if (ctx.remote?.ownsSession(id)) return ctx.processes.open({ sessionId: id, cwd: "" });
     const file = await findSessionFile(await sessionsDir(ctx.config), id);
     if (!file) fail(404, "Session not found");
     if (!file.cwd || !(await isDirectory(file.cwd))) {
@@ -89,17 +91,20 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
   app.post("/api/agent/new", async (c) => {
     const body = await readJson(c, NewSessionSchema);
     const { cwd, type, provider, modelId, thinkingLevel, toolNames, sandbox, ...rest } = body;
-    if (!isAbsolute(cwd) || !(await isDirectory(cwd))) {
+    // A remote PC's folder is checked there; its sandbox and tools are set there, the preset at the start.
+    const remote = ctx.remote?.ownsPath(cwd) === true;
+    if (!remote && (!isAbsolute(cwd) || !(await isDirectory(cwd)))) {
       return c.json({ error: "Folder not found", cwdMissing: true, ...promptRejected(type) }, 400);
     }
-    const proc = await ctx.processes.open({ cwd, chatOnly: toolNames?.length === 0 });
-    // A sandbox asked for and not started: the session goes, before anything runs in it.
-    if (sandbox?.enabled) await setSandbox(proc, sandbox).catch(async (error: unknown) => {
+    const proc = await ctx.processes
+      .open(remote ? { cwd, ...(toolNames ? { toolNames } : {}) } : { cwd, chatOnly: toolNames?.length === 0 })
+      .catch((error: unknown) => rejectPrompt(error, type));
+    if (!remote && sandbox?.enabled) await setSandbox(proc, sandbox).catch(async (error: unknown) => {
       await ctx.processes.close(proc.sessionId);
       throw error;
     });
     await applyModelChoice(proc, { provider, modelId, thinkingLevel }, type);
-    if (toolNames !== undefined) await pinTools(proc, toolNames);
+    if (!remote && toolNames !== undefined) await pinTools(proc, toolNames);
     const state = await stateSummary(proc);
     if (type === "ensure_session") return c.json({ success: true, sessionId: proc.sessionId, data: null, ...state });
     const data = await forward(adapterOf(proc), { ...rest, type });
@@ -119,6 +124,10 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     // Extension argument completions need the bridge (T7.1); until then there are none.
     if (body.type === "get_argument_completions") return c.json({ success: true, data: null });
     const proc = await sessionProcess(id, body.type).catch((error: unknown) => rejectPrompt(error, body.type));
+    if (proc.remote) {
+      const answer = remoteOnly(proc, body.type);
+      if (answer !== undefined) return c.json({ success: true, data: answer });
+    }
     if (body.type === "fork" || body.type === "clone") {
       return c.json({ success: true, data: await copySession(adapterOf(proc), ctx.processes, body) });
     }
@@ -180,7 +189,7 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
     const id = parseId(c.req.param("id"));
     const proc = ctx.processes.get(id);
     if (proc) return c.json({ running: true, state: await liveState(proc) });
-    if (!(await findSessionFile(await sessionsDir(ctx.config), id))) fail(404, "Session not found");
+    if (!ctx.remote?.ownsSession(id) && !(await findSessionFile(await sessionsDir(ctx.config), id))) fail(404, "Session not found");
     return c.json({ running: false });
   });
 
@@ -242,6 +251,20 @@ export function chatRoutes(app: App, ctx: ServerContext): void {
       };
     }, { isDroppable: isDroppableEvent, debug: { kind: "agent", sessionId: id, holder } });
   });
+}
+
+/**
+ * What a remote session answers here instead of its bridge (T12.4): its PC
+ * sets the sandbox and the tools (at the start); fork, clone and moving to
+ * another branch would make a session on this side. Undefined: as local.
+ */
+function remoteOnly(proc: SessionProcess, type: string): unknown {
+  const rights = proc.remote?.rights;
+  // A sandbox the PC requires lets the network through unless a session chose otherwise (packages/bridge SessionSandbox).
+  if (type === "get_sandbox") return { enabled: rights?.sandbox ?? true, network: true, state: rights?.sandbox === false ? "off" : "on", reason: "Set on the remote PC." };
+  if (type === "set_sandbox" || type === "get_tools" || type === "set_tools") fail(409, "This is set on the remote PC.");
+  if (type === "fork" || type === "clone" || type === "navigate_tree") fail(409, "Not available for a remote session.");
+  return undefined;
 }
 
 /** Counts and flags only, never a message. A copy under way reads as a fork (a clone is one too). */

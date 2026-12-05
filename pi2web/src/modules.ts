@@ -55,9 +55,12 @@ const workflowsModule = createWorkflowsModule({
   shutdownGraceMs: shutdownGraceFromEnv(),
 });
 
-// Order matters where paths overlap: the sessions module's `/api/agent/running`
-// comes before the chat module's `/api/agent/:id`.
+// Order matters where paths overlap: the remote module answers files, Git and
+// folders of a remote PC and hands every local path on, so it comes first;
+// the sessions module's `/api/agent/running` comes before the chat module's
+// `/api/agent/:id`.
 export const MODULES: readonly P2wModule[] = [
+  remoteModule,
   sessionsModule,
   chatModule,
   filesModule,
@@ -68,5 +71,4 @@ export const MODULES: readonly P2wModule[] = [
   sandboxModule,
   notifyModule,
   workflowsModule,
-  remoteModule,
 ];

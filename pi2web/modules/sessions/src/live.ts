@@ -3,8 +3,9 @@
 // yet (and the leaf it moved to) come from pi itself: `get_entries` since the
 // file's last entry, so only the difference crosses the pipe.
 import { existsSync } from "node:fs";
-import { findSessionFile, readSessionCached, sessionsDir, type SessionContents, type SessionEntry } from "@pi2web/session-files";
+import { findSessionFile, parseSessionLines, readSessionCached, sessionContents, sessionsDir, type SessionContents, type SessionEntry } from "@pi2web/session-files";
 import type { ServerContext, SessionProcess } from "@pi2web/server";
+import { parseRemoteSessionId, remotePath } from "@pi2web/shared/remote-ids";
 
 export interface LiveSession {
   id: string;
@@ -21,6 +22,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 /** The session `id`, or undefined when neither a file nor a running pi has it. */
 export async function readLiveSession(ctx: ServerContext, id: string): Promise<LiveSession | undefined> {
   const proc = ctx.processes.get(id);
+  if (ctx.remote?.ownsSession(id)) return readRemoteSession(ctx, id, proc);
   const path = proc?.sessionFile && existsSync(proc.sessionFile) ? proc.sessionFile : (await findSessionFile(await sessionsDir(ctx.config), id))?.path;
   if (!path && !proc) return undefined;
   const contents: SessionContents = path ? await readSessionCached(path) : { header: { id, cwd: proc?.cwd }, entries: [], leafId: null, name: undefined };
@@ -50,4 +52,21 @@ async function withPiState(proc: SessionProcess, contents: SessionContents): Pro
   }
   const leafId = typeof data.leafId === "string" || data.leafId === null ? data.leafId : (entries.at(-1)?.id ?? null);
   return { header: contents.header, entries, leafId, name };
+}
+
+/**
+ * A remote PC's session (T12.4): while it runs, pi there gives every entry
+ * (`get_entries`); otherwise the file comes from the PC. Its file is the PC's,
+ * so `path` stays empty: nothing here opens it.
+ */
+async function readRemoteSession(ctx: ServerContext, id: string, proc: SessionProcess | undefined): Promise<LiveSession | undefined> {
+  const empty: SessionContents = { header: { id, cwd: proc?.cwd }, entries: [], leafId: null, name: undefined };
+  if (proc) return { id, path: "", contents: await withPiState(proc, empty), live: true };
+  const text = await ctx.remote?.readSessionFile(id);
+  if (text === undefined) return undefined;
+  const contents = sessionContents(parseSessionLines(text));
+  // The header names the folder on the PC; the orchestrator's name for it has the device's prefix.
+  const deviceId = parseRemoteSessionId(id)?.deviceId;
+  const cwd = typeof contents.header.cwd === "string" && contents.header.cwd.startsWith("/") && deviceId ? remotePath(deviceId, contents.header.cwd) : undefined;
+  return { id, path: "", contents: { ...contents, header: { ...contents.header, id, cwd } }, live: false };
 }

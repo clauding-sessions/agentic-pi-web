@@ -3,6 +3,7 @@
 // user chose (a new session's folder, a worktree, an allowed link target).
 // Single files elsewhere are readable by path, as pi could read them. The
 // modules that need it (files, git) build it from the same parts.
+import { isRemotePath } from "@pi2web/shared/remote-ids";
 import { ChosenFolders } from "./chosen-folders.ts";
 import { FileError } from "./paths.ts";
 import { FileScope } from "./scope.ts";
@@ -25,7 +26,8 @@ export function localFileScope(sources: LocalScopeSources): FileScope {
         if (s.projectRoot) roots.push(s.projectRoot);
       }
       roots.push(...sources.runningCwds(), ...(await chosen.list()));
-      return roots;
+      // A remote PC's folder (T12.4) is never a root on this machine.
+      return roots.filter((root) => !isRemotePath(root));
     },
     { readOutsideRoots: true },
   );

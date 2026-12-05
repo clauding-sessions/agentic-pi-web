@@ -1,4 +1,5 @@
 export { RpcClient, type RpcClientOptions, type RequestOptions, type RpcResponseInfo } from "./client.ts";
+export { ChildTransport, type RpcTransport, type TransportHandlers } from "./transport.ts";
 export { RpcCommandError, RpcExitError, RpcTimeoutError, type ExitInfo } from "./errors.ts";
 export {
   DIALOG_METHODS,

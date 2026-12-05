@@ -1,0 +1,230 @@
+"use client";
+
+// Settings › Remote (T12.4): orchestrator mode and its listener, invitations
+// (with the verification code to compare before a PC is paired), and the
+// paired PCs with their versions, allowed folders and rights. Folders and
+// rights are set on the PC itself (PLAN E48); here they are shown, and a PC
+// can be revoked. The view is read again every few seconds while open.
+import { useCallback, useEffect, useState } from "react";
+import { useI18n } from "@/hooks/useI18n";
+import { copyText } from "@/lib/clipboard";
+import { errorMessage } from "@/lib/errors";
+import { formatRelativeTime } from "@/lib/i18n/format";
+import {
+  confirmInvitation,
+  createInvitation,
+  daysLeft,
+  fetchRemote,
+  liveInvitations,
+  parsePort,
+  rejectInvitation,
+  revokeDevice,
+  revokeInvitation,
+  saveRemoteSettings,
+  sortedDevices,
+  verificationGroups,
+  type CreatedInvitation,
+  type RemoteDevice,
+  type RemoteView,
+} from "@/lib/remote-client";
+import { ConfigButton, ConfigSwitch } from "./SettingsUi";
+
+const POLL_MS = 3_000;
+
+interface Draft {
+  enabled: boolean;
+  host: string;
+  port: string;
+  pairingPort: string;
+}
+
+const draftOf = (view: RemoteView): Draft => ({
+  enabled: view.settings.enabled,
+  host: view.settings.host,
+  port: String(view.settings.port),
+  pairingPort: String(view.settings.pairingPort),
+});
+
+export function RemoteConfig() {
+  const { t, locale } = useI18n();
+  const [view, setView] = useState<RemoteView | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [created, setCreated] = useState<CreatedInvitation | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const next = await fetchRemote(signal);
+    setView(next);
+    setDraft((current) => current ?? draftOf(next));
+    return next;
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const tick = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
+      load(controller.signal).catch((cause: unknown) => !controller.signal.aborted && setError(errorMessage(cause)));
+    };
+    tick();
+    const timer = setInterval(tick, POLL_MS);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+    };
+  }, [load]);
+
+  /** One action at a time; its error is shown, and the view is read again afterwards. */
+  const act = async (action: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      await load().catch(() => undefined);
+      setBusy(false);
+    }
+  };
+
+  const port = draft ? parsePort(draft.port) : null;
+  const pairingPort = draft ? parsePort(draft.pairingPort) : null;
+  const dirty = draft !== null && view !== null && JSON.stringify(draft) !== JSON.stringify(draftOf(view));
+  const save = () =>
+    draft && port !== null && pairingPort !== null &&
+    void act(async () => {
+      const next = await saveRemoteSettings({ enabled: draft.enabled, host: draft.host.trim(), port, pairingPort });
+      setDraft(draftOf(next));
+    });
+
+  const invite = () => void act(async () => {
+    setCopied(false);
+    setCreated(await createInvitation());
+  });
+  const copy = async (text: string) => {
+    await copyText(text);
+    setCopied(true);
+  };
+  const live = view ? liveInvitations(view.invitations) : [];
+  // The invitation text is shown once, while that invitation is open.
+  const createdOpen = created && live.some((invitation) => invitation.id === created.id && invitation.state === "open") ? created : null;
+  const command = createdOpen ? `pi2web-runner pair ${createdOpen.invitation} --folder <folder>` : "";
+
+  return (
+    <div className="settings-general remote-config">
+      {error && <p role="alert" className="settings-general-error">{error}</p>}
+
+      <section className="settings-general-section">
+        <div className="remote-row">
+          <h3 className="settings-general-heading">{t("remote.mode")}</h3>
+          <ConfigSwitch checked={draft?.enabled ?? false} disabled={!draft || busy} label={t("remote.mode")} onChange={(enabled) => setDraft((d) => (d ? { ...d, enabled } : d))} />
+        </div>
+        <div className="sandbox-row remote-listener">
+          <input className="sandbox-path" list="remote-addresses" value={draft?.host ?? ""} aria-label={t("remote.address")} placeholder={t("remote.address")} onChange={(e) => setDraft((d) => (d ? { ...d, host: e.target.value } : d))} />
+          <datalist id="remote-addresses">{view?.addresses.map((address) => <option key={address} value={address} />)}</datalist>
+          <input inputMode="numeric" value={draft?.port ?? ""} aria-label={t("remote.port")} title={t("remote.port")} aria-invalid={draft !== null && port === null} onChange={(e) => setDraft((d) => (d ? { ...d, port: e.target.value } : d))} />
+          <input inputMode="numeric" value={draft?.pairingPort ?? ""} aria-label={t("remote.pairingPort")} title={t("remote.pairingPort")} aria-invalid={draft !== null && pairingPort === null} onChange={(e) => setDraft((d) => (d ? { ...d, pairingPort: e.target.value } : d))} />
+          <ConfigButton size="small" variant="primary" disabled={!dirty || busy || port === null || pairingPort === null} onClick={save}>{t("remote.save")}</ConfigButton>
+        </div>
+        {view?.problem && <p role="alert" className="settings-general-error">{view.problem}</p>}
+        {view?.listening && <p className="settings-general-description">{t("remote.listening", { address: `${view.listening.host}:${view.listening.port}` })}</p>}
+      </section>
+
+      {view?.listening && (
+        <section className="settings-general-section">
+          <h3 className="settings-general-heading">{t("remote.invitations")}</h3>
+          {live.map((invitation) =>
+            invitation.state === "claimed" && invitation.pending ? (
+              <div key={invitation.id} className="remote-card is-pending" role="group" aria-label={invitation.pending.name}>
+                <div className="remote-card-title">{t("remote.pairingRequest", { name: invitation.pending.name, address: invitation.pending.address })}</div>
+                <div className="remote-code" aria-label={t("remote.verificationCode")}>{verificationGroups(invitation.pending.verification)}</div>
+                <div className="permissions-actions">
+                  <ConfigButton size="small" variant="danger" disabled={busy} onClick={() => void act(() => rejectInvitation(invitation.id))}>{t("remote.reject")}</ConfigButton>
+                  <ConfigButton size="small" variant="primary" disabled={busy} onClick={() => void act(() => confirmInvitation(invitation.id))}>{t("remote.confirm")}</ConfigButton>
+                </div>
+              </div>
+            ) : (
+              <div key={invitation.id} className="remote-row">
+                <span className="remote-muted">{t("remote.invitationOpen", { time: formatRelativeTime(invitation.expiresAt, locale) })}</span>
+                <ConfigButton size="small" variant="ghost" disabled={busy} onClick={() => void act(() => revokeInvitation(invitation.id))}>{t("remote.revoke")}</ConfigButton>
+              </div>
+            ),
+          )}
+          {createdOpen && (
+            <div className="remote-card">
+              <code className="remote-command">{command}</code>
+              <div className="permissions-actions">
+                <ConfigButton size="small" onClick={() => void copy(command).catch((cause: unknown) => setError(errorMessage(cause)))}>{copied ? t("remote.copied") : t("remote.copy")}</ConfigButton>
+              </div>
+            </div>
+          )}
+          <div className="permissions-actions">
+            <ConfigButton size="small" disabled={busy} onClick={invite}>{t("remote.invite")}</ConfigButton>
+          </div>
+        </section>
+      )}
+
+      {view && view.devices.length > 0 && (
+        <section className="settings-general-section">
+          <h3 className="settings-general-heading">{t("remote.devices")}</h3>
+          {sortedDevices(view.devices).map((device) => (
+            <DeviceCard key={device.id} device={device} busy={busy} onRevoke={() => window.confirm(t("remote.revokeConfirm", { name: device.name })) && void act(() => revokeDevice(device.id))} />
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}
+
+function DeviceCard({ device, busy, onRevoke }: { device: RemoteDevice; busy: boolean; onRevoke: () => void }) {
+  const { t, locale } = useI18n();
+  const revoked = device.state === "revoked";
+  const runner = device.runner;
+  const days = daysLeft(device.certificateExpires);
+  const state = revoked ? t("remote.revoked") : device.online ? t("remote.online") : t("remote.offline");
+  const yesNo = (on: boolean) => (on ? t("remote.on") : t("remote.off"));
+  return (
+    <div className={`remote-card${revoked ? " is-revoked" : ""}`} role="group" aria-label={device.name}>
+      <div className="remote-card-title">
+        <span className={`remote-dot${device.online ? " is-online" : ""}`} aria-hidden="true" />
+        <span>{device.name}</span>
+        <span className="remote-muted">{state}</span>
+        {!revoked && <ConfigButton size="small" variant="ghost" disabled={busy} onClick={onRevoke}>{t("remote.revoke")}</ConfigButton>}
+      </div>
+      {!revoked && (
+        <dl className="remote-facts">
+          {runner && (
+            <>
+              <dt>{t("remote.versions")}</dt>
+              <dd>{`pi2web-runner ${runner.software} · pi ${runner.pi ?? "?"} · ${runner.platform}`}</dd>
+              <dt>{t("remote.folders")}</dt>
+              <dd>{runner.folders.length ? runner.folders.map((folder) => <code key={folder}>{folder}</code>) : "—"}</dd>
+              {runner.rights && (
+                <>
+                  <dt>{t("remote.rights")}</dt>
+                  <dd>{`${t("sandbox.title")} ${yesNo(runner.rights.sandbox)} · ${t("remote.approvals")} ${yesNo(runner.rights.approvals)} · ${t("remote.maintenance")} ${yesNo(runner.rights.maintenance)}`}</dd>
+                </>
+              )}
+              <dt>{t("remote.sessions")}</dt>
+              <dd>{runner.sessions}</dd>
+            </>
+          )}
+          {!device.online && device.lastSeenAt && (
+            <>
+              <dt>{t("remote.lastSeen")}</dt>
+              <dd>{formatRelativeTime(device.lastSeenAt, locale)}</dd>
+            </>
+          )}
+          {days !== null && (
+            <>
+              <dt>{t("remote.certificate")}</dt>
+              <dd>{t("remote.certificateDays", { count: days })}</dd>
+            </>
+          )}
+        </dl>
+      )}
+    </div>
+  );
+}

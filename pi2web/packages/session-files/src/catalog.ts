@@ -32,6 +32,8 @@ export interface SessionInfo {
   isWorktree?: boolean;
   transient?: boolean;
   detailsPending?: boolean;
+  /** A session of a paired remote PC (T12.4): its id and folder are in the remote namespace (@pi2web/shared/remote-ids). */
+  remote?: { deviceId: string; deviceName: string; online: boolean };
 }
 
 /** A row's first message is a label, never the whole prompt (a pasted document made rows of 300 KB). */

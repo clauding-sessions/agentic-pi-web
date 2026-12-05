@@ -773,9 +773,52 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
       - Typecheck, Lint und LOC-Budget grün.
     - **Abweichungen, offen zur Bestätigung:** T12.3/1–11 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
-- [ ] **T12.4 Remote im Orchestrator-UI**
+- [x] **T12.4 Remote im Orchestrator-UI**
   - **Umfang:** `modules/remote`; Remote-Sessions im Session-Adapter und in der Sidebar (gruppiert nach PC), Status „getrennt, läuft weiter“, Session-Liste und Transkripte, Dateibaum und Git des Remote-PCs, Benachrichtigungen, Settings › Remote (Geräte, Einladungen, Rechte, Ordner).
   - **Abnahme:** Eine Remote-Session lässt sich im UI wie eine lokale führen, inklusive Extension-Dialog.
+  - **Ergebnis:** Abnahme erfüllt.
+    - Remote-Sessions im Prozessmanager (`modules/remote/src/session-host.ts`): ein SessionProcess mit `RpcClient` über `RemoteTransport` (`@pi2web/pi-rpc`).
+      - Neue Session in einem erlaubten Ordner des PCs (`session.start`), Fortsetzen per ID.
+      - Übernahme eines Laufs, den der Runner nach einem Neustart des Orchestrators noch hat.
+      - Befehls-IDs pro Client mit Präfix; die Antwort auf einen Dialog behält pi's ID.
+      - Namensräume `remote.<Gerät>.<Session>` und `/@remote/<Gerät>/<Pfad>` (`@pi2web/shared/remote-ids`).
+    - Protokoll 1.2: Lesemethoden `sessions.list`, `session.read`, `files.list`, `files.text`, `files.bytes`, `git.status`, `git.diff` und die Rechte im Status. Der Runner beantwortet sie in `packages/runner/src/workspace.ts`, nur in seinen erlaubten Ordnern.
+    - Orchestrator:
+      - `RemoteReads`: Session-Listen pro Gerät (3 s zwischengespeichert, nach Laufende neu), Transkripte in Stücken.
+      - `workspace-routes.ts`: Dateibaum, Lesen, Download und Git des PCs, nur lesend, mit `nosniff` und CSP.
+      - Session-Routen: Remote-Zeilen mit PC-Name und Online-Status, Umbenennen (setzt eine geschlossene Session auf dem PC fort), Sandbox-Anzeige nach den Rechten des PCs; was nicht geht, antwortet 409.
+      - `GET /api/agent/running` meldet `remoteDisconnectedSessionIds`.
+    - Web-App:
+      - Settings › Remote (`RemoteConfig.tsx`): Modus und Adresse, Einladungen mit Prüfcode und fertigem `pair`-Befehl, PCs mit Versionen, Ordnern, Rechten, Sessions, letztem Kontakt, Zertifikat, Sperren.
+      - Sidebar: Gruppenkopf mit dem PC-Namen, Markierung „getrennt, läuft weiter“.
+      - Ordnerauswahl mit einem Knopf pro PC (`RemotePlaces.tsx`).
+      - i18n in allen vier Sprachen.
+      - Für das LOC-Budget ausgelagert: `SessionTreeBadges.tsx`, `group-drag-geometry.ts`, `sidebar-storage.ts`.
+    - Benachrichtigungen über `agent_settled` wie bei lokalen Sessions.
+    - Beschreibung:
+      - `pi2web/docs/remote-protocol.md` (1.2, Abschnitt „The orchestrator's side“);
+      - `threat-model-remote.md` §5.4, R9, neues R23;
+      - `api-contract.md`;
+      - README;
+      - PLAN §8 E49.
+    - Tests:
+      - `src/remote.integration.test.ts` (Abnahme über die API, echtes pi auf dem Runner):
+        - Antwort und Extension-Dialog;
+        - Session-Liste, Transkript, Dateien und Git;
+        - Ablehnungen (Sandbox, mkdir, Pfad außerhalb, Löschen);
+        - Umbenennen einer geschlossenen Session und Fortsetzen;
+        - Markierung „getrennt“.
+      - `src/remote.e2e.test.ts` (Abnahme im Browser):
+        - Composer im Ordner des PCs, gestreamte Antwort;
+        - vier Dialoge der UI-Extension;
+        - PC-Name in der Sidebar, getrennte Session markiert.
+      - Unit-Tests: `transport.test.ts`, `remote-ids.test.ts`, `workspace.test.ts` (Runner), `remote-client.test.mjs`, `session-tree.test.mjs` (Gruppe des PCs, getrennt).
+    - Ergebnisse:
+      - `npm test` in `pi2web/` mit 1 177 Tests (1 169 bestanden, 8 übersprungen, 0 fehlgeschlagen);
+      - `test:slow` grün (14 bestanden);
+      - Web-Tests grün (1 952);
+      - Typecheck, Lint und LOC-Budget grün.
+    - **Abweichungen, offen zur Bestätigung:** T12.4/1–13 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
 - [ ] **T12.5 Delegation**
   - **Umfang:** Tool `remote_task` für Orchestrator-Sessions und Workflow-Node „Remote agent“; die delegierende Session wartet auch über Unterbrechungen und lässt sich abbrechen.

@@ -60,8 +60,8 @@ export interface Ui {
   home: string;
   project: string;
   origin: string;
-  /** A page on the project's new-session composer; `routes` answers more of later tasks' routes. */
-  openComposer(routes?: (page: Page) => Promise<void>): Promise<{ page: Page; errors: string[] }>;
+  /** A page on the project's (or `cwd`'s) new-session composer; `routes` answers more of later tasks' routes. */
+  openComposer(routes?: (page: Page) => Promise<void>, cwd?: string): Promise<{ page: Page; errors: string[] }>;
   /** An authenticated request to the server, as the page makes it. */
   api(path: string, init?: { method?: string; body?: unknown }): Promise<Response>;
   stop(): Promise<void>;
@@ -99,13 +99,13 @@ export async function startUi(llmOptions: MockLlmOptions): Promise<Ui> {
     home,
     project,
     origin: startUrl.origin,
-    async openComposer(routes) {
+    async openComposer(routes, cwd = project) {
       const page = await browser.newPage();
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await routes?.(page);
       await page.goto(startUrl.href);
-      await page.goto(new URL(`/?cwd=${encodeURIComponent(project)}`, startUrl.origin).href);
+      await page.goto(new URL(`/?cwd=${encodeURIComponent(cwd)}`, startUrl.origin).href);
       return { page, errors };
     },
     api(path, init = {}) {

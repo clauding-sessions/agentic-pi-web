@@ -15,6 +15,9 @@ import { OrchestratorRemote, RemoteError } from "@pi2web/remote-tls";
 import { fail, readJson, type P2wModule, type ServerContext } from "@pi2web/server";
 import { z } from "zod";
 import { RemoteConnections } from "./connections.ts";
+import { RemoteReads } from "./remote-reads.ts";
+import { RemoteSessions } from "./session-host.ts";
+import { workspaceRoutes } from "./workspace-routes.ts";
 import { RemoteSettingsSchema, candidateAddresses, readSettings, remoteDir, settingsProblem, writeSettings, type RemoteSettings } from "./settings.ts";
 
 export { DEFAULT_PAIRING_PORT, DEFAULT_REMOTE_PORT, DEFAULT_SETTINGS, type RemoteSettings } from "./settings.ts";
@@ -26,6 +29,8 @@ class RemoteService {
   private readonly ctx: ServerContext;
   private remote: OrchestratorRemote | undefined;
   readonly connections: RemoteConnections;
+  readonly reads: RemoteReads;
+  readonly sessions: RemoteSessions;
   /** Why the listener is not running although the mode is on. */
   problem: string | undefined;
   private queue: Promise<void> = Promise.resolve();
@@ -35,7 +40,23 @@ class RemoteService {
     this.connections = new RemoteConnections(ctx.version, {
       renew: (deviceId, socket, publicKey, proof) => this.orchestrator().renewDevice(deviceId, socket, publicKey, proof),
       log: ctx.log,
+      onUnknownRun: (deviceId, sessionId) => this.sessions.adopt(deviceId, sessionId),
     });
+    this.reads = new RemoteReads(this.connections, () => this.activeDevices());
+    this.sessions = new RemoteSessions({
+      connections: this.connections,
+      processes: ctx.processes,
+      reads: this.reads,
+      deviceName: (id) => this.activeDevices().find((d) => d.id === id)?.name,
+    });
+    // Remote sessions open like local ones (T12.4); their ids and folders never reach the local file system.
+    ctx.remote = this.sessions;
+    ctx.processes.setRemoteHost(this.sessions);
+  }
+
+  /** Paired devices that are not revoked; none while the mode was never on. */
+  activeDevices(): { id: string; name: string }[] {
+    return (this.existing()?.devices.list() ?? []).filter((d) => d.state === "active").map((d) => ({ id: d.id, name: d.name }));
   }
 
   get settings(): RemoteSettings {
@@ -107,8 +128,23 @@ class RemoteService {
         lastSeenAt: device.lastSeenAt ?? null,
         certificateExpires: device.certificates.at(-1)?.notAfter ?? null,
         online: this.connections.online(device.id),
+        runner: this.runnerView(device.id),
       })),
       invitations: remote?.invitations.list() ?? [],
+    };
+  }
+
+  /** What the device's runner reported last: versions, allowed folders, rights, its sessions' states. */
+  private runnerView(deviceId: string) {
+    const status = this.connections.control(deviceId).status;
+    if (!status) return null;
+    return {
+      software: status.software,
+      pi: status.pi,
+      platform: status.platform,
+      folders: status.folders,
+      rights: status.rights ?? null,
+      sessions: status.sessions.filter((s) => s.state !== "exited").length,
     };
   }
 
@@ -136,6 +172,9 @@ export function createRemoteModule(): P2wModule {
         if (!parsed.success) fail(400, "Invalid id.");
         return parsed.data;
       };
+
+      // Files, Git and folders of a remote PC: before the local modules' routes, which get every other path.
+      workspaceRoutes(app, { connections: remote.connections, deviceName: (id) => remote.activeDevices().find((d) => d.id === id)?.name });
 
       app.get("/api/remote", (c) => c.json(remote.view()));
       app.put("/api/remote/settings", async (c) => {

@@ -9,3 +9,4 @@ export * from "./sequence.ts";
 export * from "./session.ts";
 export * from "./transfer.ts";
 export * from "./version.ts";
+export * from "./workspace.ts";

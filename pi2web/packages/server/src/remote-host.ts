@@ -1,0 +1,84 @@
+// Sessions that run on a remote PC (T12.4). modules/remote registers a host
+// with the process manager; a remote session is then a SessionProcess like a
+// local one, whose RpcClient speaks to the runner's pi over the device's link
+// instead of a child process. Ids and folders of remote sessions have their
+// own namespace (@pi2web/shared/remote-ids), so nothing local is mistaken for
+// them.
+import type { RpcClient } from "@pi2web/pi-rpc";
+import { ProcessError, waitStarted } from "./process-errors.ts";
+import type { OpenTarget } from "./processes.ts";
+import { SessionProcess } from "./session-process.ts";
+
+/** The device a remote session runs on; the host keeps `connected` current. */
+export interface RemoteSessionInfo {
+  deviceId: string;
+  deviceName: string;
+  /** The session's stream reaches the runner now; while not, pi works on there (PLAN §7.9). */
+  connected: boolean;
+  /** What the remote PC set for its sessions, once it said (protocol 1.2). */
+  readonly rights: { sandbox: boolean; approvals: boolean } | undefined;
+}
+
+/** A session of a paired PC as the sidebar lists it: id and folder in the remote namespace. */
+export interface RemoteSessionRow {
+  id: string;
+  cwd: string;
+  name?: string;
+  created: string;
+  modified: string;
+  messageCount: number;
+  firstMessage: string;
+  parentSessionId?: string;
+  remote: { deviceId: string; deviceName: string; online: boolean };
+}
+
+export interface RemoteOpenTarget {
+  /** Resume this session (its orchestrator id); without it a new one starts in `cwd`. */
+  sessionId?: string;
+  /** The folder as the orchestrator names it (`/@remote/<device>/…`). */
+  cwd?: string;
+  /** The composer's tool preset for a new session; `[]` is Chat only. */
+  toolNames?: readonly string[];
+}
+
+export interface RemoteOpened {
+  sessionId: string;
+  cwd: string;
+  client: RpcClient;
+  remote: RemoteSessionInfo;
+}
+
+export interface RemoteSessionHost {
+  ownsSession(sessionId: string): boolean;
+  ownsPath(cwd: string): boolean;
+  /** Starts or resumes the session on its PC, or takes over the run the runner still has. */
+  open(target: RemoteOpenTarget): Promise<RemoteOpened>;
+  /** The paired PCs' sessions; a PC out of reach shows the list it sent last. */
+  listSessions(): Promise<RemoteSessionRow[]>;
+  /** A remote session's file as its PC has it, or undefined (unknown id, PC out of reach, not in its allowed folders). */
+  readSessionFile(sessionId: string): Promise<string | undefined>;
+  /** What the session's PC reported last about sandbox and approvals; undefined while it never did. */
+  rights(sessionId: string): RemoteSessionInfo["rights"];
+}
+
+/** Opens the session through the host and tracks it as soon as its client exists; ready at pi's first answer. */
+export async function startRemote(
+  host: RemoteSessionHost,
+  target: OpenTarget,
+  manager: { track(proc: SessionProcess): void; startTimeoutMs: number },
+): Promise<SessionProcess> {
+  const toolNames = "toolNames" in target ? target.toolNames : "chatOnly" in target && target.chatOnly ? [] : undefined;
+  const opened = await host.open({ ...(target.sessionId ? { sessionId: target.sessionId } : { cwd: target.cwd }), ...(toolNames ? { toolNames } : {}) });
+  const proc = new SessionProcess(opened.sessionId, opened.cwd, opened.client, !target.sessionId, toolNames?.length === 0 ? "chat-only" : undefined);
+  proc.remote = opened.remote;
+  manager.track(proc);
+  try {
+    await waitStarted(proc, manager.startTimeoutMs);
+  } catch (error) {
+    proc.closing = true;
+    await opened.client.close(1_000);
+    throw error instanceof ProcessError ? error : new ProcessError("The remote PC did not start this session.");
+  }
+  proc.ready = true;
+  return proc;
+}

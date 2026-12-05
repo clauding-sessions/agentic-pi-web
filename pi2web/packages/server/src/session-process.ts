@@ -3,6 +3,7 @@ import type { RpcClient, UiRequest } from "@pi2web/pi-rpc";
 import type { BridgeLink } from "@pi2web/bridge/host";
 import type { WorkflowSessionInfo } from "@pi2web/shared/workflow-session";
 import type { RelationKind } from "./session-relation.ts";
+import type { RemoteSessionInfo } from "./remote-host.ts";
 
 export class SessionProcess {
   /** Changes when pi switches the process to another session (fork, clone: ProcessManager.replaceSession). */
@@ -35,6 +36,8 @@ export class SessionProcess {
   readonly relation: RelationKind | undefined;
   /** A workflow agent's or builder's entry, as its file said when pi started (never what the bridge says). */
   readonly workflow: WorkflowSessionInfo | undefined;
+  /** Set for a session on a remote PC (T12.4): pi runs there, this client reaches it over the device's link. */
+  remote: RemoteSessionInfo | undefined;
   /** Pages streaming the session now (the chat's event streams); a workflow waits for them before it cancels a dialog. */
   watchers = 0;
 

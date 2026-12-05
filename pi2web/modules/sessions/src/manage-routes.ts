@@ -63,6 +63,7 @@ export function manageRoutes(app: App, ctx: ServerContext, catalog: SessionCatal
 
   app.delete("/api/sessions/:id", async (c) => {
     const id = parseId(c.req.param("id"));
+    if (ctx.remote?.ownsSession(id)) fail(409, "A remote PC's sessions are deleted on that PC.");
     const { missing } = await deleteSessions(ctx, catalog, store, [id]);
     if (missing.length > 0) fail(404, "Session not found");
     return c.json({ ok: true });

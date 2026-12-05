@@ -210,6 +210,33 @@ test("every method checks its parameters and its result", () => {
     "device.key": { params: {}, result: { publicKey: "A".repeat(59), proof: "B".repeat(86) }, badParams: { force: true }, badResult: { publicKey: "A".repeat(59), proof: "short" } },
     "device.certificate": { params: { certificate: CERT }, result: {}, badParams: { certificate: "-----BEGIN PRIVATE KEY-----\nAA\n-----END PRIVATE KEY-----\n" }, badResult: { ok: 1 } },
     "listener.pins": { params: { pins: ["p".repeat(43)] }, result: {}, badParams: { pins: ["a", "b", "c"].map((c) => c.repeat(43)) }, badResult: { pins: [] } },
+    "sessions.list": {
+      params: {},
+      result: { sessions: [{ sessionId: "s1", cwd: "/srv/app", created: "2026-12-05T10:00:00.000Z", modified: "2026-12-05T10:01:00.000Z", messageCount: 2, firstMessage: "Fix it" }], truncated: false },
+      badParams: { all: true },
+      badResult: { sessions: [{ sessionId: "s1", cwd: "srv/app", created: "x", modified: "x", messageCount: 0, firstMessage: "" }], truncated: false },
+    },
+    "session.read": { params: { sessionId: "s1", offset: 0 }, result: { data: "eyJ0eXBlIjoic2Vzc2lvbiJ9", size: 18, eof: true }, badParams: { sessionId: "../s", offset: 0 }, badResult: { data: "not base64!", size: 1, eof: true } },
+    "files.list": {
+      params: { path: "/srv/app", hidden: false },
+      result: { entries: [{ name: "src", isDir: true, size: 0, modified: "2026-12-05T10:00:00.000Z" }], truncated: false },
+      badParams: { path: "/srv/app" },
+      badResult: { entries: [{ name: "../etc", isDir: true, size: 0, modified: "x" }], truncated: false },
+    },
+    "files.text": {
+      params: { path: "/srv/app/a.ts", offset: 0 },
+      result: { content: "x", nextOffset: 1, truncated: false, binary: false, size: 1, mtime: "2026-12-05T10:00:00.000Z" },
+      badParams: { path: "a.ts", offset: 0 },
+      badResult: { content: "x", nextOffset: -1, truncated: false, binary: false, size: 1, mtime: "x" },
+    },
+    "files.bytes": { params: { path: "/srv/app/a.png", offset: 0 }, result: { data: "iVBORw==", size: 4, mtime: "x", eof: true }, badParams: { path: "/srv/app/a.png", offset: -1 }, badResult: { data: "iVBORw==", size: 4, eof: true } },
+    "git.status": {
+      params: { cwd: "/srv/app" },
+      result: { isGitRepository: true, repositoryRoot: "/srv/app", files: [{ filePath: "/srv/app/a.ts", status: "modified", code: "M", indexStatus: " ", worktreeStatus: "M" }], additions: 1, deletions: 0 },
+      badParams: { cwd: "/srv/app", all: true },
+      badResult: { isGitRepository: true, repositoryRoot: null, files: [{ filePath: "a.ts", status: "modified", code: "M", indexStatus: " ", worktreeStatus: "M" }], additions: 1, deletions: 0 },
+    },
+    "git.diff": { params: { cwd: "/srv/app", path: "/srv/app/a.ts" }, result: { supported: true, status: "modified", patch: "@@" }, badParams: { cwd: "/srv/app" }, badResult: { supported: true, status: "changed" } },
   };
   assert.deepEqual(Object.keys(cases).sort(), Object.keys(METHODS).sort());
   for (const [method, c] of Object.entries(cases) as [keyof typeof METHODS, (typeof cases)[keyof typeof METHODS]][]) {
@@ -221,9 +248,9 @@ test("every method checks its parameters and its result", () => {
 });
 
 test("an unknown method is unsupported, not a protocol error, so minor versions can add methods", () => {
-  const request = parseMessage(CHANNELS.control.toRunner, JSON.stringify({ type: "request", id: "r", method: "files.list", params: { cwd: "/" } }));
+  const request = parseMessage(CHANNELS.control.toRunner, JSON.stringify({ type: "request", id: "r", method: "terminal.open", params: { cwd: "/" } }));
   assert.ok(request.ok && request.message.type === "request");
-  assert.deepEqual(parseParams(request.message), { ok: false, code: "unsupported_method", message: "Unknown method files.list." });
+  assert.deepEqual(parseParams(request.message), { ok: false, code: "unsupported_method", message: "Unknown method terminal.open." });
   assert.equal(parseParams({ type: "request", id: "r", method: "constructor", params: {} }).ok, false);
   assert.ok(!parseMessage(CHANNELS.control.toRunner, JSON.stringify({ type: "request", id: "r", method: "Bad Method", params: {} })).ok);
 });

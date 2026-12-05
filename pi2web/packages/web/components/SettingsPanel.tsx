@@ -21,11 +21,7 @@ import { clearStoredDrafts } from "@/lib/draft-store";
 import type { ProjectTrustStatus, ToolSettingsResponse } from "@/lib/api-types";
 import { SETTINGS_BUILTIN_TOOLS } from "@/lib/tool-presets";
 import { NOTICE_SETTING_KEYS, type NoticeSettingKey, type NoticeSettings } from "@/lib/transcript-notices";
-import {
-  setLastSettingsSection,
-  settingsSectionRequiresProject,
-  type SettingsSection,
-} from "@/lib/settings-navigation";
+import { setLastSettingsSection, settingsSectionRequiresProject, type SettingsSection } from "@/lib/settings-navigation";
 import { focusModalPanel, listenForPanelEscape } from "@/lib/stacked-dialog";
 import {
   isThinkingExpandedByDefault,
@@ -38,6 +34,7 @@ import { AgentsConfig } from "./AgentsConfig";
 import { PluginsConfig } from "./PluginsConfig";
 import { McpConfig } from "./McpConfig";
 import { PermissionsConfig } from "./PermissionsConfig";
+import { RemoteConfig } from "./RemoteConfig";
 import { SandboxConfig } from "./SandboxConfig";
 import { SettingsSectionIcon } from "./SettingsSectionIcon";
 import { ConfigButton, ConfigDetailNavigationContext, ConfigSwitch, type ConfigDetailNavigation } from "./SettingsUi";
@@ -679,9 +676,7 @@ export function SettingsPanel({
 }: Props) {
   const { t } = useI18n();
   const [section, setSection] = useState<SettingsSection>(initialSection);
-  const [mountedSections, setMountedSections] = useState<ReadonlySet<SettingsSection>>(
-    () => new Set([section]),
-  );
+  const [mountedSections, setMountedSections] = useState<ReadonlySet<SettingsSection>>(() => new Set([section]));
   // Which sections need a project is decided once, in lib/settings-navigation.ts.
   const sections: { id: SettingsSection; label: string; requiresProject: boolean }[] = ([
     { id: "general", label: t("settings.general") },
@@ -692,6 +687,7 @@ export function SettingsPanel({
     { id: "mcp", label: t("settings.mcp") },
     { id: "permissions", label: t("permissions.title") },
     { id: "sandbox", label: t("sandbox.title") },
+    { id: "remote", label: t("remote.title") },
   ] as const).map((item) => ({ ...item, requiresProject: settingsSectionRequiresProject(item.id) }));
   const sectionRequiresProject = settingsSectionRequiresProject(section);
   const isPhone = useIsMobile();
@@ -880,6 +876,7 @@ export function SettingsPanel({
           {sectionHost("mcp", <McpConfig embedded key={cwd ?? ""} cwd={cwd} trust={projectTrust} onTrustProject={onOpenTrustDialog} onProjectTrustChanged={onProjectTrustChanged} onClose={onClose} />)}
           {sectionHost("permissions", <PermissionsConfig />)}
           {sectionHost("sandbox", <SandboxConfig key={cwd ?? ""} cwd={cwd} />)}
+          {sectionHost("remote", <RemoteConfig />)}
           </ConfigDetailNavigationContext.Provider>
         </main>
       </div>

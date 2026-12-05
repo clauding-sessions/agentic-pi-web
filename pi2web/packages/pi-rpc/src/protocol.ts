@@ -37,13 +37,8 @@ export type Inbound =
   | { kind: "event"; record: RpcEvent }
   | { kind: "invalid"; reason: string };
 
-export function classify(line: string): Inbound {
-  let value: unknown;
-  try {
-    value = JSON.parse(line);
-  } catch {
-    return { kind: "invalid", reason: "malformed JSON on stdout" };
-  }
+/** A record already parsed (by the transport) as a response, a UI request or an event. */
+export function classifyValue(value: unknown): Inbound {
   const event = EventSchema.safeParse(value);
   if (!event.success) return { kind: "invalid", reason: "record without a type" };
   if (event.data.type === "response") {
