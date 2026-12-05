@@ -1,5 +1,7 @@
 // The model list and the default model: GET /api/models, PUT /api/models/default.
-import { ApiError, ensureOk, errorText, jsonRequest, readOkJson } from "./http";
+import type { EnabledModelsView } from "../enabled-models";
+import type { ModelsData } from "../models-cache";
+import { ApiError, ensureOk, errorText, jsonRequest, readAnswer, readJsonOrThrow, readOkJson } from "./http";
 
 export type ModelEntry = { id: string; name: string; provider: string; providerName: string };
 export type SelectedModel = { provider: string; modelId: string };
@@ -48,4 +50,31 @@ export async function readAllModels(cwd: string): Promise<ModelsResponse> {
 /** Saves the default model or reasoning level for new sessions (the folder's project settings when `cwd` is given). */
 export async function saveDefaultModel(cwd: string | undefined, edit: SelectedModel | { thinkingLevel: string }): Promise<void> {
   await ensureOk(await fetch("/api/models/default", jsonRequest("PUT", { ...(cwd ? { cwd } : {}), ...edit })));
+}
+
+/** The enabledModels switches of Settings › Models, for the folder's scope. */
+export async function readEnabledModels(cwd: string | null | undefined, signal: AbortSignal): Promise<EnabledModelsView> {
+  return readJsonOrThrow<EnabledModelsView>(await fetch(`/api/models/enabled${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ""}`, { signal }));
+}
+
+/** One change to the switches; a refusal names a `reason` the panel translates. */
+export async function changeEnabledModels(cwd: string | null | undefined, body: object) {
+  return readAnswer<EnabledModelsView & { reason: string }>(await fetch("/api/models/enabled", jsonRequest("PUT", { ...body, ...(cwd ? { cwd } : {}) })));
+}
+
+/** Reads the provider's catalog from pi.dev again. */
+export interface CatalogRefresh {
+  completed?: boolean;
+  changed?: boolean;
+  reason?: "offline" | "runtime";
+  error?: string;
+}
+
+export async function refreshModelCatalog(provider: string): Promise<CatalogRefresh> {
+  return readJsonOrThrow<CatalogRefresh>(await fetch("/api/models/refresh", jsonRequest("POST", { provider })));
+}
+
+/** The models a picker in Settings offers for the folder; a load that failed in the server comes as `modelError`. */
+export async function readModelChoices(cwd: string, signal?: AbortSignal): Promise<Partial<ModelsData>> {
+  return readJsonOrThrow<Partial<ModelsData>>(await fetch(`/api/models?cwd=${encodeURIComponent(cwd)}`, signal ? { signal } : undefined));
 }

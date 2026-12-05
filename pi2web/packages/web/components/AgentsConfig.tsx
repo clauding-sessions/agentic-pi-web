@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import type { ProjectTrustStatus, SubagentProfilesResponse, SubagentSettingsResponse } from "@/lib/api-types";
+import type { ProjectTrustStatus } from "@/lib/api-types";
 import { sendAgentCommand } from "@/lib/api/agent";
 import { displayPathWithin, shortenPath } from "@/lib/display-path";
 import type { ModelsData } from "@/lib/models-cache";
@@ -36,7 +36,8 @@ import {
 } from "./SettingsUi";
 import { ModelSelector } from "./ModelSelector";
 import { projectTrustReloadKey } from "./settings-ui-helpers";
-import { readJsonOrThrow } from "@/lib/api/http";
+import { readModelChoices } from "@/lib/api/models";
+import { deleteProfile, readProfiles, readSubagentSettings, saveProfile, setBuiltInSubagent, setMaxConcurrentSubagents, setProfileEnabled } from "@/lib/api/subagents";
 import { errorMessage } from "@/lib/errors";
 
 const TOOL_OPTIONS = ["read", "bash", "edit", "write", "grep", "find", "ls"];
@@ -210,9 +211,7 @@ export function AgentsConfig({
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`/api/subagents/profiles?cwd=${encodeURIComponent(cwd)}`, { cache: "no-store" });
-      const data = await readJsonOrThrow<Partial<SubagentProfilesResponse>>(response);
-      const next = data.profiles ?? [];
+      const next = await readProfiles(cwd);
       setProfiles(next);
       const rememberedKey = preferredKey ?? getLastSettingsSelection("agents", cwd);
       const chosen = next.find((profile) => profileKey(profile) === rememberedKey)
@@ -243,13 +242,8 @@ export function AgentsConfig({
     setSettingsError(null);
     void (async () => {
       try {
-        const response = await fetch("/api/subagents/settings", {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-        const data = await readJsonOrThrow<Partial<SubagentSettingsResponse>>(response);
-        if (typeof data.enabled !== "boolean") throw new Error(`HTTP ${response.status}`);
-        setBuiltInEnabled(data.enabled);
+        const data = await readSubagentSettings(controller.signal);
+        setBuiltInEnabled(data.enabled === true);
         if (typeof data.maxConcurrent === "number") setMaxConcurrent(data.maxConcurrent);
       } catch (cause) {
         if (controller.signal.aborted) return;
@@ -277,8 +271,7 @@ export function AgentsConfig({
     setModelsError(null);
     void (async () => {
       try {
-        const response = await fetch(`/api/models?cwd=${encodeURIComponent(cwd)}`, { signal: controller.signal });
-        const data = await readJsonOrThrow<Partial<ModelsData>>(response);
+        const data = await readModelChoices(cwd, controller.signal);
         setModelOptions(data.modelList ?? []);
         setModelsError(data.modelError ?? null);
       } catch (cause) {
@@ -329,14 +322,8 @@ export function AgentsConfig({
     setError(null);
     setSavedOk(false);
     try {
-      const response = await fetch("/api/subagents/profiles", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cwd, scope: targetScope, profile: draft }),
-      });
-      const data = await readJsonOrThrow<{ profile?: SubagentProfile }>(response);
-      if (!data.profile) throw new Error(`HTTP ${response.status}`);
-      await loadProfiles(profileKey(data.profile));
+      const saved = await saveProfile(cwd, targetScope, draft);
+      await loadProfiles(profileKey(saved));
       setSavedOk(true);
       setTimeout(() => setSavedOk(false), 2000);
     } catch (cause) {
@@ -352,12 +339,7 @@ export function AgentsConfig({
     setSaving(true);
     setError(null);
     try {
-      const response = await fetch("/api/subagents/profiles", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cwd, scope: selected.scope, name: selected.name }),
-      });
-      await readJsonOrThrow(response);
+      await deleteProfile(cwd, selected.scope, selected.name);
       await loadProfiles();
     } catch (cause) {
       setError(errorMessage(cause));
@@ -407,14 +389,7 @@ export function AgentsConfig({
     setToggling(true);
     setError(null);
     try {
-      const response = await fetch("/api/subagents/profiles", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cwd, scope: selected.scope, name: selected.name, enabled }),
-      });
-      const data = await readJsonOrThrow<{ profile?: SubagentProfile }>(response);
-      if (!data.profile) throw new Error(`HTTP ${response.status}`);
-      const saved = data.profile;
+      const saved = await setProfileEnabled(cwd, selected.scope, selected.name, enabled);
       setProfiles((current) => current.map((profile) => profileKey(profile) === profileKey(saved) ? saved : profile));
       setDraft((current) => ({ ...current, enabled: saved.enabled }));
     } catch (cause) {
@@ -428,14 +403,8 @@ export function AgentsConfig({
     setSettingsSaving(true);
     setSettingsError(null);
     try {
-      const response = await fetch("/api/subagents/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled }),
-      });
-      const data = await readJsonOrThrow<Partial<SubagentSettingsResponse>>(response);
-      if (typeof data.enabled !== "boolean") throw new Error(`HTTP ${response.status}`);
-      setBuiltInEnabled(data.enabled);
+      const data = await setBuiltInSubagent(enabled);
+      setBuiltInEnabled(data.enabled === true);
       setReloadNeeded(Boolean(sessionId));
     } catch (cause) {
       setSettingsError(errorMessage(cause));
@@ -448,14 +417,8 @@ export function AgentsConfig({
     setMaxConcurrent(value);
     setSettingsError(null);
     try {
-      const response = await fetch("/api/subagents/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ maxConcurrent: value }),
-      });
-      const data = await readJsonOrThrow<Partial<SubagentSettingsResponse>>(response);
-      if (typeof data.maxConcurrent !== "number") throw new Error(`HTTP ${response.status}`);
-      setMaxConcurrent(data.maxConcurrent);
+      const data = await setMaxConcurrentSubagents(value);
+      setMaxConcurrent(data.maxConcurrent ?? value);
     } catch (cause) {
       setSettingsError(errorMessage(cause));
     }

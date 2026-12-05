@@ -16,6 +16,8 @@ import { useEnterSendMode, setEnterSendMode } from "@/hooks/useEnterSendMode";
 import { useFilesPlacement, setFilesPlacement } from "@/hooks/useFilesPlacement";
 import { sendAgentCommand } from "@/lib/api/agent";
 import { clearStoredDrafts } from "@/lib/draft-store";
+import { readNotices, readQueueModes, readToolSettings, saveToolSettings, setNoticeShown, setQueueMode, type QueueMode, type QueueModes } from "@/lib/api/general-settings";
+import { readWebAuth, signOut } from "@/lib/api/web-auth";
 import type { ProjectTrustStatus, ToolSettingsResponse } from "@/lib/api-types";
 import { SETTINGS_BUILTIN_TOOLS } from "@/lib/tool-presets";
 import { NOTICE_SETTING_KEYS, type NoticeSettingKey, type NoticeSettings } from "@/lib/transcript-notices";
@@ -39,7 +41,6 @@ import { ConfigButton, ConfigDetailNavigationContext, ConfigSwitch, type ConfigD
 import { FontSettings } from "./FontSettings";
 import { HttpProxyForm } from "./HttpProxyForm";
 import { TitleModelSetting } from "./TitleModelSetting";
-import { readJsonOrThrow } from "@/lib/api/http";
 import { errorMessage } from "@/lib/errors";
 
 export { SettingsSectionIcon };
@@ -62,8 +63,6 @@ interface Props {
   onProjectTrustChanged?: (cwd: string, status: ProjectTrustStatus) => void;
 }
 
-type QueueMode = "one-at-a-time" | "all";
-type QueueModes = { steeringMode: QueueMode; followUpMode: QueueMode };
 const QUEUE_MODE_SETTINGS = [
   ["steeringMode", "settings.steeringMode"],
   ["followUpMode", "settings.followUpMode"],
@@ -98,9 +97,8 @@ function GeneralSettings({ sessionId, onSessionReloaded, quoteSelectionEnabled, 
 
   useEffect(() => {
     setThinkingExpanded(isThinkingExpandedByDefault());
-    void fetch("/api/web-auth")
-      .then((response) => response.ok ? response.json() : null)
-      .then((data: { enabled?: boolean } | null) => setWebAuthEnabled(data?.enabled === true))
+    void readWebAuth()
+      .then((data) => setWebAuthEnabled(data?.enabled === true))
       .catch(() => {});
   }, []);
 
@@ -108,8 +106,7 @@ function GeneralSettings({ sessionId, onSessionReloaded, quoteSelectionEnabled, 
     setLoggingOut(true);
     setLogoutError("");
     try {
-      const response = await fetch("/api/web-auth", { method: "DELETE" });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      await signOut();
       // Unsent text stays in this browser's storage otherwise.
       clearStoredDrafts();
       window.location.replace("/login");
@@ -122,9 +119,8 @@ function GeneralSettings({ sessionId, onSessionReloaded, quoteSelectionEnabled, 
 
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/tools/settings")
-      .then(async (response) => {
-        const data = await readJsonOrThrow<ToolSettingsResponse>(response);
+    void readToolSettings()
+      .then((data) => {
         if (!cancelled) setShellSettings(data);
       })
       .catch((cause) => {
@@ -135,10 +131,9 @@ function GeneralSettings({ sessionId, onSessionReloaded, quoteSelectionEnabled, 
 
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/notices")
-      .then(async (response) => {
-        const data = await readJsonOrThrow<{ notices: NoticeSettings }>(response);
-        if (!cancelled) setNotices(data.notices);
+    void readNotices()
+      .then((notices) => {
+        if (!cancelled) setNotices(notices);
       })
       .catch((cause) => {
         if (!cancelled) setNoticesError(errorMessage(cause));
@@ -148,9 +143,8 @@ function GeneralSettings({ sessionId, onSessionReloaded, quoteSelectionEnabled, 
 
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/queue-modes")
-      .then(async (response) => {
-        const data = await readJsonOrThrow<QueueModes>(response);
+    void readQueueModes()
+      .then((data) => {
         if (!cancelled) setQueueModes(data);
       })
       .catch((cause) => {
@@ -164,12 +158,7 @@ function GeneralSettings({ sessionId, onSessionReloaded, quoteSelectionEnabled, 
     setQueueModesSaving(true);
     setQueueModesError(null);
     try {
-      const response = await fetch("/api/queue-modes", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ [key]: mode }),
-      });
-      setQueueModes(await readJsonOrThrow<QueueModes>(response));
+      setQueueModes(await setQueueMode(key, mode));
     } catch (cause) {
       setQueueModesError(errorMessage(cause));
     } finally {
@@ -182,13 +171,7 @@ function GeneralSettings({ sessionId, onSessionReloaded, quoteSelectionEnabled, 
     setNoticeSaving(key);
     setNoticesError(null);
     try {
-      const response = await fetch("/api/notices", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key, shown }),
-      });
-      const data = await readJsonOrThrow<{ notices: NoticeSettings }>(response);
-      setNotices(data.notices);
+      setNotices(await setNoticeShown(key, shown));
       if (sessionId) onSessionReloaded();
     } catch (cause) {
       setNoticesError(errorMessage(cause));
@@ -204,13 +187,7 @@ function GeneralSettings({ sessionId, onSessionReloaded, quoteSelectionEnabled, 
     setBuiltinToolsError(null);
     try {
       const builtinTools = enabled ? [...shellSettings.builtinTools, name] : shellSettings.builtinTools.filter((tool) => tool !== name);
-      const response = await fetch("/api/tools/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ builtinTools }),
-      });
-      const data = await readJsonOrThrow<ToolSettingsResponse>(response);
-      setShellSettings(data);
+      setShellSettings(await saveToolSettings({ builtinTools }));
     } catch (cause) {
       setBuiltinToolsError(errorMessage(cause));
     } finally {

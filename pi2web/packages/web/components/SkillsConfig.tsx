@@ -46,7 +46,7 @@ import {
 import { itemsToSwitch, projectTrustReloadKey } from "./settings-ui-helpers";
 import { MarkdownBody } from "./MarkdownBody";
 import type { Translate } from "@/lib/i18n/types";
-import { readJsonOrThrow } from "@/lib/api/http";
+import { checkSkillUpdates, installSkill, readSkillContent, readSkills, searchSkills, setSkillModelInvocation, setSkillsModelInvocation, updateSkill } from "@/lib/api/skills";
 import { errorMessage } from "@/lib/errors";
 
 type SkillScope = "global" | "project" | "path";
@@ -196,12 +196,8 @@ function SkillDetail({
 
     const load = async () => {
       try {
-        const params = new URLSearchParams({ cwd, filePath: skill.filePath });
-        if (documentPath !== rootDocument) params.set("document", documentPath);
-        const response = await fetch(`/api/skills/content?${params}`, { signal: controller.signal });
-        const data = await readJsonOrThrow<Partial<SkillContentResponse>>(response);
-        if (typeof data.content !== "string") throw new Error(`HTTP ${response.status}`);
-        setInstructions(skillInstructionsBody(data.content, documentPath === rootDocument ? skill.name : undefined));
+        const content = await readSkillContent(cwd, skill.filePath, documentPath !== rootDocument ? documentPath : undefined, controller.signal);
+        setInstructions(skillInstructionsBody(content, documentPath === rootDocument ? skill.name : undefined));
       } catch (error) {
         if (controller.signal.aborted) return;
         setInstructionsError(errorMessage(error));
@@ -392,15 +388,7 @@ function AddSkillPanel({
     setSearchError(null);
     setResults([]);
     try {
-      const res = await fetch("/api/skills/search", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: q.trim() }),
-      });
-      const d = (await res.json()) as {
-        results?: SkillSearchResult[];
-        error?: string;
-      };
+      const d = await searchSkills(q.trim());
       if (d.error) {
         setSearchError(d.error);
         return;
@@ -419,14 +407,9 @@ function AddSkillPanel({
       setInstalling(pkg);
       setInstallError(null);
       try {
-        const res = await fetch("/api/skills/install", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ package: pkg, scope, cwd }),
-        });
-        const d = (await res.json()) as { success?: boolean; error?: string };
-        if (!res.ok || d.error) {
-          setInstallError(d.error ?? `HTTP ${res.status}`);
+        const { ok, status, data: d } = await installSkill(pkg, scope, cwd);
+        if (!ok || d.error) {
+          setInstallError(d.error ?? `HTTP ${status}`);
           return;
         }
         setNewlyInstalledPkgs((prev) =>
@@ -663,8 +646,7 @@ export function SkillsConfig({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/skills?cwd=${encodeURIComponent(cwd)}`);
-      const d = await readJsonOrThrow<Partial<SkillsResponse>>(res);
+      const d = await readSkills(cwd);
       const list = d.skills ?? [];
       setSkills(list);
       setProjectResourcesLoaded(d.projectResourcesLoaded ?? true);
@@ -717,19 +699,10 @@ export function SkillsConfig({
     setCheckingUpdates((current) => new Set([...current, ...keys]));
     if (!skill) setCheckingAll(true);
     try {
-      const res = await fetch("/api/skills/check", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cwd,
-          package: skill?.install?.package,
-          scope: skill?.install?.scope,
-        }),
-      });
-      const data = await readJsonOrThrow<{ updates?: SkillUpdateResult[] }>(res);
+      const updates = await checkSkillUpdates(cwd, skill?.install?.package, skill?.install?.scope);
       setUpdateStatuses((current) => {
         const next = { ...current };
-        for (const update of data.updates ?? []) {
+        for (const update of updates) {
           next[`${update.scope}\0${update.package}`] = update;
         }
         return next;
@@ -752,25 +725,9 @@ export function SkillsConfig({
     setUpdatingSkill(key);
     setUpdateError(null);
     try {
-      const res = await fetch("/api/skills/update", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cwd,
-          package: skill.install.package,
-          scope: skill.install.scope,
-        }),
-      });
-      const data = (await res.json()) as {
-        success?: boolean;
-        skill?: Skill;
-        error?: string;
-      };
-      if (!res.ok || data.error || !data.success) {
-        throw new Error(data.error ?? `HTTP ${res.status}`);
-      }
+      const updated = await updateSkill(cwd, skill.install.package, skill.install.scope);
       await loadSkills();
-      const versionHash = data.skill?.install?.versionHash;
+      const versionHash = updated?.install?.versionHash;
       setUpdateStatuses((current) => ({
         ...current,
         [key]: {
@@ -794,17 +751,9 @@ export function SkillsConfig({
     setSaveError(null);
     setGroupStatus(null);
     try {
-      const res = await fetch("/api/skills", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          filePath: skill.filePath,
-          disableModelInvocation: next,
-        }),
-      });
-      const d = (await res.json()) as { success?: boolean; error?: string };
-      if (!res.ok || d.error) {
-        setSaveError(d.error ?? `HTTP ${res.status}`);
+      const { ok, status, data: d } = await setSkillModelInvocation(skill.filePath, next);
+      if (!ok || d.error) {
+        setSaveError(d.error ?? `HTTP ${status}`);
         return;
       }
       setSkills((prev) =>
@@ -838,14 +787,7 @@ export function SkillsConfig({
     setSaveError(null);
     setGroupStatus(null);
     try {
-      const res = await fetch("/api/skills", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filePaths, disableModelInvocation }),
-      });
-      const d = await readJsonOrThrow<{ results?: SkillToggleResult[] }>(res);
-      if (!d.results) throw new Error(`HTTP ${res.status}`);
-      const results = d.results;
+      const results = await setSkillsModelInvocation(filePaths, disableModelInvocation);
       setSkills((prev) => applySkillToggleResults(prev, results, disableModelInvocation));
       const failures = results.filter((result) => result.error);
       if (failures.length > 0) {

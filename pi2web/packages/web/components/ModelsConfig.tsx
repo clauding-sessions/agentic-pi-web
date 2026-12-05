@@ -74,31 +74,12 @@ import { providerBadgeLabel } from "./enabled-models-helpers";
 import { OAuthPastePanel } from "./OAuthPastePanel";
 import { ProviderIcon } from "./ProviderIcon";
 import { ProviderUsageSummary } from "./ProviderUsageSummary";
-import { readJsonOrThrow } from "@/lib/api/http";
+import { answerLogin, logout, openLogin, readAuthProviders, removeApiKey, saveApiKey, type ApiKeyProvider, type OAuthProvider } from "@/lib/api/auth";
+import { discoverModels, findCatalogPreset, readModelsJson, saveModelsJson, testModel } from "@/lib/api/models-config";
+import type { ModelEntry, ModelsJson, ProviderEntry } from "@/lib/models-json";
 import { errorMessage } from "@/lib/errors";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-
-interface OAuthProvider {
-  id: string;
-  name: string;
-  usesCallbackServer: boolean;
-  loggedIn: boolean;
-  /** Provider also accepts an API key, so it appears in both picker sections. */
-  supportsApiKey?: boolean;
-}
-
-interface ApiKeyProvider {
-  id: string;
-  displayName: string;
-  configured: boolean;
-  source?: string;
-  /** auth.json holds a key for it that does not resolve (a failing `!command`). */
-  unresolved?: true;
-  modelCount: number;
-  /** Provider also supports OAuth, so it appears in both picker sections. */
-  supportsOAuth?: boolean;
-}
 
 type OAuthLoginState =
   | { phase: "idle" }
@@ -110,37 +91,6 @@ type OAuthLoginState =
   | { phase: "progress"; message: string }
   | { phase: "success" }
   | { phase: "error"; message: string };
-
-interface ModelEntry {
-  id: string;
-  name?: string;
-  api?: string;
-  baseUrl?: string;
-  reasoning?: boolean;
-  thinkingLevelMap?: Record<string, string | null>;
-  input?: string[];
-  inputLimits?: Record<string, unknown>;
-  contextWindow?: number;
-  maxTokens?: number;
-  cost?: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; tiers?: unknown };
-  headers?: Record<string, string>;
-  compat?: Record<string, unknown>;
-}
-
-interface ProviderEntry {
-  name?: string;
-  baseUrl?: string;
-  api?: string;
-  apiKey?: string;
-  headers?: Record<string, string>;
-  compat?: Record<string, unknown>;
-  models?: ModelEntry[];
-  modelOverrides?: Record<string, unknown>;
-}
-
-interface ModelsJson {
-  providers?: Record<string, ProviderEntry>;
-}
 
 type ModelTestState =
   | { phase: "idle" }
@@ -375,15 +325,10 @@ function ProviderDetail({ name, editingName, fallbackLabel, provider, onChange, 
     setDiscoveryState({ phase: "loading" });
     setSelectedModelIds([]);
     try {
-      const res = await fetch("/api/models-config/discover", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ providerName: name, provider: { ...provider, models: undefined } }),
-      });
-      const data = await res.json() as { models?: DiscoveredModel[]; endpoint?: string; error?: string };
+      const { ok, status, data } = await discoverModels(name, { ...provider, models: undefined });
       if (requestId !== discoveryRequestIdRef.current) return;
-      if (!res.ok || data.error || !data.models) {
-        setDiscoveryState({ phase: "error", message: data.error ?? `HTTP ${res.status}` });
+      if (!ok || data.error || !data.models) {
+        setDiscoveryState({ phase: "error", message: data.error ?? `HTTP ${status}` });
         return;
       }
       setDiscoveryState({ phase: "success", models: data.models, endpoint: data.endpoint ?? provider.baseUrl ?? "" });
@@ -942,23 +887,12 @@ function ModelDetail({
     const requestId = ++testRequestIdRef.current;
     setTestState({ phase: "testing" });
     try {
-      const res = await fetch("/api/models-config/test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ providerName, provider, model }),
-      });
-      const d = await res.json() as {
-        ok?: boolean;
-        error?: string;
-        latencyMs?: number;
-        status?: number;
-        responseText?: string;
-      };
+      const { ok, status, data: d } = await testModel(providerName, provider, model);
       if (requestId !== testRequestIdRef.current) return;
-      if (!res.ok || !d.ok) {
+      if (!ok || !d.ok) {
         setTestState({
           phase: "error",
-          message: d.error ?? `HTTP ${res.status}`,
+          message: d.error ?? `HTTP ${status}`,
           latencyMs: d.latencyMs,
           status: d.status,
         });
@@ -984,11 +918,10 @@ function ModelDetail({
     try {
       const params = new URLSearchParams({ q: query, provider: providerName, limit: "50" });
       if (effectiveBaseUrl?.trim()) params.set("baseUrl", effectiveBaseUrl.trim());
-      const res = await fetch(`/api/models-config/catalog?${params}`);
-      const data = await res.json() as { recommendation?: ModelCatalogRecommendation; error?: string };
+      const { ok, status, data } = await findCatalogPreset(params);
       if (requestId !== catalogRequestIdRef.current) return;
-      if (!res.ok || data.error || !data.recommendation) {
-        setCatalogState({ phase: "error", message: data.error ?? `HTTP ${res.status}` });
+      if (!ok || data.error || !data.recommendation) {
+        setCatalogState({ phase: "error", message: data.error ?? `HTTP ${status}` });
         return;
       }
       const filled = fillEmptyModelFields(model, data.recommendation.preset);
@@ -1423,7 +1356,7 @@ function OAuthDetail({ provider, onRefresh, enabledModels, contextSettings }: {
     setLoginState({ phase: "connecting" });
     setInputValue("");
 
-    const es = new EventSource(`/api/auth/login/${encodeURIComponent(provider.id)}`);
+    const es = openLogin(provider.id);
     eventSourceRef.current = es;
 
     es.onmessage = (e) => {
@@ -1470,7 +1403,7 @@ function OAuthDetail({ provider, onRefresh, enabledModels, contextSettings }: {
   }, [provider.id, onRefresh, t]);
 
   const handleLogout = useCallback(async () => {
-    await fetch(`/api/auth/logout/${encodeURIComponent(provider.id)}`, { method: "POST" });
+    await logout(provider.id);
     setLoginState({ phase: "idle" });
     onRefresh();
   }, [provider.id, onRefresh]);
@@ -1479,14 +1412,9 @@ function OAuthDetail({ provider, onRefresh, enabledModels, contextSettings }: {
     if (!code.trim()) return;
     setLoginState({ phase: "progress", message: t("models.verifying") });
     try {
-      const res = await fetch(`/api/auth/login/${encodeURIComponent(provider.id)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, code: code.trim() }),
-      });
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({})) as { error?: string };
-        setLoginState({ phase: "error", message: d.error ?? t("models.serverError", { status: res.status }) });
+      const { ok, status, data: d } = await answerLogin(provider.id, token, code.trim());
+      if (!ok) {
+        setLoginState({ phase: "error", message: d.error ?? t("models.serverError", { status }) });
         return;
       }
       setInputValue("");
@@ -1499,14 +1427,9 @@ function OAuthDetail({ provider, onRefresh, enabledModels, contextSettings }: {
   const submitSelection = useCallback(async (token: string, value: string) => {
     setLoginState({ phase: "progress", message: t("i18n.continuing") });
     try {
-      const res = await fetch(`/api/auth/login/${encodeURIComponent(provider.id)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, code: value }),
-      });
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({})) as { error?: string };
-        setLoginState({ phase: "error", message: d.error ?? t("models.serverError", { status: res.status }) });
+      const { ok, status, data: d } = await answerLogin(provider.id, token, value);
+      if (!ok) {
+        setLoginState({ phase: "error", message: d.error ?? t("models.serverError", { status }) });
       }
     } catch (e) {
       setLoginState({ phase: "error", message: e instanceof Error ? e.message : t("i18n.networkError") });
@@ -1673,14 +1596,9 @@ function ApiKeyDetail({ provider, onRefresh, enabledModels, contextSettings }: {
     setError(null);
     setSavedOk(false);
     try {
-      const res = await fetch(`/api/auth/api-key/${encodeURIComponent(provider.id)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ apiKey: apiKey.trim(), ...(llama ? { serverUrl: serverUrl.trim() } : {}) }),
-      });
-      const d = await res.json() as { error?: string; catalog?: { completed: boolean; reason?: string } };
-      if (!res.ok || d.error) {
-        setError(d.error ?? `HTTP ${res.status}`);
+      const { ok, status, data: d } = await saveApiKey(provider.id, { apiKey: apiKey.trim(), ...(llama ? { serverUrl: serverUrl.trim() } : {}) });
+      if (!ok || d.error) {
+        setError(d.error ?? `HTTP ${status}`);
       } else {
         setApiKey("");
         if (llama) {
@@ -1703,9 +1621,8 @@ function ApiKeyDetail({ provider, onRefresh, enabledModels, contextSettings }: {
     setRemoving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/auth/api-key/${encodeURIComponent(provider.id)}`, { method: "DELETE" });
-      const d = await res.json() as { success?: boolean; error?: string };
-      if (!res.ok || d.error) setError(d.error ?? `HTTP ${res.status}`);
+      const { ok, status, data: d } = await removeApiKey(provider.id);
+      if (!ok || d.error) setError(d.error ?? `HTTP ${status}`);
       else onRefresh();
     } catch (e) {
       setError(String(e));
@@ -2012,9 +1929,8 @@ export function ModelsConfig({ onClose, embedded = false, cwd = null }: {
   const [providerNameDraft, setProviderNameDraft] = useState<{ provider: string; name: string } | null>(null);
 
   /** Resolves true once the lists and runtime names have been replaced. */
-  const refreshAuthProviders = useCallback(() => fetch("/api/auth/providers")
-    .then((r) => r.json())
-    .then((d: { oauthProviders?: OAuthProvider[]; apiKeyProviders?: ApiKeyProvider[]; providerNames?: Record<string, string> }) => {
+  const refreshAuthProviders = useCallback(() => readAuthProviders()
+    .then((d) => {
       if (Array.isArray(d.oauthProviders)) setOauthProviders(d.oauthProviders);
       if (Array.isArray(d.apiKeyProviders)) setApiKeyProviders(d.apiKeyProviders);
       setProviderNames(d.providerNames ?? {});
@@ -2024,8 +1940,7 @@ export function ModelsConfig({ onClose, embedded = false, cwd = null }: {
     .finally(() => setAuthListed(true)), []);
 
   useEffect(() => {
-    fetch("/api/models-config")
-      .then((r) => readJsonOrThrow<ModelsJson>(r))
+    readModelsJson()
       .then((d) => {
         const normalized = d.providers ? d : { ...d, providers: {} };
         setConfig(normalized);
@@ -2352,13 +2267,8 @@ export function ModelsConfig({ onClose, embedded = false, cwd = null }: {
       draft = normalizeContextWindowOverrides(draft);
       checkProviderEntries(draft);
       checkImageMaxBytes(draft);
-      const res = await fetch("/api/models-config", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(draft),
-      });
-      const d = await res.json() as { success?: boolean; error?: string };
-      if (!res.ok || d.error) setSaveError(d.error ?? `HTTP ${res.status}`);
+      const { ok, status, data: d } = await saveModelsJson(draft);
+      if (!ok || d.error) setSaveError(d.error ?? `HTTP ${status}`);
       else {
         setSavedOk(true);
         setTimeout(() => setSavedOk(false), 2000);

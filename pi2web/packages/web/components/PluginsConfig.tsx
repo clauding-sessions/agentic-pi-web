@@ -47,7 +47,7 @@ import {
 } from "./SettingsUi";
 import { itemsToSwitch, projectTrustReloadKey, scopeLabel } from "./settings-ui-helpers";
 import type { Translate } from "@/lib/i18n/types";
-import { readJsonOrThrow } from "@/lib/api/http";
+import { changePlugins, changePluginsMany, checkPluginUpdates, readPlugins } from "@/lib/api/plugins";
 import { errorMessage } from "@/lib/errors";
 
 type PluginScope = PluginPackageInfo["scope"];
@@ -607,8 +607,7 @@ export function PluginsConfig({
     setError(null);
     setGroupStatus(null);
     try {
-      const res = await fetch(`/api/plugins?cwd=${encodeURIComponent(cwd)}`);
-      const next = await readJsonOrThrow<PluginsResponse>(res);
+      const next = await readPlugins(cwd);
       setData(next);
       setAddMode((current) => (next.packages.length === 0 && next.standaloneExtensions.length === 0) || current);
       setSelected((current) => {
@@ -661,19 +660,10 @@ export function PluginsConfig({
     setCheckingUpdates((current) => new Set([...current, ...keys]));
     if (!pkg) setCheckingAll(true);
     try {
-      const res = await fetch("/api/plugins/check", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          cwd,
-          source: pkg?.source,
-          scope: pkg?.scope,
-        }),
-      });
-      const data = await readJsonOrThrow<{ updates?: PluginUpdateResult[] }>(res);
+      const updates = await checkPluginUpdates(cwd, pkg?.source, pkg?.scope);
       setUpdateStatuses((current) => {
         const next = { ...current };
-        for (const update of data.updates ?? []) {
+        for (const update of updates) {
           next[packageKey(update)] = update;
         }
         return next;
@@ -696,12 +686,7 @@ export function PluginsConfig({
     setActionMessage(null);
     setUpdateError(null);
     try {
-      const res = await fetch("/api/plugins", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "update", cwd }),
-      });
-      const next = await readJsonOrThrow<PluginsResponse>(res);
+      const next = await changePlugins({ action: "update", cwd });
       setData(next);
       setUpdateStatuses({});
       setActionMessage(t("i18n.packagesUpdated"));
@@ -722,12 +707,7 @@ export function PluginsConfig({
     setActionMessage(null);
     setGroupStatus(null);
     try {
-      const res = await fetch("/api/plugins", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, source: pkg.source, scope: pkg.scope, cwd }),
-      });
-      const next = await readJsonOrThrow<PluginsResponse>(res);
+      const next = await changePlugins({ action, source: pkg.source, scope: pkg.scope, cwd });
       setData(next);
       if (action === "remove") {
         setSelected(next.packages[0]
@@ -784,18 +764,7 @@ export function PluginsConfig({
     const action = enabled ? "enable" : "disable";
     setBusyKey(`bulk:${scope}`);
     try {
-      const res = await fetch("/api/plugins", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action,
-          cwd,
-          packages: targets.map(({ source }) => ({ source, scope })),
-        }),
-      });
-      const next = await readJsonOrThrow<Partial<PluginsBulkResponse>>(res);
-      if (!next.results) throw new Error(`HTTP ${res.status}`);
-      const { results, ...plugins } = next as PluginsBulkResponse;
+      const { results, ...plugins } = await changePluginsMany(action, cwd, targets.map(({ source }) => ({ source, scope })));
       setData(plugins);
       const failures = results.filter((result) => result.error);
       if (failures.length < results.length) {
@@ -829,12 +798,7 @@ export function PluginsConfig({
     setActionMessage(null);
     setGroupStatus(null);
     try {
-      const res = await fetch("/api/plugins", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "install", source, scope: installScope, cwd }),
-      });
-      const next = await readJsonOrThrow<PluginsResponse>(res);
+      const next = await changePlugins({ action: "install", source, scope: installScope, cwd });
       setData(next);
       const installed = findInstalledPackage(next.packages, source, installScope);
       setSelected(installed ? packageKey(installed) : key);

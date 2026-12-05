@@ -10,7 +10,7 @@ import {
 } from "./enabled-models-helpers";
 import { ConfigButton, ConfigSwitch } from "./SettingsUi";
 import { ModelContextWindow, type ModelContextSettings } from "./ModelContextWindow";
-import { readJsonOrThrow } from "@/lib/api/http";
+import { changeEnabledModels, readEnabledModels, refreshModelCatalog } from "@/lib/api/models";
 import { errorMessage } from "@/lib/errors";
 
 /**
@@ -22,14 +22,6 @@ import { errorMessage } from "@/lib/errors";
  * read-modify-write of one settings key, so overlapping edits from the same
  * panel could otherwise lose one of them.
  */
-
-/** Shape of `POST /api/models/refresh`, mirroring `CatalogRefreshResult`. */
-interface CatalogRefreshResponse {
-  completed?: boolean;
-  changed?: boolean;
-  reason?: "offline" | "runtime";
-  error?: string;
-}
 
 interface Failure {
   /** Translation key for a known refusal. */
@@ -88,10 +80,8 @@ export function useEnabledModels(cwd?: string | null): EnabledModelsController {
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    const query = cwd ? `?cwd=${encodeURIComponent(cwd)}` : "";
-    fetch(`/api/models/enabled${query}`, { signal: controller.signal })
-      .then(async (res) => {
-        const data = await readJsonOrThrow<EnabledModelsView>(res);
+    readEnabledModels(cwd, controller.signal)
+      .then((data) => {
         setView(data);
         setFailure(null);
       })
@@ -117,18 +107,13 @@ export function useEnabledModels(cwd?: string | null): EnabledModelsController {
     setFailure(null);
     void (async () => {
       try {
-        const res = await fetch("/api/models/enabled", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...body, ...(cwd ? { cwd } : {}) }),
-        });
-        const data = await res.json() as EnabledModelsView & { error?: string; reason?: string };
-        if (!res.ok || data.error) {
+        const { ok, status, data } = await changeEnabledModels(cwd, body);
+        if (!ok || data.error) {
           const messageKey = data.reason ? FAILURE_KEYS[data.reason] : undefined;
-          setFailure(messageKey ? { messageKey } : { message: data.error ?? `HTTP ${res.status}` });
+          setFailure(messageKey ? { messageKey } : { message: data.error ?? `HTTP ${status}` });
           return;
         }
-        setView(data);
+        setView(data as EnabledModelsView);
       } catch (error) {
         setFailure({ message: errorMessage(error) });
       } finally {
@@ -334,12 +319,7 @@ function useCatalogRefresh(providerId: string, onChanged: () => void) {
     setNote(null);
     void (async () => {
       try {
-        const res = await fetch("/api/models/refresh", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ provider: providerId }),
-        });
-        const data = await readJsonOrThrow<CatalogRefreshResponse>(res);
+        const data = await refreshModelCatalog(providerId);
         if (data.reason === "offline") setNote("models.catalogOffline");
         else if (!data.completed) setNote("models.catalogUnreachable");
         else setNote(data.changed ? "models.catalogUpdated" : "models.catalogUnchanged");

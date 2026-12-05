@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { I18nProvider, useI18n } from "@/hooks/useI18n";
 import { safeLoginDestination } from "@/lib/login-destination";
+import { readWebAuth, signIn } from "@/lib/api/web-auth";
 
 function safeDestination(): string {
   const destination = new URLSearchParams(window.location.search).get("next");
@@ -18,9 +19,8 @@ function LoginForm() {
 
   useEffect(() => {
     let live = true;
-    fetch("/api/web-auth", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((status: { enabled?: boolean; mode?: string; authenticated?: boolean } | null) => {
+    readWebAuth()
+      .then((status) => {
         if (!live || !status) return;
         // Already signed in, or no login configured: nothing to do here.
         if (status.authenticated || status.enabled === false) window.location.replace(safeDestination());
@@ -34,11 +34,10 @@ function LoginForm() {
 
   const credentialLabel = mode === "token" ? t("auth.accessToken") : t("auth.password");
 
-  const failureMessage = async (response: Response): Promise<string> => {
-    if (response.status === 401) return mode === "token" ? t("auth.invalidToken") : t("auth.invalidPassword");
-    if (response.status !== 429) return t("auth.loginFailed");
-    const seconds = Number(response.headers.get("retry-after"));
-    return t("auth.tooManyAttempts", { seconds: Number.isFinite(seconds) && seconds > 0 ? seconds : 1 });
+  const failureMessage = (status: number, retryAfterSeconds: number | null): string => {
+    if (status === 401) return mode === "token" ? t("auth.invalidToken") : t("auth.invalidPassword");
+    if (status !== 429) return t("auth.loginFailed");
+    return t("auth.tooManyAttempts", { seconds: retryAfterSeconds ?? 1 });
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -46,13 +45,9 @@ function LoginForm() {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/web-auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password }),
-      });
-      if (!response.ok) {
-        setError(await failureMessage(response));
+      const result = await signIn(password);
+      if (!result.ok) {
+        setError(failureMessage(result.status, result.retryAfterSeconds));
         return;
       }
       window.location.replace(safeDestination());
