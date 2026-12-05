@@ -48,13 +48,7 @@ import {
   saveSidebarTab,
   type SidebarTab,
 } from "@/lib/sidebar-prefs";
-import {
-  forkFailureMessage,
-  projectNameMenuEntries,
-  projectRenameRequest,
-  sessionMenuEntries,
-  type SessionMenuActionId,
-} from "@/lib/sidebar-actions";
+import { forkFailureMessage, projectNameMenuEntries, projectRenameRequest, sessionMenuEntries, type SessionMenuActionId } from "@/lib/sidebar-actions";
 import { splitBeforeForkSuffix } from "@pi2web/shared/session-fork-name";
 import {
   mergeProjectChoices,
@@ -92,7 +86,8 @@ import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
 import { useSessionUiState } from "@/hooks/useSessionUiState";
 import { archiveViewState, filesFoldState, useSidebarMotion } from "@/hooks/useSidebarMotion";
 import { DirectoryPicker } from "./DirectoryPicker";
-import { FileExplorer, type FileExplorerHandle, type FileExplorerToast } from "./FileExplorer";
+import { FileExplorer, type FileExplorerHandle } from "./FileExplorer";
+import type { FileExplorerToast } from "@/lib/file-explorer";
 import { PiWebTitle } from "./PiWebTitle";
 import { WfIcon } from "./workflows/icons"; // [agentic-fork]
 import { Link } from "@/components/Link"; // [agentic-fork]

@@ -9,17 +9,13 @@ const jiti = createJiti(import.meta.url, {
 });
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
-const { TreeNode } = await jiti.import("./FileExplorer.tsx");
-const { enLocale } = await jiti.import("@/lib/i18n/messages/en.ts");
-const { translateMessage } = await jiti.import("@/lib/i18n/format.ts");
+const { TreeNode } = await jiti.import("./TreeNode.tsx");
+const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 
-const source = await readFile(new URL("./FileExplorer.tsx", import.meta.url), "utf8");
-const t = (key, params) => translateMessage("en", key, { en: enLocale.messages }, params);
+const source = await readFile(new URL("../../hooks/file-explorer/useFolderListing.ts", import.meta.url), "utf8");
 
 function renderNode(node, { open = true } = {}) {
-  return renderToStaticMarkup(React.createElement(TreeNode, {
-    node,
-    depth: 0,
+  const tree = {
     cwd: "/hub",
     onOpenFile() {},
     expandedPaths: new Set(open ? [node.fullPath] : []),
@@ -27,8 +23,8 @@ function renderNode(node, { open = true } = {}) {
     highlightedPaths: new Set(),
     gitStatusByPath: new Map(),
     changedDirectoryPaths: new Set(),
-    t,
-  }));
+  };
+  return renderToStaticMarkup(React.createElement(I18nProvider, null, React.createElement(TreeNode, { node, depth: 0, tree })));
 }
 
 const linkedNode = {
