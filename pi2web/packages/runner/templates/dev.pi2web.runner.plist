@@ -9,8 +9,7 @@
   <string>dev.pi2web.runner</string>
   <key>ProgramArguments</key>
   <array>
-    <string>{{NODE}}</string>
-    <string>{{CLI}}</string>
+    {{ARGS}}
     <string>start</string>
   </array>
   <key>EnvironmentVariables</key>
@@ -19,6 +18,8 @@
     <string>{{DIR}}</string>
     <key>PATH</key>
     <string>{{PATH}}</string>
+    <key>P2W_RUNNER_SERVICE</key>
+    <string>launchd</string>
   </dict>
   <key>RunAtLoad</key>
   <true/>

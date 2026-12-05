@@ -40,6 +40,12 @@ export const LIMITS = {
   offeredProviders: 100,
   /** Model calls of one device at a time. */
   modelCalls: 8,
+  /** A package source in `maintenance.pi` (1.4). */
+  packageSourceChars: 1000,
+  /** What a maintenance command or script printed, its tail (1.4). */
+  maintenanceOutputChars: 64 * KiB,
+  /** An update script with the runner archive inside (1.4). */
+  scriptBytes: 32 * MiB,
   /** Bytes a sender keeps for replay after a reconnect (per stream, in memory). */
   replayBytes: 64 * MiB,
 } as const;

@@ -129,6 +129,19 @@ pi2web-runner wireguard setup p2w-wg:… # the PC's p2w0.conf from the peer's se
 sudo wg-quick up ~/.config/pi2web-runner/p2w0.conf
 ```
 
+On a PC without the runner, `install-runner.sh` from Settings › Remote installs it (Node.js 22.19
+or newer must be there) and pairs it in one step; every script names one version and its SHA-256:
+
+```bash
+sh install-runner.sh '<invitation>' --folder ~/projects   # installs, pairs, sets up the user service
+pi2web-runner maintenance on                              # let the orchestrator update pi and the runner
+```
+
+With remote maintenance on (off from the pairing on, set only on the PC), Settings › Remote updates
+the runner and pi and runs `pi list|install|update|remove` there. A new runner version starts on
+trial and the old one comes back if it does not reach the orchestrator. With the switch off, the
+card offers `update-runner.sh` and `update-pi.sh` to run on the PC by hand.
+
 The protocol: `docs/remote-protocol.md`.
 
 ## License

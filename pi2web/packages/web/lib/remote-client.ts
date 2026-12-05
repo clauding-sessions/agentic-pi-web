@@ -1,5 +1,5 @@
-// Settings › Remote (T12.2, T12.4, T12.6): orchestrator mode, invitations,
-// the paired PCs (their LLM credentials and cost) and WireGuard, read from
+// Settings › Remote (T12.2, T12.4, T12.6, T12.7): orchestrator mode, invitations,
+// the paired PCs (their LLM credentials and cost, pi and runner updates) and WireGuard, read from
 // and written to /api/remote. Folders and rights of a
 // PC are set on that PC only (PLAN E48); here they are shown.
 import { readJsonOrThrow } from "./fetch-json";
@@ -29,6 +29,8 @@ export interface RemoteRunner {
   platform: string;
   folders: string[];
   rights: { sandbox: boolean; approvals: boolean; maintenance: boolean } | null;
+  /** How the runner is installed (protocol 1.4): only an installed copy under a service updates itself. */
+  install: { installed: boolean; service: boolean; failedUpdate: string | null } | null;
   sessions: number;
 }
 
@@ -98,7 +100,38 @@ export interface RemoteView {
   devices: RemoteDevice[];
   invitations: RemoteInvitation[];
   wireguard: WireGuardView;
+  /** What the maintenance scripts install: this orchestrator's runner and pi (T12.7). */
+  maintenance: { runner: string | null; pi: string | null };
 }
+
+export type PiCommand = "list" | "install" | "remove" | "update";
+
+export interface MaintenanceOutput {
+  exitCode: number;
+  output: string;
+  truncated: boolean;
+  restart?: boolean;
+  version?: string;
+}
+
+export const SCRIPT_URL = (name: "install-runner.sh" | "update-runner.sh" | "update-pi.sh") => `/api/remote/scripts/${name}`;
+export const runPiCommand = (id: string, command: PiCommand, source?: string) =>
+  send<MaintenanceOutput>(`/api/remote/devices/${encodeURIComponent(id)}/pi`, "POST", source ? { command, source } : { command });
+export const updateDevice = (id: string, target: "runner" | "pi") => send<MaintenanceOutput>(`/api/remote/devices/${encodeURIComponent(id)}/update`, "POST", { target });
+
+/** What differs from what this orchestrator offers: the runner, pi; and whether the PC can update itself. */
+export function maintenanceState(runner: RemoteRunner, offer: RemoteView["maintenance"]) {
+  const remote = runner.rights?.maintenance === true && runner.install !== null;
+  return {
+    runnerBehind: offer.runner !== null && runner.software !== offer.runner,
+    piBehind: offer.pi !== null && runner.pi !== offer.pi,
+    remote,
+    runnerSelf: remote && runner.install?.installed === true && runner.install.service,
+  };
+}
+
+/** The command that installs the runner on a new PC and pairs it. */
+export const installCommand = (invitation: string) => `sh install-runner.sh ${invitation} --folder <folder>`;
 
 export interface CreatedInvitation {
   id: string;

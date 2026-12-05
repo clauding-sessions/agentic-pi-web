@@ -897,9 +897,32 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
       - Typecheck, Lint und LOC-Budget grün. Die Wurzel ist unverändert (nur `docs/rewrite`).
     - **Abweichungen, offen zur Bestätigung:** T12.6/1–12 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
-- [ ] **T12.7 pi und Runner pflegen**
+- [x] **T12.7 pi und Runner pflegen**
   - **Umfang:** `pi install`/`update`/`remove`/`list` über den Kontrollkanal; Bash-Skripte (`install-runner.sh`, `update-pi.sh`, `update-runner.sh`) mit fester Version und SHA-256, zum Herunterladen und vom Runner selbst ausführbar; Runner-Update mit Rückfall auf die alte Version.
   - **Abnahme:** Ein Runner aktualisiert sich auf Anweisung und meldet die neue Version; eine falsche Prüfsumme wird abgelehnt.
+  - **Ergebnis:** Abnahme erfüllt.
+    - Protokoll 1.4 (`packages/remote-protocol/src/maintenance.ts`): `maintenance.pi` und `maintenance.run`, `install` im Status, feste Ablehnung `MAINTENANCE_OFF`, Grenzen für Quelle, Ausgabe und Skriptgröße.
+    - Runner (`packages/runner`):
+      - `tar.ts` und `archive.ts`: deterministisches tar.gz des Runners mit seinen Paketen und `zod`, Version aus dem Inhalt;
+      - `templates/runner-install.sh` (für `install-runner.sh` und `update-runner.sh`) und `templates/update-pi.sh`, erzeugt von `scripts.ts`: feste Version und SHA-256, Prüfung vor dem Entpacken bzw. Installieren;
+      - Starter mit Probelauf (`next`, `trying`, `current`) und Rückfall; `install.ts` (`SelfUpdate`: Bestätigung beim Kontakt, 2 Minuten Frist, Neustart mit Exit 75);
+      - `maintenance.ts`: Schalter, pi-Befehle, Skript über den Transferkanal (`transfer.ts`) nur mit passender Prüfsumme, Größe und Version, Audit;
+      - CLI `pi2web-runner maintenance on|off` und `version`; Dienst-Vorlagen starten den Starter.
+    - Orchestrator (`modules/remote`): `transfers.ts` (Angebote pro Gerät und Auftrag), `maintenance.ts` (Skripte, pi's Prüfsumme per `npm pack`, Aufträge, Audit `device.maintenance`), Routen `GET /api/remote/scripts/:name`, `POST /api/remote/devices/:id/pi` und `…/update`.
+    - Web: Settings › Remote zeigt pro PC Runner und pi gegen die Versionen des Orchestrators, „Aktualisieren“ oder das Skript zum Herunterladen, pi-Pakete mit Ausgabe, ein fehlgeschlagenes Update; die Einladung bietet `install-runner.sh`. Texte in 4 Sprachen.
+    - Beschreibung: `pi2web/docs/remote-protocol.md` (1.4, Abschnitt „Maintenance“), `threat-model-remote.md` (R13, neue R28 und R29, Prüfliste), `api-contract.md`, README, PLAN §8 E52.
+    - Tests:
+      - `src/remote-maintenance.integration.test.ts` (Abnahme, echtes pi): Skripte mit passender SHA-256 herunterladen; ein älterer Runner, per `install-runner.sh` installiert und gekoppelt, läuft unter einer Dienst-Attrappe; bei ausgeschalteter Wartung 409; nach `maintenance on` aktualisiert er sich, startet neu und meldet die neue Version; ein zweiter Auftrag ändert nichts.
+      - `modules/remote/src/maintenance.integration.test.ts`: Schalter aus (nur `list`), falsche SHA-256 und falsche Version führen nichts aus, eine benutzte Transfer-ID wird abgelehnt, Runner-Update nur als installierte Kopie.
+      - `packages/runner/src/scripts.test.ts`: tar, gleiches Archiv für gleichen Inhalt, ein verändertes Zeichen im Skript wird abgelehnt, Bereitstellen und Bestätigen, Rückfall nach einem kaputten Start, `update-pi.sh` mit falscher und richtiger Prüfsumme.
+      - Unit-Tests: `messages.test.ts`, `modules/remote/src/maintenance.test.ts`, `runner.test.ts`, `lib/remote-client.test.mjs`.
+      - Browser: `src/remote.e2e.test.ts` (Versionen und Skript auf der Karte).
+    - Ergebnisse:
+      - `npm test` in `pi2web/` mit 1 238 Tests (1 228 bestanden, 8 übersprungen, 2 fehlgeschlagen: `packages/server/src/debug.test.ts`, wie schon in T12.6 nur unter Last, und das Browser-E2E zum `#`-Zitat mit Zeitüberschreitung; beide einzeln grün, ohne Bezug zu T12.7);
+      - `test:slow` grün (14 bestanden);
+      - Web-Tests grün (1 956);
+      - Typecheck, Lint und LOC-Budget grün. Die Wurzel ist unverändert (nur `docs/rewrite`).
+    - **Abweichungen, offen zur Bestätigung:** T12.7/1–12 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
 - [ ] **T12.8 ⛳ E2E Remote**
   - **Umfang:** Orchestrator und Runner in zwei Containern in getrennten Netzen (einmal LAN, einmal über WireGuard); Kopplung, Session, Delegation, Abbruch und Wiederverbinden, Update.

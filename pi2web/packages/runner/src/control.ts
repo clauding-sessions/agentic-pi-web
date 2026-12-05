@@ -20,6 +20,7 @@ import { checkFolder } from "./folders.ts";
 import type { RunnerSettings } from "./settings.ts";
 import { RequestError } from "./control-error.ts";
 import { WORKSPACE_METHOD_NAMES, type Workspace, type WorkspaceMethod } from "./workspace.ts";
+import type { Maintenance } from "./maintenance.ts";
 
 export { RequestError } from "./control-error.ts";
 
@@ -30,6 +31,7 @@ export interface ControlHost {
   /** The status for a connection with this negotiated minor version. */
   status(minor: number): RunnerStatus;
   workspace: Workspace;
+  maintenance: Maintenance;
   sessionsDir(): Promise<string>;
   liveSession(id: string): { id: string } | undefined;
   /** A run of this session whose end the orchestrator has not acknowledged yet. */
@@ -99,6 +101,10 @@ export class ControlAnswers {
           throw new RequestError("invalid_params", error instanceof Error ? error.message : "The certificate was refused.");
         }
         return {};
+      case "maintenance.pi":
+        return host.maintenance.pi(check.params as MethodParams<"maintenance.pi">);
+      case "maintenance.run":
+        return host.maintenance.run(check.params as MethodParams<"maintenance.run">);
       case "listener.pins":
         try {
           host.identity.setPins((check.params as MethodParams<"listener.pins">).pins, connection.pin);

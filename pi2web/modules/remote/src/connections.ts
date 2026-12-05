@@ -27,6 +27,8 @@ export interface ConnectionsOptions {
   log?: { warn(message: string): void };
   /** A model channel (1.3): the model proxy welcomes or refuses it and follows the call; `track`/`untrack` keep its link closable. */
   onModelChannel?(device: DeviceRecord, framed: FramedSocket, minor: number, track: (link: Link<{ type: string }>) => void, untrack: (link: Link<{ type: string }>) => void): void;
+  /** A transfer channel (1.4): the transfer offers send the file, or refuse an id they do not know. */
+  onTransferChannel?(device: DeviceRecord, framed: FramedSocket, minor: number, transferId: string, track: (link: Link<{ type: string }>) => void, untrack: (link: Link<{ type: string }>) => void): void;
   /** A session channel opened for a run this orchestrator did not know (it restarted). */
   onUnknownRun?(deviceId: string, sessionId: string): void;
 }
@@ -105,7 +107,10 @@ export class RemoteConnections {
     if (read.kind === "refuse") return framed.finish(read.refuse);
     const channel = read.hello.channel;
     if (channel.kind === "control") return this.openControl(device, framed, read.minor);
-    if (channel.kind === "transfer") return framed.finish({ type: "refuse", reason: "unknown_transfer", message: "No such transfer on this orchestrator." });
+    if (channel.kind === "transfer") {
+      if (!this.options.onTransferChannel) return framed.finish({ type: "refuse", reason: "unknown_transfer", message: "No such transfer on this orchestrator." });
+      return this.options.onTransferChannel(device, framed, read.minor, channel.transferId, (link) => this.track(link), (link) => this.links.delete(link));
+    }
     if (channel.kind === "model") {
       if (!this.options.onModelChannel) return framed.finish({ type: "refuse", reason: "not_allowed", message: "This orchestrator offers no models." });
       return this.options.onModelChannel(device, framed, read.minor, (link) => this.track(link), (link) => this.links.delete(link));

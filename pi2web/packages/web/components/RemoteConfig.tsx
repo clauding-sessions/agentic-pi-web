@@ -6,7 +6,8 @@
 // rights are set on the PC itself (PLAN E48); here they are shown, and a PC
 // can be revoked. Per PC: its LLM credentials (its own logins or this
 // orchestrator's models) and what the orchestrator's models cost for it
-// (T12.6); WireGuard has a section of its own (RemoteWireGuard). The view is read again every few seconds while open.
+// (T12.6); pi and the runner, their updates and pi's packages (RemoteMaintenance,
+// T12.7); WireGuard has a section of its own (RemoteWireGuard). The view is read again every few seconds while open.
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { copyText } from "@/lib/clipboard";
@@ -17,12 +18,14 @@ import {
   createInvitation,
   daysLeft,
   fetchRemote,
+  installCommand,
   liveInvitations,
   parsePort,
   rejectInvitation,
   revokeDevice,
   revokeInvitation,
   saveRemoteSettings,
+  SCRIPT_URL,
   setDeviceModels,
   sortedDevices,
   usageSummary,
@@ -32,6 +35,7 @@ import {
   type RemoteDevice,
   type RemoteView,
 } from "@/lib/remote-client";
+import { RemoteMaintenance } from "./RemoteMaintenance";
 import { RemoteWireGuard } from "./RemoteWireGuard";
 import { ConfigButton, ConfigSwitch } from "./SettingsUi";
 
@@ -117,6 +121,7 @@ export function RemoteConfig() {
   // The invitation text is shown once, while that invitation is open.
   const createdOpen = created && live.some((invitation) => invitation.id === created.id && invitation.state === "open") ? created : null;
   const command = createdOpen ? `pi2web-runner pair ${createdOpen.invitation} --folder <folder>` : "";
+  const install = createdOpen ? installCommand(createdOpen.invitation) : "";
 
   return (
     <div className="settings-general remote-config">
@@ -164,6 +169,12 @@ export function RemoteConfig() {
               <div className="permissions-actions">
                 <ConfigButton size="small" onClick={() => void copy(command).catch((cause: unknown) => setError(errorMessage(cause)))}>{copied ? t("remote.copied") : t("remote.copy")}</ConfigButton>
               </div>
+              <span className="remote-muted">{t("remote.newPc")}</span>
+              <code className="remote-command">{install}</code>
+              <div className="permissions-actions">
+                <a className="config-button config-button-secondary config-button-small" href={SCRIPT_URL("install-runner.sh")} download="install-runner.sh">install-runner.sh</a>
+                <ConfigButton size="small" onClick={() => void copyText(install).catch((cause: unknown) => setError(errorMessage(cause)))}>{t("remote.copy")}</ConfigButton>
+              </div>
             </div>
           )}
           <div className="permissions-actions">
@@ -181,6 +192,8 @@ export function RemoteConfig() {
               device={device}
               tunnel={view.wireguard.enabled ? (view.wireguard.peers.find((peer) => peer.deviceId === device.id)?.address ?? null) : null}
               busy={busy}
+              offer={view.maintenance}
+              reload={load}
               onModels={(mode) => void act(() => setDeviceModels(device.id, mode))}
               onRevoke={() => window.confirm(t("remote.revokeConfirm", { name: device.name })) && void act(() => revokeDevice(device.id))}
             />
@@ -199,12 +212,16 @@ function DeviceCard({
   device,
   tunnel,
   busy,
+  offer,
+  reload,
   onModels,
   onRevoke,
 }: {
   device: RemoteDevice;
   tunnel: string | null;
   busy: boolean;
+  offer: RemoteView["maintenance"];
+  reload: () => Promise<unknown>;
   onModels: (mode: ModelMode) => void;
   onRevoke: () => void;
 }) {
@@ -227,8 +244,7 @@ function DeviceCard({
         <dl className="remote-facts">
           {runner && (
             <>
-              <dt>{t("remote.versions")}</dt>
-              <dd>{`pi2web-runner ${runner.software} · pi ${runner.pi ?? "?"} · ${runner.platform}`}</dd>
+              <RemoteMaintenance deviceId={device.id} runner={runner} offer={offer} online={device.online} reload={reload} />
               <dt>{t("remote.folders")}</dt>
               <dd>{runner.folders.length ? runner.folders.map((folder) => <code key={folder}>{folder}</code>) : "—"}</dd>
               {runner.rights && (

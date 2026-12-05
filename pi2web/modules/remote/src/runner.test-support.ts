@@ -5,9 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startMockLlm, writeMockAgentDir, type MockLlm, type MockLlmOptions } from "@pi2web/pi-rpc/testing";
 import { OrchestratorRemote, RunnerIdentity, pairRunner } from "@pi2web/remote-tls";
-import { DEFAULT_SETTINGS, Runner, writeSettings, type RunnerSettings } from "@pi2web/runner";
+import { DEFAULT_SETTINGS, Runner, writeSettings, type RunnerOptions, type RunnerSettings } from "@pi2web/runner";
 import { systemPi } from "@pi2web/server/testing";
 import { RemoteConnections } from "./connections.ts";
+import { TransferOffers } from "./transfers.ts";
 import type { SessionRecord } from "./session-stream.ts";
 
 export const quiet = { info() {}, warn() {} };
@@ -28,6 +29,8 @@ export interface RemoteRig {
   llm: MockLlm;
   remote: OrchestratorRemote;
   connections: RemoteConnections;
+  /** Files for the runner's transfer channels (T12.7). */
+  offers: TransferOffers;
   runner: Runner;
   runnerDir: string;
   deviceId: string;
@@ -39,16 +42,20 @@ export interface RemoteRig {
   close(): Promise<void>;
 }
 
-export async function remoteRig(options: { llm?: MockLlmOptions; settings?: Partial<RunnerSettings>; orchestratorNow?: () => Date; onPaired?: () => void } = {}): Promise<RemoteRig> {
+export async function remoteRig(
+  options: { llm?: MockLlmOptions; settings?: Partial<RunnerSettings>; runner?: Partial<RunnerOptions>; orchestratorNow?: () => Date; onPaired?: () => void } = {},
+): Promise<RemoteRig> {
   const root = mkdtempSync(join(tmpdir(), "p2w-rig-"));
   const project = join(root, "project");
   mkdirSync(project);
   const llm = await startMockLlm(options.llm);
   writeMockAgentDir(join(root, "agent"), llm.baseUrl);
 
+  const offers = new TransferOffers();
   const connections = new RemoteConnections("0.0.0-test", {
     renew: (deviceId, socket, publicKey, proof) => remote.renewDevice(deviceId, socket, publicKey, proof),
     log: quiet,
+    onTransferChannel: (device, framed, minor, id, track, untrack) => offers.accept(device, framed, minor, id, track, untrack),
   });
   const remote: OrchestratorRemote = new OrchestratorRemote(join(root, "orchestrator"), {
     ...(options.orchestratorNow ? { now: options.orchestratorNow } : {}),
@@ -74,6 +81,7 @@ export async function remoteRig(options: { llm?: MockLlmOptions; settings?: Part
     env: { PATH: process.env.PATH, HOME: root, PI_CODING_AGENT_DIR: join(root, "agent"), PI_OFFLINE: "1" },
     log: quiet,
     backoff: { baseMs: 50, capMs: 200 },
+    ...options.runner,
   });
   runner.start();
   await waitFor(() => connections.online(deviceId), 10_000, "the runner's control channel");
@@ -84,6 +92,7 @@ export async function remoteRig(options: { llm?: MockLlmOptions; settings?: Part
     llm,
     remote,
     connections,
+    offers,
     runner,
     runnerDir,
     deviceId,
@@ -92,6 +101,7 @@ export async function remoteRig(options: { llm?: MockLlmOptions; settings?: Part
     restore: async () => void (await remote.start({ host: "127.0.0.1", port, pairingPort: 0 })),
     async close() {
       await runner.close();
+      offers.close();
       connections.close();
       await remote.close();
       await llm.close();

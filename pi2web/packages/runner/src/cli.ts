@@ -14,6 +14,7 @@ import { Runner } from "./runner.ts";
 import { renderService } from "./service.ts";
 import { readSettings, runnerDir, updateSettings } from "./settings.ts";
 import { WireGuardSetupError, wireguardPublicKey, wireguardSetup } from "./wireguard.ts";
+import { findInstallation } from "./install.ts";
 
 const USAGE = `Usage: pi2web-runner <command>
 
@@ -30,6 +31,10 @@ const USAGE = `Usage: pi2web-runner <command>
                  The allowed folders.
   service <systemd|launchd>
                  Print a service definition for this machine.
+  maintenance [on | off]
+                 Remote maintenance: whether the orchestrator may run pi install,
+                 update and remove and the update scripts here (off until turned on).
+  version        This runner's version.
   wireguard key  This PC's WireGuard public key (the private key is made here and stays).
   wireguard setup <line>
                  Write this PC's wg-quick file from the setup line in Settings › Remote.
@@ -93,6 +98,13 @@ async function start(dir: string): Promise<void> {
     software: VERSION,
     piPath: check.ok ? check.path : undefined,
     piVersion: check.ok ? check.version : null,
+    findPi: async () => {
+      const found = await checkPi(process.env);
+      return found.ok ? { path: found.path, version: found.version } : { path: undefined, version: null };
+    },
+    install: findInstallation(),
+    service: Boolean(process.env.P2W_RUNNER_SERVICE),
+    exit: (code) => void control.close().finally(() => process.exit(code)),
     env: piEnv(process.env),
     log: { info: say, warn: (m) => console.warn(m) },
   });
@@ -100,6 +112,7 @@ async function start(dir: string): Promise<void> {
     if (cmd === "status") return runner.localStatus();
     if (cmd === "pause") return runner.pause();
     if (cmd === "resume") return runner.resume();
+    if (cmd === "settings") return runner.statusChanged();
     return runner.unpair();
   });
   runner.start();
@@ -126,7 +139,7 @@ function printStatus(status: unknown): void {
   const s = status as ReturnType<Runner["localStatus"]>;
   say(`Connection: ${s.connection}${s.problem ? ` (${s.problem})` : ""}`);
   if (s.orchestrator) say(`Orchestrator: ${s.orchestrator.addresses.join(", ")} as ${s.orchestrator.name} (${s.orchestrator.deviceId})`);
-  say(`Folders: ${s.folders.join(", ") || "none"}\nSandbox: ${s.sandbox ? "on" : "off"}, tool approvals: ${s.approvals ? "on" : "off"}`);
+  say(`Folders: ${s.folders.join(", ") || "none"}\nSandbox: ${s.sandbox ? "on" : "off"}, tool approvals: ${s.approvals ? "on" : "off"}, remote maintenance: ${s.maintenance ? "on" : "off"}`);
   say(s.sessions.length ? s.sessions.map((x) => `  ${x.sessionId}  ${x.state}  ${x.cwd}`).join("\n") : "No sessions.");
 }
 
@@ -164,6 +177,7 @@ async function main(argv: string[]): Promise<void> {
         if (!path) throw new UsageError(`folders ${action} takes a folder.`);
         const folder = action === "add" ? folderArg(path) : allowedFolder(path);
         updateSettings(dir, (s) => ({ ...s, folders: action === "add" ? [...new Set([...s.folders, folder])] : s.folders.filter((f) => f !== folder) }));
+        await askRunner(dir, "settings").catch(() => undefined);
       } else if (action !== undefined) throw new UsageError("folders takes add or remove.");
       say(readSettings(dir).folders.join("\n") || "No folders are allowed.");
       return;
@@ -171,11 +185,27 @@ async function main(argv: string[]): Promise<void> {
     case "service": {
       const [kind] = rest;
       if (kind !== "systemd" && kind !== "launchd") throw new UsageError("service takes systemd or launchd.");
-      process.stdout.write(renderService(kind, { node: process.execPath, cli: fileURLToPath(import.meta.url), dir, path: process.env.PATH ?? "/usr/bin:/bin" }));
+      // An installed copy runs through its launcher, which starts a staged update on trial.
+      const install = findInstallation();
+      const command = install ? [install.launcher] : [process.execPath, fileURLToPath(import.meta.url)];
+      process.stdout.write(renderService(kind, { command, dir, path: process.env.PATH ?? "/usr/bin:/bin" }));
       return;
     }
     case "wireguard":
       return wireguard(dir, rest);
+    case "version":
+      return say(VERSION);
+    case "maintenance": {
+      const [state, ...extra] = rest;
+      if ((state !== undefined && state !== "on" && state !== "off") || extra.length > 0) throw new UsageError("maintenance takes on or off.");
+      if (state) {
+        updateSettings(dir, (s) => ({ ...s, maintenance: state === "on" }));
+        await askRunner(dir, "settings").catch(() => undefined);
+      }
+      const on = readSettings(dir).maintenance;
+      say(`Remote maintenance is ${on ? "on: the orchestrator may install, update and remove pi packages and run update scripts here, as this user." : "off: the orchestrator may only list pi's packages."}`);
+      return;
+    }
     default:
       if (command !== undefined && command !== "help" && command !== "--help") throw new UsageError(`Unknown command ${command}.`);
       say(USAGE);

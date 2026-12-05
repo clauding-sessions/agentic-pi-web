@@ -15,6 +15,7 @@ import { ControlAnswers, type ControlHost } from "./control.ts";
 import { checkFolder } from "./folders.ts";
 import { LocalControl, askRunner } from "./local.ts";
 import { renderService } from "./service.ts";
+import { Maintenance } from "./maintenance.ts";
 import { DEFAULT_SETTINGS, readSettings, runnerDir, writeSettings } from "./settings.ts";
 
 function scratch(t: { after(fn: () => void): void }): string {
@@ -74,14 +75,17 @@ test("pi gets the runner's environment without its own variables", () => {
 });
 
 test("the service files hold this machine's paths, quoted for their format", () => {
-  const values = { node: "/usr/bin/node", cli: "/opt/p2w 50%/cli.ts", dir: "/home/u/.config/pi2web-runner", path: "/usr/bin:/bin" };
+  const values = { command: ["/usr/bin/node", "/opt/p2w 50%/cli.ts"], dir: "/home/u/.config/pi2web-runner", path: "/usr/bin:/bin" };
   const unit = renderService("systemd", values);
   assert.match(unit, /^ExecStart="\/usr\/bin\/node" "\/opt\/p2w 50%%\/cli.ts" start$/m);
+  assert.match(unit, /^Environment="P2W_RUNNER_SERVICE=systemd"$/m);
   assert.match(unit, /^Environment="P2W_RUNNER_DIR=\/home\/u\/.config\/pi2web-runner"$/m);
   assert.doesNotMatch(unit, /\{\{/);
   const plist = renderService("launchd", { ...values, dir: "/Users/u/a&b" });
   assert.match(plist, /<string>\/Users\/u\/a&amp;b<\/string>/);
   assert.match(plist, /<string>\/Users\/u\/a&amp;b\/runner.log<\/string>/);
+  assert.match(plist, /<string>\/usr\/bin\/node<\/string>\n {4}<string>\/opt\/p2w 50%\/cli.ts<\/string>\n {4}<string>start<\/string>/);
+  assert.match(plist, /<key>P2W_RUNNER_SERVICE<\/key>\n {4}<string>launchd<\/string>/);
   assert.doesNotMatch(plist, /\{\{/);
   assert.throws(() => renderService("systemd", { ...values, dir: "/x\nExecStartPre=/bin/evil" }), /control character/);
 });
@@ -93,6 +97,18 @@ function host(dir: string, started: string[]): ControlHost {
     status: () => ({ software: "0", pi: null, platform: "linux", folders: [dir], sessions: [] }),
     sessionsDir: () => Promise.resolve(join(dir, "sessions")),
     workspace: new Workspace({ folders: () => [dir], sessionsDir: () => Promise.resolve(join(dir, "sessions")) }),
+    maintenance: new Maintenance({
+      dir,
+      settings: () => DEFAULT_SETTINGS,
+      piPath: () => undefined,
+      env: {},
+      audit: new RunnerIdentity(dir).audit,
+      receive: () => Promise.reject(new Error("no transfers here")),
+      liveSessions: () => started.length,
+      installation: () => undefined,
+      service: false,
+      refreshPi: () => Promise.resolve(),
+    }),
     liveSession: () => undefined,
     endingSession: () => false,
     liveSessionCount: () => started.length,

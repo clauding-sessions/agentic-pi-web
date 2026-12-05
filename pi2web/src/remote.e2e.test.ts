@@ -81,6 +81,10 @@ test("Settings › Remote: a PC's models and the WireGuard tunnel", { skip, time
   const models = card.locator('select[aria-label="Models"]');
   await models.waitFor();
   assert.equal(await models.inputValue(), "own");
+  // The test runner is behind this orchestrator's, and not an installed copy: the script to run there by hand.
+  const offered = (await json(ui.api("/api/remote"))).maintenance.runner as string;
+  await card.locator(`dd:has-text("0.0.0-test → ${offered}") a[download="update-runner.sh"]`).waitFor();
+  await card.locator("text=Remote maintenance is off on this PC").waitFor();
   await models.selectOption("orchestrator");
   await until(async () => (await json(ui.api("/api/remote"))).devices.find((d: { id: string; models: string }) => d.id === deviceId)?.models === "orchestrator", "the PC on the orchestrator's models");
 

@@ -1,5 +1,5 @@
 // Local control of a running service (`pi2web-runner status`, `pause`,
-// `resume`, `unpair`): a Unix socket in the runner's private folder (0700),
+// `resume`, `unpair`, and `settings` after a local change of the settings): a Unix socket in the runner's private folder (0700),
 // so only the runner's user reaches it (threat model R18). No TCP port. The
 // socket also keeps a second runner off the same folder.
 import { chmodSync, unlinkSync } from "node:fs";
@@ -7,7 +7,7 @@ import { createConnection, createServer, type Server } from "node:net";
 import { join } from "node:path";
 import { z } from "zod";
 
-export const LOCAL_COMMANDS = ["status", "pause", "resume", "unpair"] as const;
+export const LOCAL_COMMANDS = ["status", "pause", "resume", "unpair", "settings"] as const;
 export type LocalCommand = (typeof LOCAL_COMMANDS)[number];
 
 const Request = z.strictObject({ cmd: z.enum(LOCAL_COMMANDS) });

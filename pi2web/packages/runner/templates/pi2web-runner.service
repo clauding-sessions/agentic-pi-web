@@ -9,9 +9,10 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart={{NODE}} {{CLI}} start
+ExecStart={{COMMAND}} start
 Environment={{ENV_DIR}}
 Environment={{ENV_PATH}}
+Environment="P2W_RUNNER_SERVICE=systemd"
 Restart=on-failure
 RestartSec=5
 UMask=0077

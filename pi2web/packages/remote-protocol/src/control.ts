@@ -5,8 +5,8 @@
 // does not run twice. State the orchestrator needs after a reconnect comes as
 // a full status, not as a replay.
 //
-// Methods that later tasks add (files, Git, session lists, models,
-// maintenance) come with a minor version; a runner answers a method it does
+// Methods that later tasks add (files, Git, session lists, maintenance)
+// come with a minor version; a runner answers a method it does
 // not know with `unsupported_method`.
 import { z } from "zod";
 import { MessageTextSchema, ReceivedSchema, RemotePathSchema, SessionIdSchema, SoftwareSchema, TokenIdSchema, ByeSchema, PingSchema, PongSchema } from "./common.ts";
@@ -14,6 +14,7 @@ import { LIMITS } from "./limits.ts";
 import { CertificatePemSchema, KeyPinSchema, PublicKeySchema, SignatureSchema } from "./pairing.ts";
 import { WORKSPACE_METHODS } from "./workspace.ts";
 import { ModelOfferSchema } from "./model.ts";
+import { MAINTENANCE_METHODS, RunnerInstallSchema } from "./maintenance.ts";
 
 const ModelFields = {
   provider: z.string().min(1).max(200).optional(),
@@ -52,6 +53,8 @@ export const RunnerStatusSchema = z.strictObject({
   sessions: z.array(RunnerSessionSchema).max(LIMITS.sessions),
   /** 1.2: the rights the remote PC set (sandbox, tool approvals, remote maintenance), for Settings › Remote. */
   rights: z.strictObject({ sandbox: z.boolean(), approvals: z.boolean(), maintenance: z.boolean() }).optional(),
+  /** 1.4: how the runner is installed, for its self-update (maintenance.ts). */
+  install: RunnerInstallSchema.optional(),
 });
 
 const Empty = z.strictObject({});
@@ -69,6 +72,8 @@ export const METHODS = {
   "listener.pins": { since: 1, params: z.strictObject({ pins: z.array(KeyPinSchema).min(1).max(2) }), result: Empty },
   // 1.2 (T12.4): the PC's sessions, files and Git for the orchestrator's UI (workspace.ts).
   ...WORKSPACE_METHODS,
+  // 1.4 (T12.7): pi's package commands and update scripts (maintenance.ts).
+  ...MAINTENANCE_METHODS,
 } as const;
 
 export type Method = keyof typeof METHODS;

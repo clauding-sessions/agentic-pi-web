@@ -60,3 +60,29 @@ export async function openChannel(identity: RunnerIdentity, channel: ChannelOpen
     throw error;
   }
 }
+
+/** Callers waiting for the next control connection; `wait` rejects when its signal aborts. */
+export class Waiters {
+  private readonly listeners = new Set<() => void>();
+
+  wait(signal: AbortSignal): Promise<void> {
+    if (signal.aborted) return Promise.reject(new Error("aborted"));
+    return new Promise((resolve, reject) => {
+      const done = () => {
+        this.listeners.delete(done);
+        signal.removeEventListener("abort", stop);
+        resolve();
+      };
+      const stop = () => {
+        this.listeners.delete(done);
+        reject(new Error("aborted"));
+      };
+      this.listeners.add(done);
+      signal.addEventListener("abort", stop, { once: true });
+    });
+  }
+
+  release(): void {
+    for (const listener of [...this.listeners]) listener();
+  }
+}

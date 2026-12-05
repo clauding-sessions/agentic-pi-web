@@ -56,3 +56,11 @@ export function updateSettings(dir: string, change: (settings: RunnerSettings) =
   writeSettings(dir, next);
   return next;
 }
+
+/** pi's agent folder, as pi finds it. */
+export function agentDir(env: NodeJS.ProcessEnv): string {
+  const home = env.HOME ?? "/";
+  const set = env.PI_CODING_AGENT_DIR;
+  if (!set) return join(home, ".pi", "agent");
+  return set === "~" ? home : set.startsWith("~/") ? join(home, set.slice(2)) : set;
+}

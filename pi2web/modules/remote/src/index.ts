@@ -11,10 +11,11 @@
 //   PUT    /api/remote/devices/:id/models       { mode: own|orchestrator } the PC's LLM credentials (T12.6)
 //   GET    /api/remote/audit?limit=
 //   …/api/remote/wireguard*                     the tunnel for PCs outside the LAN (wireguard-routes.ts)
+//   …/api/remote/scripts/*, …/devices/:id/pi|update  pi and the runner on the PCs (maintenance-routes.ts, T12.7)
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { OrchestratorRemote, RemoteError } from "@pi2web/remote-tls";
-import { fail, readJson, type P2wModule, type ServerContext } from "@pi2web/server";
+import { childEnv, fail, readJson, type P2wModule, type ServerContext } from "@pi2web/server";
 import { z } from "zod";
 import { TO_SERVER } from "@pi2web/bridge";
 import { RemoteConnections } from "./connections.ts";
@@ -26,6 +27,9 @@ import { RemoteSessions } from "./session-host.ts";
 import { RemoteTaskTool } from "./task-tool.ts";
 import { WireGuardConfig } from "./wireguard.ts";
 import { wireguardRoutes } from "./wireguard-routes.ts";
+import { RemoteMaintenance, npmPackDigest, type MaintenanceOptions } from "./maintenance.ts";
+import { maintenanceRoutes } from "./maintenance-routes.ts";
+import { TransferOffers } from "./transfers.ts";
 import { workspaceRoutes } from "./workspace-routes.ts";
 import { RemoteSettingsSchema, candidateAddresses, readSettings, remoteDir, settingsProblem, writeSettings, type RemoteSettings } from "./settings.ts";
 
@@ -47,12 +51,14 @@ class RemoteService {
   readonly modelSettings: ModelSettings;
   readonly models: ModelProxy;
   readonly wireguard: WireGuardConfig;
+  readonly offers = new TransferOffers();
+  readonly maintenance: RemoteMaintenance;
   private tunnelRetry: NodeJS.Timeout | undefined;
   /** Why the listener is not running although the mode is on. */
   problem: string | undefined;
   private queue: Promise<void> = Promise.resolve();
 
-  constructor(ctx: ServerContext) {
+  constructor(ctx: ServerContext, options: RemoteModuleOptions = {}) {
     this.ctx = ctx;
     // The PCs' LLM credentials (T12.6): their own logins, or this orchestrator's models through its pi.
     this.modelSettings = new ModelSettings(remoteDir(ctx.config.stateDir));
@@ -68,6 +74,16 @@ class RemoteService {
       log: ctx.log,
       onUnknownRun: (deviceId, sessionId) => this.sessions.adopt(deviceId, sessionId),
       onModelChannel: (device, framed, minor, track, untrack) => this.models.accept(device, framed, minor, track, untrack),
+      onTransferChannel: (device, framed, minor, id, track, untrack) => this.offers.accept(device, framed, minor, id, track, untrack),
+    });
+    this.maintenance = new RemoteMaintenance({
+      dir: remoteDir(ctx.config.stateDir),
+      connections: this.connections,
+      offers: this.offers,
+      piVersion: () => (ctx.pi.ok ? ctx.pi.version : undefined),
+      piDigest: options.piDigest ?? npmPackDigest(childEnv(process.env)),
+      audit: () => this.existing()?.audit,
+      ...(options.archive ? { archive: options.archive } : {}),
     });
     this.reads = new RemoteReads(this.connections, () => this.activeDevices());
     this.sessions = new RemoteSessions({
@@ -199,6 +215,7 @@ class RemoteService {
       })),
       invitations: remote?.invitations.list() ?? [],
       wireguard: { ...this.wireguard.view(), listening: !!remote?.address && remote.missingHosts.length === 0 },
+      maintenance: this.maintenance.view(),
     };
   }
 
@@ -212,6 +229,7 @@ class RemoteService {
       platform: status.platform,
       folders: status.folders,
       rights: status.rights ?? null,
+      install: status.install ?? null,
       sessions: status.sessions.filter((s) => s.state !== "exited").length,
     };
   }
@@ -226,17 +244,25 @@ class RemoteService {
     await this.queue;
     clearInterval(this.tunnelRetry);
     this.modelSettings.flush();
+    this.offers.close();
     this.connections.close();
     await this.remote?.close();
   }
 }
 
-export function createRemoteModule(): P2wModule {
+export interface RemoteModuleOptions {
+  /** The SHA-256 of pi's npm package (default: `npm pack` here); tests answer it. */
+  piDigest?: MaintenanceOptions["piDigest"];
+  /** The runner the scripts carry (default: this installation's); tests give an older one. */
+  archive?: MaintenanceOptions["archive"];
+}
+
+export function createRemoteModule(options: RemoteModuleOptions = {}): P2wModule {
   let service: RemoteService | undefined;
   return {
     name: "remote",
     routes(app, ctx) {
-      const remote = (service = new RemoteService(ctx));
+      const remote = (service = new RemoteService(ctx, options));
       const param = (value: string | undefined) => {
         const parsed = IdSchema.safeParse(value);
         if (!parsed.success) fail(400, "Invalid id.");
@@ -291,6 +317,14 @@ export function createRemoteModule(): P2wModule {
         remote.modelSettings.setMode(id, mode);
         orchestrator.audit.record("device.models", { deviceId: id, mode });
         return c.json(remote.view());
+      });
+      maintenanceRoutes(app, {
+        maintenance: remote.maintenance,
+        device: (value) => {
+          const id = param(value);
+          if (!remote.activeDevices().some((d) => d.id === id)) fail(404, "No active device with this id.");
+          return id;
+        },
       });
       wireguardRoutes(app, {
         wireguard: remote.wireguard,

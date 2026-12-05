@@ -237,6 +237,23 @@ test("methods added after 1.0 are sent only when the negotiated minor has them",
   assert.equal(methodAvailable("device.key", 0), false);
   assert.equal(methodAvailable("device.key", 1), true);
   assert.equal(methodAvailable("listener.pins", PROTOCOL_VERSION.minor), true);
+  assert.equal(methodAvailable("maintenance.run", 3), false);
+  assert.equal(methodAvailable("maintenance.pi", 4), true);
+});
+
+test("maintenance.pi takes pi's package sources, never an option, a relative path or a second line", () => {
+  const ok = (params: unknown) => parseParams({ type: "request", id: "r", method: "maintenance.pi", params }).ok;
+  for (const source of ["npm:@foo/bar", "git:github.com/a/b@v1", "https://github.com/a/b", "ssh://git@host/a/b", "git@github.com:a/b", "/opt/ext"]) {
+    assert.ok(ok({ command: "install", source }), source);
+  }
+  for (const source of ["-l", "--approve", "./ext", "ext", "~/ext", "npm:a\nnpm:b", " npm:a", "npm:a\0"]) {
+    assert.equal(ok({ command: "install", source }), false, source);
+  }
+  assert.ok(ok({ command: "list" }));
+  assert.ok(ok({ command: "update" }));
+  assert.ok(ok({ command: "update", source: "npm:@foo/bar" }));
+  assert.equal(ok({ command: "list", source: "npm:@foo/bar" }), false);
+  assert.equal(ok({ command: "remove" }), false);
 });
 
 test("every method checks its parameters and its result", () => {
@@ -279,6 +296,18 @@ test("every method checks its parameters and its result", () => {
       badResult: { isGitRepository: true, repositoryRoot: null, files: [{ filePath: "a.ts", status: "modified", code: "M", indexStatus: " ", worktreeStatus: "M" }], additions: 1, deletions: 0 },
     },
     "git.diff": { params: { cwd: "/srv/app", path: "/srv/app/a.ts" }, result: { supported: true, status: "modified", patch: "@@" }, badParams: { cwd: "/srv/app" }, badResult: { supported: true, status: "changed" } },
+    "maintenance.pi": {
+      params: { command: "install", source: "npm:@foo/bar@1.2.0" },
+      result: { exitCode: 0, output: "Installed npm:@foo/bar@1.2.0", truncated: false },
+      badParams: { command: "install", source: "--global" },
+      badResult: { exitCode: 0, output: "x", truncated: false, extra: 1 },
+    },
+    "maintenance.run": {
+      params: { script: "update-runner", version: "0.4.1+ab12cd34", sha256: "a".repeat(64), size: 1024, transferId: "t-1" },
+      result: { exitCode: 0, output: "Staged 0.4.1", truncated: false, restart: true },
+      badParams: { script: "install-runner", version: "0.4.1", sha256: "a".repeat(64), size: 1024, transferId: "t-1" },
+      badResult: { exitCode: 0, output: "x", truncated: false },
+    },
   };
   assert.deepEqual(Object.keys(cases).sort(), Object.keys(METHODS).sort());
   for (const [method, c] of Object.entries(cases) as [keyof typeof METHODS, (typeof cases)[keyof typeof METHODS]][]) {

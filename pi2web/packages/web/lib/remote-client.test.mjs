@@ -48,3 +48,17 @@ test("the orchestrator's models this month: cost and requests, nothing when unus
 test("the PC's WireGuard setup command", () => {
   assert.equal(wireGuardSetupCommand("p2w-wg:abc"), "pi2web-runner wireguard setup p2w-wg:abc");
 });
+
+test("maintenance: what is behind this orchestrator, and whether the PC takes orders and updates itself", async () => {
+  const { maintenanceState, installCommand } = await jiti.import("./remote-client.ts");
+  const runner = (software, pi, maintenance, install) => ({ software, pi, rights: { sandbox: true, approvals: true, maintenance }, install });
+  const offer = { runner: "0.1.0+aaaaaaaa", pi: "1.7.0" };
+  const installed = { installed: true, service: true, failedUpdate: null };
+  assert.deepEqual(maintenanceState(runner("0.1.0+aaaaaaaa", "1.7.0", true, installed), offer), { runnerBehind: false, piBehind: false, remote: true, runnerSelf: true });
+  assert.deepEqual(maintenanceState(runner("0.0.9", "1.6.0", false, installed), offer), { runnerBehind: true, piBehind: true, remote: false, runnerSelf: false });
+  // A runner before protocol 1.4 reports no install: it takes no orders.
+  assert.equal(maintenanceState(runner("0.0.9", "1.7.0", true, null), offer).remote, false);
+  assert.equal(maintenanceState(runner("0.0.9", "1.7.0", true, { ...installed, service: false }), offer).runnerSelf, false);
+  assert.equal(maintenanceState(runner("x", null, true, installed), { runner: null, pi: null }).runnerBehind, false);
+  assert.equal(installCommand("p2w-inv:abc"), "sh install-runner.sh p2w-inv:abc --folder <folder>");
+});

@@ -5,18 +5,20 @@
 // reconnect each session resends what the orchestrator has not acknowledged.
 // `pause` disconnects and stays away until `resume`; `unpair` stops the
 // sessions and forgets the orchestrator. Both are the remote PC's alone.
-import { join } from "node:path";
 import { BridgeHost } from "@pi2web/bridge/host";
 import { CHANNELS, type ControlToRunner, type MethodParams, type RunnerStatus, type SessionToRunner } from "@pi2web/remote-protocol";
 import { Link, RunnerIdentity, type LinkTiming } from "@pi2web/remote-tls";
 import { sessionsDir } from "@pi2web/session-files";
-import { ChannelRefused, openChannel } from "./channel.ts";
+import { ChannelRefused, Waiters, openChannel } from "./channel.ts";
 import { ControlAnswers, RequestError } from "./control.ts";
 import { Workspace } from "./workspace.ts";
 import { RunnerGate } from "./gate.ts";
 import { RunnerSession, SessionStartError } from "./session.ts";
 import { ModelCalls } from "./model-calls.ts";
-import { readSettings, updateSettings, type RunnerSettings } from "./settings.ts";
+import { Maintenance } from "./maintenance.ts";
+import { SelfUpdate, type Installation } from "./install.ts";
+import { receiveTransfer } from "./transfer.ts";
+import { agentDir, readSettings, updateSettings, type RunnerSettings } from "./settings.ts";
 
 export interface RunnerLog {
   info(message: string): void;
@@ -29,6 +31,13 @@ export interface RunnerOptions {
   /** The system pi, and its version for the hello; undefined when missing. */
   piPath: string | undefined;
   piVersion: string | null;
+  /** Looks for pi again after an update (cli.ts: `checkPi`); without it the first answer stays. */
+  findPi?(): Promise<{ path: string | undefined; version: string | null }>;
+  /** The installed copy this runner runs from (install.ts), and whether a service starts it again. */
+  install?: Installation;
+  service?: boolean;
+  /** Ends the process (an update, a failed trial); the service starts it again. */
+  exit?(code: number): void;
   /** The environment pi runs with, already cleaned of the runner's own variables. */
   env: NodeJS.ProcessEnv;
   log: RunnerLog;
@@ -57,50 +66,58 @@ export class Runner {
   private statusTimer: NodeJS.Timeout | undefined;
   private looping: Promise<void> | undefined;
   private lastProblem: string | undefined;
-  private readonly connectedListeners = new Set<() => void>();
+  private readonly connected = new Waiters();
   private readonly modelCalls: ModelCalls;
+  private readonly updates: SelfUpdate;
+  private pi: { path: string | undefined; version: string | null };
   connection: ConnectionState = "connecting";
 
   constructor(options: RunnerOptions) {
     this.options = options;
+    this.pi = { path: options.piPath, version: options.piVersion };
     this.identity = new RunnerIdentity(options.dir);
+    this.updates = new SelfUpdate({
+      install: options.install,
+      service: options.service ?? false,
+      audit: this.identity.audit,
+      log: options.log,
+      ...(options.exit ? { exit: options.exit } : {}),
+    });
     this.gate = new RunnerGate(options.dir, this.identity.audit, () => this.settings().approvals);
     this.answers = new ControlAnswers({
       identity: this.identity,
       settings: () => this.settings(),
       status: (minor) => this.status(minor),
       workspace: new Workspace({ folders: () => this.settings().folders, sessionsDir: () => this.sessionsDir() }),
+      maintenance: new Maintenance({
+        dir: options.dir,
+        settings: () => this.settings(),
+        piPath: () => this.pi.path,
+        env: options.env,
+        audit: this.identity.audit,
+        receive: async (transferId, expected) =>
+          receiveTransfer(await openChannel(this.identity, { kind: "transfer", transferId }, this.software()), expected, options.timing ?? {}),
+        liveSessions: () => this.liveCount(),
+        installation: () => options.install,
+        service: options.service ?? false,
+        refreshPi: () => this.refreshPi(),
+      }),
       sessionsDir: () => this.sessionsDir(),
       liveSession: (id) => (this.sessions.get(id)?.pi.alive ? this.sessions.get(id) : undefined),
       endingSession: (id) => this.sessions.get(id)?.pi.alive === false,
-      liveSessionCount: () => [...this.sessions.values()].filter((s) => s.pi.alive).length,
+      liveSessionCount: () => this.liveCount(),
       startSession: (spec) => this.startSession(spec),
       stopSession: (id) => this.stopSession(id),
     });
     this.modelCalls = new ModelCalls({
       open: (callId) => openChannel(this.identity, { kind: "model", callId }, this.software()),
-      connected: (signal) => this.whenConnected(signal),
+      connected: (signal) => (this.control?.link.open ? Promise.resolve() : this.connected.wait(signal)),
       ...(options.timing ? { timing: options.timing } : {}),
     });
   }
 
-  /** Resolves while or as soon as the control channel is up; rejects when `signal` aborts. */
-  private whenConnected(signal: AbortSignal): Promise<void> {
-    if (signal.aborted) return Promise.reject(new Error("aborted"));
-    if (this.control?.link.open) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-      const done = () => {
-        this.connectedListeners.delete(done);
-        signal.removeEventListener("abort", stop);
-        resolve();
-      };
-      const stop = () => {
-        this.connectedListeners.delete(done);
-        reject(new Error("aborted"));
-      };
-      this.connectedListeners.add(done);
-      signal.addEventListener("abort", stop, { once: true });
-    });
+  private liveCount(): number {
+    return [...this.sessions.values()].filter((s) => s.pi.alive).length;
   }
 
   settings(): RunnerSettings {
@@ -108,6 +125,7 @@ export class Runner {
   }
 
   start(): void {
+    if (!this.looping) this.updates.start();
     this.bridges ??= new BridgeHost({ log: this.options.log });
     this.looping ??= this.loop();
     this.identity.audit.record("runner.started", { software: this.options.software });
@@ -123,11 +141,12 @@ export class Runner {
     const settings = this.settings();
     return {
       software: this.options.software,
-      pi: this.options.piVersion,
+      pi: this.pi.version,
       platform: process.platform === "darwin" ? "darwin" : "linux",
       folders: settings.folders,
       sessions: [...this.sessions.values()].map((s) => s.status()),
       ...(minor >= 2 ? { rights: { sandbox: settings.sandbox, approvals: settings.approvals, maintenance: settings.maintenance } } : {}),
+      ...(minor >= 4 ? { install: this.updates.status() } : {}),
     };
   }
 
@@ -142,6 +161,7 @@ export class Runner {
       folders: settings.folders,
       sandbox: settings.sandbox,
       approvals: settings.approvals,
+      maintenance: settings.maintenance,
       sessions: this.status().sessions,
     };
   }
@@ -150,6 +170,8 @@ export class Runner {
     for (let attempt = 0; this.connection !== "stopped"; ) {
       if (!this.identity.pairing || this.settings().paused) {
         this.connection = this.identity.pairing ? "paused" : "unpaired";
+        // Nothing to reach: a version on trial has started well enough.
+        this.updates.confirm();
         await this.sleep(undefined);
         continue;
       }
@@ -193,7 +215,14 @@ export class Runner {
   }
 
   private software() {
-    return { software: this.options.software, pi: this.options.piVersion };
+    return { software: this.options.software, pi: this.pi.version };
+  }
+
+  /** After a maintenance order: pi may be new; the orchestrator learns its version from the status. */
+  private async refreshPi(): Promise<void> {
+    if (!this.options.findPi) return;
+    this.pi = await this.options.findPi();
+    this.statusChanged();
   }
 
   /** Opens the control channel; resolves with a promise that settles when it closes. */
@@ -207,7 +236,13 @@ export class Runner {
       onMessage: (message) => {
         if (message.type !== "request") return;
         const connection = { socket: link.socket, pin: opened.pin, minor: opened.welcome.minor };
-        void this.answers.answer(message, connection).then((response) => this.control?.link.send(response));
+        void this.answers.answer(message, connection).then((response) => {
+          this.control?.link.send(response);
+          // update-runner.sh staged a new version: start again once the answer is out.
+          if (response.ok && message.method === "maintenance.run" && (response.result as { restart?: boolean }).restart) {
+            this.updates.restart(() => this.close());
+          }
+        });
       },
       onClose: (bye) => {
         if (this.control?.link === link) this.control = undefined;
@@ -220,9 +255,10 @@ export class Runner {
     this.control = { link, pin: opened.pin, minor: opened.welcome.minor };
     this.connection = "connected";
     this.identity.audit.record("connection.opened");
+    this.updates.confirm();
     link.send({ type: "status", status: this.status(opened.welcome.minor) });
     for (const session of this.sessions.values()) void this.openSession(session);
-    for (const listener of [...this.connectedListeners]) listener();
+    this.connected.release();
     return whenClosed;
   }
 
@@ -260,7 +296,7 @@ export class Runner {
   }
 
   private async startSession(spec: { id: string; cwd: string; sessionArgs: string[]; params: MethodParams<"session.start"> }): Promise<void> {
-    const { piPath } = this.options;
+    const piPath = this.pi.path;
     if (!piPath || !this.bridges) throw new RequestError("failed", "pi is not installed on the remote PC.");
     const settings = this.settings();
     const session = new RunnerSession({
@@ -273,7 +309,7 @@ export class Runner {
       gate: this.gate,
       audit: this.identity.audit,
       sandbox: settings.sandbox,
-      hidden: [this.options.dir],
+      hidden: [this.options.dir, ...(this.options.install ? [this.options.install.home] : [])],
       ...(spec.params.models ? { models: spec.params.models } : {}),
       modelCalls: this.modelCalls,
       onChange: () => this.statusChanged(),
@@ -307,7 +343,8 @@ export class Runner {
     this.statusChanged();
   }
 
-  private statusChanged(): void {
+  /** Sends the status soon; also after a local change of the settings (folders, remote maintenance). */
+  statusChanged(): void {
     this.statusTimer ??= setTimeout(() => {
       this.statusTimer = undefined;
       if (this.control) this.control.link.send({ type: "status", status: this.status(this.control.minor) });
@@ -339,20 +376,17 @@ export class Runner {
   }
 
   private closeLinks(reason: "pause" | "unpair" | "shutdown"): void {
-    const sessionLinks = this.sessionLinks();
+    const sessionLinks = [...this.sessions.values()].flatMap((s) => (s.stream.link ? [s.stream.link] : []));
     this.control?.link.close(reason);
     this.control = undefined;
     for (const link of sessionLinks) link.close(reason);
-  }
-
-  private sessionLinks(): Link<{ type: string }>[] {
-    return [...this.sessions.values()].flatMap((s) => (s.stream.link ? [s.stream.link] : []));
   }
 
   async close(): Promise<void> {
     if (this.connection === "stopped") return;
     this.closeLinks("shutdown");
     this.connection = "stopped";
+    this.updates.stop();
     this.wake();
     clearTimeout(this.statusTimer);
     this.modelCalls.close();
@@ -361,12 +395,4 @@ export class Runner {
     await this.bridges?.close();
     this.identity.audit.record("runner.stopped");
   }
-}
-
-/** pi's agent folder, as pi finds it. */
-export function agentDir(env: NodeJS.ProcessEnv): string {
-  const home = env.HOME ?? "/";
-  const set = env.PI_CODING_AGENT_DIR;
-  if (!set) return join(home, ".pi", "agent");
-  return set === "~" ? home : set.startsWith("~/") ? join(home, set.slice(2)) : set;
 }

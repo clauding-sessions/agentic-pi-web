@@ -1,15 +1,15 @@
 # Remote protocol
 
 The messages between a Pi2Web orchestrator and `pi2web-runner` (PLAN §7),
-version **1.3**. Code and tests: `packages/remote-protocol` (only `zod`).
+version **1.4**. Code and tests: `packages/remote-protocol` (only `zod`).
 Security reasoning: `threat-model-remote.md`. Certificates, the listeners
 and the runner's identity: `packages/remote-tls` (T12.2); the runner itself:
 `packages/runner`, command `pi2web-runner` (T12.3; see "The runner" below).
 
 Transport (Q1, decided 2026-12-04): plain TLS 1.3 with mTLS and the framing
 below, no WebSocket. Maintenance orders (Q2: only with the device's "remote
-maintenance" switch, off by default) have no messages yet; they come with
-T12.7 as a minor version. WireGuard keys (Q3: made on the remote PC) need no
+maintenance" switch, off by default) came with T12.7 as version 1.4: see
+"Maintenance" below. WireGuard keys (Q3: made on the remote PC) need no
 message: see "WireGuard" below.
 
 | Version | Adds |
@@ -18,6 +18,7 @@ message: see "WireGuard" below.
 | 1.1 (T12.2) | `device.key`, `device.certificate`, `listener.pins` |
 | 1.2 (T12.4) | the UI's reads (`sessions.list`, `session.read`, `files.*`, `git.*`), `rights` in the status |
 | 1.3 (T12.6) | the `model` channel, `models` in `session.start`, refusal reason `not_allowed` |
+| 1.4 (T12.7) | `maintenance.pi`, `maintenance.run`, `install` in the status; the transfer channel from the orchestrator |
 
 ## Connections and framing
 
@@ -100,6 +101,8 @@ comes as a full status.
 | `files.bytes` (1.2) | `{ path, offset }` | `{ data, size, mtime, eof }`: at most 512 KiB, base64 |
 | `git.status` (1.2) | `{ cwd }` | the local Git status's shape; files outside the allowed folders and a repository root above them are left out |
 | `git.diff` (1.2) | `{ cwd, path }` | `{ supported, status?, patch? }`; the patch cut at 512 KiB |
+| `maintenance.pi` (1.4) | `{ command: list\|install\|update\|remove, source? }` | `{ exitCode, output, truncated }`: pi's own package command on the PC |
+| `maintenance.run` (1.4) | `{ script: update-runner\|update-pi, version, sha256, size, transferId }` | `{ exitCode, output, truncated, restart }`: the script, fetched over the transfer channel, run on the PC |
 
 Renewing a device certificate: `device.key`, then `device.certificate` with
 what the CA signed. The old certificate stays valid until it expires. A
@@ -317,11 +320,57 @@ Everything that grants rights is set there, never by the orchestrator:
   certificate past two thirds of its life, the orchestrator calls
   `device.key` and `device.certificate` on that connection. If the connection
   drops first, the renewal ends with it and the next connection starts over.
+
+From 1.4 the orchestrator sends maintenance scripts this way. Its side offers the
+bytes under a random `transferId` for 5 minutes, only to the device the order
+went to. The runner opens the channel with `hello { kind: "transfer",
+transferId }`, receives the chunks (1 MiB) and acknowledges `end`.
 - **Local control** (`status`, `pause`, `resume`, `unpair`) goes over a Unix
   socket in the runner's folder (`0700`, socket `0600`); the runner opens no
   TCP port. `pause` disconnects until `resume`; running sessions go on.
 - Its folder: `P2W_RUNNER_DIR`, else `$XDG_CONFIG_HOME/pi2web-runner`
   (Linux) or `~/Library/Application Support/pi2web-runner` (macOS).
+
+## Maintenance (T12.7)
+
+Everything runs only while the PC's switch "remote maintenance" is on
+(`pi2web-runner maintenance on`, PLAN §7.8). It is off from the pairing on
+and can be set only on the PC. `maintenance.pi` with `list` is always allowed. Any other
+order is refused with `not_allowed` and the fixed text `MAINTENANCE_OFF`, which names the
+command for the PC. The runner logs each order and each refusal to its audit log.
+
+- **pi's packages.** `maintenance.pi` runs pi's own `pi list`, `install`,
+  `update` or `remove` (with `--no-approve`) and returns the merged output
+  (last 64 KiB, ANSI removed). One order at a time, 10 minutes at most. A
+  source is `npm:`, `git:`, `https://`, `ssh://`, `git@` or an absolute path:
+  never a relative one (pi would resolve it in the runner's folder) and never
+  one that starts with `-`.
+- **Scripts.** `maintenance.run` names a script, the version it installs and
+  its SHA-256 and size. The runner opens the transfer channel with
+  `transferId`, receives the file (32 MiB at most), and keeps it only if
+  size and hash match the order and the file names that version
+  (`VERSION='…'` or `PI_VERSION='…'`). Otherwise it answers `invalid_params`
+  and runs nothing. It refuses `update-runner` with `not_allowed` when it is
+  not an installed copy (`install-runner.sh`) or has no service to start it
+  again, and refuses both scripts with `busy` while a session runs.
+- **Runner update.** `update-runner.sh --from-runner` unpacks and checks the new
+  version next to the old one and stages it (`next`). The answer says
+  `restart: true`; the runner then ends with exit code 75, and its service
+  starts it again. The launcher starts the staged version on trial. Once that version
+  reaches an orchestrator (or, unpaired, starts at all), it becomes `current`.
+  If it stops before that, or does not confirm within 2 minutes, the launcher
+  goes back to the old version, and the status reports `install.failedUpdate`.
+- **Status.** From 1.4 the status has `install { installed, service,
+  failedUpdate }`.
+
+The scripts (`install-runner.sh`, `update-runner.sh`, `update-pi.sh`) are
+plain `sh` with a fixed version and SHA-256. They can be downloaded from
+Settings › Remote (`GET /api/remote/scripts/:name`, header `X-Content-SHA256`)
+and run by hand on the PC. `install-runner.sh <invitation> --folder <path>`
+installs and pairs in one step. The runner scripts carry the runner
+(its packages and `zod`) as a deterministic tar.gz inside the script.
+`update-pi.sh` fetches pi's npm package, checks its SHA-256 and installs it
+with `npm install -g --ignore-scripts`.
 
 ## Transfer channel
 

@@ -9,7 +9,8 @@
     "pi2web-runner": "src/cli.ts"
   },
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./maintenance": "./src/maintenance-exports.ts"
   },
   "dependencies": {
     "@pi2web/bridge": "0.0.0",

@@ -1,6 +1,9 @@
-// The service templates (templates/), filled in for this machine: the node
-// binary, this command, the runner's folder and the PATH it finds pi on. The
-// runner runs as the user who installs it, never as root.
+// The service templates (templates/), filled in for this machine: the command
+// (node and this file, or the launcher of an installed copy, which starts a
+// staged update on trial), the runner's folder and the PATH it finds pi on.
+// `P2W_RUNNER_SERVICE` tells the runner that it is started again when it
+// exits, so it may update itself. The runner runs as the user who installs
+// it, never as root.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,8 +11,8 @@ import { fileURLToPath } from "node:url";
 export type ServiceKind = "systemd" | "launchd";
 
 export interface ServiceValues {
-  node: string;
-  cli: string;
+  /** The program and its arguments before `start`. */
+  command: string[];
   dir: string;
   path: string;
 }
@@ -29,16 +32,15 @@ function xml(value: string): string {
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
 export function renderService(kind: ServiceKind, values: ServiceValues): string {
-  for (const value of Object.values(values)) if (CONTROL.test(value)) throw new Error("A path holds a control character.");
+  for (const value of [...values.command, values.dir, values.path]) if (CONTROL.test(value)) throw new Error("A path holds a control character.");
   const template = readFileSync(fileURLToPath(new URL(`../templates/${TEMPLATES[kind]}`, import.meta.url)), "utf8");
   const fill: Record<string, string> =
     kind === "systemd"
       ? {
-          NODE: systemdQuote(values.node),
-          CLI: systemdQuote(values.cli),
+          COMMAND: values.command.map(systemdQuote).join(" "),
           ENV_DIR: systemdQuote(`P2W_RUNNER_DIR=${values.dir}`),
           ENV_PATH: systemdQuote(`PATH=${values.path}`),
         }
-      : { NODE: xml(values.node), CLI: xml(values.cli), DIR: xml(values.dir), PATH: xml(values.path), LOG: xml(join(values.dir, "runner.log")) };
+      : { ARGS: values.command.map((word) => `<string>${xml(word)}</string>`).join("\n    "), DIR: xml(values.dir), PATH: xml(values.path), LOG: xml(join(values.dir, "runner.log")) };
   return template.replace(/\{\{([A-Z_]+)\}\}/g, (_, name: string) => fill[name] ?? "");
 }
