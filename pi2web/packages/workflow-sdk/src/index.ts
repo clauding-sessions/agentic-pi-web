@@ -2,9 +2,12 @@
 // harness that runs a node or a trigger with a fake context, so a plugin is testable without Pi Web.
 
 export * from "./types.ts";
+export * from "./node-types.ts";
+export * from "./trigger-node-types.ts";
+export * from "./node-helper-types.ts";
 export { runNode, runTrigger, type RunNodeOptions, type RunNodeResult, type RunTriggerResult } from "./harness.ts";
 
-import type { CredentialTypeModule, NodeType } from "./types.ts";
+import type { CredentialTypeModule, NodeType } from "./node-types.ts";
 
 /** The current plugin interface version (11 §5). */
 export const API_VERSION = 1 as const;

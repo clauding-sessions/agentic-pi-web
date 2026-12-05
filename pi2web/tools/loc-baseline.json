@@ -36,6 +36,5 @@
   "packages/web/hooks/useGroupDrag.ts": 519,
   "packages/web/lib/markdown.ts": 904,
   "packages/web/lib/session-tree.ts": 1119,
-  "packages/web/lib/types.ts": 411,
-  "packages/workflow-sdk/src/types.ts": 528
+  "packages/web/lib/types.ts": 411
 }

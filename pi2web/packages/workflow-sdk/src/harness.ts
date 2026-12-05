@@ -2,7 +2,10 @@
 // ("={{ … }}") are evaluated with plain JavaScript and `$json`, `$itemIndex`, `$input`, `$vars`:
 // enough for a plugin's tests. Pi Web evaluates them in its sandbox (03), with every variable.
 
-import type { BinaryRef, HttpRequestOptions, ExecuteContext, Item, NodeProperty, NodeType, ParameterValue, Params, ResumeData, TriggerContext, WaitRequest, WorkflowNode } from "./types.ts";
+import type { BinaryRef, Item, ParameterValue, Params, WorkflowNode } from "./types.ts";
+import type { ExecuteContext, NodeProperty, NodeType, ResumeData, WaitRequest } from "./node-types.ts";
+import type { TriggerContext } from "./trigger-node-types.ts";
+import type { HttpRequestOptions } from "./node-helper-types.ts";
 
 export interface RunNodeOptions {
   parameters?: Params;
