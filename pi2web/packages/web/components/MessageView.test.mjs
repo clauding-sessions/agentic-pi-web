@@ -10,18 +10,13 @@ const jiti = createJiti(import.meta.url, {
 });
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
-const {
-  AssistantMessageHeader,
-  CompactionSummaryDetails,
-  MessageView,
-  PatchDiffFiles,
-  ThinkingBlock,
-  formatToolDuration,
-  getModelDisplayName,
-  getToolCallInputText,
-  readImageUnsupportedModel,
-  replaceUserMessageText,
-} = await jiti.import("./MessageView.tsx");
+const { MessageView } = await jiti.import("./MessageView.tsx");
+const { AssistantMessageHeader } = await jiti.import("./message-view/AssistantMessageHeader.tsx");
+const { CompactionSummaryDetails } = await jiti.import("./message-view/CompactionMessageView.tsx");
+const { PatchDiffFiles } = await jiti.import("./message-view/PatchDiff.tsx");
+const { ThinkingBlock } = await jiti.import("./message-view/ThinkingBlock.tsx");
+const { formatToolDuration, getModelDisplayName, replaceUserMessageText } = await jiti.import("@/lib/message-view");
+const { getToolCallInputText, readImageUnsupportedModel } = await jiti.import("@/lib/tool-call-card");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { splitFinalAssistantBlocks } = await jiti.import("@/lib/message-display");
 const { clearExpandedToolCalls, setToolCallExpanded } = await jiti.import("@/lib/tool-call-expansion");
@@ -220,7 +215,7 @@ test("keys an assistant message's blocks by their place, not the entry id (#1184
   // A message of the running turn gets its entry id when the file is read again.
   // A block keyed by it remounted then: open thinking closed, a tool output's
   // scroll went back to the top. ThinkingBlock drops what it loaded for another id.
-  const source = ts.createSourceFile("MessageView.tsx", readFileSync(new URL("./MessageView.tsx", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = ts.createSourceFile("AssistantMessageView.tsx", readFileSync(new URL("./message-view/AssistantMessageView.tsx", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const keys = [];
   (function visit(node) {
     if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && node.tagName.getText(source) === "BlockView") {
@@ -569,8 +564,9 @@ test("a reply's usage line reads like pi's TUI footer, then the turn's time", ()
     { turnDurationMs: 10_000 },
   );
   // The arrows and the clock are drawn as SVG; their characters and words stay
-  // as font-size 0 text, so a copied selection reads like the footer.
-  assert.equal(html.match(/<svg[^>]*aria-hidden="true"/g)?.length, 3);
+  // as font-size 0 text, so a copied selection reads like the footer. (The copy
+  // button's icon is hidden too, and drawn on a 24px grid.)
+  assert.equal(html.match(/<svg[^>]*viewBox="0 0 12 12"[^>]*aria-hidden="true"/g)?.length, 3);
   const text = html.replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<span style="font-size:0">([^<]*)<\/span>/g, "$1");
   // Each count is its own span; the spaces between them stay in the text.
   assert.match(text, /<span>↑1\.2k<\/span> <span>↓567<\/span> <span>R85k<\/span> <span>W12<\/span> <span>\$0\.0036<\/span> <span>·<\/span> <span>took 10s<\/span>/);
@@ -1267,7 +1263,9 @@ test("one column names a file section by the file's own path, not by Before and 
 });
 
 test("the layout is the viewport's choice, taken once for both the patch input and the patch result", () => {
-  const source = readFileSync(new URL("./MessageView.tsx", import.meta.url), "utf8");
+  const source = ["./message-view/PatchDiff.tsx", "./message-view/ToolCallBlock.tsx"]
+    .map((file) => readFileSync(new URL(file, import.meta.url), "utf8"))
+    .join("\n");
 
   // The applied-patch card, a result's patch and a pending edit's preview all
   // render through SplitFilesView, so a phone never gets one of each.
