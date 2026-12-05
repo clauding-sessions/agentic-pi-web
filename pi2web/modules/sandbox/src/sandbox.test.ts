@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fakePiTestApp } from "@pi2web/server/testing";
 import { createSandboxModule } from "./index.ts";
-import { foldersFor, NO_SETTINGS } from "./store.ts";
+import { foldersFor, NO_SETTINGS } from "./models/sandbox-store.ts";
 
 function setup(t: { after(fn: () => unknown): void }) {
   const state = mkdtempSync(join(tmpdir(), "p2w-sandbox-settings-"));

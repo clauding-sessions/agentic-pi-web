@@ -1,0 +1,57 @@
+// The sandbox's settings and what every running pi's bridge is told: the
+// folders a sandboxed session's tools may reach besides the project.
+import { TO_BRIDGE, type SandboxGrants } from "@pi2web/bridge";
+import { findLauncher } from "@pi2web/sandbox";
+import type { ProcessManager, SessionProcess } from "@pi2web/server";
+import { z } from "zod";
+import { foldersFor, type SandboxSettings, type SandboxStore } from "../models/sandbox-store.ts";
+
+/** Each running sandbox probes again; a slow one does not hold the answer longer. */
+const REFRESH_TIMEOUT_MS = 20_000;
+const AnyStatus = z.unknown();
+
+export class SandboxService {
+  readonly #store: SandboxStore;
+  readonly #processes: ProcessManager;
+  readonly #home: string;
+  readonly #stateDir: string;
+
+  constructor(store: SandboxStore, processes: ProcessManager, paths: { home: string; stateDir: string }) {
+    this.#store = store;
+    this.#processes = processes;
+    this.#home = paths.home;
+    this.#stateDir = paths.stateDir;
+  }
+
+  async read() {
+    const stored = await this.#store.read();
+    return { settings: stored.settings, home: this.#home, available: availability(), ...(stored.unreadable ? { unreadable: true } : {}) };
+  }
+
+  /** Replaces the settings; running sandboxes are set up again with the new folders. */
+  async replace(settings: SandboxSettings) {
+    await this.#store.write(settings);
+    await this.#refreshAll();
+    return this.read();
+  }
+
+  /** The folders for a process's own folder, never one its bridge names; the state folder stays hidden. */
+  async grantsFor(proc: SessionProcess): Promise<SandboxGrants> {
+    const { settings } = await this.#store.read();
+    return { folders: foldersFor(settings, proc.cwd), hidden: [this.#stateDir] };
+  }
+
+  /** Every connected bridge sets its sandbox up again; one that is off answers at once. */
+  async #refreshAll(): Promise<void> {
+    await Promise.allSettled(
+      this.#processes.sessions().map((proc) => (proc.bridge?.connected ? proc.bridge.request(TO_BRIDGE.sandboxRefresh, undefined, AnyStatus, REFRESH_TIMEOUT_MS) : undefined)),
+    );
+  }
+}
+
+/** Whether this machine has the sandbox program; whether it starts is known only when a session tries it. */
+function availability(): { ok: boolean; reason?: string } {
+  if (process.platform !== "linux" && process.platform !== "darwin") return { ok: false, reason: "The sandbox runs on Linux and macOS only." };
+  if (findLauncher(process.platform, process.env.PATH)) return { ok: true };
+  return { ok: false, reason: process.platform === "darwin" ? "sandbox-exec was not found." : "bubblewrap (bwrap) is not installed." };
+}

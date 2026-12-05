@@ -39,7 +39,8 @@ views/            HTML a route renders (only modules that render pages)
 test-support.ts   helpers shared by the module's tests
 ```
 
-Tests live next to the file they test (`<file>.test.ts`).
+Tests live next to the file they test (`<file>.test.ts`); a test of the whole
+module through its routes sits next to `index.ts` (`<module>.test.ts`).
 
 Rules:
 

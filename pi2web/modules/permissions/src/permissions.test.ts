@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { ProcessManager, SessionProcess } from "@pi2web/server";
 import { fakePiTestApp } from "@pi2web/server/testing";
-import { PermissionGate } from "./gate.ts";
+import { PermissionGate } from "./services/permission-gate.ts";
 import { createPermissionsModule } from "./index.ts";
 import { DEFAULT_SETTINGS, PermissionStore } from "@pi2web/permissions";
 

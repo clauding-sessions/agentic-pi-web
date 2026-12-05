@@ -122,13 +122,6 @@
   "modules/notify/src/web-push.ts": {
     "module-layout": 1
   },
-  "modules/permissions/src/gate.ts": {
-    "module-layout": 1
-  },
-  "modules/permissions/src/routes.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 1
-  },
   "modules/remote/src/connections.ts": {
     "module-layout": 1
   },
@@ -186,12 +179,6 @@
   "modules/remote/src/workspace-routes.ts": {
     "module-layout": 1,
     "http-outside-controller": 2
-  },
-  "modules/sandbox/src/index.ts": {
-    "http-outside-controller": 1
-  },
-  "modules/sandbox/src/store.ts": {
-    "module-layout": 1
   },
   "modules/sessions/src/delete.ts": {
     "module-layout": 1
