@@ -37,7 +37,7 @@ import {
 } from "@/lib/api/remote";
 import { RemoteMaintenance } from "./RemoteMaintenance";
 import { RemoteWireGuard } from "./RemoteWireGuard";
-import { ConfigButton, ConfigSwitch } from "./SettingsUi";
+import { ConfigButton, ConfigSwitch } from "./settings-ui/ConfigControls";
 
 const POLL_MS = 3_000;
 

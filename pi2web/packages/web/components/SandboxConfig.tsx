@@ -15,7 +15,7 @@ import {
   type SandboxSettingsResponse,
 } from "@/lib/sandbox";
 import { readSandboxSettings, saveSandboxSettings } from "@/lib/api/sandbox";
-import { ConfigButton, ConfigSwitch } from "./SettingsUi";
+import { ConfigButton, ConfigSwitch } from "./settings-ui/ConfigControls";
 
 const ACCESS: readonly FolderAccess[] = ["read", "write"];
 

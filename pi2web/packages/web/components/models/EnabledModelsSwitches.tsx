@@ -8,7 +8,7 @@ import {
   enabledModelsProviderToggle,
   findProviderView,
 } from "@/lib/models-settings/enabled-models-view";
-import { ConfigButton, ConfigSwitch } from "@/components/SettingsUi";
+import { ConfigButton, ConfigSwitch } from "@/components/settings-ui/ConfigControls";
 
 
 /** Panel-wide note shown while `enabledModels` narrows the selector. */

@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { ModelContextSettings } from "@/components/ModelContextWindow";
-import { ConfigButton, ConfigDetailActions, ConfigDetailHeader, ConfigDetailHeaderInfo } from "@/components/SettingsUi";
+import { ConfigButton } from "@/components/settings-ui/ConfigControls";
+import { ConfigDetailActions, ConfigDetailHeader, ConfigDetailHeaderInfo } from "@/components/SettingsUi";
 import type { EnabledModelsController } from "@/hooks/models-settings/useEnabledModels";
 import { EnabledModelsSection } from "@/components/EnabledModelsSection";
 import { OAuthPastePanel } from "@/components/OAuthPastePanel";

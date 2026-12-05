@@ -5,7 +5,8 @@ import type { McpConfigFieldRef, McpServerInfo, McpServerStatus, McpSessionStatu
 import { useI18n } from "@/hooks/useI18n";
 import { displayMcpPath, mcpFieldLabel, revealHiddenCharacters } from "@/lib/mcp-server-display";
 import { focusIfLost } from "@/lib/stacked-dialog";
-import { ConfigButton, ConfigDetailGridRow } from "@/components/SettingsUi";
+import { ConfigButton } from "@/components/settings-ui/ConfigControls";
+import { ConfigDetailGridRow } from "@/components/SettingsUi";
 import {
   MCP_TEST_BLOCK_KEYS,
   MCP_TEST_REFUSAL_KEYS,

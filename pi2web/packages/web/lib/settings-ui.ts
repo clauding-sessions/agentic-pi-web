@@ -32,3 +32,20 @@ export function projectTrustReloadKey(trust: ProjectTrustStatus | null | undefin
 export function scopeLabel(scope: "global" | "project", t: Translate): string {
   return scope === "project" ? t("skills.scope.project") : t("skills.scope.global");
 }
+
+/**
+ * Whether a key in a multiline add box submits it: Cmd/Ctrl+Enter, never a
+ * plain Enter (a line break) and never while an input method composes, whose
+ * Enter picks a candidate.
+ */
+export function addSourceKeySubmits(event: {
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  nativeEvent?: { isComposing?: boolean };
+  keyCode?: number;
+}): boolean {
+  if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey)) return false;
+  // Safari reports a composing Enter as keyCode 229 without isComposing.
+  return event.nativeEvent?.isComposing !== true && event.keyCode !== 229;
+}

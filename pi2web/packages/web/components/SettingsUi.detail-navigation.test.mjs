@@ -9,7 +9,7 @@ const jiti = createJiti(import.meta.url, {
 });
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
-const { ConfigDetailNavigationContext, ConfigSplitView } = await jiti.import("./SettingsUi.tsx");
+const { ConfigDetailNavigationContext, ConfigSplitView } = { ...(await jiti.import("./SettingsUi.tsx")), ...(await jiti.import("../hooks/useConfigDetailNavigation.ts")) };
 
 const h = React.createElement;
 const noop = () => {};

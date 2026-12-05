@@ -5,7 +5,8 @@ import { useI18n } from "@/hooks/useI18n";
 import { revealHiddenCharacters } from "@/lib/mcp-server-display";
 import { focusIfLost } from "@/lib/stacked-dialog";
 import { OAuthPastePanel } from "@/components/OAuthPastePanel";
-import { ConfigButton, ConfigDetailGridRow } from "@/components/SettingsUi";
+import { ConfigButton } from "@/components/settings-ui/ConfigControls";
+import { ConfigDetailGridRow } from "@/components/SettingsUi";
 import type { McpTestBlock } from "@/lib/mcp-settings/test-runs";
 import type { McpActionFailure } from "@/lib/api/mcp";
 import {

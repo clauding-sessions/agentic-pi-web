@@ -2,7 +2,7 @@
 // run at once, and the reload a change needs in the open session.
 import { useI18n } from "@/hooks/useI18n";
 import type { useSubagentSettings } from "@/hooks/useSubagentSettings";
-import { ConfigButton, ConfigSwitch } from "../SettingsUi";
+import { ConfigButton, ConfigSwitch } from "../settings-ui/ConfigControls";
 
 export function SubagentSettingRow({ settings, sessionId }: { settings: ReturnType<typeof useSubagentSettings>; sessionId: string | null }) {
   const { t } = useI18n();

@@ -18,7 +18,8 @@ import {
 import { pathWithHome } from "@/lib/display-path";
 import { projectNameOf } from "@/lib/session-tree/families";
 import { ActivitySummary } from "./SessionTreeBadges";
-import { SidebarMenu, type SidebarMenuItem } from "./SidebarMenu";
+import { SidebarMenu } from "./SidebarMenu";
+import type { SidebarMenuItem } from "./SidebarMenuSurface";
 import { BranchIcon, ChevronIcon, FolderIcon, FolderPlusIcon, PlusIcon, TrashIcon } from "./SidebarIcons";
 import { WorktreeCreateForm } from "./WorktreeCreateForm";
 import { WorktreeConfirmRow, WorktreeRemoveForm } from "./project-worktree/WorktreeRemoveForms";

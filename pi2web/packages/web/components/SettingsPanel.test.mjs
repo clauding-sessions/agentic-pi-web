@@ -12,9 +12,9 @@ test("the trust dialog Settings › MCP opens stacks above Settings", () => {
 });
 
 test("signing out removes the stored drafts once the server signed out", async () => {
-  const panelSource = await readFile(new URL("./SettingsPanel.tsx", import.meta.url), "utf8");
+  const signOutSource = await readFile(new URL("./settings-general/SignOutSection.tsx", import.meta.url), "utf8");
   assert.match(
-    panelSource,
+    signOutSource,
     /await signOut\(\);\n(?:\s*\/\/[^\n]*\n)*\s*clearStoredDrafts\(\);\n\s*window\.location\.replace\("\/login"\);/,
   );
   // signOut() resolves only once the server signed out.

@@ -5,14 +5,7 @@ import type { McpCodemodeInfo } from "@pi2web/shared/mcp-api-responses";
 import type { McpScope, McpServerInfo } from "@pi2web/shared/mcp-api-types";
 import { useI18n } from "@/hooks/useI18n";
 import { revealHiddenCharacters } from "@/lib/mcp-server-display";
-import {
-  ConfigSidebarGroupLabel,
-  ConfigSidebarGroupStatus,
-  ConfigSidebarGroupSwitch,
-  ConfigSidebarItem,
-  ConfigSidebarText,
-  ConfigStatusDot,
-} from "@/components/SettingsUi";
+import { ConfigSidebarGroupLabel, ConfigSidebarGroupStatus, ConfigSidebarGroupSwitch, ConfigSidebarItem, ConfigSidebarText, ConfigStatusDot } from "@/components/SettingsUi";
 import { mcpGroupSwitchChecked, type McpWriteBlock } from "@/lib/mcp-settings/switches";
 import { MCP_CODEMODE_STATE_KEYS, mcpCodemodeRowState, mcpCodemodeTone } from "@/lib/mcp-settings/codemode";
 import { mcpGroupCounts, mcpGroupEmptyKey, type McpServerGroup } from "@/lib/mcp-settings/groups";

@@ -8,7 +8,7 @@ import {
   findProviderView,
   isLastEnabledModel,
 } from "@/lib/models-settings/enabled-models-view";
-import { ConfigButton, ConfigSwitch } from "./SettingsUi";
+import { ConfigButton, ConfigSwitch } from "./settings-ui/ConfigControls";
 import { ModelContextWindow, type ModelContextSettings } from "./ModelContextWindow";
 
 /** Per-model switches for a provider that owns its own model list. */

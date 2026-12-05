@@ -11,7 +11,6 @@ import { AgentProfileForm } from "./agents/AgentProfileForm";
 import { AgentProfileList } from "./agents/AgentProfileList";
 import { SubagentSettingRow } from "./agents/SubagentSettingRow";
 import {
-  ConfigButton,
   ConfigDetail,
   ConfigDetailActions,
   ConfigDetailHeader,
@@ -20,11 +19,10 @@ import {
   ConfigEmptyState,
   ConfigFooter,
   ConfigPanelShell,
-  ConfigSaveTarget,
-  ConfigScopeTag,
   ConfigSplitView,
-  ConfigSwitch,
 } from "./SettingsUi";
+import { ConfigButton, ConfigSwitch } from "./settings-ui/ConfigControls";
+import { ConfigSaveTarget, ConfigScopeTag } from "./settings-ui/ConfigScope";
 
 export function AgentsConfig({
   cwd,

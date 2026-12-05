@@ -9,8 +9,6 @@ import {
   setLastSettingsSelection,
 } from "@/lib/settings-navigation";
 import {
-  ConfigAddSourcePanel,
-  ConfigButton,
   ConfigDetail,
   ConfigDetailActions,
   ConfigDetailGrid,
@@ -21,11 +19,9 @@ import {
   ConfigDetailTitle,
   ConfigEmptyState,
   ConfigFooter,
-  ConfigFooterStatus,
   ConfigListAction,
   ConfigPanelShell,
-  ConfigSaveTarget,
-  ConfigScopeTag,
+  ConfigSectionTitle,
   ConfigSidebar,
   ConfigSidebarGroupLabel,
   ConfigSidebarGroupStatus,
@@ -33,12 +29,12 @@ import {
   ConfigSidebarItem,
   ConfigSidebarList,
   ConfigSidebarText,
-  ConfigSectionTitle,
   ConfigSplitView,
   ConfigStatusDot,
-  ConfigSwitch,
-  ConfigTrustNotice,
 } from "./SettingsUi";
+import { ConfigButton, ConfigFooterStatus, ConfigSwitch, ConfigTrustNotice } from "./settings-ui/ConfigControls";
+import { ConfigAddSourcePanel } from "./settings-ui/ConfigAddSource";
+import { ConfigSaveTarget, ConfigScopeTag } from "./settings-ui/ConfigScope";
 import { itemsToSwitch, projectTrustReloadKey, scopeLabel } from "@/lib/settings-ui";
 import type { Translate } from "@/lib/i18n/types";
 import { changePlugins, changePluginsMany, checkPluginUpdates, readPlugins } from "@/lib/api/plugins";

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { errorMessage } from "@/lib/errors";
 import { readToolPermissions, saveToolPermissions, type PermissionAction, type PermissionRule, type PermissionSettings, type PermissionsResponse } from "@/lib/api/tool-permissions";
-import { ConfigButton, ConfigSwitch } from "./SettingsUi";
+import { ConfigButton, ConfigSwitch } from "./settings-ui/ConfigControls";
 
 const ACTIONS: readonly PermissionAction[] = ["allow", "ask", "deny"];
 const PATTERN_TOOLS = new Set(["bash", "read", "write", "edit", "ls", "grep", "find"]);

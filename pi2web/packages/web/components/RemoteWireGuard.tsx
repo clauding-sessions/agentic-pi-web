@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { parsePort, wireGuardSetupCommand, type RemoteDevice, type WireGuardView } from "@/lib/remote";
 import { WIREGUARD_CONFIG_URL, addWireGuardPeer, removeWireGuardPeer, saveWireGuard, wireGuardSetupLine } from "@/lib/api/remote";
-import { ConfigButton, ConfigSwitch } from "./SettingsUi";
+import { ConfigButton, ConfigSwitch } from "./settings-ui/ConfigControls";
 
 interface Draft {
   enabled: boolean;

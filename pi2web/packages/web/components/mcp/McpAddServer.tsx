@@ -2,16 +2,10 @@ import { useId, useMemo } from "react";
 import type { McpResponse } from "@pi2web/shared/mcp-api-responses";
 import { useI18n } from "@/hooks/useI18n";
 import { displayMcpPath, mcpFieldLabel, mcpVariableChips, revealHiddenCharacters } from "@/lib/mcp-server-display";
-import {
-  ConfigAddSourcePanel,
-  ConfigButton,
-  type ConfigAddSourceCatalog,
-  ConfigDetailGrid,
-  ConfigDetailGridRow,
-  ConfigField,
-  ConfigSaveTarget,
-  ConfigSectionTitle,
-} from "@/components/SettingsUi";
+import { ConfigAddSourcePanel, type ConfigAddSourceCatalog } from "@/components/settings-ui/ConfigAddSource";
+import { ConfigButton } from "@/components/settings-ui/ConfigControls";
+import { ConfigDetailGrid, ConfigDetailGridRow, ConfigField, ConfigSectionTitle } from "@/components/SettingsUi";
+import { ConfigSaveTarget } from "@/components/settings-ui/ConfigScope";
 import { type McpAddActionRequest, mcpAddAnalysis, mcpAddProjectBlockText, mcpAddRequest } from "@/lib/mcp-settings/add-target";
 import { type McpAddDraft, mcpAddDraftWithPaste, mcpAddOffersRawPi } from "@/lib/mcp-settings/add-draft";
 import { mcpFieldSuggestedVariableName, mcpSuggestedVariableName } from "@/lib/mcp-settings/add-fields";

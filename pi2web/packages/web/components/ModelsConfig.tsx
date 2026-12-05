@@ -9,7 +9,6 @@ import { providerRuntimeName, providerSidebarLabel } from "@/lib/models-settings
 import { isOverridesOnly } from "@/lib/models-settings/view-state";
 import type { ModelContextSettings } from "./ModelContextWindow";
 import {
-  ConfigButton,
   ConfigDetail,
   ConfigDetailStack,
   ConfigEmptyState,
@@ -21,8 +20,9 @@ import {
   ConfigSidebarList,
   ConfigSidebarText,
   ConfigSplitView,
-  useConfigDetailNavigation,
 } from "./SettingsUi";
+import { ConfigButton } from "./settings-ui/ConfigControls";
+import { useConfigDetailNavigation } from "../hooks/useConfigDetailNavigation";
 import { EnabledModelsBanner } from "./models/EnabledModelsSwitches";
 import { useEnabledModels } from "@/hooks/models-settings/useEnabledModels";
 import { ProviderIcon } from "./ProviderIcon";

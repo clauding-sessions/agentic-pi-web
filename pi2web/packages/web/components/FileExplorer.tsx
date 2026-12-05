@@ -1,7 +1,8 @@
 import { createContext, forwardRef, useContext, useState, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { getFileIcon, FolderIcon } from "./FileIcons";
 import { DownloadIcon, FolderOpenIcon, FolderPlusIcon, MentionIcon, MoreIcon, PencilIcon, TrashIcon } from "./SidebarIcons";
-import { SidebarMenu, SidebarMenuQuestion, type SidebarMenuItem } from "./SidebarMenu";
+import { SidebarMenu, SidebarMenuQuestion } from "./SidebarMenu";
+import type { SidebarMenuItem } from "./SidebarMenuSurface";
 import type { SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
 import {
   getFileDirectory,
@@ -10,7 +11,7 @@ import {
   joinFilePath,
   normalizeFilePathSlashes,
 } from "@/lib/file-paths";
-import type { GitFileStatus, GitFileStatusKind } from "@/lib/git-types";
+import type { GitFileStatus } from "@/lib/git-types";
 import { readGitStatus } from "@/lib/api/git";
 import { searchFileIndex } from "@/lib/api/file-index";
 import {
@@ -37,6 +38,7 @@ import { errorMessage } from "@/lib/errors";
 import { buildAtMentionText } from "@pi2web/shared/file-fuzzy";
 import { allowOutsideLink, checkUpload, createFolder, deleteFileEntry, fileUrl, listDirectory, moveFileEntry, uploadFiles, type UploadConflictStrategy, type UploadResponse } from "@/lib/api/files";
 import { FILE_ENTRY_DRAG_MIME, fileEntryDragData } from "@/lib/file-entry-drag";
+import { GIT_STATUS_COLORS, GitStatusBadge, OutsideLinkIcon } from "./file-explorer/FileBadges";
 /** Why a listed entry is normally left out; only listings with `hidden=1` report it. */
 type HiddenReason = Exclude<FileTreeHiddenReason, "always">;
 
@@ -209,7 +211,6 @@ type UploadPhase = "idle" | "checking" | "uploading";
 // project and back (a session picked in another group) does not fold the tree.
 const expandedPathsByCwd = createExpandedPathsMemory();
 
-
 async function fetchEntries(dirPath: string, showHidden = false): Promise<FileNode[]> {
   return (await listDirectory(dirPath, showHidden)).map((e) => ({
     name: e.name,
@@ -222,57 +223,6 @@ async function fetchEntries(dirPath: string, showHidden = false): Promise<FileNo
     outsideLinkEncloses: e.outsideLinkEncloses,
     hidden: e.hidden as HiddenReason | undefined,
   }));
-}
-
-const GIT_STATUS_KEYS: Record<GitFileStatusKind, string> = {
-  modified: "files.modified",
-  added: "files.added",
-  deleted: "files.deleted",
-  renamed: "files.renamed",
-  untracked: "files.untracked",
-  conflict: "files.conflict",
-};
-
-const GIT_STATUS_COLORS: Record<GitFileStatusKind, string> = {
-  modified: "#d6a84b",
-  added: "var(--success)",
-  deleted: "var(--danger)",
-  renamed: "#60a5fa",
-  untracked: "var(--success)",
-  conflict: "var(--danger)",
-};
-
-function GitStatusBadge({ status, t }: { status: GitFileStatus; t: Translate }) {
-  return (
-    <span
-      title={t(GIT_STATUS_KEYS[status.status])}
-      aria-label={t(GIT_STATUS_KEYS[status.status])}
-      style={{
-        width: 14,
-        height: 14,
-        flexShrink: 0,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        color: GIT_STATUS_COLORS[status.status],
-        fontFamily: "var(--font-mono)",
-        fontSize: 11,
-        fontWeight: 600,
-      }}
-    >
-      {status.code}
-    </span>
-  );
-}
-
-function OutsideLinkIcon({ size = 11 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M15 3h6v6" />
-      <path d="M10 14 21 3" />
-      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-    </svg>
-  );
 }
 
 // Listed only while the explorer shows ignored files: dimmed like VS Code's
@@ -1456,7 +1406,6 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
     return items;
   }, [cwd, deleteNode, fileManager, handleToggleExpanded, menu, notify, onAtMention, t]);
 
-
   const resetFileDrag = useCallback(() => {
     fileDragDepthRef.current = 0;
     setFileDragActive(false);
@@ -1633,8 +1582,6 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
       return next;
     });
   }, []);
-
-
 
   return (
     <FileManageContext.Provider value={manageApi}>

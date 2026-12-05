@@ -8,18 +8,9 @@ import { useI18n } from "@/hooks/useI18n";
 import { shortenPath } from "@/lib/display-path";
 import { displayMcpPath } from "@/lib/mcp-server-display";
 import { focusAfterChange, focusIfLost } from "@/lib/stacked-dialog";
-import {
-  ConfigButton,
-  ConfigDetail,
-  ConfigDetailStack,
-  ConfigEmptyState,
-  ConfigFooter,
-  ConfigListAction,
-  ConfigPanelShell,
-  ConfigSidebar,
-  ConfigSidebarList,
-  ConfigSplitView,
-} from "@/components/SettingsUi";
+import { ConfigButton } from "@/components/settings-ui/ConfigControls";
+import { ConfigListAction } from "@/components/SettingsUi";
+import { ConfigDetail, ConfigDetailStack, ConfigEmptyState, ConfigFooter, ConfigPanelShell, ConfigSidebar, ConfigSidebarList, ConfigSplitView } from "@/components/SettingsUi";
 import { mcpTestBlock, type McpTestRun, mcpTestRunFor, mcpWithTestResults } from "@/lib/mcp-settings/test-runs";
 import { MCP_READ_ONLY_KEYS, mcpInProjectView, mcpWriteBlock, type McpWriteBlock, mcpWritesOff } from "@/lib/mcp-settings/switches";
 import { mcpEffectiveAutoEnableCodemode } from "@/lib/mcp-settings/codemode";

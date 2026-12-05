@@ -15,18 +15,9 @@ import {
   mcpVariableReferencesKey,
   revealHiddenCharacters,
 } from "@/lib/mcp-server-display";
-import {
-  ConfigButton,
-  ConfigDetailActions,
-  ConfigDetailGrid,
-  ConfigDetailGridRow,
-  ConfigDetailHeader,
-  ConfigDetailHeaderInfo,
-  ConfigDetailStack,
-  ConfigDetailTitle,
-  ConfigScopeTag,
-  ConfigSwitch,
-} from "@/components/SettingsUi";
+import { ConfigButton, ConfigSwitch } from "@/components/settings-ui/ConfigControls";
+import { ConfigDetailActions, ConfigDetailGrid, ConfigDetailGridRow, ConfigDetailHeader, ConfigDetailHeaderInfo, ConfigDetailStack, ConfigDetailTitle } from "@/components/SettingsUi";
+import { ConfigScopeTag } from "@/components/settings-ui/ConfigScope";
 import type { McpTestBlock, McpTestRun } from "@/lib/mcp-settings/test-runs";
 import type { McpInProjectView, McpWriteBlock } from "@/lib/mcp-settings/switches";
 import { type McpAutoEnableCodemode, mcpExposureReachNotice } from "@/lib/mcp-settings/codemode";

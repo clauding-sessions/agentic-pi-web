@@ -19,7 +19,11 @@ const {
   sidebarMenuHasFilter,
   hasCustomMenuBody,
   SIDEBAR_MENU_FILTER_MIN_CHOICES,
-} = await jiti.import("./SidebarMenu.tsx");
+} = {
+  ...(await jiti.import("./SidebarMenu.tsx")),
+  ...(await jiti.import("./SidebarMenuSurface.tsx")),
+  ...(await jiti.import("../lib/sidebar-menu-focus.ts")),
+};
 const { SpinnerIcon, MoreIcon, PinIcon, TrashIcon } = await jiti.import("./SidebarIcons.tsx");
 const css = await readFile(new URL("../app/sidebar-menu.css", import.meta.url), "utf8");
 

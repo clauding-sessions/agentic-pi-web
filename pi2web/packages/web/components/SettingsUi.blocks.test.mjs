@@ -19,7 +19,13 @@ const {
   ConfigScopeSwitch,
   ConfigScopeTag,
   ConfigTrustNotice,
-} = await jiti.import("./SettingsUi.tsx");
+} = {
+  ...(await jiti.import("./SettingsUi.tsx")),
+  ...(await jiti.import("./settings-ui/ConfigScope.tsx")),
+  ...(await jiti.import("./settings-ui/ConfigAddSource.tsx")),
+  ...(await jiti.import("./settings-ui/ConfigControls.tsx")),
+  ...(await jiti.import("../lib/settings-ui.ts")),
+};
 
 const h = React.createElement;
 const render = (element) => renderToStaticMarkup(element);

@@ -102,7 +102,8 @@ import type { ProjectWorktreePickerHandle } from "@/hooks/useWorktreeMenu";
 import { useWorktreeListing } from "@/hooks/useWorktreeListing";
 import { SessionSearch } from "./SessionSearch";
 import { SessionTree, sessionRowTitle, type SessionTreeReveal } from "./SessionTree";
-import { SidebarMenu, SidebarMenuQuestion, type SidebarMenuItem } from "./SidebarMenu";
+import { SidebarMenu, SidebarMenuQuestion } from "./SidebarMenu";
+import type { SidebarMenuItem } from "./SidebarMenuSurface";
 import type { SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
 import { SidebarToast, type SidebarToastAction, type SidebarToastData } from "./SidebarToast";
 import {
@@ -143,6 +144,7 @@ import {
   type FileManagerAvailability,
 } from "@/lib/api/folders";
 import { deleteProjectSessions, deleteSession, forkSession, listSessions, renameSession } from "@/lib/api/sessions";
+import { ToolbarIconButton } from "./session-sidebar/ToolbarIconButton";
 
 // Server error codes with a translation; any other code is shown verbatim.
 const FILE_MANAGER_ERROR_KEYS: Record<string, string> = {
@@ -156,59 +158,6 @@ declare global {
       selectDirectory: () => Promise<string | null>;
     };
   }
-}
-
-/**
- * A key of the files' actions: in the files section's header row below the
- * sessions, or in the files tab's row under the project and worktree.
- */
-function ToolbarIconButton({
-  ref,
-  onClick,
-  title,
-  disabled,
-  pressed,
-  expanded,
-  controls,
-  menu,
-  done,
-  className,
-  children,
-}: {
-  ref?: Ref<HTMLButtonElement>;
-  onClick: () => void;
-  title: string;
-  disabled?: boolean;
-  /** A toggle's state: shown pressed (accent) and exposed as aria-pressed. */
-  pressed?: boolean;
-  /** What it opens is open (the file search): shown as pressed, exposed as aria-expanded. */
-  expanded?: boolean;
-  /** The id of what it opens. */
-  controls?: string;
-  /** It opens a menu (the Upload key's files or folder): `expanded` says whether it is open. */
-  menu?: boolean;
-  /** Brief confirmation after an action (refresh). */
-  done?: boolean;
-  className?: string;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      ref={ref}
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      aria-label={title}
-      aria-pressed={pressed}
-      aria-expanded={expanded}
-      aria-controls={controls}
-      aria-haspopup={menu ? "menu" : undefined}
-      className={`sidebar-tool-button${pressed || expanded ? " is-active" : ""}${done ? " is-done" : ""}${className ? ` ${className}` : ""}`}
-    >
-      {children}
-    </button>
-  );
 }
 
 /** How a pick in the sidebar opens a session. */
@@ -289,7 +238,6 @@ export interface SessionSidebarControl {
    *  its parent's tab, as a search hit opens it); false when it is not listed. */
   openSession(sessionId: string): boolean;
 }
-
 
 interface ProjectSelection {
   root: string;
@@ -1280,7 +1228,6 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     }
   }, [selectedCwdProp]);
 
-
   // Auto-select cwd and restore session from URL on first load
   useEffect(() => {
     if (allSessions.length === 0 || skipInitialProjectSelection) return;
@@ -1303,7 +1250,6 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
       if (projects.length > 0) setSelectedCwd(projects[0].root);
     }
   }, [allSessions, selectedCwd, initialSessionId, initialSessionLinked, skipInitialProjectSelection, onSelectSession, onInitialRestoreDone, showToast, t]);
-
 
   // `purpose`: who asked, the folder picker's opener by default ("Use default directory" names its own).
   const commitCustomPath = useCallback(async (candidate?: string, { remember = true, purpose = customPathOpen } = {}) => {
@@ -1366,7 +1312,6 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   // The composer's bar asks through the handle, which is made once.
   const handleDefaultCwdRef = useRef(handleDefaultCwd);
   handleDefaultCwdRef.current = handleDefaultCwd;
-
 
   // The files tab's picks move the sidebar's cwd, with the identity the
   // picker read from the project list or the worktree listing: a pinned

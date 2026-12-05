@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { HttpProxySettingsResponse } from "@/lib/api-types";
 import { readHttpProxy, saveHttpProxy } from "@/lib/api/general-settings";
-import { ConfigButton, ConfigDetailActions, ConfigSwitch } from "./SettingsUi";
+import { ConfigDetailActions } from "./SettingsUi";
+import { ConfigButton, ConfigSwitch } from "./settings-ui/ConfigControls";
 
 const ERROR_KEYS = {
   load: "settings.httpProxyLoadFailed",

@@ -10,7 +10,7 @@ const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { ProjectWorktreePicker } = await jiti.import("./ProjectWorktreePicker.tsx");
 const { WorktreeRemoveForm } = await jiti.import("./project-worktree/WorktreeRemoveForms.tsx");
-const { SidebarMenuSurface } = await jiti.import("./SidebarMenu.tsx");
+const { SidebarMenuSurface } = { ...(await jiti.import("./SidebarMenu.tsx")), ...(await jiti.import("./SidebarMenuSurface.tsx")) };
 const source = await readSources(import.meta.url, "./ProjectWorktreePicker.tsx", "./project-worktree/", "../hooks/useWorktreeMenu.ts");
 const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
 

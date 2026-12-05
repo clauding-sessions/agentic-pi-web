@@ -6,16 +6,9 @@ import type { McpCodemodeInfo, McpCodemodeInlineBudget, McpCodemodeMode } from "
 import { useI18n } from "@/hooks/useI18n";
 import { revealHiddenCharacters } from "@/lib/mcp-server-display";
 import { focusIfLost } from "@/lib/stacked-dialog";
-import {
-  ConfigButton,
-  ConfigDetailGrid,
-  ConfigDetailGridRow,
-  ConfigDetailHeader,
-  ConfigDetailHeaderInfo,
-  ConfigDetailStack,
-  ConfigDetailTitle,
-  ConfigScopeSwitch,
-} from "@/components/SettingsUi";
+import { ConfigButton } from "@/components/settings-ui/ConfigControls";
+import { ConfigDetailGrid, ConfigDetailGridRow, ConfigDetailHeader, ConfigDetailHeaderInfo, ConfigDetailStack, ConfigDetailTitle } from "@/components/SettingsUi";
+import { ConfigScopeSwitch } from "@/components/settings-ui/ConfigScope";
 import {
   MCP_CODEMODE_MODE_DESCRIPTION_KEYS,
   MCP_CODEMODE_MODE_KEYS,
