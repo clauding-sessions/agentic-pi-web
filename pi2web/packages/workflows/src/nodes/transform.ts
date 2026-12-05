@@ -7,7 +7,7 @@ import { DateTime, Duration, type DateTimeUnit, type DurationLikeObject } from "
 import { WorkflowError } from "../errors.ts";
 import type { ExecuteContext, NodeType, PortSpec } from "../node-types.ts";
 import type { Item } from "../types.ts";
-import { getField, setField } from "./data.ts";
+import { getField, setField } from "./item-fields.ts";
 
 function withItem<T>(itemIndex: number, run: () => T): T {
   try {

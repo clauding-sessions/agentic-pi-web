@@ -12,11 +12,11 @@ import { createWorkflowService } from "../service.ts";
 import { encryptCredential, decryptCredential, parseKey, keyIdOf } from "../credentials/store.ts";
 import { maskSecrets, maskHeaders } from "../credentials/mask.ts";
 import { rulePattern, ruleCron, planMissed, nextRun, scheduleItem } from "../nodes/schedule-trigger.ts";
-import { ipAllowed, verifyHmac } from "../nodes/webhook.ts";
+import { ipAllowed, verifyHmac } from "../nodes/webhook-checks.ts";
 import { handleWebhook } from "./webhook-router.ts";
 import { Scheduler } from "./scheduler.ts";
 import { publishSessionEvent } from "./session-events.ts";
-import { diffRefs } from "../nodes/pi-triggers.ts";
+import { diffRefs } from "../nodes/git-trigger.ts";
 
 function setup(t, extra = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-web-workflow-triggers-"));

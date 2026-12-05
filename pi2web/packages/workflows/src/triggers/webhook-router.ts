@@ -8,7 +8,8 @@ import type { WebhookContext, WebhookRequestData, WebhookResponse } from "../nod
 import { getByPath, withDefaults } from "../parameters.ts";
 import type { WorkflowService } from "../service.ts";
 import type { ExecutionSummary, Item } from "../types.ts";
-import { ipAllowed, webhookOptions } from "../nodes/webhook.ts";
+import { webhookOptions } from "../nodes/webhook.ts";
+import { ipAllowed } from "../nodes/webhook-checks.ts";
 import { publicBaseUrl } from "./urls.ts";
 
 /** What `fetch` and `Response` take as a body (the DOM name, without the DOM library). */

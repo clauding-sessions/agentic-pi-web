@@ -1,82 +1,16 @@
-// Webhook trigger and Respond to Webhook (07-triggers.md §4, 05-core-nodes.md).
-// The HTTP side (routing, limits, response modes) is lib/workflows/triggers/webhook-router.ts;
-// this module checks a request against the node's settings and turns it into an item.
+// Webhook trigger (07-triggers.md §4). The HTTP side (routing, limits, response modes) is
+// ../triggers/webhook-router.ts; this module checks a request against the node's settings
+// (webhook-checks.ts) and turns it into an item. Respond to Webhook is respond-to-webhook.ts.
 
-import { createHmac, timingSafeEqual } from "node:crypto";
-import { isIP } from "node:net";
-import { hmacSettings } from "../credentials/types.ts";
 import { maskHeaders } from "../credentials/mask.ts";
-import { WorkflowError } from "../errors.ts";
 import type { NodeType, WebhookContext, WebhookOutcome, WebhookRequestData, WebhookResponse } from "../node-types.ts";
 import type { BinaryRef, Item, Params } from "../types.ts";
+import { constantTimeEqual, ipAllowed, json, list, verifyHmac } from "./webhook-checks.ts";
 
 export const WEBHOOK_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"] as const;
 const INLINE_BINARY_MAX = 16 * 1024 * 1024;
-const STRIPE_TOLERANCE_S = 300;
+
 const BOT_PATTERN = /bot|crawler|spider|slurp|facebookexternalhit|embedly|preview|discord|telegram|whatsapp|slack/i;
-
-export function constantTimeEqual(left: string, right: string): boolean {
-  const a = Buffer.from(left, "utf8");
-  const b = Buffer.from(right, "utf8");
-  if (a.length !== b.length) {
-    timingSafeEqual(a, a);
-    return false;
-  }
-  return timingSafeEqual(a, b);
-}
-
-function ipv4ToNumber(ip: string): number | null {
-  const parts = ip.split(".").map(Number);
-  if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) return null;
-  const [a = 0, b = 0, c = 0, d = 0] = parts;
-  return ((a << 24) >>> 0) + (b << 16) + (c << 8) + d;
-}
-
-function expandIpv6(ip: string): number[] | null {
-  const [head = "", tail] = ip.split("::");
-  const parse = (part: string) => (part ? part.split(":").map((group) => parseInt(group, 16)) : []);
-  const left = parse(head);
-  const right = tail === undefined ? [] : parse(tail);
-  const missing = 8 - left.length - right.length;
-  if (missing < 0 || (tail === undefined && missing !== 0)) return null;
-  const groups = [...left, ...Array(missing).fill(0), ...right];
-  return groups.length === 8 && groups.every((group) => Number.isInteger(group) && group >= 0 && group <= 0xffff) ? groups : null;
-}
-
-/** Whether `ip` lies in one of the CIDR ranges (or equals one of the addresses). */
-export function ipAllowed(ip: string, list: readonly string[]): boolean {
-  const address = ip.startsWith("::ffff:") && isIP(ip.slice(7)) === 4 ? ip.slice(7) : ip;
-  for (const raw of list) {
-    const [range, bitsText] = raw.trim().split("/");
-    if (!range) continue;
-    if (isIP(range) === 4 && isIP(address) === 4) {
-      const bits = bitsText === undefined ? 32 : Number(bitsText);
-      const mask = bits === 0 ? 0 : (~0 << (32 - bits)) >>> 0;
-      const rangeNumber = ipv4ToNumber(range);
-      const addressNumber = ipv4ToNumber(address);
-      if (rangeNumber === null || addressNumber === null) continue;
-      if (((rangeNumber & mask) >>> 0) === ((addressNumber & mask) >>> 0)) return true;
-    } else if (isIP(range) === 6 && isIP(address) === 6) {
-      const bits = bitsText === undefined ? 128 : Number(bitsText);
-      const a = expandIpv6(range);
-      const b = expandIpv6(address);
-      if (!a || !b) continue;
-      let matched = true;
-      for (let bit = 0; bit < bits && matched; bit += 16) {
-        const take = Math.min(16, bits - bit);
-        const mask = (0xffff << (16 - take)) & 0xffff;
-        matched = ((a[bit / 16] ?? 0) & mask) === ((b[bit / 16] ?? 0) & mask);
-      }
-      if (matched) return true;
-    }
-  }
-  return false;
-}
-
-function list(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(String).map((entry) => entry.trim()).filter(Boolean);
-  return String(value ?? "").split(/[\s,]+/).map((entry) => entry.trim()).filter(Boolean);
-}
 
 export interface WebhookOptions {
   rawBody: boolean;
@@ -105,29 +39,6 @@ export function webhookOptions(params: Params): WebhookOptions {
     rateLimitPerMinute: number(options.rateLimitPerMinute, 60, 1, 100_000),
     maxBodyBytes: number(options.maxBodyBytes, 16 * 1024 * 1024, 1024, 64 * 1024 * 1024),
   };
-}
-
-function json(status: number, body: unknown): WebhookResponse {
-  return { status, body };
-}
-
-/** Verifies a body signature; returns the header to mask, or a rejection. */
-export function verifyHmac(data: Record<string, unknown>, request: Pick<WebhookRequestData, "headers" | "rawBody">, now = Date.now()): { header: string } | { reject: WebhookResponse } {
-  const settings = hmacSettings(data);
-  if (!settings.secret) return { reject: json(500, { message: "The HMAC credential has no secret" }) };
-  const received = request.headers[settings.header];
-  if (!received) return { reject: json(401, { message: `Missing ${settings.header} header` }) };
-  if (settings.stripe) {
-    const parts = Object.fromEntries(received.split(",").map((part) => part.split("=").map((piece) => piece.trim())).filter((pair) => pair.length === 2)) as Record<string, string>;
-    const timestamp = Number(parts.t);
-    const signature = parts.v1;
-    if (!Number.isFinite(timestamp) || !signature) return { reject: json(401, { message: "Malformed Stripe-Signature" }) };
-    if (Math.abs(now / 1000 - timestamp) > STRIPE_TOLERANCE_S) return { reject: json(401, { message: "Signature timestamp outside the tolerance" }) };
-    const expected = createHmac("sha256", settings.secret).update(`${parts.t}.`).update(request.rawBody).digest("hex");
-    return constantTimeEqual(expected, signature) ? { header: settings.header } : { reject: json(403, { message: "Invalid signature" }) };
-  }
-  const expected = settings.prefix + createHmac(settings.algorithm, settings.secret).update(request.rawBody).digest(settings.encoding);
-  return constantTimeEqual(expected, received.trim()) ? { header: settings.header } : { reject: json(403, { message: "Invalid signature" }) };
 }
 
 async function parseBody(request: WebhookRequestData, options: WebhookOptions): Promise<{ body: unknown; binary?: Record<string, BinaryRef> } | { reject: WebhookResponse }> {
@@ -361,128 +272,5 @@ export const webhookTrigger: NodeType = {
       return params.responseMode === "lastNode" || params.responseMode === "responseNode" ? params.responseMode : "onReceived";
     },
     handle: handleWebhookRequest,
-  },
-};
-
-function headerEntries(value: unknown): { name: string; value: string }[] {
-  const record = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
-  const entries = Array.isArray(record.entries) ? record.entries : [];
-  return entries
-    .map((entry) => (entry && typeof entry === "object" ? entry as Record<string, unknown> : {}))
-    .filter((entry) => typeof entry.name === "string" && entry.name.trim())
-    .map((entry) => ({ name: String(entry.name).trim(), value: String(entry.value ?? "") }));
-}
-
-export const respondToWebhook: NodeType = {
-  apiVersion: 1,
-  name: "respondToWebhook",
-  displayName: "Respond to Webhook",
-  description: "Sends the answer of a webhook call",
-  icon: "builtin:reply",
-  group: ["action"],
-  aliases: ["response", "reply", "http response"],
-  versions: [1],
-  defaultVersion: 1,
-  inputs: [{ type: "main" }],
-  outputs: [{ type: "main" }],
-  properties: [
-    {
-      name: "respondWith",
-      displayName: "Respond with",
-      type: "options",
-      default: "firstIncomingItem",
-      options: [
-        { name: "First incoming item", value: "firstIncomingItem" },
-        { name: "All incoming items", value: "allIncomingItems" },
-        { name: "JSON", value: "json" },
-        { name: "Text", value: "text" },
-        { name: "Binary file", value: "binary" },
-        { name: "Redirect", value: "redirect" },
-        { name: "No data", value: "noData" },
-      ],
-    },
-    { name: "responseBody", displayName: "Response body", type: "json", default: "{\n  \"ok\": true\n}", displayOptions: { show: { respondWith: ["json"] } } },
-    { name: "responseText", displayName: "Response text", type: "string", default: "", typeOptions: { rows: 4 }, displayOptions: { show: { respondWith: ["text"] } } },
-    { name: "redirectURL", displayName: "Redirect URL", type: "string", default: "", required: true, displayOptions: { show: { respondWith: ["redirect"] } } },
-    { name: "binaryPropertyName", displayName: "Binary property", type: "string", default: "data", displayOptions: { show: { respondWith: ["binary"] } } },
-    {
-      name: "options",
-      displayName: "Options",
-      type: "collection",
-      default: {},
-      options: [
-        { name: "responseCode", displayName: "Response code", type: "number", default: 200, typeOptions: { minValue: 100, maxValue: 599 } },
-        {
-          name: "responseHeaders",
-          displayName: "Response headers",
-          type: "fixedCollection",
-          typeOptions: { multipleValues: true },
-          default: {},
-          options: [{
-            name: "entries",
-            displayName: "Header",
-            type: "collection",
-            default: {},
-            options: [
-              { name: "name", displayName: "Name", type: "string", default: "" },
-              { name: "value", displayName: "Value", type: "string", default: "" },
-            ],
-          }],
-        },
-        { name: "responseKey", displayName: "Put response in field", type: "string", default: "" },
-      ],
-    },
-  ],
-  async execute(ctx) {
-    const items = ctx.getInputData();
-    const respondWith = ctx.getNodeParameter<string>("respondWith", 0, "firstIncomingItem");
-    const options = ctx.getNodeParameter<Record<string, unknown>>("options", 0, {}) ?? {};
-    const status = Number(options.responseCode ?? (respondWith === "redirect" ? 307 : 200));
-    const headers: Record<string, string> = Object.fromEntries(headerEntries(options.responseHeaders).map((entry) => [entry.name, entry.value]));
-    const responseKey = typeof options.responseKey === "string" && options.responseKey.trim() ? options.responseKey.trim() : "";
-    const wrap = (value: unknown) => (responseKey ? { [responseKey]: value } : value);
-    let body: unknown;
-    switch (respondWith) {
-      case "allIncomingItems":
-        body = wrap(items.map((item) => item.json));
-        break;
-      case "json": {
-        const raw = ctx.getNodeParameter<unknown>("responseBody", 0, {});
-        if (typeof raw === "string") {
-          try {
-            body = wrap(JSON.parse(raw));
-          } catch {
-            throw new WorkflowError("invalid_parameter", "Response body is no valid JSON");
-          }
-        } else {
-          body = wrap(raw);
-        }
-        break;
-      }
-      case "text":
-        body = String(ctx.getNodeParameter("responseText", 0, ""));
-        headers["Content-Type"] ??= "text/plain; charset=utf-8";
-        break;
-      case "binary": {
-        const property = ctx.getNodeParameter<string>("binaryPropertyName", 0, "data");
-        const binary = items[0]?.binary?.[property];
-        if (!binary?.data) throw new WorkflowError("invalid_parameter", `The first item has no binary "${property}"`);
-        body = Buffer.from(binary.data, "base64");
-        headers["Content-Type"] ??= binary.mimeType;
-        break;
-      }
-      case "redirect":
-        headers.Location = String(ctx.getNodeParameter("redirectURL", 0, ""));
-        body = undefined;
-        break;
-      case "noData":
-        body = undefined;
-        break;
-      default:
-        body = wrap(items[0]?.json ?? {});
-    }
-    const sent = ctx.sendWebhookResponse({ status: Number.isFinite(status) ? status : 200, headers, ...(body !== undefined ? { body } : {}) });
-    if (!sent) ctx.addHint("No webhook waits for this response (respond mode must be \"Using a Respond to Webhook node\"), or one was sent already", "warning");
-    return [items];
   },
 };

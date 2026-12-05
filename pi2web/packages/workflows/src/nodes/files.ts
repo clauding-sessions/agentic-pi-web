@@ -5,8 +5,10 @@
 import { WorkflowError } from "../errors.ts";
 import type { ExecuteContext, NodeType } from "../node-types.ts";
 import type { BinaryRef, Item } from "../types.ts";
-import { getField } from "./data.ts";
-import { itemsFromRows, ODS_MIME, readOds, readXlsx, rowsFromItems, writeOds, writeXlsx, XLSX_MIME } from "./spreadsheet.ts";
+import { getField } from "./item-fields.ts";
+import { itemsFromRows, rowsFromItems } from "./spreadsheet.ts";
+import { ODS_MIME, readOds, writeOds } from "./ods.ts";
+import { readXlsx, writeXlsx, XLSX_MIME } from "./xlsx.ts";
 
 // ---- CSV -----------------------------------------------------------------------------------
 

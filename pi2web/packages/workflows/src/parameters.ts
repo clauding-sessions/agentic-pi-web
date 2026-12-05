@@ -65,3 +65,9 @@ export function isEmptyParameter(value: ParameterValue | undefined): boolean {
   if (Array.isArray(value)) return value.length === 0;
   return false;
 }
+
+/** A list parameter as trimmed strings: an array, or text separated by commas or lines. */
+export function listParam(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(String).map((entry) => entry.trim()).filter(Boolean);
+  return String(value ?? "").split(/[\n,]+/).map((entry) => entry.trim()).filter(Boolean);
+}

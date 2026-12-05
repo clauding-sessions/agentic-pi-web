@@ -42,11 +42,6 @@
   "packages/workflows/src/db/executions.ts": 509,
   "packages/workflows/src/hosted/routes.ts": 404,
   "packages/workflows/src/node-types.ts": 408,
-  "packages/workflows/src/nodes/data.ts": 457,
-  "packages/workflows/src/nodes/hosted.ts": 416,
   "packages/workflows/src/nodes/pi-agent.ts": 567,
-  "packages/workflows/src/nodes/pi-triggers.ts": 483,
-  "packages/workflows/src/nodes/spreadsheet.ts": 420,
-  "packages/workflows/src/nodes/webhook.ts": 488,
   "packages/workflows/src/store.ts": 415
 }

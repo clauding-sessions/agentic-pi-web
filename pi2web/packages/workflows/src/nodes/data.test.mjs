@@ -12,7 +12,7 @@ const agentDir = join(root, "agent");
 test.after(() => rmSync(root, { recursive: true, force: true }));
 import { createWorkflowService } from "../service.ts";
 import { parseCsv, toCsv } from "./files.ts";
-const spreadsheet = await import("./spreadsheet.ts");
+const spreadsheet = { ...(await import("./spreadsheet.ts")), ...(await import("./xlsx.ts")), ...(await import("./ods.ts")) };
 const service = createWorkflowService({ agentDir, host: { assertCwdAllowed: async () => {} }, startTriggers: false });
 test.after(() => service.close());
 
