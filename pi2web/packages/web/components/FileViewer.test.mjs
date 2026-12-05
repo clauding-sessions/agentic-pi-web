@@ -3,9 +3,14 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import React from "react";
 import ts from "typescript";
+import { readSources } from "../test-support/sources.mjs";
 
-const source = await readFile(new URL("./FileViewer.tsx", import.meta.url), "utf8");
+// The viewer and its parts, read as one module: a declaration is found wherever the split put it.
+const source = await readSources(import.meta.url, "./FileViewer.tsx", "../lib/file-viewer/");
 const sourceFile = ts.createSourceFile("FileViewer.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+
+/** A declaration as it reads inside a function body, where `export` cannot stand. */
+const withoutExport = (text) => text.replace(/^export\s+/, "");
 
 /** The module's own top-level functions and constants of these names, as source text. */
 function declarations(...names) {
@@ -17,7 +22,7 @@ function declarations(...names) {
       )),
     );
     assert.ok(node, `${name} is declared in the module`);
-    return node.getText(sourceFile);
+    return withoutExport(node.getText(sourceFile));
   }).join("\n");
 }
 
@@ -142,7 +147,7 @@ test("the line-number gutter is pinned only in views of at most SOURCE_HIGHLIGHT
         ),
       );
       assert.ok(statement, `${name} is declared in the module`);
-      return statement.getText(file);
+      return withoutExport(statement.getText(file));
     });
     const { outputText } = ts.transpileModule(`${statements.join("\n")}\nreturn [${names.join(", ")}];`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } });
     return new Function(outputText)();

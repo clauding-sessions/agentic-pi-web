@@ -2,8 +2,7 @@ import { memo, useEffect, useLayoutEffect, useState, useRef, useCallback, useMem
 import type { SyntaxHighlighterProps } from "react-syntax-highlighter";
 import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism-light";
 import renderSyntaxNode from "react-syntax-highlighter/dist/esm/create-element";
-import { vs } from "react-syntax-highlighter/dist/cjs/styles/prism";
-import { vscDarkPlus } from "react-syntax-highlighter/dist/cjs/styles/prism";
+import { vs, vscDarkPlus } from "react-syntax-highlighter/dist/cjs/styles/prism";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { useTheme } from "@/hooks/useTheme";
 import { usePrismLanguages } from "@/hooks/usePrismLanguages";
@@ -23,7 +22,10 @@ import { HIDDEN_PAGE_GRACE_MS, usePageHiddenFor } from "@/hooks/usePageHidden";
 import { trackEventSource } from "@/lib/page-debug";
 import { resolveLocalFileHref, resolveLocalFileLink, shouldOpenLocalFileInApp, type FileLineRange, type FileLinkTarget } from "@/lib/file-links";
 import { parseFrontmatter } from "@/lib/frontmatter";
-import { isExternalMarkdownHref, jumpToMarkdownFragment, markdownAppUrlTransform, markdownPreviewRehypePlugins, markdownPreviewRemarkPlugins, markdownUrlTransform, normalizeDisplayMath } from "@/lib/markdown";
+import { isExternalMarkdownHref, jumpToMarkdownFragment, markdownAppUrlTransform, markdownUrlTransform } from "@/lib/markdown/links";
+import { markdownPreviewRehypePlugins } from "@/lib/markdown/rehype";
+import { markdownPreviewRemarkPlugins } from "@/lib/markdown/remark";
+import { normalizeDisplayMath } from "@/lib/markdown/display-math";
 import { CodeBlock, MermaidBlock } from "./MermaidBlock";
 import { PlantUmlBlock } from "./PlantUmlBlock";
 import { isPlantUmlLang } from "@/lib/plantuml";
@@ -31,7 +33,7 @@ import { DelimitedTable } from "./DelimitedTable";
 import { isDelimitedTablePath } from "@/lib/delimited-table";
 import { FrontmatterCard } from "./FrontmatterCard";
 import { MentionIcon } from "./SidebarIcons";
-import { diffGapLabel, parseUnifiedPatch, unifiedDiffLines, type SplitDiffCell, type SplitDiffCellType, type SplitDiffGap, type SplitDiffRow, type UnifiedDiffLine } from "@/lib/patch";
+import { diffGapLabel, type SplitDiffCell, type SplitDiffCellType } from "@/lib/patch";
 import type { GitFileDiffResponse } from "@/lib/git-types";
 import { downloadFileText, fileUrl, readFileMeta, readFileText, watchFile, type FileText } from "@/lib/api/files";
 import { readGitDiff } from "@/lib/api/git";
@@ -42,6 +44,7 @@ import {
   type FileViewerDisplayMode as DisplayMode,
   type FileViewerState,
 } from "@/lib/file-viewer-state";
+import { collapseDiff, type DiffLine, diffLines, type DiffRow, diffRows } from "@/lib/file-viewer/diff";
 
 export type { FileViewerState } from "@/lib/file-viewer-state";
 
@@ -328,22 +331,10 @@ function DownloadLink({ filePath, sourceSessionId }: { filePath: string; sourceS
   );
 }
 
-// The same rows the tool card's split diff parses, in one column; see `unifiedDiffLines()`.
-type DiffLine = UnifiedDiffLine;
-
-// Unchanged lines the patch leaves out between two hunks.
-type DiffGap = SplitDiffGap;
-
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function diffLines(patch: string): Array<DiffLine | DiffGap> {
-  const files = parseUnifiedPatch(patch);
-  if (!files) return [];
-  return files.flatMap(unifiedDiffLines);
 }
 
 // Renders one diff line's text through the same Prism pipeline the source view
@@ -428,63 +419,6 @@ function useDiffLayout(box: HTMLElement | null): DiffLayout {
     return () => observer.disconnect();
   }, [box]);
   return layout;
-}
-
-// A row of the two-column diff: the old line beside the new one. Hunk headers
-// carry no file content and are dropped, as in the one-column view.
-type DiffRow = Extract<SplitDiffRow, { type: "line" }>;
-
-function diffRows(patch: string): Array<DiffRow | DiffGap> {
-  const files = parseUnifiedPatch(patch);
-  if (!files) return [];
-  return files.flatMap((file) => file.rows.filter((row): row is DiffRow | DiffGap => row.type !== "hunk"));
-}
-
-type DiffSegment<T> = { hidden: true; count: number | null } | { hidden: false; items: T[] };
-
-// Show DIFF_CONTEXT lines around each change and fold the rest. Folded lines
-// and the lines the patch leaves out between hunks share one marker; its count
-// is unknown when a gap's is.
-const DIFF_CONTEXT = 3;
-
-function collapseDiff<T extends { type: string }>(
-  diff: Array<T | DiffGap>,
-  isChange: (item: T) => boolean,
-): { segments: DiffSegment<T>[]; shown: number } {
-  const isGap = (item: T | DiffGap): item is DiffGap => item.type === "gap";
-  const visible = new Set<number>();
-  diff.forEach((item, index) => {
-    if (isGap(item) || !isChange(item)) return;
-    for (let j = Math.max(0, index - DIFF_CONTEXT); j <= Math.min(diff.length - 1, index + DIFF_CONTEXT); j++) {
-      visible.add(j);
-    }
-  });
-  const isShown = (j: number) => !isGap(diff[j]) && visible.has(j);
-  const segments: DiffSegment<T>[] = [];
-  let shown = 0;
-  let i = 0;
-  while (i < diff.length) {
-    if (isShown(i)) {
-      const items: T[] = [];
-      while (i < diff.length && isShown(i)) {
-        const item = diff[i];
-        if (!isGap(item)) items.push(item);
-        i++;
-      }
-      shown += items.length;
-      segments.push({ hidden: false, items });
-    } else {
-      let count: number | null = 0;
-      while (i < diff.length && !isShown(i)) {
-        const item = diff[i];
-        const skipped = isGap(item) ? item.count : 1;
-        count = count === null || skipped === null ? null : count + skipped;
-        i++;
-      }
-      segments.push({ hidden: true, count });
-    }
-  }
-  return { segments, shown };
 }
 
 const DIFF_ADDED_BACKGROUND = "rgba(0,200,80,0.12)";

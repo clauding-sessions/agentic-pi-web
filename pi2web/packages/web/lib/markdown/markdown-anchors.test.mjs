@@ -4,14 +4,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ReactMarkdown from "react-markdown";
 
-import {
-  jumpToMarkdownFragment,
-  markdownAppUrlTransform,
-  markdownPreviewRehypePlugins,
-  markdownPreviewRemarkPlugins,
-  markdownRehypePlugins,
-  markdownRemarkPlugins,
-} from "./markdown.ts";
+import { jumpToMarkdownFragment, markdownAppUrlTransform } from "./links.ts";
+import { markdownPreviewRehypePlugins, markdownRehypePlugins } from "./rehype.ts";
+import { markdownPreviewRemarkPlugins, markdownRemarkPlugins } from "./remark.ts";
 
 // Both pipelines that render Markdown in the app: the chat one and the file
 // preview one. The sanitizer that prefixes `id`s sits in both, so the matching

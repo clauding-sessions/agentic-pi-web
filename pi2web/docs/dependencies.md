@@ -67,7 +67,7 @@ Build tools:
 Types and test tools from Pi Web: `@types/react`, `@types/react-dom`,
 `@types/react-syntax-highlighter`, `@types/js-yaml`, `@types/mdast`,
 `@types/hast`, `unified`, `micromark-util-types` (type imports in
-`lib/markdown.ts`; already in the tree under `react-markdown`, declared so the
+`lib/markdown/`; already in the tree under `react-markdown`, declared so the
 imports do not rely on hoisting), `jiti` (the taken-over tests load TypeScript
 with it).
 

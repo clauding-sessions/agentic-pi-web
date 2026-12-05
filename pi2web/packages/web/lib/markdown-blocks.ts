@@ -88,7 +88,7 @@ export function parseFenceBlock(block: string): { lang: string; code: string } |
   }
   if (close !== -1 && lines.slice(close + 1).some((line) => line.trim() !== "")) return null;
   const lang = open[2].toLowerCase();
-  // A math fence is display math (KaTeX, lib/markdown.ts), not code.
+  // A math fence is display math (KaTeX, lib/markdown/rehype.ts), not code.
   if (lang === "math") return null;
   // A closed fence's code is every line up to the closing one, a blank last
   // line included; an open fence's ends before the block's final line break.

@@ -4,18 +4,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ReactMarkdown from "react-markdown";
 
-import {
-  isExternalMarkdownHref,
-  markdownAppUrlTransform,
-  markdownPreviewRehypePlugins,
-  markdownPreviewRemarkPlugins,
-  markdownRehypePlugins,
-  markdownRemarkPlugins,
-  markdownUserRemarkPlugins,
-  markdownUrlTransform,
-  normalizeDisplayMath,
-  splitAutolinkLiteralsAtCjkPunctuation,
-} from "./markdown.ts";
+import { isExternalMarkdownHref, markdownAppUrlTransform, markdownUrlTransform } from "./links.ts";
+import { markdownPreviewRehypePlugins, markdownRehypePlugins } from "./rehype.ts";
+import { markdownPreviewRemarkPlugins, markdownRemarkPlugins, markdownUserRemarkPlugins, splitAutolinkLiteralsAtCjkPunctuation } from "./remark.ts";
+import { normalizeDisplayMath } from "./display-math.ts";
 
 describe("normalizeDisplayMath", () => {
   describe("single-line $$…$$", () => {
@@ -473,7 +465,7 @@ describe("app link schemes (#1108)", () => {
   });
 
   it("keeps the same bare file links that resolveLocalFileHref() opens", async () => {
-    const { isBareFileLineHref } = await import("./file-links.ts");
+    const { isBareFileLineHref } = await import("../file-links.ts");
     for (const href of ["README.md:10", "a.ts:1:2", "a.ts:1-9", "a.ts:1#x", "a.ts:", "a:1", "a.ts:1/b", "x.y:z", "a b.ts:1"]) {
       assert.equal(markdownUrlTransform(href) === href, isBareFileLineHref(href), href);
     }

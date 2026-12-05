@@ -10,7 +10,9 @@ const jiti = createJiti(import.meta.url, {
   tsconfigPaths: true,
 });
 const { MarkdownBody } = await jiti.import("./MarkdownBody.tsx");
-const { normalizeDisplayMath, markdownPreviewRemarkPlugins, markdownPreviewRehypePlugins, markdownRemarkPlugins, markdownRehypePlugins } = await jiti.import("../lib/markdown.ts");
+const { normalizeDisplayMath } = await jiti.import("../lib/markdown/display-math.ts");
+const { markdownPreviewRemarkPlugins, markdownRemarkPlugins } = await jiti.import("../lib/markdown/remark.ts");
+const { markdownPreviewRehypePlugins, markdownRehypePlugins } = await jiti.import("../lib/markdown/rehype.ts");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 
 function renderMarkdown(markdown, props = {}) {

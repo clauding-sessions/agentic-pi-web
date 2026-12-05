@@ -4,12 +4,12 @@
   "packages/web/components/AppShell.tsx": 3026,
   "packages/web/components/BranchNavigator.tsx": 447,
   "packages/web/components/ChatInput.tsx": 3694,
-  "packages/web/components/ChatMinimap.tsx": 856,
+  "packages/web/components/ChatMinimap.tsx": 854,
   "packages/web/components/ChatWindow.tsx": 2153,
   "packages/web/components/DirectoryPicker.tsx": 418,
   "packages/web/components/EnabledModelsSection.tsx": 485,
   "packages/web/components/FileExplorer.tsx": 1923,
-  "packages/web/components/FileViewer.tsx": 2315,
+  "packages/web/components/FileViewer.tsx": 2249,
   "packages/web/components/MermaidBlock.tsx": 493,
   "packages/web/components/MessageView.tsx": 2441,
   "packages/web/components/ModelSelector.tsx": 446,
@@ -27,6 +27,5 @@
   "packages/web/components/workflows/parameters/ParameterForm.tsx": 437,
   "packages/web/hooks/useAgentSession.ts": 3510,
   "packages/web/hooks/useGroupDrag.ts": 513,
-  "packages/web/lib/markdown.ts": 904,
   "packages/web/lib/types.ts": 411
 }
