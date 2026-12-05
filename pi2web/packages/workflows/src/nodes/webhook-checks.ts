@@ -3,7 +3,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 import { hmacSettings } from "../credentials/types.ts";
-import type { WebhookRequestData, WebhookResponse } from "../node-types.ts";
+import type { WebhookRequestData, WebhookResponse } from "../trigger-node-types.ts";
 
 const STRIPE_TOLERANCE_S = 300;
 

@@ -2,7 +2,8 @@
 // form waits at `/form-waiting/…`): their fields, pages and submissions as items.
 import { WorkflowError } from "../errors.ts";
 import { normalizeFields, readFormSubmission, renderFormPage } from "../hosted/form-html.ts";
-import type { HostedFormPage, NodeProperty, NodeType, WebhookContext, WebhookOutcome, WebhookRequestData } from "../node-types.ts";
+import type { HostedFormPage, NodeProperty, NodeType } from "../node-types.ts";
+import type { WebhookContext, WebhookOutcome, WebhookRequestData } from "../trigger-node-types.ts";
 import type { Params } from "../types.ts";
 import { AUTH_PROPERTIES, BASIC_AUTH_CREDENTIAL, checkHostedAuth, FORM_ROUTE_PREFIX, htmlResponse } from "./hosted.ts";
 

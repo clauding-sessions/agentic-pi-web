@@ -33,7 +33,7 @@ export class Evaluations {
     const service = this.#service();
     service.store.require(workflowId);
     const saved = service.evaluations.saveDataset(workflowId, rows);
-    service.executions.audit("evaluation_dataset_saved", { workflowId, data: { rows: saved.rows.length } });
+    service.auditLog.record("evaluation_dataset_saved", { workflowId, data: { rows: saved.rows.length } });
     return saved;
   }
 

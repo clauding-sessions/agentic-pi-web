@@ -3,7 +3,7 @@
 // one scheduler timer. Executions it starts go through the ExecutionManager like manual ones.
 
 import { WorkflowError } from "../errors.ts";
-import type { EmitOptions } from "../node-types.ts";
+import type { EmitOptions } from "../trigger-node-types.ts";
 import type { RegisteredNodeType } from "../registry.ts";
 import type { Issue, Item, WorkflowFile, WorkflowNode } from "../types.ts";
 import { Scheduler } from "./scheduler.ts";

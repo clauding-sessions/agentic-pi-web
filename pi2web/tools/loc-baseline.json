@@ -39,9 +39,5 @@
   "packages/web/lib/types.ts": 411,
   "packages/workflow-sdk/src/types.ts": 528,
   "packages/workflows/src/agent/run.ts": 571,
-  "packages/workflows/src/db/executions.ts": 509,
-  "packages/workflows/src/hosted/routes.ts": 404,
-  "packages/workflows/src/node-types.ts": 408,
-  "packages/workflows/src/nodes/pi-agent.ts": 567,
-  "packages/workflows/src/store.ts": 415
+  "packages/workflows/src/nodes/pi-agent.ts": 567
 }

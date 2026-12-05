@@ -1,9 +1,9 @@
-// Execution rows, run data and agent runs (01-data-model.md §4, 02-engine.md §11).
+// Execution rows and their run data (01-data-model.md §4, 02-engine.md §11). Agent runs are
+// agent-runs.ts, the audit log audit-log.ts.
 
 import type { DatabaseSync } from "node:sqlite";
 import { present } from "../errors.ts";
 import type {
-  AgentRunRecord,
   CustomData,
   ExecutionMode,
   ExecutionStatus,
@@ -14,60 +14,7 @@ import type {
   WorkflowFile,
 } from "../types.ts";
 import { parseJson, transaction } from "./index.ts";
-
-interface ExecutionRow {
-  id: string;
-  workflow_id: string;
-  workflow_version_id: string;
-  workflow_name: string;
-  mode: ExecutionMode;
-  status: ExecutionStatus;
-  trigger_node: string | null;
-  created_at: string;
-  started_at: string | null;
-  stopped_at: string | null;
-  wait_till: string | null;
-  retry_of: string | null;
-  retry_success_id: string | null;
-  parent_execution_id: string | null;
-  cost_usd: number;
-  tokens_input: number;
-  tokens_output: number;
-  tokens_cache_read: number;
-  error_message: string | null;
-  error_node: string | null;
-  custom_data: string | null;
-  owner_pid: number | null;
-  heartbeat_at: string | null;
-}
-
-function toSummary(row: ExecutionRow): ExecutionSummary {
-  const started = row.started_at ? Date.parse(row.started_at) : undefined;
-  const stopped = row.stopped_at ? Date.parse(row.stopped_at) : undefined;
-  const customData = parseJson<CustomData | null>(row.custom_data, null);
-  return {
-    id: row.id,
-    workflowId: row.workflow_id,
-    workflowName: row.workflow_name,
-    workflowVersionId: row.workflow_version_id,
-    mode: row.mode,
-    status: row.status,
-    ...(row.trigger_node ? { triggerNode: row.trigger_node } : {}),
-    createdAt: row.created_at,
-    ...(row.started_at ? { startedAt: row.started_at } : {}),
-    ...(row.stopped_at ? { stoppedAt: row.stopped_at } : {}),
-    ...(row.wait_till ? { waitTill: row.wait_till } : {}),
-    ...(started !== undefined && stopped !== undefined ? { durationMs: stopped - started } : {}),
-    ...(row.retry_of ? { retryOf: row.retry_of } : {}),
-    ...(row.retry_success_id ? { retrySuccessId: row.retry_success_id } : {}),
-    ...(row.parent_execution_id ? { parentExecutionId: row.parent_execution_id } : {}),
-    costUsd: row.cost_usd,
-    tokens: { input: row.tokens_input, output: row.tokens_output, cacheRead: row.tokens_cache_read, cacheWrite: 0 },
-    ...(row.error_message ? { errorMessage: row.error_message } : {}),
-    ...(row.error_node ? { errorNode: row.error_node } : {}),
-    ...(customData && Object.keys(customData).length ? { customData } : {}),
-  };
-}
+import { decodeCursor, encodeCursor, type ExecutionRow, processAlive, toSummary } from "./execution-rows.ts";
 
 export interface ExecutionData {
   workflow: WorkflowFile;
@@ -88,26 +35,6 @@ export interface ListExecutionsQuery {
   customData?: { key: string; value: string };
   limit?: number;
   cursor?: string;
-}
-
-function encodeCursor(row: { created_at: string; id: string }): string {
-  return Buffer.from(JSON.stringify([row.created_at, row.id]), "utf8").toString("base64url");
-}
-
-function decodeCursor(cursor: string | undefined): [string, string] | undefined {
-  if (!cursor) return undefined;
-  const value = parseJson<unknown>(Buffer.from(cursor, "base64url").toString("utf8"), null);
-  return Array.isArray(value) && value.length === 2 && value.every((part) => typeof part === "string") ? value as [string, string] : undefined;
-}
-
-function processAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    // EPERM: it exists, but belongs to someone else.
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
 }
 
 export class ExecutionRepository {
@@ -388,38 +315,6 @@ export class ExecutionRepository {
     return (this.db.prepare(`SELECT execution_id FROM execution_data WHERE execution_stack IS NOT NULL AND execution_id IN (${ids.map(() => "?").join(",")})`).all(...ids) as { execution_id: string }[]).map((row) => row.execution_id);
   }
 
-  pruneAudit(maxAgeDays = 90, now = Date.now()): number {
-    return Number(this.db.prepare(`DELETE FROM audit_log WHERE at < ?`).run(new Date(now - maxAgeDays * 86_400_000).toISOString()).changes);
-  }
-
-  auditEntries(query: { action?: string; workflowId?: string; before?: number; limit?: number } = {}): { id: number; at: string; action: string; workflowId?: string; executionId?: string; credentialId?: string; details?: unknown }[] {
-    const where: string[] = [];
-    const params: (string | number)[] = [];
-    if (query.action) {
-      where.push("action = ?");
-      params.push(query.action);
-    }
-    if (query.workflowId) {
-      where.push("workflow_id = ?");
-      params.push(query.workflowId);
-    }
-    if (query.before) {
-      where.push("id < ?");
-      params.push(query.before);
-    }
-    const limit = Math.min(Math.max(query.limit ?? 100, 1), 500);
-    const rows = this.db.prepare(`SELECT * FROM audit_log ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY id DESC LIMIT ?`).all(...params, limit) as { id: number; at: string; action: string; workflow_id: string | null; execution_id: string | null; credential_id: string | null; details: string | null }[];
-    return rows.map((row) => ({
-      id: row.id,
-      at: row.at,
-      action: row.action,
-      ...(row.workflow_id ? { workflowId: row.workflow_id } : {}),
-      ...(row.execution_id ? { executionId: row.execution_id } : {}),
-      ...(row.credential_id ? { credentialId: row.credential_id } : {}),
-      ...(row.details ? { details: parseJson<unknown>(row.details, null) } : {}),
-    }));
-  }
-
   deleteForWorkflow(workflowId: string): number {
     return Number(this.db.prepare(`DELETE FROM executions WHERE workflow_id = ? AND status NOT IN ('running','new','waiting')`).run(workflowId).changes);
   }
@@ -454,56 +349,5 @@ export class ExecutionRepository {
     const now = new Date().toISOString();
     for (const row of rows) update.run(now, "Pi2Web stopped while the execution was running", row.id);
     return rows.map((row) => toSummary({ ...row, status: "crashed" }));
-  }
-
-  // ---------------------------------------------------------------- agent runs
-
-  upsertAgentRun(run: AgentRunRecord): void {
-    this.db.prepare(`INSERT INTO execution_agent_runs (execution_id, node_name, run_index, item_index, session_id, session_path,
-        agent_profile, provider, model_id, status, cost_usd, tokens_input, tokens_output, started_at, stopped_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT (execution_id, node_name, run_index, item_index) DO UPDATE SET
-        session_id = excluded.session_id, session_path = excluded.session_path, agent_profile = excluded.agent_profile,
-        provider = excluded.provider, model_id = excluded.model_id, status = excluded.status, cost_usd = excluded.cost_usd,
-        tokens_input = excluded.tokens_input, tokens_output = excluded.tokens_output, stopped_at = excluded.stopped_at`).run(
-      run.executionId, run.nodeName, run.runIndex, run.itemIndex, run.sessionId, run.sessionPath ?? null, run.agentProfile ?? null,
-      run.provider ?? null, run.modelId ?? null, run.status, run.costUsd, run.tokensInput, run.tokensOutput, run.startedAt, run.stoppedAt ?? null,
-    );
-  }
-
-  agentRuns(executionId: string): AgentRunRecord[] {
-    const rows = this.db.prepare(`SELECT * FROM execution_agent_runs WHERE execution_id = ? ORDER BY started_at`).all(executionId) as Record<string, unknown>[];
-    return rows.map((row) => ({
-      executionId: row.execution_id as string,
-      nodeName: row.node_name as string,
-      runIndex: row.run_index as number,
-      itemIndex: row.item_index as number,
-      sessionId: row.session_id as string,
-      ...(row.session_path ? { sessionPath: row.session_path as string } : {}),
-      ...(row.agent_profile ? { agentProfile: row.agent_profile as string } : {}),
-      ...(row.provider ? { provider: row.provider as string } : {}),
-      ...(row.model_id ? { modelId: row.model_id as string } : {}),
-      status: row.status as AgentRunRecord["status"],
-      costUsd: row.cost_usd as number,
-      tokensInput: row.tokens_input as number,
-      tokensOutput: row.tokens_output as number,
-      startedAt: row.started_at as string,
-      ...(row.stopped_at ? { stoppedAt: row.stopped_at as string } : {}),
-    }));
-  }
-
-  /** The workflow run a session belongs to, for the chat's header (06 §10). */
-  agentRunBySession(sessionId: string): AgentRunRecord | undefined {
-    const row = this.db.prepare(`SELECT execution_id, node_name, run_index, item_index FROM execution_agent_runs WHERE session_id = ? LIMIT 1`).get(sessionId) as
-      { execution_id: string; node_name: string; run_index: number; item_index: number } | undefined;
-    if (!row) return undefined;
-    return this.agentRuns(row.execution_id).find((run) => run.nodeName === row.node_name && run.runIndex === row.run_index && run.itemIndex === row.item_index);
-  }
-
-  audit(action: string, details: { workflowId?: string; executionId?: string; credentialId?: string; data?: unknown } = {}): void {
-    this.db.prepare(`INSERT INTO audit_log (at, action, workflow_id, execution_id, credential_id, details) VALUES (?, ?, ?, ?, ?, ?)`).run(
-      new Date().toISOString(), action, details.workflowId ?? null, details.executionId ?? null, details.credentialId ?? null,
-      details.data === undefined ? null : JSON.stringify(details.data),
-    );
   }
 }

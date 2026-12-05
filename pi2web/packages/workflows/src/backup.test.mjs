@@ -42,7 +42,7 @@ test("rotate-key re-encrypts every credential; the server reads them with the ne
   const reopened = createWorkflowService({ agentDir, host: { assertCwdAllowed: async () => {} }, startTriggers: false });
   assert.equal(reopened.credentials.keyStatus(), "ok");
   assert.deepEqual(reopened.credentials.list().map((entry) => reopened.credentials.decrypt(entry.id).data), before);
-  assert.equal(reopened.executions.auditEntries({ action: "key_rotated" }).length, 1);
+  assert.equal(reopened.auditLog.entries({ action: "key_rotated" }).length, 1);
   await reopened.close();
   // A wrong --new-key is refused before anything changes.
   assert.throws(() => rotateCredentialKey({ dir: agentDir, env: {}, newKey: "short", log: () => {} }), /32 bytes/);

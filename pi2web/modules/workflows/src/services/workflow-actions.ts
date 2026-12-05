@@ -84,7 +84,7 @@ export class WorkflowActions {
     const service = this.#service();
     const nodes = Array.isArray(result.workflow.nodes) ? (result.workflow.nodes as Record<string, unknown>[]) : [];
     const workflow = service.store.create({ ...result.workflow, nodes: freshWebhookIds(nodes) } as never, "import");
-    service.executions.audit("workflow_imported", { workflowId: workflow.id, data: { native: result.native, warnings: result.warnings.length } });
+    service.auditLog.record("workflow_imported", { workflowId: workflow.id, data: { native: result.native, warnings: result.warnings.length } });
     return { workflow, warnings: result.warnings };
   }
 
@@ -114,7 +114,7 @@ export class WorkflowActions {
       "import",
     );
     if (template.dataset?.length) service.evaluations.saveDataset(workflow.id, template.dataset);
-    service.executions.audit("template_used", { workflowId: workflow.id, data: { templateId: template.id } });
+    service.auditLog.record("template_used", { workflowId: workflow.id, data: { templateId: template.id } });
     return workflow;
   }
 
@@ -123,7 +123,7 @@ export class WorkflowActions {
     const service = this.#service();
     const saved = service.store.save({ ...(workflow as unknown as WorkflowFile), id }, versionId, source);
     // Saves are audited by version id only; autosaves would flood the log (12 §7).
-    if (source !== "autosave") service.executions.audit("workflow_saved", { workflowId: id, data: { versionId: saved.versionId, source } });
+    if (source !== "autosave") service.auditLog.record("workflow_saved", { workflowId: id, data: { versionId: saved.versionId, source } });
     // On a failed activation the old version keeps running (07 §1.2).
     await service.triggers.onSaved(saved);
     return saved;
@@ -141,7 +141,7 @@ export class WorkflowActions {
       },
       body.versionId,
     );
-    service.executions.audit("workflow_saved", { workflowId: id, data: { versionId: workflow.versionId, source: "patch" } });
+    service.auditLog.record("workflow_saved", { workflowId: id, data: { versionId: workflow.versionId, source: "patch" } });
     await service.triggers.onSaved(workflow);
     return workflow;
   }
@@ -152,7 +152,7 @@ export class WorkflowActions {
     await service.triggers.onDeleted(id);
     service.store.delete(id);
     if (!keepExecutions) service.executions.deleteForWorkflow(id);
-    service.executions.audit("workflow_deleted", { workflowId: id });
+    service.auditLog.record("workflow_deleted", { workflowId: id });
   }
 
   /** An inactive copy with fresh webhook ids and no static data. */
@@ -226,18 +226,18 @@ export class WorkflowActions {
       ...(partial ? { resume: partial } : {}),
       ...(pinData ? { pinData } : {}),
     });
-    service.executions.audit("manual_run", { workflowId: id, executionId });
+    service.auditLog.record("manual_run", { workflowId: id, executionId });
     return executionId;
   }
 
   versions(id: string, limit: number) {
     const store = this.#service().store;
     store.require(id);
-    return store.versions(id, limit);
+    return store.versions.list(id, limit);
   }
 
   version(id: string, versionId: string): WorkflowFile {
-    const workflow = versionId.length <= 128 ? this.#service().store.version(id, versionId) : undefined;
+    const workflow = versionId.length <= 128 ? this.#service().store.versions.get(id, versionId) : undefined;
     if (!workflow) throw new ApiError("not_found", "Version not found");
     return workflow;
   }
@@ -260,7 +260,7 @@ export class WorkflowActions {
       const { staticData: _staticData, ...rest } = workflow;
       body = { ...rest, nodes, active: false };
     }
-    service.executions.audit("workflow_exported", { workflowId: id, data: { format } });
+    service.auditLog.record("workflow_exported", { workflowId: id, data: { format } });
     return {
       fileName: `${workflow.name.replace(/[^\w.-]+/g, "_") || "workflow"}${format === "n8n" ? ".n8n" : ""}.json`,
       text: `${JSON.stringify(body, null, 2)}\n`,

@@ -5,7 +5,8 @@
 import { WorkflowError } from "../errors.ts";
 import type { ExpressionDataSource, ExpressionSandbox } from "../expressions/sandbox.ts";
 import { compareByPosition, type WorkflowGraph } from "../graph.ts";
-import type { ExecuteContext, NodeLogger, SubNodeHandle } from "../node-types.ts";
+import type { ExecuteContext, SubNodeHandle } from "../node-types.ts";
+import type { NodeLogger } from "../node-helper-types.ts";
 import { getByPath, isExpressionValue, withDefaults } from "../parameters.ts";
 import type { NodeTypeRegistry, RegisteredNodeType } from "../registry.ts";
 import type { ConnectionType, CustomData, ExecutionEvent, Item, NodeError, NodeRunHint, Params, RunData, Usage, WorkflowFile, WorkflowNode } from "../types.ts";

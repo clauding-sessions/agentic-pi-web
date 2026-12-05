@@ -10,8 +10,7 @@ import { isValidId, newId } from "./ids.ts";
 import { isTriggerType, type NodeTypeRegistry } from "./registry.ts";
 import { buildWorkflowFile, checkWorkflowStructure, isWorkflowFile, normalizeTags } from "./schema.ts";
 import type { Issue, WorkflowFile, WorkflowSettings } from "./types.ts";
-
-export type VersionSource = "editor" | "autosave" | "builder" | "import" | "restore" | "external";
+import { type VersionSource, WorkflowVersions } from "./db/versions.ts";
 
 export interface WorkflowStoreOptions {
   dir: string;
@@ -61,16 +60,18 @@ export function projectWorkflowsDir(cwd: string): string {
 export const PROJECT_NOT_TRUSTED = "project_not_trusted" as const;
 
 const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
-const AUTOSAVE_VERSION_INTERVAL_MS = 5 * 60 * 1000;
 const MAX_FILE_BYTES = 16 * 1024 * 1024;
 
 export class WorkflowStore {
   private readonly db: DatabaseSync;
   private readonly options: WorkflowStoreOptions;
+  /** Every saved state of every workflow (01 §1). */
+  readonly versions: WorkflowVersions;
 
   constructor(db: DatabaseSync, options: WorkflowStoreOptions) {
     this.db = db;
     this.options = options;
+    this.versions = new WorkflowVersions(db);
     mkdirSync(options.dir, { recursive: true });
   }
 
@@ -179,15 +180,6 @@ export class WorkflowStore {
     );
   }
 
-  private addVersion(workflow: WorkflowFile, source: VersionSource): void {
-    if (source === "autosave") {
-      const last = this.db.prepare(`SELECT created_at FROM workflow_versions WHERE workflow_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1`).get(workflow.id) as { created_at: string } | undefined;
-      if (last && Date.now() - Date.parse(last.created_at) < AUTOSAVE_VERSION_INTERVAL_MS) return;
-    }
-    this.db.prepare(`INSERT OR REPLACE INTO workflow_versions (workflow_id, version_id, created_at, source, snapshot) VALUES (?, ?, ?, ?, ?)`)
-      .run(workflow.id, workflow.versionId, new Date().toISOString(), source, JSON.stringify(workflow));
-  }
-
   /**
    * Reconciles the index with the files (01 §1): new and externally changed files are indexed
    * (an external change also gets a version), removed files leave the index.
@@ -228,7 +220,7 @@ export class WorkflowStore {
         const semantic = this.options.validate(workflow);
         transaction(this.db, () => {
           this.writeIndex(workflow, path, semantic);
-          if (row && row.version_id !== workflow.versionId) this.addVersion(workflow, "external");
+          if (row && row.version_id !== workflow.versionId) this.versions.add(workflow, "external");
         });
         if (row) changed.push(id);
       }
@@ -319,7 +311,7 @@ export class WorkflowStore {
     const issues = this.options.validate(workflow);
     transaction(this.db, () => {
       this.writeIndex(workflow, path, issues);
-      if (source) this.addVersion(workflow, source);
+      if (source) this.versions.add(workflow, source);
     });
     return workflow;
   }
@@ -391,25 +383,4 @@ export class WorkflowStore {
     this.db.prepare(`DELETE FROM workflow_index WHERE id = ?`).run(id);
   }
 
-  /** `versionsMaxPerWorkflow` (01 §5): keeps the newest versions of every workflow. */
-  pruneVersions(maxPerWorkflow: number): number {
-    return Number(this.db.prepare(`DELETE FROM workflow_versions WHERE rowid IN (
-      SELECT rowid FROM (SELECT rowid, ROW_NUMBER() OVER (PARTITION BY workflow_id ORDER BY created_at DESC, rowid DESC) AS n FROM workflow_versions) WHERE n > ?)`).run(maxPerWorkflow).changes);
-  }
-
-  versions(id: string, limit = 50): { versionId: string; createdAt: string; source: VersionSource; nodeCount: number }[] {
-    const rows = this.db.prepare(`SELECT version_id, created_at, source, snapshot FROM workflow_versions WHERE workflow_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?`)
-      .all(id, Math.min(Math.max(limit, 1), 200)) as { version_id: string; created_at: string; source: VersionSource; snapshot: string }[];
-    return rows.map((row) => ({
-      versionId: row.version_id,
-      createdAt: row.created_at,
-      source: row.source,
-      nodeCount: parseJson<WorkflowFile | null>(row.snapshot, null)?.nodes.length ?? 0,
-    }));
-  }
-
-  version(id: string, versionId: string): WorkflowFile | undefined {
-    const row = this.db.prepare(`SELECT snapshot FROM workflow_versions WHERE workflow_id = ? AND version_id = ?`).get(id, versionId) as { snapshot: string } | undefined;
-    return row ? parseJson<WorkflowFile | undefined>(row.snapshot, undefined) : undefined;
-  }
 }

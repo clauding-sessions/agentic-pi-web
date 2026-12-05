@@ -89,7 +89,7 @@ export class ExecutionActions {
     return {
       execution,
       ...(data ? { workflow: data.workflow, runData: withoutStacks(data.runData) } : {}),
-      agentRuns: service.executions.agentRuns(id),
+      agentRuns: service.agentRuns.forExecution(id),
     };
   }
 
@@ -105,7 +105,7 @@ export class ExecutionActions {
     const execution = service.executions.get(id);
     if (!execution) throw new ApiError("not_found", NOT_FOUND);
     if (!service.manager.stop(id)) throw new ApiError("execution_not_running", "The execution is not running");
-    service.executions.audit("execution_stopped", { workflowId: execution.workflowId, executionId: id });
+    service.auditLog.record("execution_stopped", { workflowId: execution.workflowId, executionId: id });
     return service.executions.get(id)?.status ?? execution.status;
   }
 
@@ -131,7 +131,7 @@ export class ExecutionActions {
       ...(state ? { resume: state } : data.triggerPayload ? { triggerItems: data.triggerPayload } : {}),
       ...(summary.customData ? { customData: summary.customData } : {}),
     });
-    service.executions.audit("execution_retried", { workflowId: summary.workflowId, executionId, data: { retryOf: id, fromNode: state?.stack[0]?.node ?? null } });
+    service.auditLog.record("execution_retried", { workflowId: summary.workflowId, executionId, data: { retryOf: id, fromNode: state?.stack[0]?.node ?? null } });
     return executionId;
   }
 
@@ -142,7 +142,7 @@ export class ExecutionActions {
     if (!state) throw new ApiError("execution_not_waiting", "The execution is not waiting");
     const started = service.manager.resume(id, state.request.webhook ? { items: [{ json: { headers: {}, params: {}, query: {}, body: data ?? {} } }] } : {});
     if (!started) throw new ApiError("execution_not_waiting", "The execution is not waiting");
-    service.executions.audit("execution_resumed", { executionId: id, data: { by: "ui" } });
+    service.auditLog.record("execution_resumed", { executionId: id, data: { by: "ui" } });
   }
 
   /** One binary item of the execution; a binary id is `<executionId>.<random>`, so only this execution's files. */

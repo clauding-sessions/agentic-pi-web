@@ -2,6 +2,7 @@
 // requeued and auto-resumed executions.
 
 import type { ExecutionRepository } from "./db/executions.ts";
+import type { AuditLog } from "./db/audit-log.ts";
 import type { ExecutionManager } from "./engine/manager.ts";
 import type { StartExecutionInput } from "./engine/execution-types.ts";
 import type { RunResult, StackEntry, WaitingEntry } from "./engine/run-types.ts";
@@ -14,10 +15,11 @@ export interface RecoveryDependencies {
   host: WorkflowHost;
   store: WorkflowStore;
   executions: ExecutionRepository;
+  auditLog: AuditLog;
   manager: () => ExecutionManager;
 }
 
-export function createRecovery({ host, store, executions, manager: managerOf }: RecoveryDependencies) {
+export function createRecovery({ host, store, executions, auditLog, manager: managerOf }: RecoveryDependencies) {
   /** Error workflow (02 §7) and push notifications (01 §2.2 `notify`). */
   function onFinished(summary: ExecutionSummary, result: RunResult, input: StartExecutionInput): void {
     const automatic = input.mode !== "manual" && input.mode !== "builder_test" && input.mode !== "evaluation";
@@ -109,7 +111,7 @@ export function createRecovery({ host, store, executions, manager: managerOf }: 
           ...(summary.triggerNode ? { triggerNode: summary.triggerNode } : {}),
           resume: { runData: data.runData, stack: persisted.stack ?? [], waiting: persisted.waiting ?? [] },
         });
-        executions.audit("execution_auto_resumed", { workflowId: summary.workflowId, executionId: id });
+        auditLog.record("execution_auto_resumed", { workflowId: summary.workflowId, executionId: id });
         resumed += 1;
       } catch (error) {
         console.error(`[pi2web:workflow] exec=${id} could not resume:`, error instanceof Error ? error.message : error);

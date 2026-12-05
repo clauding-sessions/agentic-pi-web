@@ -1,5 +1,6 @@
 // Chat Trigger (`/chat/<id>`): the hosted chat page and its messages as items.
-import type { NodeType, WebhookContext, WebhookOutcome, WebhookRequestData } from "../node-types.ts";
+import type { NodeType } from "../node-types.ts";
+import type { WebhookContext, WebhookOutcome, WebhookRequestData } from "../trigger-node-types.ts";
 import { AUTH_PROPERTIES, BASIC_AUTH_CREDENTIAL, CHAT_ROUTE_PREFIX, checkHostedAuth } from "./hosted.ts";
 
 async function handleChatRequest(ctx: WebhookContext, request: WebhookRequestData): Promise<WebhookOutcome> {

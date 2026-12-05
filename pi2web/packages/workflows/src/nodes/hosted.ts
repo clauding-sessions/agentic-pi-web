@@ -4,7 +4,8 @@
 // multi-page and streaming logic lives in ../hosted/routes.ts.
 
 import { FORM_PAGE_HEADERS, renderNotice } from "../hosted/form-html.ts";
-import type { NodeProperty, WebhookContext, WebhookRequestData, WebhookResponse } from "../node-types.ts";
+import type { NodeProperty } from "../node-types.ts";
+import type { WebhookContext, WebhookRequestData, WebhookResponse } from "../trigger-node-types.ts";
 import { constantTimeEqual } from "./webhook-checks.ts";
 
 export const FORM_TRIGGER_TYPE = "pi.formTrigger";

@@ -3,7 +3,7 @@
 // before a request gets here; this module never sees which credential it was.
 
 import { WorkflowError } from "../errors.ts";
-import type { HttpRequestOptions, HttpResponse } from "../node-types.ts";
+import type { HttpRequestOptions, HttpResponse } from "../node-helper-types.ts";
 
 /** What `fetch` and `Response` take as a body (the DOM name, without the DOM library). */
 type BodyInit = NonNullable<ConstructorParameters<typeof Response>[0]>;

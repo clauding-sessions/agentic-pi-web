@@ -3,7 +3,8 @@
 // and the execution an emit starts.
 import { WorkflowError } from "../errors.ts";
 import { credentialAccess } from "../http/credential-access.ts";
-import type { EmitOptions, NodeLogger, TriggerContext } from "../node-types.ts";
+import type { NodeLogger } from "../node-helper-types.ts";
+import type { EmitOptions, TriggerContext } from "../trigger-node-types.ts";
 import { getByPath, withDefaults } from "../parameters.ts";
 import type { RegisteredNodeType } from "../registry.ts";
 import type { Item, WorkflowFile, WorkflowNode } from "../types.ts";

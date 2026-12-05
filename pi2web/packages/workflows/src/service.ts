@@ -12,6 +12,8 @@ import { publishExecutionEvent } from "./engine/events.ts";
 import { ExecutionManager } from "./engine/manager.ts";
 import type { StartExecutionInput } from "./engine/execution-types.ts";
 import { ExecutionRepository } from "./db/executions.ts";
+import { AuditLog } from "./db/audit-log.ts";
+import { AgentRunRepository } from "./db/agent-runs.ts";
 import { MigrationError, openWorkflowDb } from "./db/index.ts";
 import { allowedEnvironment, SettingsRepository } from "./db/settings.ts";
 import { WorkflowError } from "./errors.ts";
@@ -37,6 +39,8 @@ export interface WorkflowService {
   readonly registry: NodeTypeRegistry;
   readonly store: WorkflowStore;
   readonly executions: ExecutionRepository;
+  readonly auditLog: AuditLog;
+  readonly agentRuns: AgentRunRepository;
   readonly settings: SettingsRepository;
   readonly manager: ExecutionManager;
   readonly credentials: CredentialRepository;
@@ -84,6 +88,8 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
   let registry = options.registry ?? createBuiltinRegistry();
   let plugins: LoadedPlugin[] = [];
   const executions = new ExecutionRepository(db);
+  const auditLog = new AuditLog(db);
+  const agentRuns = new AgentRunRepository(db);
   const settings = new SettingsRepository(db);
   const credentials = new CredentialRepository(db, { agentDir, resolveType: (name) => registry.credentialType(name) });
   const validate = (workflow: WorkflowFile, validateOptions: { forActivation?: boolean } = {}) => [
@@ -115,7 +121,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     if (event.type === "node_progress" && event.progress.kind === "agent_run") {
       const progress = event.progress;
       try {
-        executions.upsertAgentRun({
+        agentRuns.upsert({
           executionId: event.executionId,
           nodeName: event.node,
           runIndex: event.runIndex,
@@ -148,9 +154,10 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     publishExecutionEvent(event);
   };
 
-  const recovery = createRecovery({ host, store, executions, manager: () => manager });
+  const recovery = createRecovery({ host, store, executions, auditLog, manager: () => manager });
   const manager: ExecutionManager = new ExecutionManager({
     executions,
+    auditLog,
     registry: () => registry,
     // Resume links: P2W_PUBLIC_URL, then the setting, then the public listener's own address.
     settings: () => {
@@ -220,7 +227,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     start: (input) => manager.start(input),
     isWorkflowBusy: (id) => manager.isWorkflowBusy(id),
     assertPathAllowed: assertCwdAllowed,
-    audit: (action, details) => executions.audit(action, details),
+    audit: (action, details) => auditLog.record(action, details),
     timezone: () => settings.get().timezone,
     agentMayWrite: (workflow, node) => agentMayWrite(workflow, node, (name, cwd) => privilegeProfile(host, name, cwd)),
     // The lock's holder recovers queued and crashed runs and prunes (at start or after a takeover).
@@ -238,8 +245,8 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
         // a missing folder is fine
       }
     }
-    const versions = store.pruneVersions(current.versionsMaxPerWorkflow);
-    const audit = executions.pruneAudit(90, now);
+    const versions = store.versions.prune(current.versionsMaxPerWorkflow);
+    const audit = auditLog.prune(90, now);
     let sessions = 0;
     if (current.pruneAgentSessions && sessionIds.length) {
       try {
@@ -253,7 +260,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     } catch {
       // vacuum is best effort
     }
-    if (ids.length || versions || sessions) executions.audit("pruned", { data: { executions: ids.length, versions, audit, sessions } });
+    if (ids.length || versions || sessions) auditLog.record("pruned", { data: { executions: ids.length, versions, audit, sessions } });
     return { executions: ids.length, versions, audit, sessions };
   }
 
@@ -285,6 +292,8 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     },
     store,
     executions,
+    auditLog,
+    agentRuns,
     settings,
     manager,
     credentials,
@@ -292,7 +301,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     evaluations,
     evaluate: (workflowId) => {
       const runId = startEvaluation(evaluationHost, store.require(workflowId));
-      executions.audit("evaluation_started", { workflowId, data: { runId } });
+      auditLog.record("evaluation_started", { workflowId, data: { runId } });
       return runId;
     },
     cancelEvaluation: (runId) => cancelEvaluation(evaluationHost, runId),
@@ -328,7 +337,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
           console.error(`[pi2web:workflow] wf=${row.id} could not be activated after the plugin reload:`, error instanceof Error ? error.message : error);
         });
       }
-      executions.audit("plugins_reloaded", { data: loaded.map((plugin) => ({ name: plugin.name, types: plugin.nodeTypes.length, errors: plugin.errors.length })) });
+      auditLog.record("plugins_reloaded", { data: loaded.map((plugin) => ({ name: plugin.name, types: plugin.nodeTypes.length, errors: plugin.errors.length })) });
       return loaded;
     },
     syncPlugins: async () => {

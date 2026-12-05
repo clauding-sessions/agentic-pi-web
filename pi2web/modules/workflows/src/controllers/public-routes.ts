@@ -4,7 +4,8 @@
 import type { PublicApp } from "@pi2web/server";
 import type { WorkflowService } from "@pi2web/workflows";
 import { handleResumeWebhook } from "@pi2web/workflows/engine/resume-route";
-import { handleFormWaiting, handleHostedChat, handleHostedForm } from "@pi2web/workflows/hosted/routes";
+import { handleFormWaiting, handleHostedForm } from "@pi2web/workflows/hosted/routes";
+import { handleHostedChat } from "@pi2web/workflows/hosted/chat-routes";
 import { handleWebhook } from "@pi2web/workflows/triggers/webhook-router";
 
 type Kind = "production" | "test";

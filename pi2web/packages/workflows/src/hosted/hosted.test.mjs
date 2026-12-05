@@ -10,7 +10,8 @@ import test from "node:test";
 const root = mkdtempSync(join(tmpdir(), "pi-web-hosted-"));
 test.after(() => rmSync(root, { recursive: true, force: true }));
 import { createWorkflowService } from "../service.ts";
-import { handleHostedForm, handleFormWaiting, handleHostedChat, chatAnswer } from "./routes.ts";
+import { handleFormWaiting, handleHostedForm } from "./routes.ts";
+import { chatAnswer, handleHostedChat } from "./chat-routes.ts";
 import { handleWebhook } from "../triggers/webhook-router.ts";
 import { readFormSubmission, normalizeFields, renderFormPage } from "./form-html.ts";
 

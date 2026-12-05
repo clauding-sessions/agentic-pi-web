@@ -5,7 +5,8 @@
 
 import { WorkflowError } from "../errors.ts";
 import { isOAuth2Type, type CredentialTypeDescription } from "../credentials/types.ts";
-import type { CredentialTypeModule, HttpRequestOptions } from "../node-types.ts";
+import type { CredentialTypeModule } from "../node-types.ts";
+import type { HttpRequestOptions } from "../node-helper-types.ts";
 import { clientCredentialsToken, oauth2Settings, readToken, refreshToken, tokenExpired, type OAuth2Token } from "./oauth2.ts";
 import { performHttpRequest } from "./request.ts";
 

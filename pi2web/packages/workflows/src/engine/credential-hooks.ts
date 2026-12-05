@@ -3,7 +3,7 @@
 // the run's secrets and every use is audited.
 import { secretStrings } from "../credentials/store.ts";
 import { WorkflowError } from "../errors.ts";
-import type { HttpRequestOptions } from "../node-types.ts";
+import type { HttpRequestOptions } from "../node-helper-types.ts";
 import type { WorkflowNode } from "../types.ts";
 import type { ExecutionSecrets } from "./execution-secrets.ts";
 import type { ExecutionManagerDependencies } from "./execution-types.ts";
@@ -14,7 +14,7 @@ export interface CredentialRun {
   workflowId: string;
 }
 
-type CredentialDependencies = Pick<ExecutionManagerDependencies, "executions" | "registry" | "resolveCredential" | "saveCredentialData">;
+type CredentialDependencies = Pick<ExecutionManagerDependencies, "auditLog" | "registry" | "resolveCredential" | "saveCredentialData">;
 
 /** `ctx.getCredentials`: the node's credential of type `name`, decrypted. */
 export function credentialsHook(deps: CredentialDependencies, secrets: ExecutionSecrets, run: CredentialRun) {
@@ -26,7 +26,7 @@ export function credentialsHook(deps: CredentialDependencies, secrets: Execution
     if (credential.type !== name) throw new WorkflowError("missing_credential", `Credential "${credential.name}" is no ${name} credential`);
     for (const secret of secretStrings(credential.data)) secrets.of(run.executionId).add(secret);
     try {
-      deps.executions.audit("credential_used", { workflowId: run.workflowId, executionId: run.executionId, credentialId: credential.id, data: { node: node.name } });
+      deps.auditLog.record("credential_used", { workflowId: run.workflowId, executionId: run.executionId, credentialId: credential.id, data: { node: node.name } });
     } catch {
       // auditing never fails a node
     }
@@ -45,7 +45,7 @@ export function httpRequestHook(deps: CredentialDependencies, secrets: Execution
       save: (id, data) => deps.saveCredentialData?.(id, data),
       used: (credential, usedBy) => {
         for (const secret of secretStrings(credential.data)) runSecrets.add(secret);
-        deps.executions.audit("credential_used", { workflowId: run.workflowId, executionId: run.executionId, credentialId: credential.id, data: { node: usedBy.name } });
+        deps.auditLog.record("credential_used", { workflowId: run.workflowId, executionId: run.executionId, credentialId: credential.id, data: { node: usedBy.name } });
       },
     });
     return access.request(node, options, signal, (value) => {

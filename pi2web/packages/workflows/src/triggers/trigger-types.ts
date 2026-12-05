@@ -3,7 +3,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { StartExecutionInput } from "../engine/execution-types.ts";
 import type { RunResult } from "../engine/run-types.ts";
-import type { TriggerHandle } from "../node-types.ts";
+import type { TriggerHandle } from "../trigger-node-types.ts";
 import type { NodeTypeRegistry } from "../registry.ts";
 import type { ExecutionSummary, Issue, WorkflowFile, WorkflowNode } from "../types.ts";
 

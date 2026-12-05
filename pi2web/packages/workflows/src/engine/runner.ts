@@ -5,7 +5,8 @@
 import { toNodeError, WorkflowError } from "../errors.ts";
 import { ExpressionSandbox } from "../expressions/sandbox.ts";
 import { buildGraph, compareByPosition, type WorkflowGraph } from "../graph.ts";
-import type { NodeLogger, WaitRequest } from "../node-types.ts";
+import type { WaitRequest } from "../node-types.ts";
+import type { NodeLogger } from "../node-helper-types.ts";
 import type { NodeTypeRegistry } from "../registry.ts";
 import type {
   CustomData,

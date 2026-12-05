@@ -39,7 +39,7 @@ export class WorkflowAdmin {
   updateSettings(changes: Record<string, unknown>) {
     const service = this.#service();
     const settings = service.settings.update(changes);
-    service.executions.audit("settings_changed", { data: { keys: Object.keys(changes).sort() } });
+    service.auditLog.record("settings_changed", { data: { keys: Object.keys(changes).sort() } });
     return settings;
   }
 
@@ -61,7 +61,7 @@ export class WorkflowAdmin {
       // "Invalid variable key: …", "Duplicate variable key: …"
       throw new ApiError("invalid_request", error instanceof Error ? error.message.slice(0, 300) : "Invalid variables");
     }
-    service.executions.audit("variables_changed", { data: { keys: saved.map((item) => item.key) } });
+    service.auditLog.record("variables_changed", { data: { keys: saved.map((item) => item.key) } });
     return saved;
   }
 
@@ -96,7 +96,7 @@ export class WorkflowAdmin {
     if (exists && (!statSync(destination).isDirectory() || readdirSync(destination).length)) throw new ApiError("backup_failed", "The target folder is not empty");
     const service = this.#service();
     const manifest = backupWorkflows(service.db, service.agentDir, destination, { binary });
-    service.executions.audit("backup", { data: { target: destination } });
+    service.auditLog.record("backup", { data: { target: destination } });
     return manifest;
   }
 
@@ -106,7 +106,7 @@ export class WorkflowAdmin {
   }
 
   auditEntries(query: z.infer<typeof AuditQuery>) {
-    return this.#service().executions.auditEntries({
+    return this.#service().auditLog.entries({
       ...(query.action ? { action: query.action } : {}),
       ...(query.workflowId ? { workflowId: query.workflowId } : {}),
       ...(query.before ? { before: query.before } : {}),

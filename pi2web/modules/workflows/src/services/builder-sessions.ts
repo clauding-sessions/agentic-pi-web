@@ -71,7 +71,7 @@ export class BuilderSessions {
     if (versionId === undefined) throw new ApiError("invalid_request", "versionId is required");
     const service = this.#service();
     const workflow = this.#builderOf(service).acceptProposal(workflowId, proposalId, versionId, nodeNames);
-    service.executions.audit("builder_accepted", { workflowId, data: { proposalId, versionId: workflow.versionId, ...(nodeNames ? { nodes: nodeNames.length } : {}) } });
+    service.auditLog.record("builder_accepted", { workflowId, data: { proposalId, versionId: workflow.versionId, ...(nodeNames ? { nodes: nodeNames.length } : {}) } });
     await service.triggers.onSaved(workflow);
     return workflow;
   }

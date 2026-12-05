@@ -1,0 +1,182 @@
+// The public side of hosted chats (07 §5, P6): /chat/<id> and /chat-test/<id>, the page and
+// each message as an execution whose answer streams back as NDJSON.
+import { randomBytes } from "node:crypto";
+import { subscribeExecutionEvents } from "../engine/events.ts";
+import { withDefaults } from "../parameters.ts";
+import type { WorkflowService } from "../service.ts";
+import type { Item } from "../types.ts";
+import { clientIp, corsHeaders, jsonError, readBody, respond, webhookContext, webhookSyncTimeoutMs } from "../triggers/webhook-router.ts";
+import { CHAT_ROUTE_PREFIX, CHAT_TRIGGER_TYPE, checkHostedAuth } from "../nodes/hosted.ts";
+import { escapeHtml } from "./form-html.ts";
+import {
+  FORM_RATE_PER_MINUTE,
+  GLOBAL_RATE_PER_MINUTE,
+  html,
+  notice,
+  rateLimited,
+  shuttingDown,
+  type Started,
+} from "./routes.ts";
+
+const MAX_CHAT_BYTES = 256 * 1024;
+
+function chatPage(options: { title: string; greeting: string; placeholder: string; endpoint: string; storageKey: string; nonce: string }): string {
+  const config = JSON.stringify({ endpoint: options.endpoint, greeting: options.greeting, storageKey: options.storageKey }).replace(/</g, "\\u003c");
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(options.title)}</title><style>
+:root{color-scheme:light dark;--bg:#f6f7f9;--card:#fff;--text:#1d2129;--muted:#5d6470;--border:#d5d9e0;--accent:#3b5bdb;--me:#e7ecff}
+@media (prefers-color-scheme:dark){:root{--bg:#15171b;--card:#1e2127;--text:#e6e8eb;--muted:#9aa1ad;--border:#363b44;--accent:#748ffc;--me:#2a3150}}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column}
+header{padding:12px 16px;border-bottom:1px solid var(--border);background:var(--card);font-weight:600}
+#log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;max-width:760px;width:100%;margin:0 auto}
+.msg{padding:10px 14px;border-radius:12px;max-width:85%;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--card);border:1px solid var(--border)}
+.me{align-self:flex-end;background:var(--me)}.status{color:var(--muted);font-size:.85rem}.error{border-color:#c92a2a}
+form{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--border);background:var(--card);max-width:760px;width:100%;margin:0 auto}
+textarea{flex:1;font:inherit;color:inherit;background:transparent;border:1px solid var(--border);border-radius:8px;padding:10px 12px;resize:none;min-height:44px;max-height:160px}
+button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:8px;padding:0 18px;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+</style></head><body><header>${escapeHtml(options.title)}</header><div id="log" aria-live="polite"></div>
+<form id="f"><textarea id="t" rows="1" placeholder="${escapeHtml(options.placeholder)}" aria-label="${escapeHtml(options.placeholder)}"></textarea><button id="b" type="submit">Send</button></form>
+<script nonce="${options.nonce}">(function(){var c=${config};var log=document.getElementById("log"),f=document.getElementById("f"),t=document.getElementById("t"),b=document.getElementById("b");
+var sid;try{sid=sessionStorage.getItem(c.storageKey)}catch(e){}if(!sid){sid=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2)).replace(/[^A-Za-z0-9_-]/g,"");try{sessionStorage.setItem(c.storageKey,sid)}catch(e){}}
+function add(text,cls){var d=document.createElement("div");d.className="msg "+(cls||"");d.textContent=text;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
+if(c.greeting)add(c.greeting);
+t.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();f.requestSubmit()}});
+f.addEventListener("submit",async function(e){e.preventDefault();var text=t.value.trim();if(!text||b.disabled)return;t.value="";add(text,"me");b.disabled=true;var out=add("…","status"),got="";
+try{var r=await fetch(c.endpoint,{method:"POST",headers:{"content-type":"application/json",accept:"application/x-ndjson"},body:JSON.stringify({sessionId:sid,chatInput:text})});
+if(!r.ok||!r.body){var j={};try{j=await r.json()}catch(x){}out.className="msg error";out.textContent=j.message||("Error "+r.status);return}
+var rd=r.body.getReader(),dec=new TextDecoder(),buf="";for(;;){var s=await rd.read();if(s.done)break;buf+=dec.decode(s.value,{stream:true});var lines=buf.split("\\n");buf=lines.pop();
+for(var i=0;i<lines.length;i++){if(!lines[i])continue;var m=JSON.parse(lines[i]);if(m.type==="delta"){got+=m.text;out.className="msg";out.textContent=got}else if(m.type==="tool"){if(!got)out.textContent="… "+m.name}else if(m.type==="done"){out.className="msg";out.textContent=m.text||got||"(no answer)"}else if(m.type==="error"){out.className="msg error";out.textContent=m.message}}log.scrollTop=log.scrollHeight}}
+catch(x){out.className="msg error";out.textContent="The connection was lost."}finally{b.disabled=false;t.focus()}});})();</script></body></html>`;
+}
+
+/** The answer of a chat run: the last node's chosen field, else text / output / answer / message. */
+export function chatAnswer(items: Item[] | undefined, field: string): string {
+  const json = items?.[0]?.json ?? {};
+  for (const key of field ? [field] : ["text", "output", "answer", "message", "response"]) {
+    const value = json[key];
+    if (typeof value === "string" && value) return value;
+  }
+  return Object.keys(json).length ? JSON.stringify(json) : "";
+}
+
+export async function handleHostedChat(service: WorkflowService, request: Request, kind: "production" | "test", segments: string[]): Promise<Response> {
+  if (shuttingDown(service)) return jsonError(503, "shutting_down", "Pi2Web is shutting down", {}, { "Retry-After": "30" });
+  const method = request.method.toUpperCase();
+  const lookup = method === "OPTIONS" ? (request.headers.get("access-control-request-method") ?? "POST").toUpperCase() : method === "HEAD" ? "GET" : method;
+  const found = service.triggers.findWebhook(kind, lookup, `${CHAT_ROUTE_PREFIX}${segments.join("/")}`);
+  if (!("route" in found) || found.route.node.type !== CHAT_TRIGGER_TYPE) {
+    if (lookup === "GET") return notice(404, "Chat not found", kind === "test" ? "Click “Listen for test event” in the workflow editor, then open this address within 120 seconds." : "This chat is not active.");
+    return jsonError(404, "chat_not_found", "This chat is not active");
+  }
+  const { route } = found;
+  const registered = service.registry.get(route.node.type);
+  const webhook = registered?.definition.webhook;
+  if (!registered || !webhook) return jsonError(404, "chat_not_found", "This chat is not active");
+  const params = withDefaults(registered.definition.properties, route.node.parameters);
+  const options = (params.options ?? {}) as { allowedOrigins?: string; rateLimitPerMinute?: number; responseField?: string };
+  const allowed = String(options.allowedOrigins ?? "").split(",").map((origin) => origin.trim()).filter(Boolean);
+  const cors = corsHeaders(request, allowed);
+  if (method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: Object.keys(cors).length ? { ...cors, "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "content-type, authorization", "Access-Control-Max-Age": "600" } : {} });
+  }
+  const headers: Record<string, string> = {};
+  request.headers.forEach((value, key) => {
+    headers[key.toLowerCase()] = value;
+  });
+  const secrets = new Set<string>();
+  const ctx = webhookContext(service, route, params, secrets);
+  if (lookup === "GET") {
+    if (params.mode === "embedded") return jsonError(404, "chat_not_found", "This chat has no page; POST messages to this address");
+    const pageLimited = rateLimited(service, `${route.workflow.id}:${route.node.id}:${kind}:get`, FORM_RATE_PER_MINUTE * 2);
+    if (pageLimited) return pageLimited;
+    const denied = await checkHostedAuth(ctx, { headers }, "Chat");
+    if (denied) return respond(denied);
+    service.triggers.testWebhooks.touch(route);
+    const nonce = randomBytes(16).toString("base64");
+    const body = chatPage({
+      title: String(params.title ?? "Chat"),
+      greeting: String(params.initialMessage ?? ""),
+      placeholder: String(params.placeholder ?? "Type a message…"),
+      endpoint: new URL(request.url).pathname,
+      storageKey: `pi-chat:${route.node.webhookId ?? route.node.id}`,
+      nonce,
+    });
+    return html(200, body, { "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'self'` });
+  }
+  const limited = service.triggers.rateLimiter.take(`${route.workflow.id}:${route.node.id}:${kind}`, Math.max(1, Number(options.rateLimitPerMinute ?? 30))) || service.triggers.rateLimiter.take("global", GLOBAL_RATE_PER_MINUTE);
+  if (limited) return jsonError(429, "rate_limited", "Too many messages", {}, { ...cors, "Retry-After": String(limited) });
+  if (Number(request.headers.get("content-length") ?? "0") > MAX_CHAT_BYTES) return jsonError(413, "payload_too_large", "The message is too large", {}, cors);
+  const rawBody = await readBody(request, MAX_CHAT_BYTES);
+  if (!rawBody) return jsonError(413, "payload_too_large", "The message is too large", {}, cors);
+  const url = new URL(request.url);
+  let outcome;
+  try {
+    outcome = await webhook.handle(ctx, { method, path: segments.join("/"), params: {}, query: Object.fromEntries(url.searchParams), headers, rawBody, ip: clientIp(request), webhookUrl: url.pathname, executionMode: kind });
+  } catch (error) {
+    console.error(`[pi2web:workflow] wf=${route.workflow.id} chat failed:`, error instanceof Error ? error.message : error);
+    return jsonError(500, "chat_failed", "The message could not be processed", {}, cors);
+  }
+  if (outcome.reject) return respond(outcome.reject, cors);
+  let started: Started;
+  try {
+    started = service.run({ workflow: structuredClone(route.workflow), mode: kind === "test" ? "manual" : "webhook", triggerNode: route.node.name, triggerItems: outcome.items ?? [], secrets: [...secrets] });
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    return jsonError(503, code === "queue_full" ? "queue_full" : "manager_unavailable", "The chat is busy, please try again in a minute", {}, { ...cors, "Retry-After": "30" });
+  }
+  service.triggers.testWebhooks.touch(route);
+  const executionId = started.executionId;
+  const field = String(options.responseField ?? "").trim();
+  const encoder = new TextEncoder();
+  let unsubscribe: (() => void) | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      let open = true;
+      const send = (message: Record<string, unknown>) => {
+        if (!open) return;
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(message)}\n`));
+        } catch {
+          open = false;
+        }
+      };
+      const end = () => {
+        if (!open) return;
+        open = false;
+        unsubscribe?.();
+        if (timer) clearTimeout(timer);
+        try {
+          controller.close();
+        } catch {
+          // already closed by the client
+        }
+      };
+      send({ type: "start", executionId });
+      unsubscribe = subscribeExecutionEvents((event) => {
+        if (event.type !== "node_progress" || event.executionId !== executionId) return;
+        const progress = event.progress as { kind: string; delta?: string; toolName?: string; phase?: string };
+        if (progress.kind === "agent_delta" && progress.delta) send({ type: "delta", text: progress.delta });
+        else if (progress.kind === "agent_tool" && progress.phase === "start") send({ type: "tool", name: progress.toolName });
+      });
+      timer = setTimeout(() => {
+        send({ type: "error", message: "The answer takes too long; it continues in the background." });
+        end();
+      }, webhookSyncTimeoutMs());
+      timer.unref?.();
+      void Promise.all([started.done, started.result]).then(([summary, result]) => {
+        if (summary.status === "success") send({ type: "done", text: chatAnswer(result?.lastNodeOutput, field) });
+        else if (summary.status === "waiting") send({ type: "done", text: "" });
+        else send({ type: "error", message: "Sorry, something went wrong." });
+        end();
+      }, () => {
+        send({ type: "error", message: "Sorry, something went wrong." });
+        end();
+      });
+    },
+    cancel() {
+      unsubscribe?.();
+      if (timer) clearTimeout(timer);
+    },
+  });
+  return new Response(stream, { status: 200, headers: { ...cors, "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "X-Pi-Execution-Id": executionId } });
+}

@@ -1,13 +1,7 @@
 import type { ExpressionStatics } from "../expressions/sandbox.ts";
-import type {
-  HttpRequestOptions,
-  NodeLogger,
-  ResumeData,
-  SubWorkflowRequest,
-  SubWorkflowResult,
-  WaitRequest,
-  WebhookResponse,
-} from "../node-types.ts";
+import type { ResumeData, SubWorkflowRequest, SubWorkflowResult, WaitRequest } from "../node-types.ts";
+import type { HttpRequestOptions, NodeLogger } from "../node-helper-types.ts";
+import type { WebhookResponse } from "../trigger-node-types.ts";
 import type { NodeTypeRegistry } from "../registry.ts";
 import type {
   BinaryRef,

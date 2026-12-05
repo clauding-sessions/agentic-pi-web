@@ -49,7 +49,7 @@ test("an n8n workflow maps onto Pi2Web types; unknown nodes and credentials are 
   const { createWorkflowService } = await import("../service.ts");
   const service = createWorkflowService({ agentDir: join(root, "agent"), host: { assertCwdAllowed: async () => {} }, startTriggers: false });
   const created = service.store.create(workflow, "import");
-  assert.equal(service.store.versions(created.id)[0].source, "import");
+  assert.equal(service.store.versions.list(created.id)[0].source, "import");
   const issues = service.validate(created);
   assert.ok(issues.some((issue) => issue.code === "unknown_node_type" && issue.nodeName === "HTTP Request"));
   const trimmed = { ...created, nodes: created.nodes.filter((node) => ["Every day", "Edit Fields", "Code"].includes(node.name)), connections: { "Every day": created.connections["Every day"], "Edit Fields": created.connections["Edit Fields"] } };

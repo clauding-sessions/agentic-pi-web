@@ -2,7 +2,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { parseJson } from "../db/index.ts";
-import type { TriggerState } from "../node-types.ts";
+import type { TriggerState } from "../trigger-node-types.ts";
 
 const DEDUPE_WINDOW_MS = 24 * 60 * 60 * 1000;
 

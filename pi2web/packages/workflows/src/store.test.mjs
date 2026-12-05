@@ -8,6 +8,7 @@ import test from "node:test";
 import { openWorkflowDb, migrate, MIGRATIONS } from "./db/index.ts";
 import { WorkflowStore, WorkflowStoreError } from "./store.ts";
 import { ExecutionRepository } from "./db/executions.ts";
+import { AgentRunRepository } from "./db/agent-runs.ts";
 import { createBuiltinRegistry } from "./nodes/index.ts";
 import { validateWorkflow } from "./validate.ts";
 
@@ -23,7 +24,7 @@ function setup(t) {
     registry: () => registry,
     validate: (workflow) => validateWorkflow(workflow, registry),
   });
-  return { root, db, store, executions: new ExecutionRepository(db) };
+  return { root, db, store, executions: new ExecutionRepository(db), agentRuns: new AgentRunRepository(db) };
 }
 
 const trigger = { id: "t", name: "Start", type: "pi.manualTrigger", typeVersion: 1, position: [0, 0], parameters: {} };
@@ -74,8 +75,8 @@ test("create, save with version check, list, versions, delete to trash", (t) => 
   assert.equal(store.list({ q: "summary" }).length, 1);
   assert.equal(store.list({ tag: "AI" }).length, 1);
   assert.equal(store.list({ q: "nothing" }).length, 0);
-  assert.equal(store.versions(created.id).length, 2);
-  assert.equal(store.version(created.id, created.versionId).name, "Daily report");
+  assert.equal(store.versions.list(created.id).length, 2);
+  assert.equal(store.versions.get(created.id, created.versionId).name, "Daily report");
 
   const active = store.setActive(created.id, true);
   assert.equal(active.versionId, saved.versionId);
@@ -107,12 +108,12 @@ test("external file changes are picked up by syncIndex", (t) => {
   assert.deepEqual(changed, [created.id]);
   const names = store.list().map((item) => item.name).sort();
   assert.deepEqual(names, ["Edited by hand", "broken.json"]);
-  assert.equal(store.versions(created.id)[0].source, "external");
+  assert.equal(store.versions.list(created.id)[0].source, "external");
   assert.equal(store.list().find((item) => item.id === "broken").issues[0].code, "schema");
 });
 
 test("executions: create, progress, finish, list with cursor, crash recovery, agent runs", (t) => {
-  const { store, executions } = setup(t);
+  const { store, executions, agentRuns } = setup(t);
   const workflow = store.create({ name: "Exec", nodes: [trigger] });
   for (let index = 0; index < 3; index += 1) {
     executions.create({ id: `e${index}`, workflow, mode: "manual", createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString() });
@@ -138,13 +139,13 @@ test("executions: create, progress, finish, list with cursor, crash recovery, ag
   assert.deepEqual(executions.markCrashed({ now: Date.now() + 120_000 }).map((item) => item.id), ["e2"]);
   assert.equal(executions.get("e2").status, "crashed");
 
-  executions.upsertAgentRun({ executionId: "e0", nodeName: "Agent", runIndex: 0, itemIndex: 0, sessionId: "s1", status: "running", costUsd: 0, tokensInput: 0, tokensOutput: 0, startedAt: new Date().toISOString() });
-  executions.upsertAgentRun({ executionId: "e0", nodeName: "Agent", runIndex: 0, itemIndex: 0, sessionId: "s1", status: "success", costUsd: 0.1, tokensInput: 5, tokensOutput: 6, startedAt: new Date().toISOString() });
-  assert.equal(executions.agentRuns("e0").length, 1);
-  assert.equal(executions.agentRunBySession("s1").status, "success");
+  agentRuns.upsert({ executionId: "e0", nodeName: "Agent", runIndex: 0, itemIndex: 0, sessionId: "s1", status: "running", costUsd: 0, tokensInput: 0, tokensOutput: 0, startedAt: new Date().toISOString() });
+  agentRuns.upsert({ executionId: "e0", nodeName: "Agent", runIndex: 0, itemIndex: 0, sessionId: "s1", status: "success", costUsd: 0.1, tokensInput: 5, tokensOutput: 6, startedAt: new Date().toISOString() });
+  assert.equal(agentRuns.forExecution("e0").length, 1);
+  assert.equal(agentRuns.bySession("s1").status, "success");
 
   assert.deepEqual(executions.delete(["e0", "e2"]).sort(), ["e0", "e2"]);
-  assert.equal(executions.agentRuns("e0").length, 0);
+  assert.equal(agentRuns.forExecution("e0").length, 0);
 });
 
 test("project workflows live in <project>/.pi/workflows, need trust, and the global file wins an id clash", (t) => {

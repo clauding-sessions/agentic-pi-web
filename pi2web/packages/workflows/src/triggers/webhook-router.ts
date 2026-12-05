@@ -4,7 +4,7 @@
 
 import { secretStrings } from "../credentials/store.ts";
 import type { RunResult } from "../engine/run-types.ts";
-import type { WebhookContext, WebhookRequestData, WebhookResponse } from "../node-types.ts";
+import type { WebhookContext, WebhookRequestData, WebhookResponse } from "../trigger-node-types.ts";
 import { getByPath, withDefaults } from "../parameters.ts";
 import type { WorkflowService } from "../service.ts";
 import type { ExecutionSummary, Item } from "../types.ts";

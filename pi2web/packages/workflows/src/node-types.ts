@@ -1,7 +1,24 @@
 // The node contract every node type implements, built-in and plugin alike
-// (docs/specs/workflows/11-plugins.md §2, 02-engine.md §5). Plugins see only these types.
+// (docs/specs/workflows/11-plugins.md §2, 02-engine.md §5). Plugins see only these types and
+// those of trigger-node-types.ts (triggers, webhooks) and node-helper-types.ts (logger, HTTP).
 
-import type { BinaryRef, ConnectionType, CustomData, ExecutionMode, ExecutionStatus, Item, NodeError, NodeProgressEvent, PairedItem, ParameterValue, Params, Usage, WorkflowNode, WorkflowSettings } from "./types.ts";
+import type {
+  BinaryRef,
+  ConnectionType,
+  CustomData,
+  ExecutionMode,
+  ExecutionStatus,
+  Item,
+  NodeError,
+  NodeProgressEvent,
+  PairedItem,
+  ParameterValue,
+  Params,
+  Usage,
+  WorkflowNode,
+} from "./types.ts";
+import type { TriggerImplementation, WebhookImplementation, WebhookResponse } from "./trigger-node-types.ts";
+import type { HttpRequestOptions, NodeLogger } from "./node-helper-types.ts";
 
 export const NODE_API_VERSION = 1;
 
@@ -72,13 +89,6 @@ export interface SubNodeHandle {
   node: Readonly<WorkflowNode>;
   /** Resolves a parameter of the sub-node; expressions see the root node's current item. */
   getParameter<T = unknown>(name: string, itemIndex: number, fallback?: T): T;
-}
-
-export interface NodeLogger {
-  debug(message: string, meta?: object): void;
-  info(message: string, meta?: object): void;
-  warn(message: string, meta?: object): void;
-  error(message: string, meta?: object): void;
 }
 
 export interface ExecuteContext {
@@ -184,13 +194,6 @@ export interface ResumeData {
   subExecution?: { executionId: string; status: string; error?: { message: string; code?: string } };
 }
 
-export interface WebhookResponse {
-  status: number;
-  headers?: Record<string, string>;
-  /** A JSON value, a string (sent as is) or nothing. */
-  body?: unknown;
-}
-
 export interface SubWorkflowRequest {
   /** A saved workflow, or a workflow given as JSON (`source: parameter`). */
   workflowId?: string;
@@ -205,102 +208,6 @@ export interface SubWorkflowResult {
   /** Output of the target's last executed node (n8n behaviour). */
   items?: Item[];
   error?: NodeError;
-}
-
-/** What a trigger keeps between activations (`trigger_state`, 07 §1.3). */
-export interface TriggerState {
-  lastFiredAt?: string;
-  nextDueAt?: string;
-  cursor?: unknown;
-  lastError?: string;
-}
-
-export interface EmitOptions {
-  customData?: CustomData;
-  /** Used within the last 24 h → no new execution (idempotency). */
-  dedupeKey?: string;
-}
-
-export interface TriggerContext {
-  readonly node: Readonly<WorkflowNode>;
-  readonly workflow: { id: string; name: string; active: boolean; timezone: string };
-  /** The workflow's settings (missed runs, concurrency, …). */
-  readonly settings: Readonly<WorkflowSettings>;
-  getNodeParameter<T = unknown>(name: string, fallback?: T): T;
-  /** Starts an execution in mode `trigger`; resolves its id, or undefined when deduplicated or skipped. */
-  emit(items: Item[], options?: EmitOptions): Promise<string | undefined>;
-  getState(): TriggerState;
-  setState(patch: Partial<TriggerState>): void;
-  getStaticData(): Record<string, unknown>;
-  /** One scheduler timer for every time trigger: `callback` runs at `at` (or at once when late). */
-  schedule(at: Date, callback: () => void): void;
-  /** True while an execution of this workflow runs (skipIfRunning). */
-  isWorkflowRunning(): boolean;
-  /** Pi2Web's file allow-list for folders a trigger watches or polls. */
-  assertPathAllowed(path: string): Promise<void>;
-  /** Values of a credential the node declared (P7, additive in apiVersion 1). */
-  getCredentials<T = Record<string, unknown>>(name: string): Promise<T>;
-  /** Aborted when the trigger is deactivated: for long polls (P7, additive). */
-  readonly signal: AbortSignal;
-  helpers: {
-    /** HTTP with the node's credentials applied (P7, additive). */
-    httpRequest(options: HttpRequestOptions): Promise<unknown>;
-  };
-  logger: NodeLogger;
-}
-
-export interface TriggerHandle {
-  deactivate(): Promise<void> | void;
-  /** Shown in the activation state (e.g. the next schedule). */
-  nextRunAt?(): string | undefined;
-}
-
-export interface TriggerImplementation {
-  activate?(ctx: TriggerContext): Promise<TriggerHandle>;
-  /** "Execute workflow" in the editor: the items the trigger starts the run with. */
-  manualTrigger?(ctx: Pick<TriggerContext, "node" | "workflow" | "getNodeParameter" | "logger">): Promise<Item[]>;
-  /** Only starts runs from the editor (no activation): pi.manualTrigger. */
-  manualOnly?: boolean;
-  /** Started by the engine, not by activation: Error Trigger, Execute Workflow Trigger. */
-  invokedOnly?: boolean;
-}
-
-export interface WebhookRequestData {
-  method: string;
-  path: string;
-  params: Record<string, string>;
-  query: Record<string, string | string[]>;
-  headers: Record<string, string>;
-  rawBody: Buffer;
-  ip: string;
-  webhookUrl: string;
-  executionMode: "production" | "test";
-}
-
-export interface WebhookContext {
-  readonly node: Readonly<WorkflowNode>;
-  readonly workflow: { id: string; name: string };
-  getNodeParameter<T = unknown>(name: string, fallback?: T): T;
-  getCredentials(name: string): Promise<Record<string, unknown>>;
-}
-
-export type WebhookResponseMode = "onReceived" | "lastNode" | "responseNode";
-
-export interface WebhookOutcome {
-  /** Answer now without starting an execution (failed auth, bots, …). */
-  reject?: WebhookResponse;
-  items?: Item[];
-  /** Header names the item must not keep in clear (e.g. the HMAC signature). */
-  maskHeaders?: string[];
-  dedupeKey?: string;
-}
-
-export interface WebhookImplementation {
-  methods(params: Params): string[];
-  /** Path without leading slash; ":name" segments are parameters. */
-  path(node: Readonly<WorkflowNode>, params: Params): string;
-  responseMode(params: Params): WebhookResponseMode;
-  handle(ctx: WebhookContext, request: WebhookRequestData): Promise<WebhookOutcome>;
 }
 
 export interface NodeType {
@@ -356,37 +263,6 @@ export interface NodeTypeDescription {
   isWebhook: boolean;
   /** Simulated in a builder dry run (10 §2). */
   sideEffects: boolean;
-}
-
-/** A request through `ctx.helpers.httpRequest` (11 §3, P7; additive in apiVersion 1). */
-export interface HttpRequestOptions {
-  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
-  url: string;
-  headers?: Record<string, string>;
-  qs?: Record<string, string | number | boolean | (string | number | boolean)[]>;
-  /** An object or array is sent as JSON; a string or Buffer as is. */
-  body?: unknown;
-  /** application/x-www-form-urlencoded */
-  form?: Record<string, string>;
-  /** multipart/form-data; files as { data, fileName?, mimeType? } */
-  formData?: Record<string, string | { data: Buffer; fileName?: string; mimeType?: string }>;
-  /** auto (default): JSON when the response says so, text for text types, else a Buffer. */
-  responseType?: "auto" | "json" | "text" | "buffer";
-  /** Resolve with { statusCode, statusMessage, headers, body } instead of the body. */
-  returnFullResponse?: boolean;
-  /** Resolve for 4xx/5xx too instead of failing with `http_error`. */
-  ignoreHttpStatusErrors?: boolean;
-  timeoutMs?: number;
-  followRedirects?: boolean;
-  /** A credential type the node declared: its values authenticate the request (never seen by the node). */
-  credential?: string;
-}
-
-export interface HttpResponse {
-  statusCode: number;
-  statusMessage: string;
-  headers: Record<string, string>;
-  body: unknown;
 }
 
 /** A credential type of a plugin (11 §3). Fields with `typeOptions.password` are secrets. */

@@ -92,9 +92,9 @@ test("pruning removes old and surplus executions with their files, old versions 
   assert.equal(service.executions.get("stillWaiting").status, "waiting");
   assert.deepEqual(service.executions.list({}).items.map((entry) => entry.id).filter((id) => id.startsWith("recent")).sort(), Array.from({ length: 10 }, (_, index) => `recent${String(index).padStart(2, "0")}`));
   assert.equal(existsSync(binaryDir), false);
-  assert.equal(service.store.versions(workflow.id).length, 2);
+  assert.equal(service.store.versions.list(workflow.id).length, 2);
   assert.equal(result.audit, 1);
-  assert.equal(service.executions.auditEntries({ action: "pruned" }).length, 1);
+  assert.equal(service.auditLog.entries({ action: "pruned" }).length, 1);
   await service.close();
 });
 

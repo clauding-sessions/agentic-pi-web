@@ -30,7 +30,7 @@ export class CredentialActions {
   create(input: { name: unknown; type: unknown; data: unknown }) {
     const service = this.#service();
     const created = service.credentials.create(input);
-    service.executions.audit("credential_created", { credentialId: created.id, data: { type: created.type } });
+    service.auditLog.record("credential_created", { credentialId: created.id, data: { type: created.type } });
     return { id: created.id, name: created.name, type: created.type };
   }
 
@@ -50,7 +50,7 @@ export class CredentialActions {
       ...(changes.name !== undefined ? { name: changes.name } : {}),
       ...(changes.data !== undefined ? { data: changes.data } : {}),
     });
-    service.executions.audit("credential_updated", { credentialId: id });
+    service.auditLog.record("credential_updated", { credentialId: id });
     return { id: updated.id, name: updated.name, type: updated.type };
   }
 
@@ -61,7 +61,7 @@ export class CredentialActions {
     const usedBy = credentialUsage(service.store).get(id) ?? [];
     if (usedBy.length && !force) throw new ApiError("credential_in_use", `The credential is used by ${usedBy.length} workflow(s)`, { usedBy });
     service.credentials.delete(id);
-    service.executions.audit("credential_deleted", { credentialId: id });
+    service.auditLog.record("credential_deleted", { credentialId: id });
   }
 
   /**

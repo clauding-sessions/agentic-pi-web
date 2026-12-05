@@ -1,7 +1,9 @@
 // What the execution manager is given: a start's input, its dependencies, and the state
 // a waiting execution keeps.
-import type { ResumeData, WaitRequest, WebhookResponse } from "../node-types.ts";
+import type { ResumeData, WaitRequest } from "../node-types.ts";
+import type { WebhookResponse } from "../trigger-node-types.ts";
 import type { ExecutionRepository } from "../db/executions.ts";
+import type { AuditLog } from "../db/audit-log.ts";
 import type { GlobalWorkflowSettings } from "../db/settings.ts";
 import type { NodeTypeRegistry } from "../registry.ts";
 import type {
@@ -64,6 +66,8 @@ export interface ResolvedCredential {
 /** Persistence, settings and callbacks the manager works with; the engine knows no database. */
 export interface ExecutionManagerDependencies {
   executions: ExecutionRepository;
+  /** Credential uses are recorded here (P7). */
+  auditLog: AuditLog;
   registry: () => NodeTypeRegistry;
   settings: () => GlobalWorkflowSettings;
   variables: () => Record<string, string>;

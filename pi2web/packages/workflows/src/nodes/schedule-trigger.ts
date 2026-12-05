@@ -5,7 +5,8 @@
 import { Cron } from "croner";
 import { DateTime } from "luxon";
 import { WorkflowError } from "../errors.ts";
-import type { NodeType, TriggerContext } from "../node-types.ts";
+import type { NodeType } from "../node-types.ts";
+import type { TriggerContext } from "../trigger-node-types.ts";
 import type { Item, ParameterValue } from "../types.ts";
 
 const MISSED_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;

@@ -3,7 +3,7 @@
 // to a request (auth.ts) without the node seeing them.
 
 import { WorkflowError } from "../errors.ts";
-import type { HttpRequestOptions } from "../node-types.ts";
+import type { HttpRequestOptions } from "../node-helper-types.ts";
 import type { NodeTypeRegistry } from "../registry.ts";
 import type { WorkflowNode } from "../types.ts";
 import { requestWithCredential, type CredentialForRequest } from "./auth.ts";

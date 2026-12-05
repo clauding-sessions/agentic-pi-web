@@ -3,7 +3,8 @@
 // (webhook-checks.ts) and turns it into an item. Respond to Webhook is respond-to-webhook.ts.
 
 import { maskHeaders } from "../credentials/mask.ts";
-import type { NodeType, WebhookContext, WebhookOutcome, WebhookRequestData, WebhookResponse } from "../node-types.ts";
+import type { NodeType } from "../node-types.ts";
+import type { WebhookContext, WebhookOutcome, WebhookRequestData, WebhookResponse } from "../trigger-node-types.ts";
 import type { BinaryRef, Item, Params } from "../types.ts";
 import { constantTimeEqual, ipAllowed, json, list, verifyHmac } from "./webhook-checks.ts";
 
