@@ -127,7 +127,7 @@ the orchestrator shows its sessions only once it ran them.
 
 A remote session is a session of the orchestrator like a local one: the
 process manager holds it with an RPC client whose transport is the session
-channel (`modules/remote/src/transport.ts`), so the event stream, dialogs,
+channel (`modules/remote/src/services/transport.ts`), so the event stream, dialogs,
 running flags and notifications are the local ones. Names, so the browser
 treats them as ids and absolute paths:
 
@@ -153,7 +153,7 @@ and the sidebar marks it. Stopping the orchestrator leaves remote runs alone.
 ## Delegation (T12.5)
 
 A task for a remote PC is a new remote session like any other
-(`modules/remote/src/delegation.ts`): opened through the process manager in
+(`modules/remote/src/services/delegation.ts`): opened through the process manager in
 one of the PC's allowed folders, named after the task, sent the task as its
 first prompt, and followed to pi's `agent_settled`. The assistant messages
 of the run make the answer, by the same rule as a subagent's

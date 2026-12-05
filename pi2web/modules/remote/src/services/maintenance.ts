@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { readJsonFile, writeJsonFile, type AuditLog } from "@pi2web/remote-tls";
 import type { MethodResult, PiPackageCommand } from "@pi2web/remote-protocol";
 import { buildRunnerArchive, piScript, runnerScript, type RunnerArchive, type Script, type ScriptName } from "@pi2web/runner/maintenance";
+import { ServiceError } from "@pi2web/server";
 import { z } from "zod";
 import { RemoteRequestError } from "./device-control.ts";
 import type { RemoteConnections } from "./connections.ts";
@@ -21,15 +22,6 @@ import type { TransferOffers } from "./transfers.ts";
 export const PI_PACKAGE = "@earendil-works/pi-coding-agent";
 /** pi's package commands and the scripts may run for minutes on the PC (npm). */
 const ORDER_TIMEOUT_MS = 15 * 60_000;
-
-export class MaintenanceError extends Error {
-  override name = "MaintenanceError";
-  readonly status: 404 | 409 | 502;
-  constructor(status: MaintenanceError["status"], message: string) {
-    super(message);
-    this.status = status;
-  }
-}
 
 /** The SHA-256 of pi's npm package at `version`, as npm fetches it here (`npm pack`). */
 export type PiPackageDigest = (version: string) => Promise<string>;
@@ -40,11 +32,11 @@ export function npmPackDigest(env: NodeJS.ProcessEnv): PiPackageDigest {
     try {
       await new Promise<void>((resolve, reject) =>
         execFile("npm", ["pack", `${PI_PACKAGE}@${version}`, "--pack-destination", dir, "--silent"], { env, timeout: 120_000, maxBuffer: 1024 * 1024 }, (error) =>
-          error ? reject(new MaintenanceError(502, `npm could not fetch ${PI_PACKAGE}@${version} here.`)) : resolve(),
+          error ? reject(new ServiceError("upstream", `npm could not fetch ${PI_PACKAGE}@${version} here.`)) : resolve(),
         ),
       );
       const file = (await readdir(dir)).find((name) => name.endsWith(".tgz"));
-      if (!file) throw new MaintenanceError(502, `npm did not fetch ${PI_PACKAGE}@${version}.`);
+      if (!file) throw new ServiceError("upstream", `npm did not fetch ${PI_PACKAGE}@${version}.`);
       return createHash("sha256").update(await readFile(join(dir, file))).digest("hex");
     } finally {
       await rm(dir, { recursive: true, force: true });
@@ -115,14 +107,14 @@ export class RemoteMaintenance {
   async script(name: ScriptName): Promise<Script> {
     if (name !== "update-pi.sh") return runnerScript(name, this.runnerArchive());
     const version = this.options.piVersion();
-    if (!version) throw new MaintenanceError(409, "pi is not installed on this orchestrator, so there is no version to bring the PCs to.");
+    if (!version) throw new ServiceError("conflict", "pi is not installed on this orchestrator, so there is no version to bring the PCs to.");
     return piScript({ version, sha256: await this.piDigest(version) });
   }
 
   private control(deviceId: string) {
-    if (!this.options.connections.online(deviceId)) throw new MaintenanceError(409, "The remote PC is not connected.");
+    if (!this.options.connections.online(deviceId)) throw new ServiceError("conflict", "The remote PC is not connected.");
     const control = this.options.connections.control(deviceId);
-    if (control.minor < 4) throw new MaintenanceError(409, "Update the runner on the remote PC (update-runner.sh): it does not take maintenance orders yet.");
+    if (control.minor < 4) throw new ServiceError("conflict", "Update the runner on the remote PC (update-runner.sh): it does not take maintenance orders yet.");
     return control;
   }
 
@@ -155,10 +147,10 @@ export class RemoteMaintenance {
     }
   }
 
-  private refusal(deviceId: string, what: Record<string, string | null>, error: unknown): MaintenanceError {
+  private refusal(deviceId: string, what: Record<string, string | null>, error: unknown): ServiceError {
     const code = error instanceof RemoteRequestError ? error.code : "failed";
     this.options.audit()?.record("device.maintenance_refused", { deviceId, ...what, code });
-    if (!(error instanceof RemoteRequestError)) return error instanceof MaintenanceError ? error : new MaintenanceError(502, "The order failed.");
-    return new MaintenanceError(code === "not_allowed" || code === "busy" ? 409 : 502, error.message);
+    if (!(error instanceof RemoteRequestError)) return error instanceof ServiceError ? error : new ServiceError("upstream", "The order failed.");
+    return new ServiceError(code === "not_allowed" || code === "busy" ? "conflict" : "upstream", error.message);
   }
 }

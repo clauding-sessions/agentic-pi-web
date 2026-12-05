@@ -275,7 +275,7 @@ runner paired over TCP, raw TLS connections.
       by an explicit switch. `packages/runner/src/runner.test.ts` (local
       settings), `src/sandbox.integration.test.ts`, `e2e/remote.test.ts`.
 - [x] Allowed folders enforced on the runner, changeable only locally.
-      `runner.test.ts`, `modules/remote/src/runner-control.integration.test.ts`.
+      `runner.test.ts`, `modules/remote/src/services/runner-control.integration.test.ts`.
 - [x] `remote_task` only in this machine's own sessions; the Remote agent
       node refused behind public data unless set to Run.
       `src/remote-delegation.integration.test.ts`,
@@ -297,7 +297,7 @@ runner paired over TCP, raw TLS connections.
       disconnects, maintenance orders. Live (invitation, wrong codes, claim,
       confirmation, refused connections, revocation); the runner's sessions,
       commands, tool checks and connections in
-      `modules/remote/src/runner.integration.test.ts`.
+      `modules/remote/src/services/runner.integration.test.ts`.
 - [x] Maintenance: off by default and switched only on the PC; a wrong
       SHA-256, size or version runs nothing (acceptance test in
       `src/remote-maintenance.integration.test.ts`); scripts not run as root:

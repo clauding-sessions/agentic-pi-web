@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { LIMITS } from "@pi2web/remote-protocol";
 import { buildOffer } from "./model-proxy.ts";
-import { ModelSettings } from "./model-settings.ts";
+import { ModelSettings } from "../models/model-settings.ts";
 
 const dir = (t: { after(fn: () => void): void }) => {
   const path = mkdtempSync(join(tmpdir(), "p2w-models-"));

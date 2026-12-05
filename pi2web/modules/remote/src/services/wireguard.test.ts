@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { decodeWireGuardSetup, generateWireGuardKeys, wireGuardPublicKey } from "@pi2web/remote-tls";
 import { fakePiTestApp } from "@pi2web/server/testing";
-import { createRemoteModule } from "./index.ts";
+import { createRemoteModule } from "../index.ts";
 
 function setup(t: { after(fn: () => unknown): void }) {
   const root = mkdtempSync(join(tmpdir(), "p2w-wg-module-"));

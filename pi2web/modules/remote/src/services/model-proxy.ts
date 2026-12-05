@@ -25,7 +25,7 @@ import {
 import { Link, type DeviceRecord, type FramedSocket, type LinkTiming } from "@pi2web/remote-tls";
 import type { ProcessManager } from "@pi2web/server";
 import { z } from "zod";
-import type { ModelSettings } from "./model-settings.ts";
+import type { ModelSettings } from "../models/model-settings.ts";
 
 const OFFER_TTL_MS = 30_000;
 /** The runner sends its call right after the welcome. */
