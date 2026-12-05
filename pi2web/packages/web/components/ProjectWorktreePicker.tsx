@@ -1,56 +1,27 @@
-import { useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
+import { type ReactNode, type Ref } from "react";
 import { useI18n } from "@/hooks/useI18n";
+import {
+  useWorktreeMenu,
+  type ProjectWorktreeControl,
+  type ProjectWorktreePickerHandle,
+  type WorktreeRemoval,
+} from "@/hooks/useWorktreeMenu";
 import {
   currentWorktreeOf,
   describeProjectChoices,
   projectChoices,
+  worktreeLabel,
   type NewSessionTarget,
   type ProjectChoice,
   type ProjectWorktreeContext,
-  type WorktreeChoice,
 } from "@/lib/new-session-context";
+import { pathWithHome } from "@/lib/display-path";
 import { projectNameOf } from "@/lib/session-tree/families";
 import { ActivitySummary } from "./SessionTreeBadges";
-import { SidebarMenu, type SidebarMenuAnchor, type SidebarMenuItem } from "./SidebarMenu";
+import { SidebarMenu, type SidebarMenuItem } from "./SidebarMenu";
 import { BranchIcon, ChevronIcon, FolderIcon, FolderPlusIcon, PlusIcon, TrashIcon } from "./SidebarIcons";
 import { WorktreeCreateForm } from "./WorktreeCreateForm";
-import { errorMessage } from "@/lib/errors";
-
-/** The picker's two controls. A pick names the one it came from. */
-export type ProjectWorktreeControl = "project" | "worktree";
-
-/** How a linked checkout's removal went: a checkout with changes waits for a force. */
-export type WorktreeRemoval = "removed" | "dirty" | { error: string };
-
-/** What the owner reaches through `handleRef`. */
-export interface ProjectWorktreePickerHandle {
-  /** The control's button, while it is shown. */
-  button(control: ProjectWorktreeControl): HTMLButtonElement | null;
-  /** Opens the control's menu below its button (the sessions tab's "Open another project…"). */
-  openMenu(control: ProjectWorktreeControl): void;
-}
-
-type MenuBody =
-  | { kind: "create"; busy: boolean; error: string | null }
-  /** A removal that needs an answer: a checkout with changes (force?), or one that failed. */
-  | { kind: "remove"; worktree: WorktreeChoice; dirty: boolean; busy: boolean; error: string | null };
-
-interface MenuState {
-  /**
-   * One per opening, and a new one for the "New worktree…" form: an answer
-   * for an older one changes nothing. A removal's question keeps the id of
-   * the list it came from.
-   */
-  id: number;
-  kind: ProjectWorktreeControl;
-  anchor: SidebarMenuAnchor;
-  opener: HTMLElement;
-  width: number;
-  /** In place of the worktree list (classic: below it, or in the checkout's row). */
-  body: MenuBody | null;
-  /** A checkout is being removed from the list: the remove buttons wait. */
-  removing: boolean;
-}
+import { WorktreeConfirmRow, WorktreeRemoveForm } from "./project-worktree/WorktreeRemoveForms";
 
 interface Props {
   /**
@@ -88,105 +59,6 @@ interface Props {
   onRemoveWorktree?: (project: ProjectChoice, path: string, force: boolean) => Promise<WorktreeRemoval>;
 }
 
-/** Narrower than this, a files box's menu keeps this width instead of the box's. */
-const STACKED_MENU_MIN_WIDTH = 220;
-
-/** Substitute the home dir prefix with ~ (display only; the boxes cut the path at its left). */
-function displayPath(path: string, homeDir?: string): string {
-  return homeDir && path.startsWith(homeDir) ? `~${path.slice(homeDir.length)}` : path;
-}
-
-function worktreeLabel(worktree: WorktreeChoice): string {
-  return worktree.branch ?? projectNameOf(worktree.path);
-}
-
-/**
- * A removal's body: the question for a checkout with changes, else what went
- * wrong. Focus starts on a Cancel, so Enter does not discard the checkout's
- * changes: this one on a desktop, the sheet's own on a phone (`focusCancel`).
- */
-export function WorktreeRemoveForm({
-  heading,
-  dirty,
-  busy,
-  error,
-  showCancel,
-  onForce,
-  onCancel,
-}: {
-  heading: string | null;
-  dirty: boolean;
-  busy: boolean;
-  error: string | null;
-  showCancel: boolean;
-  onForce: () => void;
-  onCancel: () => void;
-}) {
-  const { t } = useI18n();
-  return (
-    <div className="sidebar-worktree-form">
-      {heading && <div className="sidebar-menu-header">{heading}</div>}
-      {dirty && <div className="sidebar-worktree-message">{t("sidebar.forceRemoveCheckout")}</div>}
-      {(dirty || showCancel) && (
-        <div className="sidebar-worktree-form-buttons">
-          {dirty && (
-            <button type="button" className="sidebar-worktree-force" disabled={busy} onClick={onForce}>
-              {t("sidebar.force")}
-            </button>
-          )}
-          {showCancel && (
-            <button type="button" className="sidebar-worktree-cancel" data-sidebar-menu-autofocus="" onClick={onCancel}>
-              {t("sidebar.cancel")}
-            </button>
-          )}
-        </div>
-      )}
-      {error && <div className="sidebar-worktree-error" role="alert">{error}</div>}
-    </div>
-  );
-}
-
-/**
- * A classic worktree menu's question for a checkout with changes, in that
- * checkout's row as on main. Its buttons are the menu's items (arrow keys
- * reach them); Cancel takes focus, so Enter does not discard the changes,
- * and goes back to the list.
- */
-function WorktreeConfirmRow({ busy, onForce, onCancel }: { busy: boolean; onForce: () => void; onCancel: () => void }) {
-  const { t } = useI18n();
-  const questionId = useId();
-  return (
-    <div className="sidebar-worktree-confirm">
-      <span id={questionId} className="sidebar-worktree-confirm-text" title={t("sidebar.forceRemoveCheckout")}>
-        {t("sidebar.forceRemoveCheckout")}
-      </span>
-      <button
-        type="button"
-        role="menuitem"
-        tabIndex={-1}
-        data-sidebar-menu-item=""
-        aria-describedby={questionId}
-        aria-disabled={busy ? true : undefined}
-        className="sidebar-worktree-force"
-        onClick={() => { if (!busy) onForce(); }}
-      >
-        {t("sidebar.force")}
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        tabIndex={-1}
-        data-sidebar-menu-item=""
-        data-sidebar-menu-autofocus=""
-        className="sidebar-worktree-cancel"
-        onClick={onCancel}
-      >
-        {t("sidebar.cancel")}
-      </button>
-    </div>
-  );
-}
-
 /**
  * The project and worktree in use, and the two menus that change them: the
  * files' (stacked in the files tab, a row below the sessions) and the bar's
@@ -216,18 +88,6 @@ export function ProjectWorktreePicker({
   onRemoveWorktree,
 }: Props) {
   const { t } = useI18n();
-  const [menu, setMenu] = useState<MenuState | null>(null);
-  const menuRef = useRef(menu);
-  menuRef.current = menu;
-  const menuIdRef = useRef(0);
-  const projectRef = useRef<HTMLButtonElement>(null);
-  const worktreeRef = useRef<HTMLButtonElement>(null);
-  // An answer that arrives after the picker went away (the composer moved,
-  // the first message went out) starts nothing: nobody asks for it any more.
-  const mountedRef = useRef(false);
-  // The newest props for an answer that arrives later.
-  const onPickRef = useRef(onPick);
-  onPickRef.current = onPick;
   // The files' picker, either way its boxes are laid out.
   const stacked = layout !== "inline";
   const inline = !stacked;
@@ -243,115 +103,15 @@ export function ProjectWorktreePicker({
     ? describeProjectChoices(projectChoices(context)).find(({ choice }) => choice.key === project.key)
     : undefined;
 
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  const nextId = () => {
-    menuIdRef.current += 1;
-    return menuIdRef.current;
-  };
-  const closeMenu = () => setMenu(null);
-
-  const openMenu = (kind: ProjectWorktreeControl, opener: HTMLElement) => {
-    const rect = opener.getBoundingClientRect();
-    // At least as wide as its box, as main's dropdowns were.
-    const width = Math.max(stacked ? STACKED_MENU_MIN_WIDTH : kind === "project" ? 260 : 240, Math.round(rect.width));
-    // In the row the worktree box is the right one, narrower than its menu:
-    // the menu grows leftward from its right edge, over the sidebar rather
-    // than past it over the chat.
-    const align = layout === "row" && kind === "worktree" ? "end" : "start";
-    setMenu({
-      id: nextId(),
-      kind,
-      anchor: { kind: "rect", rect: { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }, align },
-      opener,
-      width,
-      body: null,
-      removing: false,
-    });
-    // Worktrees come and go outside this page (the CLI, another window).
-    if (kind === "worktree") onRefreshWorktrees();
-  };
-  const openMenuRef = useRef(openMenu);
-  openMenuRef.current = openMenu;
-
-  useImperativeHandle(handleRef, () => ({
-    button: (control) => (control === "worktree" ? worktreeRef : projectRef).current,
-    openMenu: (control) => {
-      const button = (control === "worktree" ? worktreeRef : projectRef).current;
-      if (button) openMenuRef.current(control, button);
-    },
-  }), []);
-
-  /** Changes the menu if it is still the one `id` names. */
-  const updateMenu = (id: number, change: (state: MenuState) => MenuState | null) => {
-    setMenu((state) => (state?.id === id ? change(state) : state));
-  };
-
-  // A new body is a new menu: what the list was still waiting for is dropped.
-  const showBody = (body: MenuBody | null) => {
-    const id = nextId();
-    setMenu((state) => (state?.kind === "worktree" ? { ...state, id, body, removing: false } : state));
-  };
-
-  const createWorktree = async (branch: string) => {
-    const state = menuRef.current;
-    if (!state || state.body?.kind !== "create" || !project) return;
-    const { id } = state;
-    const setForm = (busy: boolean, error: string | null) => {
-      updateMenu(id, (menuState) => ({ ...menuState, body: { kind: "create", busy, error } }));
-    };
-    setForm(true, null);
-    let result: { path: string } | { error: string };
-    try {
-      result = await onCreateWorktree(project, branch);
-    } catch (e) {
-      result = { error: errorMessage(e) };
-    }
-    if (!mountedRef.current) return;
-    if ("error" in result) {
-      setForm(false, result.error);
-      return;
-    }
-    // Closed meanwhile: the worktree exists, and the sidebar lists it, but
-    // nobody asked to move there any more.
-    if (menuRef.current?.id !== id) return;
-    setMenu(null);
-    onPickRef.current({ cwd: result.path, projectKey: project.key, projectRoot: project.root }, "worktree");
-  };
-
-  const removeWorktree = async (worktree: WorktreeChoice, force: boolean) => {
-    const state = menuRef.current;
-    if (!state || !project || !onRemoveWorktree) return;
-    const { id } = state;
-    updateMenu(id, (menuState) => ({
-      ...menuState,
-      removing: true,
-      body: menuState.body?.kind === "remove" ? { ...menuState.body, busy: true, error: null } : menuState.body,
-    }));
-    let result: WorktreeRemoval;
-    try {
-      result = await onRemoveWorktree(project, worktree.path, force);
-    } catch (e) {
-      result = { error: errorMessage(e) };
-    }
-    if (!mountedRef.current) return;
-    updateMenu(id, (menuState) => {
-      // Removed: back to the list, which the owner fetches again.
-      if (result === "removed") return { ...menuState, removing: false, body: null };
-      const dirty = result === "dirty" || (menuState.body?.kind === "remove" && menuState.body.dirty);
-      return {
-        ...menuState,
-        removing: false,
-        body: { kind: "remove", worktree, dirty, busy: false, error: result === "dirty" ? null : result.error },
-      };
-    });
-  };
-
+  const { menu, projectRef, worktreeRef, openMenu, closeMenu, showBody, createWorktree, removeWorktree } = useWorktreeMenu({
+    layout,
+    project,
+    handleRef,
+    onPick,
+    onRefreshWorktrees,
+    onCreateWorktree,
+    onRemoveWorktree,
+  });
   const projectItems = (): SidebarMenuItem[] => {
     const choices = describeProjectChoices(projectChoices(context)).map(({ choice, name, note }): SidebarMenuItem => {
       const activity = projectActivity?.get(choice.key);
@@ -361,7 +121,7 @@ export function ProjectWorktreePicker({
       return {
         type: "item",
         id: `project:${choice.key}`,
-        label: wholePath ? displayPath(choice.root, homeDir) : name,
+        label: wholePath ? pathWithHome(choice.root, homeDir) : name,
         note: wholePath ? undefined : note ?? undefined,
         mono: classic,
         path: wholePath,
@@ -410,7 +170,7 @@ export function ProjectWorktreePicker({
     } : {
       type: "item",
       id: `worktree:${worktree.path}`,
-      label: classic ? worktree.branch ?? displayPath(worktree.path, homeDir) : worktreeLabel(worktree),
+      label: classic ? worktree.branch ?? pathWithHome(worktree.path, homeDir) : worktreeLabel(worktree),
       mono: classic,
       path: classic,
       note: worktree.isMain ? t("sidebar.main") : undefined,
@@ -538,7 +298,7 @@ export function ProjectWorktreePicker({
         ) : project?.alias !== undefined ? (
           <span className="project-picker-label is-alias">{project.alias}</span>
         ) : project ? (
-          <span className="project-picker-path"><span>{displayPath(project.root, homeDir)}</span></span>
+          <span className="project-picker-path"><span>{pathWithHome(project.root, homeDir)}</span></span>
         ) : (
           <span className="project-picker-label">{placeholder}</span>
         )}
@@ -559,7 +319,7 @@ export function ProjectWorktreePicker({
         >
           {/* A linked checkout's branch icon in the accent, as the main checkout's is not. */}
           <BranchIcon size={11} className={current && !current.isMain ? "project-picker-icon is-linked" : "project-picker-icon"} />
-          <span className="project-picker-path"><span>{current ? current.branch ?? displayPath(current.path, homeDir) : "…"}</span></span>
+          <span className="project-picker-path"><span>{current ? current.branch ?? pathWithHome(current.path, homeDir) : "…"}</span></span>
           {/* Only in the files tab: in the row the box is a share of a
               narrow sidebar and the branch needs the room; inline the
               branch is text on the page. The icon (the accent only for a

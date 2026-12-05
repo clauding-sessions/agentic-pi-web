@@ -3,7 +3,8 @@ import { useI18n } from "@/hooks/useI18n";
 import type { NewSessionContext, NewSessionTarget, ProjectChoice } from "@/lib/new-session-context";
 import { focusIfLost } from "@/lib/stacked-dialog";
 import { readHome } from "@/lib/api/folders";
-import { ProjectWorktreePicker, type ProjectWorktreeControl, type ProjectWorktreePickerHandle } from "./ProjectWorktreePicker";
+import { ProjectWorktreePicker } from "./ProjectWorktreePicker";
+import type { ProjectWorktreeControl, ProjectWorktreePickerHandle } from "@/hooks/useWorktreeMenu";
 
 /** The bar's two controls. A move names the one it came from, which takes focus in the bar that replaces this one. */
 export type NewSessionContextControl = ProjectWorktreeControl;

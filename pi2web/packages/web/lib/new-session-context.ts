@@ -247,3 +247,8 @@ export function newSessionContextKey(context: NewSessionContext | null): string 
     context.projects.map((project) => [project.key, project.root, project.alias ?? null]),
   ]);
 }
+
+/** A checkout's name in the picker: its branch, else its folder's name. */
+export function worktreeLabel(worktree: WorktreeChoice): string {
+  return worktree.branch ?? projectNameOf(worktree.path);
+}

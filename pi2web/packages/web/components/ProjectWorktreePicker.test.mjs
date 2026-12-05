@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { readSources } from "../test-support/sources.mjs";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, { jsx: { runtime: "automatic" }, tsconfigPaths: true });
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
-const { ProjectWorktreePicker, WorktreeRemoveForm } = await jiti.import("./ProjectWorktreePicker.tsx");
+const { ProjectWorktreePicker } = await jiti.import("./ProjectWorktreePicker.tsx");
+const { WorktreeRemoveForm } = await jiti.import("./project-worktree/WorktreeRemoveForms.tsx");
 const { SidebarMenuSurface } = await jiti.import("./SidebarMenu.tsx");
-const source = await readFile(new URL("./ProjectWorktreePicker.tsx", import.meta.url), "utf8");
+const source = await readSources(import.meta.url, "./ProjectWorktreePicker.tsx", "./project-worktree/", "../hooks/useWorktreeMenu.ts");
 const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
 
 const h = React.createElement;

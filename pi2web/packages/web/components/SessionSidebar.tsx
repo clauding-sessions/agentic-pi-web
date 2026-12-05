@@ -37,7 +37,6 @@ import {
   loadRecentCollapsed,
   loadShowIgnoredFiles,
   loadSidebarTab,
-  rememberCwdGitStatus,
   saveArchiveCollapsed,
   saveFilesCollapsed,
   saveGroupExpansion,
@@ -55,9 +54,7 @@ import {
   projectRenameRequest,
   sessionMenuEntries,
   type SessionMenuActionId,
-  worktreeCreateFailure,
 } from "@/lib/sidebar-actions";
-import { shortenPath } from "@/lib/display-path";
 import { splitBeforeForkSuffix } from "@/lib/session-fork-name";
 import {
   mergeProjectChoices,
@@ -69,7 +66,6 @@ import {
   type NewSessionOptions,
   type NewSessionTarget,
   type ProjectChoice,
-  type WorktreeChoice,
 } from "@/lib/new-session-context";
 import {
   chunkForSessionUiRequests,
@@ -106,7 +102,9 @@ import { PiWebTitle } from "./PiWebTitle";
 import { WfIcon } from "./workflows/icons"; // [agentic-fork]
 import { Link } from "@/lib/router"; // [agentic-fork]
 const WORKFLOW_RUNS_KEY = "pi-web:workflow-runs-expanded"; // [agentic-fork]
-import { ProjectWorktreePicker, type ProjectWorktreePickerHandle, type WorktreeRemoval } from "./ProjectWorktreePicker";
+import { ProjectWorktreePicker } from "./ProjectWorktreePicker";
+import type { ProjectWorktreePickerHandle } from "@/hooks/useWorktreeMenu";
+import { useWorktreeListing } from "@/hooks/useWorktreeListing";
 import { SessionSearch } from "./SessionSearch";
 import { SessionTree, sessionRowTitle, type SessionTreeReveal } from "./SessionTree";
 import { SidebarMenu, SidebarMenuQuestion, type SidebarMenuAnchor, type SidebarMenuItem } from "./SidebarMenu";
@@ -140,7 +138,14 @@ import {
 } from "./SidebarIcons";
 import { errorMessage } from "@/lib/errors";
 import { readRunningSessions } from "@/lib/api/agent";
-import { createDefaultCwd, createWorktree as createWorktreeIn, openInFileManager as openInFileManagerOf, readFileManager, readHome, readWorktrees, removeWorktree, validateCwd, type FileManagerAvailability } from "@/lib/api/folders";
+import {
+  createDefaultCwd,
+  openInFileManager as openInFileManagerOf,
+  readFileManager,
+  readHome,
+  validateCwd,
+  type FileManagerAvailability,
+} from "@/lib/api/folders";
 import { deleteSession, forkSession, listSessions, renameSession } from "@/lib/api/sessions";
 
 // Server error codes with a translation; any other code is shown verbatim.
@@ -289,22 +294,6 @@ export interface SessionSidebarControl {
   openSession(sessionId: string): boolean;
 }
 
-type WorktreeEntry = WorktreeChoice;
-
-interface WorktreeState {
-  /** The cwd this data was fetched for — guards against stale responses */
-  forCwd: string;
-  projectRoot: string;
-  /** Stable server-computed identity; never derive OS path semantics here. */
-  projectKey: string;
-  isGit: boolean;
-  /** False when forCwd is a repo subdirectory — the switcher is hidden there
-   *  because subdir sessions keep their own project identity */
-  isTopLevel: boolean;
-  /** Canonical path of the checkout containing forCwd, resolved server-side. */
-  currentWorktreePath: string | null;
-  worktrees: WorktreeEntry[];
-}
 
 interface ProjectSelection {
   root: string;
@@ -551,8 +540,6 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   const [validatedProject, setValidatedProject] = useState<ValidatedProject | null>(null);
   // The files tab's project and worktree picker.
   const filesPickerRef = useRef<ProjectWorktreePickerHandle>(null);
-  const [worktreeState, setWorktreeState] = useState<WorktreeState | null>(null);
-  const [worktreeLoadingCwd, setWorktreeLoadingCwd] = useState<string | null>(null);
   // Folders the listing last found outside any git repository, loaded from
   // the browser's memory of them (after a reload too: the default dated
   // folder is one) on the first client render: while one is listed, no
@@ -560,6 +547,14 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   // render reads none; the box shows only once a listing starts, client-side.
   const nonGitCwdsRef = useRef<Set<string> | null>(null);
   nonGitCwdsRef.current ??= new Set(loadNonGitCwds());
+  const {
+    worktreeState,
+    worktreeLoadingCwd,
+    currentWorktreePath,
+    createWorktree,
+    removeWorktree: handleRemoveWorktree,
+    refreshWorktrees,
+  } = useWorktreeListing({ selectedCwd, setSelectedCwd, refreshKey, nonGitCwds: nonGitCwdsRef.current });
   const [explorerKey, setExplorerKey] = useState(0);
   const [explorerUploadBusy, setExplorerUploadBusy] = useState(false);
   const [fileSearchOpen, setFileSearchOpen] = useState(false);
@@ -1289,45 +1284,6 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     }
   }, [selectedCwdProp]);
 
-  // Load worktrees for the current effective cwd
-  const [wtRefreshKey, setWtRefreshKey] = useState(0);
-  useLayoutEffect(() => {
-    if (!selectedCwd) {
-      setWorktreeState(null);
-      setWorktreeLoadingCwd(null);
-      return;
-    }
-    let cancelled = false;
-    setWorktreeLoadingCwd(selectedCwd);
-    readWorktrees(selectedCwd)
-      .then((d) => {
-        if (cancelled) return;
-        setWorktreeLoadingCwd(null);
-        if (d.error || !d.projectRoot) {
-          setWorktreeState(null);
-          return;
-        }
-        if (d.isGit) nonGitCwdsRef.current?.delete(selectedCwd);
-        else nonGitCwdsRef.current?.add(selectedCwd);
-        rememberCwdGitStatus(selectedCwd, Boolean(d.isGit));
-        setWorktreeState({
-          forCwd: selectedCwd,
-          projectRoot: d.projectRoot,
-          projectKey: d.projectKey ?? d.projectRoot,
-          isGit: d.isGit ?? false,
-          isTopLevel: d.isTopLevel ?? false,
-          currentWorktreePath: d.currentWorktreePath ?? null,
-          worktrees: d.worktrees ?? [],
-        });
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setWorktreeLoadingCwd(null);
-          setWorktreeState(null);
-        }
-      });
-    return () => { cancelled = true; };
-  }, [selectedCwd, wtRefreshKey, refreshKey]);
 
   // Auto-select cwd and restore session from URL on first load
   useEffect(() => {
@@ -1352,17 +1308,6 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     }
   }, [allSessions, selectedCwd, initialSessionId, initialSessionLinked, skipInitialProjectSelection, onSelectSession, onInitialRestoreDone, showToast, t]);
 
-  // Prefer an exact UI selection while a refetch is in flight. Once the
-  // response catches up, the server-resolved path handles Windows case and
-  // separator differences without teaching the browser OS path semantics.
-  const currentWorktree = worktreeState
-    ? worktreeState.worktrees.find((worktree) => worktree.path === selectedCwd)
-      ?? (worktreeState.forCwd === selectedCwd && worktreeState.currentWorktreePath
-        ? worktreeState.worktrees.find((worktree) => worktree.path === worktreeState.currentWorktreePath)
-        : undefined)
-      ?? worktreeState.worktrees.find((worktree) => worktree.isMain)
-    : undefined;
-  const currentWorktreePath = currentWorktree?.path ?? null;
 
   // `purpose`: who asked, the folder picker's opener by default ("Use default directory" names its own).
   const commitCustomPath = useCallback(async (candidate?: string, { remember = true, purpose = customPathOpen } = {}) => {
@@ -1426,47 +1371,6 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   const handleDefaultCwdRef = useRef(handleDefaultCwd);
   handleDefaultCwdRef.current = handleDefaultCwd;
 
-  // Both pickers create through here: the worktree is listed at once, so
-  // projectFor() keeps it in the project before the refetch lands, and
-  // listed even when nobody moves there. The picker moves there itself.
-  const createWorktree = useCallback(async (project: ProjectChoice, branch: string): Promise<{ path: string } | { error: string }> => {
-    try {
-      const { ok, status, data } = await createWorktreeIn(project.root, branch);
-      if (!ok || data.error || !data.path) {
-        const failure = worktreeCreateFailure(data, status);
-        return "key" in failure
-          ? { error: t(failure.key, { ...failure.params, path: shortenPath(failure.params.path) }) }
-          : failure;
-      }
-      const path = data.path;
-      setWorktreeState((prev) => (prev && prev.projectKey === project.key && !prev.worktrees.some((worktree) => worktree.path === path)
-        ? { ...prev, worktrees: [...prev.worktrees, { path, branch, isMain: false }] }
-        : prev));
-      setWtRefreshKey((k) => k + 1);
-      return { path };
-    } catch (e) {
-      return { error: errorMessage(e) };
-    }
-  }, [t]);
-
-  // The files tab's remove button. A checkout with changes answers "dirty",
-  // and the picker asks before retrying with force.
-  const handleRemoveWorktree = useCallback(async (project: ProjectChoice, path: string, force: boolean): Promise<WorktreeRemoval> => {
-    try {
-      const { ok, status, data } = await removeWorktree(project.root, path, force);
-      if (!ok) {
-        if (data.dirty && !force) return "dirty";
-        return { error: data.error ?? `HTTP ${status}` };
-      }
-      if (currentWorktreePath === path) setSelectedCwd(project.root);
-      setWtRefreshKey((k) => k + 1);
-      return "removed";
-    } catch (e) {
-      return { error: errorMessage(e) };
-    }
-  }, [currentWorktreePath]);
-
-  const refreshWorktrees = useCallback(() => setWtRefreshKey((k) => k + 1), []);
 
   // The files tab's picks move the sidebar's cwd, with the identity the
   // picker read from the project list or the worktree listing: a pinned

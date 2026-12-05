@@ -19,3 +19,8 @@ export function displayPathWithin(path: string, root: string): string {
   }
   return shortenPath(path);
 }
+
+/** A path with the given home folder shown as `~` (the picker's boxes cut the path at its left). */
+export function pathWithHome(path: string, homeDir?: string): string {
+  return homeDir && path.startsWith(homeDir) ? `~${path.slice(homeDir.length)}` : path;
+}
