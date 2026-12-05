@@ -48,9 +48,8 @@ import type { SandboxControlState } from "@/hooks/useSessionSandbox";
 import { SandboxControl } from "./SandboxControl";
 import { getUpwardMenuMaxHeight, subscribeUpwardMenuMaxHeight } from "@/lib/upward-menu";
 import { SelectorRow } from "./SelectorRow";
-import { ModelSelector, type ModelSelectorOption } from "./ModelSelector";
-
-export { filterModelOptions } from "./ModelSelector";
+import { ModelSelector } from "./ModelSelector";
+import type { ModelSelectorOption } from "@/lib/model-options";
 
 export interface AttachedImage {
   data: string;   // base64, no prefix

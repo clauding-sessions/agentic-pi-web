@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true, jsx: { runtime: "automatic" } });
-const { ModelSelector, filterModelOptions, groupModelOptions } = await jiti.import("./ModelSelector.tsx");
+const { ModelSelector } = await jiti.import("./ModelSelector.tsx");
+const { filterModelOptions, groupModelOptions } = await jiti.import("@/lib/model-options");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 
 function render(props) {
