@@ -4,8 +4,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { formatRelativeTime } from "@/lib/i18n/format";
-import { workflowApi, WorkflowApiError, type CredentialListItem } from "@/lib/workflows/client/api";
-import { useCredentialTypes } from "./useCredentialTypes";
+import { workflowApi, WorkflowApiError, type CredentialListItem } from "@/lib/api/workflows";
+import { useCredentialTypes } from "../../../hooks/workflows/useCredentialTypes";
 import { WfIcon } from "../icons";
 import { CredentialDialog } from "./CredentialDialog";
 

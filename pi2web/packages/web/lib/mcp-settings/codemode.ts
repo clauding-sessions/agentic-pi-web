@@ -1,16 +1,7 @@
 // Settings › MCP Code mode: the effective preference, mode and inline budget, and the notices that explain them.
 
-import type {
-  CodemodeInlineBudgetSetting,
-  CodemodeMode,
-  CodemodeModeSetting,
-  McpCodemodeInfo,
-  McpCodemodeInlineBudget,
-  McpCodemodeMode,
-  McpCodemodePreference,
-  McpResponse,
-  McpServerInfo,
-} from "@/lib/api-types";
+import type { CodemodeInlineBudgetSetting, CodemodeMode, CodemodeModeSetting, McpCodemodePreference, McpServerInfo } from "@pi2web/shared/mcp-api-types";
+import type { McpCodemodeInfo, McpCodemodeInlineBudget, McpCodemodeMode, McpResponse } from "@pi2web/shared/mcp-api-responses";
 import { mcpProjectServersLoad, type McpStateTone } from "./rows";
 import type { McpNoticeText } from "./groups";
 

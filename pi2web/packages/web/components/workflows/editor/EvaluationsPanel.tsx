@@ -4,7 +4,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { workflowApi, type EvaluationResult, type EvaluationRunSummary } from "@/lib/workflows/client/api";
+import { workflowApi } from "@/lib/api/workflows";
+import type { EvaluationResult, EvaluationRunSummary } from "@/lib/workflows/evaluations";
 import { formatCost, formatTime } from "@/lib/workflows/client/format";
 import { Spinner, WfIcon } from "../icons";
 

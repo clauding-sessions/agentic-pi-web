@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { workflowApi, type TemplateSummary } from "@/lib/workflows/client/api";
+import { workflowApi, type TemplateSummary } from "@/lib/api/workflows";
 import { NodeTypeIcon, WfIcon } from "./icons";
 import { useWorkflows } from "./WorkflowsApp";
 

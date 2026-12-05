@@ -1,8 +1,9 @@
 // Settings › MCP pane of one server: what its file says, its switches and exposure, Test, sign-in and Remove.
 
 import { useId } from "react";
-import type { McpExposure } from "@/lib/pi-sdk-types";
-import type { McpCodemodeInfo, McpResponse, McpServerInfo } from "@/lib/api-types";
+import type { McpExposure } from "@pi2web/shared/mcp-types";
+import type { McpCodemodeInfo, McpResponse } from "@pi2web/shared/mcp-api-responses";
+import type { McpServerInfo } from "@pi2web/shared/mcp-api-types";
 import { useI18n } from "@/hooks/useI18n";
 import {
   displayMcpPath,

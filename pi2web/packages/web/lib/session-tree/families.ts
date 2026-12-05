@@ -1,7 +1,7 @@
 // Session families in the sidebar tree: their flags (pinned, archived), times, status counts, project and expansion.
 
 import type { SessionFamily } from "../session-family";
-import { type SessionUiFamilyState, type SessionUiState, storedProjectName } from "../session-ui-state-shared";
+import { type SessionUiFamilyState, type SessionUiState, storedProjectName } from "@pi2web/shared/ui-state";
 import { workspaceKeyOf } from "../workspace-memory";
 import type { SessionTreeInput, SidebarFamilyStatus, SidebarProject } from "./types";
 

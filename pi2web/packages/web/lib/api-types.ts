@@ -3,8 +3,6 @@ import type { CodemodeInlineBudgetSetting, CodemodeModeSetting, McpCodemodePrefe
 import type { SubagentProfile } from "./subagents";
 
 // Project trust and Settings › MCP live in the shared package (the server answers with them).
-export type * from "@pi2web/shared/mcp-api-types";
-export type * from "@pi2web/shared/mcp-api-responses";
 
 export interface SubagentProfilesResponse {
   profiles: SubagentProfile[];

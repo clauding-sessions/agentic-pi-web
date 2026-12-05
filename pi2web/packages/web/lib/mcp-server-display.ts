@@ -1,4 +1,4 @@
-import type { McpConfigFieldRef, McpConfigFileProblem, McpOverrideKey, McpServerInfo, McpVariableReference } from "./api-types";
+import type { McpConfigFieldRef, McpConfigFileProblem, McpOverrideKey, McpServerInfo, McpVariableReference } from "@pi2web/shared/mcp-api-types";
 import { shortenPath } from "./display-path";
 
 // Display helpers for MCP server descriptions (`McpServerInfo`), shared by the

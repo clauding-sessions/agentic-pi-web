@@ -8,7 +8,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { buildGraph, compareByPosition } from "@/lib/workflows/graph";
 import type { NodeTypeDescription } from "@/lib/workflows/node-types";
-import { subscribeExecutions, workflowApi, WorkflowApiError, type ActivationState, type AgentCatalogEntry, type BuilderProposal, type CredentialListItem, type ExecutionDetail as Detail, type WorkflowResponse } from "@/lib/workflows/client/api";
+import { subscribeExecutions, workflowApi, WorkflowApiError, type ActivationState, type AgentCatalogEntry, type BuilderProposal, type CredentialListItem, type ExecutionDetail as Detail, type WorkflowResponse } from "@/lib/api/workflows";
 import { copyFragment, parseFragment, pasteFragment, type WorkflowFragment } from "@/lib/workflows/client/clipboard";
 import * as ops from "@/lib/workflows/client/editor-ops";
 import { takeDebugRequest } from "@/lib/workflows/client/debug-handoff";

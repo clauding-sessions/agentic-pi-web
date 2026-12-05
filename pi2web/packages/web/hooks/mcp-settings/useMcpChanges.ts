@@ -2,8 +2,9 @@
 // group, and Add with its pane. The answer is the overview after the change; a refused change reloads the listing.
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
-import type { McpExposure } from "@/lib/pi-sdk-types";
-import type { McpActionResponse, McpResponse, McpScope, McpServerInfo, ProjectTrustStatus } from "@/lib/api-types";
+import type { McpExposure } from "@pi2web/shared/mcp-types";
+import type { McpActionResponse, McpResponse } from "@pi2web/shared/mcp-api-responses";
+import type { McpScope, McpServerInfo, ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { type McpActionFailure, type McpActionRequest, type McpActionResult, postMcpAction } from "@/lib/api/mcp";
 import { EMPTY_MCP_ADD_DRAFT, type McpAddDraft } from "@/lib/mcp-settings/add-draft";
 import type { McpAddActionRequest } from "@/lib/mcp-settings/add-target";

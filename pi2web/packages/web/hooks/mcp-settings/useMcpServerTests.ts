@@ -1,7 +1,7 @@
 // Settings › MCP Test: one POST /api/mcp/test per server at a time, beside any change, its answer kept per server.
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import type { McpServerInfo } from "@/lib/api-types";
+import type { McpServerInfo } from "@pi2web/shared/mcp-api-types";
 import { postMcpTest } from "@/lib/api/mcp";
 import { mcpServerKey } from "@/lib/mcp-settings/rows";
 import { mcpTestAnswerOutdates, type McpTestRun, mcpTestRunAfter } from "@/lib/mcp-settings/test-runs";

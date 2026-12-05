@@ -1,5 +1,5 @@
 import { useI18n } from "@/hooks/useI18n";
-import { parseContextWindow } from "@/lib/model-context";
+import { parseContextWindow } from "@pi2web/shared/model-context";
 
 export interface ModelContextSettings {
   overrides?: Record<string, unknown>;

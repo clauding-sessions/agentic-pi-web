@@ -16,7 +16,6 @@ import type {
   NodeRun,
   NodeRunHint,
   NodeRunSource,
-  ParameterValue,
   RunData,
   Usage,
   WorkflowFile,
@@ -370,4 +369,3 @@ export function runWorkflow(options: RunOptions): { runner: WorkflowRunner; done
   return { runner, done: runner.run() };
 }
 
-export type { ParameterValue };

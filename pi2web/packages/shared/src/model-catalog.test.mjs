@@ -2,15 +2,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-async function loadSubject() {
-  return import("./model-catalog.ts");
-}
-
-const {
-  flattenModelsDevCatalog,
-  recommendModelCatalogPreset,
-  searchModelCatalog,
-} = await loadSubject();
+const { flattenModelsDevCatalog, searchModelCatalog } = await import("./model-catalog.ts");
+const { recommendModelCatalogPreset } = await import("./model-catalog-recommend.ts");
 
 const catalog = flattenModelsDevCatalog({
   openai: {

@@ -1,7 +1,7 @@
 // [agentic-fork] The builder panel (10-builder.md §4): the builder session's chat, embedded like the
 // transcript tab; before the session exists, a prompt field with examples. Resizable 360–480 px.
 
-import { lazyComponent } from "@/lib/lazy-component";
+import { lazyComponent } from "@/components/LazyComponent";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { Spinner, WfIcon } from "../icons";

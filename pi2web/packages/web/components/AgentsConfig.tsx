@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import type { ProjectTrustStatus } from "@/lib/api-types";
+import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { sendAgentCommand } from "@/lib/api/agent";
 import { displayPathWithin, shortenPath } from "@/lib/display-path";
 import type { ModelsData } from "@/lib/models-cache";

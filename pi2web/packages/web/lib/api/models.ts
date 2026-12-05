@@ -1,5 +1,5 @@
 // The model list and the default model: GET /api/models, PUT /api/models/default.
-import type { EnabledModelsView } from "../enabled-models";
+import type { EnabledModelsView } from "@pi2web/shared/enabled-models-view";
 import type { ModelsData } from "../models-cache";
 import { ensureOk, jsonRequest, readAnswer, readJsonOrThrow, readOkJson } from "./http";
 

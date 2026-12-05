@@ -35,7 +35,6 @@ export function shouldShowBrowserNotification(
 
 // The classification lives with the request queues (lib/extension-ui-queue.ts),
 // where the server's awaiting-input snapshot shares it.
-export { isBlockingExtensionUiRequest };
 
 export function claimExtensionAttentionNotification(
   request: ExtensionUiRequest,

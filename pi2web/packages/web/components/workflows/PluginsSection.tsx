@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { workflowApi, type WorkflowPluginInfo } from "@/lib/workflows/client/api";
+import { workflowApi, type WorkflowPluginInfo } from "@/lib/api/workflows";
 import { useWorkflows } from "./WorkflowsApp";
 import { Spinner } from "./icons";
 

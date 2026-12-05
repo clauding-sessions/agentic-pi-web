@@ -2,8 +2,8 @@
 // Code mode row, the selected row's pane or the add pane, and the footer. Pure, so tests render it from fixtures.
 
 import { useEffect, useId, useRef } from "react";
-import type { McpExposure } from "@/lib/pi-sdk-types";
-import type { CodemodeMode, McpCodemodePreference, McpScope, McpServerInfo } from "@/lib/api-types";
+import type { McpExposure } from "@pi2web/shared/mcp-types";
+import type { CodemodeMode, McpCodemodePreference, McpScope, McpServerInfo } from "@pi2web/shared/mcp-api-types";
 import { useI18n } from "@/hooks/useI18n";
 import { shortenPath } from "@/lib/display-path";
 import { displayMcpPath } from "@/lib/mcp-server-display";

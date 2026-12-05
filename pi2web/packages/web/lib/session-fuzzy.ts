@@ -1,5 +1,5 @@
 // Pure helpers for the chat input's # session autocomplete. Mirrors the @ file
-// autocomplete (lib/file-fuzzy.ts): a `#` at line start or after whitespace
+// autocomplete (@pi2web/shared/file-fuzzy): a `#` at line start or after whitespace
 // opens the picker, entries are ranked by name / first message / cwd, and
 // picking one adds a session reference to the composer
 // (lib/session-reference-target.ts), which the server quotes at send time.

@@ -1,12 +1,6 @@
 import { memo } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import {
-  formatCacheWarmCost,
-  formatNoticeCost,
-  formatNoticeTokens,
-  type CacheMissSummary,
-  type TranscriptNotice,
-} from "@/lib/transcript-notices";
+import { formatCacheWarmCost, formatNoticeCost, formatNoticeTokens, type CacheMissSummary, type TranscriptNotice } from "@pi2web/shared/transcript-notices";
 import type { Translate } from "@/lib/i18n/types";
 
 // pi's TUI draws these lines in its warning color, cache warming dim (#1265).

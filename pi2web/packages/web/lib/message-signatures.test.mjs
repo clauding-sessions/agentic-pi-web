@@ -6,7 +6,7 @@ const jiti = createJiti(import.meta.url);
 const {
   withoutContentSignatures,
   withoutMessageSignatures,
-} = await jiti.import("./message-signatures.ts");
+} = await jiti.import("@pi2web/shared/message-signatures");
 
 // All provider identifiers and payloads in these fixtures are synthetic.
 function assistant(content) {

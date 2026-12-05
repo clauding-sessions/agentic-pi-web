@@ -4,7 +4,10 @@ export { ConfigError, DEFAULT_PUBLIC_PORT, expandHome, isLoopbackHost, loadConfi
 export { contentDisposition, fail, jsonError, readJson, readQuery, requireJsonBody } from "./http.ts";
 export { ServiceError, serviceErrorStatus, type ServiceErrorKind } from "./service-error.ts";
 export { checkPi, resolvePiPath, MIN_PI_VERSION, type PiCheck } from "@pi2web/pi-rpc";
-export { ProcessError, ProcessManager, SessionProcess, childEnv, type ExitReason, type OpenTarget } from "./processes.ts";
+export { ProcessManager, type ExitReason, type OpenTarget } from "./processes.ts";
+export { ProcessError } from "./process-errors.ts";
+export { SessionProcess } from "./session-process.ts";
+export { childEnv } from "./child-env.ts";
 export { sessionsWithin } from "./session-folders.ts";
 export type { RemoteOpenTarget, RemoteOpened, RemotePc, RemoteSessionHost, RemoteSessionInfo, RemoteSessionRow, RemoteTaskInput, RemoteTaskResult, RemoteTasks } from "./remote-host.ts";
 export { PiOnceError, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli } from "./pi-once.ts";

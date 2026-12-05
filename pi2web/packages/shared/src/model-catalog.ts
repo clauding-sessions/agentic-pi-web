@@ -182,4 +182,3 @@ export function searchModelCatalog(
     .map(({ entry }) => entry);
 }
 
-export { recommendModelCatalogPreset } from "./model-catalog-recommend.ts";

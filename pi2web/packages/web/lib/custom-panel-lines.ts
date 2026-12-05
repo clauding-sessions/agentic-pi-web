@@ -1,6 +1,7 @@
-import { TUI_CURSOR_MARKER_RE, stripAnsi } from "@pi2web/shared/ansi";
+// An extension's custom panel (`ctx.ui.custom`) as pi's TUI drew it, made fit for the chat: the frame's border lines
+// and side bars and the TUI's cursor markers removed, blank lines around it dropped, its colours kept.
 
-export { TUI_CURSOR_MARKER_RE, stripAnsi };
+import { TUI_CURSOR_MARKER_RE, stripAnsi } from "@pi2web/shared/ansi";
 
 const ANSI_ESCAPE_AT_START_RE = /^\x1B(?:\][^\x07\x1B]*(?:\x07|\x1B\\)|\[[0-?]*[ -/]*[@-~]|[@-Z\\-_])/;
 

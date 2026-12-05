@@ -3,7 +3,7 @@
 
 import type { GroupBlock, GroupDrop } from "@/lib/session-tree/layout";
 import type { SidebarLayout } from "@/lib/session-tree/types";
-import type { ProjectMovePosition } from "@/lib/session-ui-state-shared";
+import type { ProjectMovePosition } from "@pi2web/shared/ui-state";
 
 export type DragPhase = "pending" | "armed" | "dragging" | "cancelled";
 

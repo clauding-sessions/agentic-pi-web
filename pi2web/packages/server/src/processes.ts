@@ -16,10 +16,6 @@ import { CHAT_ONLY_RELATION, sessionRelation, type SessionRelation } from "./ses
 import { startRemote, type RemoteSessionHost } from "./remote-host.ts";
 import { PiOnceError, exportPiHtml, runPiCli, runPiOnce, spawnPiCli, stopPiCliChildren, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli, type RunPiOnce } from "./pi-once.ts";
 
-export { ProcessError, piStartError } from "./process-errors.ts";
-export { SessionProcess } from "./session-process.ts";
-export type { ProcessLifecycle } from "./lifecycle.ts";
-export { childEnv } from "./child-env.ts";
 
 export interface ProcessLogger {
   warn(message: string): void;

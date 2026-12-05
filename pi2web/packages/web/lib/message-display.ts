@@ -1,7 +1,7 @@
-import { getThinkingPreview, getTurnAnchors, hasTurnRef, isHiddenCustomMessage, isMessageGroupAnchor, type TurnAnchorMessage } from "@pi2web/shared/message-display";
-import type { AgentMessage, AssistantContentBlock, AssistantMessage, ThinkingContent, ToolCallContent } from "./types";
+// How the chat shows an assistant message: its thinking in pieces, the blocks worth showing, an error, a stop or a
+// cut-off reply, the final answer apart from the process before it, a running command's preview, the turn's cost.
 
-export { getThinkingPreview, getTurnAnchors, hasTurnRef, isHiddenCustomMessage, isMessageGroupAnchor, type TurnAnchorMessage };
+import type { AgentMessage, AssistantContentBlock, AssistantMessage, ThinkingContent, ToolCallContent } from "./types";
 
 interface DisplayOptions {
   isStreaming?: boolean;

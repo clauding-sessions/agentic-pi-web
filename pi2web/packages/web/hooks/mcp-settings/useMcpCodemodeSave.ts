@@ -2,7 +2,7 @@
 // one save state, so each waits for and is waited for by the same writes.
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import type { CodemodeMode, McpCodemodePreference } from "@/lib/api-types";
+import type { CodemodeMode, McpCodemodePreference } from "@pi2web/shared/mcp-api-types";
 import { saveMcpCodemodeInlineBudget, saveMcpCodemodeMode, saveMcpCodemodePreference } from "@/lib/api/mcp-codemode";
 import { withMcpCodemodeInlineBudget, withMcpCodemodeMode, withMcpCodemodePreference } from "@/lib/mcp-settings/codemode";
 import type { McpCodemodeSaveState, McpConfigLoad } from "@/lib/mcp-settings/view-state";

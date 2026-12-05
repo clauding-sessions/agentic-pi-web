@@ -7,7 +7,7 @@ import { childEnv, type ServerContext } from "@pi2web/server";
 import type { McpActionItemResult, McpActionResponse, McpServerRef } from "@pi2web/shared/mcp-api-responses";
 import type { McpScope } from "@pi2web/shared/mcp-api-types";
 import { findWebPasswordField } from "@pi2web/shared/mcp-config-values";
-import { suggestFreeName } from "@pi2web/shared/mcp-import";
+import { suggestFreeName } from "@pi2web/shared/mcp-import-names";
 import { prepareMcpAdd, type McpAddRequest } from "./add.ts";
 import { insertMcpServer, McpConfigWriteError, removeMcpServer, setMcpServerEnabledInProject, setMcpServerExposure, setMcpServersEnabled, type McpEnabledOutcome } from "./config-file.ts";
 import { describeConfigs, readMcpServerDefinition } from "./describe.ts";

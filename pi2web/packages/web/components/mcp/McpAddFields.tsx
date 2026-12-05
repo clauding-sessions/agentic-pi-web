@@ -2,10 +2,10 @@
 // secret with where it is stored and the variable it may take.
 
 import { useId } from "react";
-import type { McpServerConfig } from "@/lib/pi-sdk-types";
+import type { McpServerConfig } from "@pi2web/shared/mcp-types";
 import { useI18n } from "@/hooks/useI18n";
-import type { McpImportField, McpImportNote } from "@/lib/mcp-import";
-import { isReferenceOnly } from "@/lib/mcp-secrets";
+import type { McpImportField, McpImportNote } from "@pi2web/shared/mcp-import-types";
+import { isReferenceOnly } from "@pi2web/shared/mcp-secrets";
 import { revealHiddenCharacters } from "@/lib/mcp-server-display";
 import { ConfigField } from "@/components/SettingsUi";
 import type { McpAddDraft } from "@/lib/mcp-settings/add-draft";

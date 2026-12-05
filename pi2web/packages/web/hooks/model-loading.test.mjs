@@ -6,7 +6,7 @@ import ts from "typescript";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, { interopDefault: true, moduleCache: false });
-const { missingCwdFromBody } = await jiti.import("../lib/missing-cwd.ts");
+const { missingCwdFromBody } = await jiti.import("@pi2web/shared/missing-cwd");
 // One module graph, so the hook's `instanceof ApiError` sees the class readModels throws.
 const api = createJiti(import.meta.url, { interopDefault: true });
 const { ApiError } = await api.import("../lib/api/http.ts");

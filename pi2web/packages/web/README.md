@@ -12,8 +12,8 @@ of the files Pi Web's pages import, at the commit in
 
 | Pi Web | Here |
 | --- | --- |
-| `next/navigation`, `next/link` | `lib/router.tsx`: the History API, same calls |
-| `next/dynamic` | `lib/lazy-component.tsx` (`React.lazy` in `Suspense`) |
+| `next/navigation`, `next/link` | `lib/router.ts` (the History API), `hooks/useRouter.ts`, `components/Link.tsx`: same calls |
+| `next/dynamic` | `components/LazyComponent.tsx` (`React.lazy` in `Suspense`) |
 | `next/image` | `<img>` |
 | `next/font/google` | `app/fonts.css` and the font files in `app/fonts/` (SIL OFL) |
 | `app/layout.tsx`, `app/page.tsx`, `app/login`, `app/workflows` | `index.html`, `app/main.tsx`, `app/pages/` |

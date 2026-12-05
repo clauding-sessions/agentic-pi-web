@@ -27,7 +27,9 @@ const {
   mcpImportProblemKey,
   mcpSuggestedVariableName,
 } = Object.assign({}, ...(await Promise.all(ADD_PARTS.map((path) => jiti.import(path)))));
-const { MCP_IMPORT_NOTE_CODES, parseMcpImport, fillMcpImportFields } = await jiti.import("@/lib/mcp-import.ts");
+const { parseMcpImport } = await jiti.import("@pi2web/shared/mcp-import");
+const { MCP_IMPORT_NOTE_CODES } = await jiti.import("@pi2web/shared/mcp-import-types");
+const { fillMcpImportFields } = await jiti.import("@pi2web/shared/mcp-import-fill");
 const { translateMessage } = await jiti.import("@/lib/i18n/format.ts");
 const { getLocalePlugin, getSupportedLocales } = await jiti.import("@/lib/i18n/registry.ts");
 const helperSource = (await Promise.all(ADD_PARTS.map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n");

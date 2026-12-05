@@ -3,9 +3,10 @@ import ReactMarkdown, { type Options as ReactMarkdownOptions } from "react-markd
 import rehypeKatex from "rehype-katex";
 import { markdownPreviewRemarkPlugins } from "@/lib/markdown/remark";
 import { normalizeDisplayMath } from "@/lib/markdown/display-math";
-import { hasTurnRef, isHiddenCustomMessage, splitFinalAssistantBlocks } from "@/lib/message-display";
+import { hasTurnRef, isHiddenCustomMessage } from "@pi2web/shared/message-display";
+import { MAX_NODE_GAP, MINIMAP_PADDING, countToolCalls, createTurnNodes, getAssistantAnswerMarkdown, getUserPreview, layoutNodes, type NodeInfo, type NodeLayout, type TurnInfo } from "@/lib/chat-minimap";
 import { loadMinimapPreviewLocked, saveMinimapPreviewLocked } from "@/lib/minimap-preview-lock";
-import type { AgentMessage, AssistantMessage, CustomMessage, TextContent, UserMessage } from "@/lib/types";
+import type { AgentMessage, CustomMessage, UserMessage } from "@/lib/types";
 import { useI18n } from "@/hooks/useI18n";
 import styles from "./ChatMinimap.module.css";
 import { LockToggle } from "./LockToggle";
@@ -24,61 +25,8 @@ interface Props {
 }
 
 const MINIMAP_WIDTH = 36;
-const MAX_NODE_GAP = 50;
-const MINIMAP_PADDING = 12;
-// The lock button sits at the bottom of the rail (6px inset + 30px): nodes stop
-// above it so the last turn stays visible and clickable.
-const MINIMAP_BOTTOM_PADDING = 36 + MINIMAP_PADDING;
 const PREVIEW_HIDE_DELAY = 250;
 const NAVIGATION_ACTIVE_LOCK_MS = 1600;
-
-interface AssistantPreview {
-  markdown: string;
-  element: HTMLDivElement | null;
-}
-
-interface TurnInfo {
-  userMessage: UserMessage | CustomMessage;
-  assistantPreviews: AssistantPreview[];
-  scrollTop: number | null;
-  /** Tool calls issued anywhere in this turn's assistant replies. */
-  toolCount: number;
-}
-
-interface NodeInfo {
-  topRatio: number;
-  targetTurn: TurnInfo;
-  index: number;
-}
-
-function getUserPreview(message: UserMessage | CustomMessage): string {
-  if (typeof message.content === "string") return message.content.trim();
-  return message.content
-    .filter((block): block is TextContent => block.type === "text")
-    .map((block) => block.text)
-    .join("\n")
-    .trim();
-}
-
-/** Tool calls in one assistant message. A reply can both answer and call
- *  tools, so this counts blocks rather than text-less messages. */
-export function countToolCalls(message: AgentMessage | Partial<AgentMessage>): number {
-  if (message.role !== "assistant" || !Array.isArray(message.content)) return 0;
-  return message.content.reduce(
-    (total, block) => total + (block.type === "toolCall" ? 1 : 0),
-    0,
-  );
-}
-
-function getAssistantAnswerMarkdown(message: AgentMessage | Partial<AgentMessage>): string {
-  if (message.role !== "assistant") return "";
-  const { answerBlocks } = splitFinalAssistantBlocks(message as AssistantMessage);
-  return answerBlocks
-    .filter((block): block is TextContent => block.type === "text")
-    .map((block) => block.text)
-    .join("\n\n")
-    .trim();
-}
 
 function PreviewHeading({
   level,
@@ -203,47 +151,6 @@ export const AssistantOutline = memo(function AssistantOutline({
     </div>
   );
 });
-
-function createTurnNodes(turns: TurnInfo[]): NodeInfo[] {
-  return turns.map((turn, index) => ({
-    topRatio: 0,
-    targetTurn: turn,
-    index,
-  }));
-}
-
-interface NodeLayout {
-  nodes: NodeInfo[];
-  gap: number;
-  fillsHeight: boolean;
-}
-
-function layoutNodes(allNodes: NodeInfo[], minimapHeight: number): NodeLayout {
-  if (allNodes.length === 0) {
-    return { nodes: [], gap: MAX_NODE_GAP, fillsHeight: false };
-  }
-
-  const height = Math.max(1, minimapHeight);
-  const usableHeight = Math.max(0, height - MINIMAP_PADDING - MINIMAP_BOTTOM_PADDING);
-  if (allNodes.length === 1) {
-    return {
-      nodes: [{ ...allNodes[0], topRatio: MINIMAP_PADDING / height }],
-      gap: MAX_NODE_GAP,
-      fillsHeight: false,
-    };
-  }
-
-  const naturalGap = usableHeight / (allNodes.length - 1);
-  const gap = Math.min(MAX_NODE_GAP, naturalGap);
-  return {
-    nodes: allNodes.map((node, index) => ({
-      ...node,
-      topRatio: (MINIMAP_PADDING + index * gap) / height,
-    })),
-    gap,
-    fillsHeight: naturalGap <= MAX_NODE_GAP,
-  };
-}
 
 export const ChatMinimap = memo(function ChatMinimap({
   messages,
@@ -845,10 +752,3 @@ export const ChatMinimap = memo(function ChatMinimap({
     </div>
   );
 });
-
-// Hook to create a stable array of refs for messages
-export function useMessageRefs(count: number): RefObject<(HTMLDivElement | null)[]> {
-  const refs = useRef<(HTMLDivElement | null)[]>([]);
-  refs.current = Array(count).fill(null).map((_, i) => refs.current[i] ?? null);
-  return refs;
-}

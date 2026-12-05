@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CODEMODE_SNAPSHOT_CALL_LIMIT, isDroppableEvent, toClientEvent, withoutMessageSignatures } from "./events.ts";
+import { CODEMODE_SNAPSHOT_CALL_LIMIT, isDroppableEvent, toClientEvent } from "./events.ts";
+import { withoutMessageSignatures } from "@pi2web/shared/message-signatures";
 
 test("drops what the browser never reads", () => {
   for (const type of ["turn_start", "turn_end", "entry_appended", "bash_execution_update"]) {

@@ -1,7 +1,7 @@
 // The sidebar's pins, archive, project order and names, and read times
 // (GET/POST /api/sessions/ui-state). Both answer the whole state as the server
 // holds it after the request.
-import { normalizeSessionUiState, type SessionUiState, type SessionUiStateRequest } from "../session-ui-state-shared";
+import { normalizeSessionUiState, type SessionUiState, type SessionUiStateRequest } from "@pi2web/shared/ui-state";
 import { jsonRequest, readOkJson } from "./http";
 
 const URL = "/api/sessions/ui-state";

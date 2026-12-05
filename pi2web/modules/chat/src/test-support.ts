@@ -1,10 +1,9 @@
 // For the tests of the chat routes: the app with the fake pi or with the real
 // system pi (and a mock model), and a page's event stream read in the background.
 import assert from "node:assert/strict";
-import { fakePiTestApp, realPiTestApp, skipWithoutPi, type Call } from "@pi2web/server/testing";
+import { fakePiTestApp, realPiTestApp, type Call } from "@pi2web/server/testing";
 import { chatModule } from "./index.ts";
 
-export { skipWithoutPi, type Call };
 export type Event = { type: string } & Record<string, unknown>;
 
 /** The chat module on the system pi with `agentDir`. */

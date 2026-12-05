@@ -2,23 +2,7 @@ import { useRef, useState } from "react";
 import { getFileIcon } from "./FileIcons";
 import { useHorizontalStrip } from "@/hooks/useHorizontalStrip";
 import { useI18n } from "@/hooks/useI18n";
-import type { FileLineRange } from "@/lib/file-links";
-import type { FileViewerDisplayMode, FileViewerState } from "@/lib/file-viewer/state";
-
-export interface Tab {
-  id: string;
-  label: string;
-  filePath: string;
-  kind?: "agent" | "side";
-  sourceSessionId?: string | null;
-  initialDisplayMode?: FileViewerDisplayMode;
-  /** PDF page requested by the link that opened this tab (`#page=N`). */
-  page?: number;
-  /** Lines requested by the link that opened this tab (`:42`, `:10-20`); dropped once its viewer reports. */
-  lines?: FileLineRange;
-  viewerState?: FileViewerState;
-  viewerRevision?: number;
-}
+import type { Tab } from "@/lib/file-tab-state";
 
 interface Props {
   tabs: Tab[];

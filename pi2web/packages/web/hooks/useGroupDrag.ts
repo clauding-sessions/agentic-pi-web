@@ -13,7 +13,7 @@ import { createGroupDragMachine } from "@/lib/group-drag/machine";
 import type { GroupDragState } from "@/lib/group-drag/types";
 import { type GroupBlock, groupBlocks } from "@/lib/session-tree/layout";
 import type { SidebarLayout, SidebarRow } from "@/lib/session-tree/types";
-import type { ProjectMovePosition } from "@/lib/session-ui-state-shared";
+import type { ProjectMovePosition } from "@pi2web/shared/ui-state";
 
 // Dragging a project group's header to reorder the session tree's groups (components/SessionTree.tsx): the React side
 // of the gesture. The gesture itself is lib/group-drag/machine.ts.

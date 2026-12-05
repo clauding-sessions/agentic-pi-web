@@ -1,7 +1,7 @@
 // Settings › MCP status of a server: the field chips, the Test button, and what the last Test or session found.
 
 import { useEffect, useRef } from "react";
-import type { McpConfigFieldRef, McpServerInfo, McpServerStatus, McpSessionStatus } from "@/lib/api-types";
+import type { McpConfigFieldRef, McpServerInfo, McpServerStatus, McpSessionStatus } from "@pi2web/shared/mcp-api-types";
 import { useI18n } from "@/hooks/useI18n";
 import { displayMcpPath, mcpFieldLabel, revealHiddenCharacters } from "@/lib/mcp-server-display";
 import { focusIfLost } from "@/lib/stacked-dialog";

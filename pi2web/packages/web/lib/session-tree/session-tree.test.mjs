@@ -30,11 +30,8 @@ const {
   revealStep,
 } = await jiti.import("./layout.ts");
 const { listSessionFamilies } = await jiti.import("../session-family.ts");
-const {
-  MAX_PROJECT_ORDER_KEYS,
-  MAX_SESSION_UI_IDS_PER_REQUEST,
-  applySessionUiStateRequest,
-} = await jiti.import("../session-ui-state-shared.ts");
+const { MAX_PROJECT_ORDER_KEYS, MAX_SESSION_UI_IDS_PER_REQUEST } = await jiti.import("@pi2web/shared/ui-state");
+const { applySessionUiStateRequest } = await jiti.import("@pi2web/shared/ui-state-apply");
 
 const DAY = 86_400_000;
 const BASE = Date.parse("2026-10-01T00:00:00.000Z");

@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createJiti } from "jiti";
+
+// Through jiti: the module imports others without extensions.
+const jiti = createJiti(import.meta.url);
 
 async function loadSubject() {
-  return import("./file-links.ts");
+  return jiti.import("./file-links.ts");
 }
 
 test("opens local files for plain, Command, and Ctrl left clicks", async () => {

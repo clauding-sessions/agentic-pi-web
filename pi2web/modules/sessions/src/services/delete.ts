@@ -9,7 +9,8 @@
 import { constants } from "node:fs";
 import { lstat, open, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, relative, isAbsolute, resolve } from "node:path";
-import { SUBAGENT_META_TYPE, findSessionFile, readSessionHeader, sessionsDir, type SessionCatalog } from "@pi2web/session-files";
+import { findSessionFile, readSessionHeader, sessionsDir, type SessionCatalog } from "@pi2web/session-files";
+import { SUBAGENT_META_TYPE } from "@pi2web/shared/subagent";
 import type { ServerContext } from "@pi2web/server";
 import type { UiStateStore } from "../models/ui-state-store.ts";
 

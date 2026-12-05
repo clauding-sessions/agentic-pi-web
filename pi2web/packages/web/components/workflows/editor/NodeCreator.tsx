@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { NodeTypeDescription } from "@/lib/workflows/node-types";
-import type { AgentCatalogEntry } from "@/lib/workflows/client/api";
+import type { AgentCatalogEntry } from "@/lib/api/workflows";
 import { CREATOR_CATEGORIES, categoryOf, scoreNodeType, searchNodeTypes, type CreatorCategory } from "@/lib/workflows/client/node-search";
 import type { ConnectionType, Params } from "@/lib/workflows/types";
 import { NodeTypeIcon, WfIcon } from "../icons";

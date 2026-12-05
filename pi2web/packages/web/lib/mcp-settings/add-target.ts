@@ -1,23 +1,15 @@
 // Where the add pane can save a server, why Add waits, and the request it sends.
 
-import type { McpServerConfig } from "@/lib/pi-sdk-types";
-import type { FreshFolderTrustBreadth, McpConfigFileProblemReason, McpResponse, McpScope } from "@/lib/api-types";
-import {
-  configValueEnvVarNames,
-  fillMcpImportFields,
-  isCommandConfigValue,
-  isValidServerName,
-  type McpImportFieldValue,
-  type McpImportFillResult,
-  type McpImportNote,
-  type McpImportResult,
-  type McpImportServer,
-  parseMcpImport,
-  referenceableLiteralSecrets,
-  suggestFreeName,
-  validationProblem,
-} from "@/lib/mcp-import";
-import { findWebPasswordField } from "@/lib/mcp-config-values";
+import type { McpServerConfig } from "@pi2web/shared/mcp-types";
+import type { FreshFolderTrustBreadth, McpConfigFileProblemReason, McpScope } from "@pi2web/shared/mcp-api-types";
+import type { McpResponse } from "@pi2web/shared/mcp-api-responses";
+import { parseMcpImport } from "@pi2web/shared/mcp-import";
+import { configValueEnvVarNames, isCommandConfigValue } from "@pi2web/shared/mcp-import-values";
+import { fillMcpImportFields, type McpImportFieldValue, type McpImportFillResult, referenceableLiteralSecrets } from "@pi2web/shared/mcp-import-fill";
+import { isValidServerName, suggestFreeName } from "@pi2web/shared/mcp-import-names";
+import type { McpImportNote, McpImportResult, McpImportServer } from "@pi2web/shared/mcp-import-types";
+import { validationProblem } from "@pi2web/shared/mcp-import-validate";
+import { findWebPasswordField } from "@pi2web/shared/mcp-config-values";
 import { mcpWritesOff } from "./switches";
 import { isBlockingFileProblem, mcpProjectTrustable } from "./groups";
 import type { Translate } from "@/lib/i18n/types";

@@ -57,7 +57,7 @@ test("a prompt refused for a missing folder carries the folder (#1422)", async (
   t.after(() => {
     globalThis.fetch = originalFetch;
   });
-  const { cwdMissingError, cwdMissingBody, missingCwdFromBody } = await jiti.import("../missing-cwd.ts");
+  const { cwdMissingError, cwdMissingBody, missingCwdFromBody } = await jiti.import("@pi2web/shared/missing-cwd");
   const refusal = cwdMissingError("/old/app");
   assert.equal(refusal.message, "Directory does not exist: /old/app");
   // The route reads the thrown error by its fields, never its class.

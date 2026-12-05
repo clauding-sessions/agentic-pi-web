@@ -1,13 +1,7 @@
-// The add pane's notes as text: what the importer (lib/mcp-import.ts, run again by the route) noticed in a paste, and
+// The add pane's notes as text: what the importer (@pi2web/shared/mcp-import, run again by the route) noticed in a paste, and
 // the examples it offers.
 
-import {
-  MCP_IMPORT_NOTE_SEVERITY,
-  type McpImportField,
-  type McpImportFormat,
-  type McpImportNote,
-  type McpImportNoteSeverity,
-} from "@/lib/mcp-import";
+import { MCP_IMPORT_NOTE_SEVERITY, type McpImportField, type McpImportFormat, type McpImportNote, type McpImportNoteSeverity } from "@pi2web/shared/mcp-import-types";
 import { revealHiddenCharacters } from "@/lib/mcp-server-display";
 import type { Translate } from "@/lib/i18n/types";
 

@@ -5,7 +5,6 @@ import { SCRIPT_NAMES } from "@pi2web/runner/maintenance";
 import { z } from "zod";
 import { MODEL_MODES } from "./model-settings.ts";
 
-export { RemoteSettingsSchema } from "./remote-settings.ts";
 
 /** A device's or an invitation's id. */
 export const IdSchema = z.string().regex(/^[\w-]{1,64}$/);

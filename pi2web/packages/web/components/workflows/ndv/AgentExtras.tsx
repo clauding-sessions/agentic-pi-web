@@ -1,14 +1,14 @@
 // [agentic-fork] The Pi Agent's parts of the NDV (06 §13): the live transcript of its session (the
 // chat panel, with steer and stop), the cost line, and "Save as agent profile" (06 §2).
 
-import { lazyComponent } from "@/lib/lazy-component";
+import { lazyComponent } from "@/components/LazyComponent";
 import { useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { workflowApi } from "@/lib/workflows/client/api";
+import { workflowApi } from "@/lib/api/workflows";
 import type { Item, WorkflowFile, WorkflowNode } from "@/lib/workflows/types";
 import { formatCost } from "@/lib/workflows/client/format";
 import { Spinner, WfIcon } from "../icons";
-import { invalidateDynamicOptions } from "@/lib/workflows/client/dynamic-options";
+import { invalidateDynamicOptions } from "@/lib/api/workflow-options";
 
 // The chat is a large part of the app: loaded only when a transcript is opened.
 const SessionChatPanel = lazyComponent(() => import("@/components/SessionChatPanel").then((module) => module.SessionChatPanel));

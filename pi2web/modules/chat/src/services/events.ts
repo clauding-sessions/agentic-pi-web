@@ -24,7 +24,6 @@ const OMITTED = new Set([
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-export { withoutContentSignatures, withoutMessageSignatures };
 
 /**
  * A tool call another tool made while it ran (`ctx.executeTool()`, which

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { createJiti } from "jiti";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ReactMarkdown from "react-markdown";
@@ -8,6 +9,9 @@ import { isExternalMarkdownHref, markdownAppUrlTransform, markdownUrlTransform }
 import { markdownPreviewRehypePlugins, markdownRehypePlugins } from "./rehype.ts";
 import { markdownPreviewRemarkPlugins, markdownRemarkPlugins, markdownUserRemarkPlugins, splitAutolinkLiteralsAtCjkPunctuation } from "./remark.ts";
 import { normalizeDisplayMath } from "./display-math.ts";
+
+// Through jiti: the module imports others without extensions.
+const jiti = createJiti(import.meta.url);
 
 describe("normalizeDisplayMath", () => {
   describe("single-line $$…$$", () => {
@@ -465,7 +469,7 @@ describe("app link schemes (#1108)", () => {
   });
 
   it("keeps the same bare file links that resolveLocalFileHref() opens", async () => {
-    const { isBareFileLineHref } = await import("../file-links.ts");
+    const { isBareFileLineHref } = await jiti.import("../file-links.ts");
     for (const href of ["README.md:10", "a.ts:1:2", "a.ts:1-9", "a.ts:1#x", "a.ts:", "a:1", "a.ts:1/b", "x.y:z", "a b.ts:1"]) {
       assert.equal(markdownUrlTransform(href) === href, isBareFileLineHref(href), href);
     }

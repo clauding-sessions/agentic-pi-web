@@ -1,5 +1,5 @@
 import { useId, useMemo } from "react";
-import type { McpResponse } from "@/lib/api-types";
+import type { McpResponse } from "@pi2web/shared/mcp-api-responses";
 import { useI18n } from "@/hooks/useI18n";
 import { displayMcpPath, mcpFieldLabel, mcpVariableChips, revealHiddenCharacters } from "@/lib/mcp-server-display";
 import {
@@ -41,7 +41,7 @@ const MCP_CATALOGS: readonly ConfigAddSourceCatalog[] = [
  * Settings › MCP's add pane: one paste box for a URL, a command line,
  * `pi | claude | codex | gemini mcp add …`, another client's JSON or an
  * install link, read in the browser by the importer the route parses it with
- * again (`lib/mcp-import.ts`). Under the title, where it is saved: the scope,
+ * again (`@pi2web/shared/mcp-import`). Under the title, where it is saved: the scope,
  * whose Project option says why it is unavailable, and the file. Before Add it
  * shows what would be written: the masked command line or URL, env and header
  * names, the values that run a shell command and the host variables it reads,

@@ -13,8 +13,8 @@ const {
   sessionReferenceToken,
   sessionReferenceTokens,
   withSessionReferences,
-  SESSION_REFERENCE_TOKEN_RE,
 } = await jiti.import("./session-reference-target.ts");
+const { SESSION_REFERENCE_TOKEN_RE } = await jiti.import("@pi2web/shared/session-reference-token");
 
 const UUID = "01a1d03f-83b1-7311-b88e-4fa7a73ace2f";
 

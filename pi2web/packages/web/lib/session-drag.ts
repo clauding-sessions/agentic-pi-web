@@ -3,7 +3,7 @@
 // file, and one dragged from another app (a link, a text selection) is never
 // mistaken for one of ours.
 
-import { isRecord } from "./is-record";
+import { isRecord } from "@pi2web/shared/is-record";
 import type { SessionReferenceTarget } from "./session-reference-target";
 
 export const SESSION_DRAG_MIME = "application/x-pi-web-session";

@@ -2,7 +2,7 @@
 // pi's queue modes for messages sent while a run is going, the model that
 // names new sessions, and the HTTP proxy.
 import type { HttpProxySettingsResponse, ToolSettingsResponse } from "../api-types";
-import type { NoticeSettingKey, NoticeSettings } from "../transcript-notices";
+import type { NoticeSettingKey, NoticeSettings } from "@pi2web/shared/transcript-notices";
 import { ensureOk, jsonRequest, readAnswer, readJsonOrThrow } from "./http";
 
 export type QueueMode = "one-at-a-time" | "all";

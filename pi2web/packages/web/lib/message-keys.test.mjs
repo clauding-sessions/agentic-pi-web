@@ -8,7 +8,7 @@ import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
 const { buildSessionContext } = await jiti.import("@pi2web/session-files/context");
-const { normalizeToolCalls } = await jiti.import("./normalize.ts");
+const { normalizeToolCalls } = await jiti.import("@pi2web/shared/normalize");
 const { messageRenderKeys, carryMessageKeys, withLiveUserEntryId } = await jiti.import("./message-keys.ts");
 
 function session() {

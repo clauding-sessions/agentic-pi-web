@@ -3,8 +3,8 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { useCredentialTypes } from "../credentials/useCredentialTypes";
-import type { CredentialListItem } from "@/lib/workflows/client/api";
+import { useCredentialTypes } from "../../../hooks/workflows/useCredentialTypes";
+import type { CredentialListItem } from "@/lib/api/workflows";
 import type { NodeTypeDescription } from "@/lib/workflows/node-types";
 import { matchesDisplayOptions, withDefaults } from "@/lib/workflows/parameters";
 import type { WorkflowNode } from "@/lib/workflows/types";

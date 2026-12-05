@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveLocalFileHref } from "./file-links.ts";
+import { createJiti } from "jiti";
+
+// Through jiti: the module imports others without extensions.
+const jiti = createJiti(import.meta.url);
+const { resolveLocalFileHref } = await jiti.import("./file-links.ts");
 
 test("line-range links open the underlying file", () => {
   assert.equal(resolveLocalFileHref("/repo/src/app.ts:12-18", "/repo"), "/repo/src/app.ts");
@@ -11,7 +15,7 @@ test("line-range links open the underlying file", () => {
 });
 
 test("a line suffix names the lines the link points at", async () => {
-  const { resolveLocalFileLink } = await import("./file-links.ts");
+  const { resolveLocalFileLink } = await jiti.import("./file-links.ts");
   const lines = (href, base = "/repo") => resolveLocalFileLink(href, base)?.target?.lines;
 
   assert.deepEqual(lines("src/app.ts:42"), { start: 42, end: 42 });
@@ -30,7 +34,7 @@ test("a line suffix names the lines the link points at", async () => {
 });
 
 test("a PDF link keeps its page beside the path", async () => {
-  const { resolveLocalFileLink } = await import("./file-links.ts");
+  const { resolveLocalFileLink } = await jiti.import("./file-links.ts");
   assert.deepEqual(resolveLocalFileLink("docs/report.pdf#page=12", "/repo"), {
     path: "/repo/docs/report.pdf",
     target: { page: 12, lines: undefined },

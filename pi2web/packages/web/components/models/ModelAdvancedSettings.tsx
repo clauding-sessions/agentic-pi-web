@@ -3,13 +3,7 @@
 
 import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import {
-  DEFAULT_IMAGE_MAX_BYTES,
-  formatImageBytes,
-  imageMaxBytes,
-  parseImageMaxBytes,
-  withImageMaxBytes,
-} from "@/lib/model-image-limits";
+import { DEFAULT_IMAGE_MAX_BYTES, formatImageBytes, imageMaxBytes, parseImageMaxBytes, withImageMaxBytes } from "@pi2web/shared/model-image-limits";
 import { setCompatBool, setCompatFlag } from "@/lib/models-settings/config";
 import { ConfigField } from "@/components/SettingsUi";
 import type { ModelEntry, ProviderEntry } from "@/lib/models-json";

@@ -4,7 +4,6 @@
 
 export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
 
-export type { McpExposure, McpHttpServerConfig, McpOAuthConfig, McpServerConfig, McpStdioServerConfig } from "@pi2web/shared/mcp-types";
 
 export interface ResourceCollision {
   resourceType: "extension" | "skill" | "prompt" | "theme";

@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { isOAuth2Type, type CredentialTypeDescription } from "@/lib/workflows/credentials/types";
-import { workflowApi } from "@/lib/workflows/client/api";
+import { workflowApi } from "@/lib/api/workflows";
 import { withDefaults } from "@/lib/workflows/parameters";
 import type { ParameterValue, Params } from "@/lib/workflows/types";
 import { ParameterForm } from "../parameters/ParameterForm";

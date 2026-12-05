@@ -10,7 +10,7 @@ const {
   imageMaxBytes,
   parseImageMaxBytes,
   withImageMaxBytes,
-} = await jiti.import("./model-image-limits.ts");
+} = await jiti.import("@pi2web/shared/model-image-limits");
 
 test("setting the limit keeps the model's other input limits", () => {
   const model = {

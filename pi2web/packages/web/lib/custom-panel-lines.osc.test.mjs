@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { stripAnsi, normalizeCustomPanelLines } from "./ansi.ts";
+import { normalizeCustomPanelLines } from "./custom-panel-lines.ts";
+import { stripAnsi } from "@pi2web/shared/ansi";
 
 test("OSC hyperlinks keep their visible label with BEL and ST terminators", () => {
   for (const end of ["\x07", "\x1b\\"]) {

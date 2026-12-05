@@ -19,17 +19,9 @@ import {
   MAX_ATTACHED_IMAGES,
   isBase64ImageWithinLimits,
 } from "@/lib/image-attachments";
-import {
-  buildEntriesFromFiles, buildAtInsertText, extractAtQuery, filterFileEntries,
-  type AtQueryMatch, type FileIndexEntry,
-} from "@/lib/file-fuzzy";
+import { buildEntriesFromFiles, buildAtInsertText, extractAtQuery, filterFileEntries, type AtQueryMatch, type FileIndexEntry } from "@pi2web/shared/file-fuzzy";
 import { extractHashQuery, filterSessionEntries, HASH_RESULT_LIMIT, type HashQueryMatch } from "@/lib/session-fuzzy";
-import {
-  canAddSessionReference,
-  referenceTitle,
-  withSessionReferences,
-  type SessionReferenceTarget,
-} from "@/lib/session-reference-target";
+import { canAddSessionReference, referenceTitle, withSessionReferences, type SessionReferenceTarget } from "@/lib/session-reference-target";
 import { formatShortRelativeTime } from "@/lib/i18n/format";
 import { getMarkdownListContinuation } from "@/lib/markdown-list-continuation";
 import { quoteSeparator } from "@/lib/quoted-selection";
@@ -46,7 +38,7 @@ import { useFontPreferences } from "@/hooks/useFontPreferences";
 import type { ToolPreset } from "@/lib/tool-presets";
 import type { SandboxControlState } from "@/hooks/useSessionSandbox";
 import { SandboxControl } from "./SandboxControl";
-import { getUpwardMenuMaxHeight, subscribeUpwardMenuMaxHeight } from "@/lib/upward-menu";
+import { subscribeUpwardMenuMaxHeight } from "@/lib/upward-menu";
 import { SelectorRow } from "./SelectorRow";
 import { ModelSelector } from "./ModelSelector";
 import type { ModelSelectorOption } from "@/lib/model-options";
@@ -165,7 +157,6 @@ const TOOL_PRESET_MAP: Record<ToolPresetLabel, ToolPreset> = {
 };
 const COMPOSITION_END_ENTER_GRACE_MS = 100;
 const TEXT_COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-export { getUpwardMenuMaxHeight };
 
 export function cycleListIndex(index: number, length: number, delta: number): number {
   if (length <= 0) return 0;

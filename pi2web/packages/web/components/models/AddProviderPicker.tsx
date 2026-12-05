@@ -1,6 +1,6 @@
 // Add provider in Settings › Models: a login, an API key, or a custom provider in models.json.
 
-import { LLAMA_CPP_PROVIDER_ID } from "@/lib/provider-listing";
+import { LLAMA_CPP_PROVIDER_ID } from "@pi2web/shared/provider-listing";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { providerMatchesSearch } from "@/lib/models-settings/config";

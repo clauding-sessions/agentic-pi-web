@@ -1,6 +1,7 @@
 import { Children, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { CheckIcon } from "./SidebarIcons";
+import { placeSidebarMenu, type SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
 
 /**
  * The session sidebar's popup menu: a row's ⋯ or right-click menu, a project
@@ -70,10 +71,6 @@ export type SidebarMenuItem =
   /** Shown as given in the item's place (a classic menu's confirmation row); its buttons mark themselves as items. */
   | { type: "custom"; id: string; content: ReactNode };
 
-export type SidebarMenuAnchor =
-  | { kind: "point"; x: number; y: number }
-  | { kind: "rect"; rect: { left: number; top: number; right: number; bottom: number }; align: "start" | "end" };
-
 export type SidebarMenuCloseReason = "escape" | "outside" | "select" | "cancel";
 
 /**
@@ -138,10 +135,6 @@ type ActionItem = Extract<SidebarMenuItem, { type: "item" }>;
 /** What activating an item or its secondary action needs. */
 type MenuAction = Pick<ActionItem, "disabled" | "onSelect">;
 
-/** Distance the menu keeps from the edges of the visible viewport. */
-const MENU_MARGIN = 8;
-/** Gap between a button and the menu it opened. */
-const ANCHOR_GAP = 4;
 const DEFAULT_MENU_WIDTH = 208;
 
 const ITEM_SELECTOR = "[data-sidebar-menu-item]";
@@ -151,49 +144,6 @@ const AUTOFOCUS_SELECTOR = "[data-sidebar-menu-autofocus]";
 const FOCUSABLE_SELECTOR = "button, input, textarea, select, a[href], [tabindex]";
 /** A row of the session tree (components/SessionTree.tsx), where most openers sit. */
 const ROW_SELECTOR = "[data-row-key]";
-
-export interface SidebarMenuViewport {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
-
-/**
- * Where a desktop menu of `size` goes, in viewport coordinates. A point (a
- * right-click) opens the menu at the pointer, to its left or above it when it
- * does not fit, like a native context menu. A button's rect opens it below,
- * lined up with the button's left (`start`) or right (`end`) edge, and above
- * the button when there is no room below but there is above. Whatever is left
- * over is clamped into the viewport, `MENU_MARGIN` from its edges.
- */
-export function placeSidebarMenu(
-  anchor: SidebarMenuAnchor,
-  size: { width: number; height: number },
-  viewport: SidebarMenuViewport,
-  margin = MENU_MARGIN,
-): { left: number; top: number } {
-  const minLeft = viewport.left + margin;
-  const minTop = viewport.top + margin;
-  const maxRight = viewport.left + viewport.width - margin;
-  const maxBottom = viewport.top + viewport.height - margin;
-  let left: number;
-  let top: number;
-  if (anchor.kind === "point") {
-    left = anchor.x + size.width > maxRight && anchor.x - size.width >= minLeft ? anchor.x - size.width : anchor.x;
-    top = anchor.y + size.height > maxBottom && anchor.y - size.height >= minTop ? anchor.y - size.height : anchor.y;
-  } else {
-    const { rect } = anchor;
-    left = anchor.align === "end" ? rect.right - size.width : rect.left;
-    const below = rect.bottom + ANCHOR_GAP;
-    const above = rect.top - ANCHOR_GAP - size.height;
-    top = below + size.height > maxBottom && above >= minTop ? above : below;
-  }
-  return {
-    left: Math.max(minLeft, Math.min(left, maxRight - size.width)),
-    top: Math.max(minTop, Math.min(top, maxBottom - size.height)),
-  };
-}
 
 /**
  * The enabled item a typed letter activates: its `shortcut`, case-insensitive

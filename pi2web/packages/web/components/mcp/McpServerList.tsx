@@ -1,7 +1,8 @@
 // Settings › MCP list: the Code mode row and each scope's group of servers with its group switch.
 
 import type { Ref } from "react";
-import type { McpCodemodeInfo, McpScope, McpServerInfo } from "@/lib/api-types";
+import type { McpCodemodeInfo } from "@pi2web/shared/mcp-api-responses";
+import type { McpScope, McpServerInfo } from "@pi2web/shared/mcp-api-types";
 import { useI18n } from "@/hooks/useI18n";
 import { revealHiddenCharacters } from "@/lib/mcp-server-display";
 import {

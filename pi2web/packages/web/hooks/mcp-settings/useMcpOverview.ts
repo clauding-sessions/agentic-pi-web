@@ -2,7 +2,8 @@
 // remembered per folder. A change's answer replaces the overview through applyOverview().
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
-import type { McpResponse, ProjectTrustStatus } from "@/lib/api-types";
+import type { McpResponse } from "@pi2web/shared/mcp-api-responses";
+import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { loadMcpOverview } from "@/lib/api/mcp";
 import { mcpServerGroups, pickMcpSelection } from "@/lib/mcp-settings/groups";
 import type { McpConfigLoad } from "@/lib/mcp-settings/view-state";

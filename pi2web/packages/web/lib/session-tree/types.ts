@@ -24,7 +24,7 @@
  */
 
 import type { SessionFamily } from "../session-family";
-import type { SessionUiState } from "../session-ui-state-shared";
+import type { SessionUiState } from "@pi2web/shared/ui-state";
 import type { SessionInfo } from "../types";
 
 export type SidebarLayout = "desktop" | "mobile";

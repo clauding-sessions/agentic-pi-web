@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { workflowApi, type WorkflowListItem } from "@/lib/workflows/client/api";
+import { workflowApi, type WorkflowListItem } from "@/lib/api/workflows";
 import type { WorkflowSettings } from "@/lib/workflows/types";
 
 type Draft = WorkflowSettings;

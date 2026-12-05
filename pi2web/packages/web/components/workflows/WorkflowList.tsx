@@ -2,11 +2,11 @@
 // update time, trigger icons, last run and 7-day cost, the Active switch; menu with open,
 // duplicate, export, delete. A failed activation shows as a toast with a link into the editor.
 
-import { Link } from "@/lib/router";
+import { Link } from "@/components/Link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { formatRelativeTime } from "@/lib/i18n/format";
-import { workflowApi, WorkflowApiError, type WorkflowListItem, type WorkflowProjectFolder } from "@/lib/workflows/client/api";
+import { workflowApi, WorkflowApiError, type WorkflowListItem, type WorkflowProjectFolder } from "@/lib/api/workflows";
 import type { Issue } from "@/lib/workflows/types";
 import { ActiveToggle } from "./ActiveToggle";
 import { useWorkflows } from "./WorkflowsApp";
@@ -231,7 +231,7 @@ export function WorkflowList() {
                       <button type="button" role="menuitem" onClick={() => navigate(`/workflows/${encodeURIComponent(item.id)}`)}>{t("workflows.list.open")}</button>
                       <button type="button" role="menuitem" onClick={() => void act("duplicate", item)}>{t("workflows.list.duplicate")}</button>
                       <button type="button" role="menuitem" onClick={() => void act("export", item)}>{t("workflows.list.export")}</button>
-                      <a role="menuitem" href={`/api/workflows/${encodeURIComponent(item.id)}/export?format=n8n`} download onClick={() => setMenu(null)}>{t("workflows.list.exportN8n")}</a>
+                      <a role="menuitem" href={workflowApi.exportUrl(item.id, "n8n")} download onClick={() => setMenu(null)}>{t("workflows.list.exportN8n")}</a>
                       <button type="button" role="menuitem" className="is-danger" onClick={() => void act("delete", item)}>{t("workflows.list.delete")}</button>
                     </span>
                   )}

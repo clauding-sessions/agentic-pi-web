@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { checkModuleFile, checkWebFile, importsOf, tightenBaseline, violations } from "./architecture.ts";
+import { CONTROLLER_MAX_LINES, checkModuleFile, checkReExports, checkWebFile, importsOf, tightenBaseline, violations } from "./architecture.ts";
 
 function tree(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), "arch-"));
@@ -62,11 +62,66 @@ test("web code leaves every request to the API layer", () => {
     'const text = "// not a comment"; fetch(f);',
   ].join("\n");
   for (const file of ["packages/web/components/A.tsx", "packages/web/hooks/useA.ts", "packages/web/lib/model.ts", "packages/web/app/pages/P.tsx"]) {
-    assert.deepEqual(checkWebFile(file, text), { "web-fetch": 6 }, file);
+    assert.deepEqual(checkWebFile(file, text), { "web-fetch": 6, "web-api-url": 2 }, file);
   }
   assert.deepEqual(checkWebFile("packages/web/lib/api/a.ts", text), {});
-  assert.deepEqual(checkWebFile("packages/web/lib/workflows/client/api.ts", text), {});
+  assert.deepEqual(checkWebFile("packages/web/lib/api/workflows.ts", text), {});
+  assert.deepEqual(checkWebFile("packages/web/lib/workflows/client/api.ts", text), { "web-fetch": 6, "web-api-url": 2 });
   assert.deepEqual(checkWebFile("packages/web/build/script.ts", text), {});
+});
+
+test("only the API layer names the server's routes, even without a request", () => {
+  const text = 'const href = `/api/files/${path}?type=download`;\nwindow.open("/api/sessions/x/export");\n// "/api/in-a-comment"\nconst other = "/apiary";';
+  assert.deepEqual(checkWebFile("packages/web/components/A.tsx", text), { "web-api-url": 2 });
+  assert.deepEqual(checkWebFile("packages/web/lib/links.ts", text), { "web-api-url": 2 });
+  assert.deepEqual(checkWebFile("packages/web/lib/api/files.ts", text), {});
+});
+
+test("the web model is plain TypeScript: no React, no hooks, no components, no service calls", () => {
+  const react = 'import { useMemo } from "react";\nimport type { ReactNode } from "react";\nimport { Row } from "@/components/Row";\nimport { useX } from "../hooks/useX";';
+  assert.deepEqual(checkWebFile("packages/web/lib/a.ts", react), { "web-model-react": 4 });
+  assert.deepEqual(checkWebFile("packages/web/lib/a.tsx", ""), { "web-model-react": 1 });
+  assert.deepEqual(checkWebFile("packages/web/lib/a.ts", "export function useThing() {}\nexport const useOther = () => 1;\nexport function user() {}"), { "hook-in-lib": 2 });
+  const service = 'import { readModels } from "@/lib/api/models";\nimport { type ModelsResponse, seg } from "./api/http";\nimport type { Answer } from "./api/agent";';
+  assert.deepEqual(checkWebFile("packages/web/lib/a.ts", service), { "web-model-service": 2 });
+  assert.deepEqual(checkWebFile("packages/web/lib/sub/b.ts", service), { "web-model-service": 1 });
+  assert.deepEqual(checkWebFile("packages/web/lib/api/b.ts", service), {});
+  assert.deepEqual(checkWebFile("packages/web/hooks/useA.ts", service), {});
+  assert.deepEqual(checkWebFile("packages/web/components/A.tsx", service), {});
+});
+
+test("components hold views only, and hooks never reach into them", () => {
+  assert.deepEqual(checkWebFile("packages/web/components/helpers.ts", ""), { "component-ts": 1 });
+  assert.deepEqual(checkWebFile("packages/web/components/A.tsx", ""), {});
+  const view = 'import type { Anchor } from "@/components/Menu";\nimport { Row } from "../components/Row";\nimport { x } from "@/lib/x";';
+  assert.deepEqual(checkWebFile("packages/web/hooks/useA.ts", view), { "hook-imports-component": 2 });
+  assert.deepEqual(checkWebFile("packages/web/components/B.tsx", view), {});
+});
+
+test("a forward is a re-export outside a package's entry files", () => {
+  const text = 'export * from "./a.ts";\nexport type * from "./b.ts";\nexport { c, type D } from "./c.ts";\nexport type {\n  E,\n} from "./e.ts";\n// export * from "./f.ts";\nexport { local };\nexport const g = 1;';
+  assert.deepEqual(checkWebFile("packages/web/lib/a.ts", text), { "re-export": 4 });
+  assert.deepEqual(checkWebFile("packages/web/hooks/useA.ts", 'export type { X } from "@/lib/x";'), { "re-export": 1 });
+  const entries = new Set(["packages/p/src/index.ts"]);
+  assert.deepEqual(checkReExports("packages/p/src/index.ts", text, entries), {});
+  assert.deepEqual(checkReExports("packages/p/src/inner.ts", text, entries), { "re-export": 4 });
+});
+
+test("a controller stays short: its work belongs in services", () => {
+  const lines = (n: number) => Array.from({ length: n }, () => "").join("\n");
+  assert.deepEqual(checkModuleFile("modules/m/src/controllers/a-routes.ts", lines(CONTROLLER_MAX_LINES)), {});
+  assert.deepEqual(checkModuleFile("modules/m/src/controllers/a-routes.ts", lines(CONTROLLER_MAX_LINES + 1)), { "controller-size": 1 });
+  assert.deepEqual(checkModuleFile("modules/m/src/services/a.ts", lines(CONTROLLER_MAX_LINES + 1)), {});
+});
+
+test("entry files come from package.json exports, wildcards excluded", () => {
+  const root = tree({
+    "packages/p/package.json": JSON.stringify({ name: "p", exports: { ".": "./src/index.ts", "./extra": "./src/extra.ts", "./*": "./src/*.ts" } }),
+    "packages/p/src/index.ts": 'export * from "./a.ts";',
+    "packages/p/src/extra.ts": 'export { b } from "./b.ts";',
+    "packages/p/src/inner.ts": 'export { b } from "./b.ts";',
+  });
+  assert.deepEqual(violations(root, {}).map((v) => [v.file, v.rule, v.count]), [["packages/p/src/inner.ts", "re-export", 1]]);
 });
 
 test("a baseline entry allows its count, never more, and shrinks to what is left", () => {

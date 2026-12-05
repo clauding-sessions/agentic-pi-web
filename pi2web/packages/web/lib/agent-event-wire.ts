@@ -1,7 +1,7 @@
 import type { JsonAgentSessionEvent } from "@/lib/pi-sdk-types";
 import type { ToolResultMessage } from "./types";
-import { withoutContentSignatures, withoutMessageSignatures } from "./message-signatures";
-import { isRecord } from "./is-record";
+import { withoutContentSignatures, withoutMessageSignatures } from "@pi2web/shared/message-signatures";
+import { isRecord } from "@pi2web/shared/is-record";
 
 /** The parts of pi's agent that decide whether a batch of tool calls runs in parallel. */
 interface ParallelToolAgent {

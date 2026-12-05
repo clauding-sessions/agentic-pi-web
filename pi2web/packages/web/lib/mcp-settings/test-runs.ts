@@ -1,13 +1,7 @@
 // Settings › MCP Test: why a Test is blocked, its state and summary, and how its answer is kept per server.
 
-import type {
-  McpRefusalReason,
-  McpResponse,
-  McpServerInfo,
-  McpServerStatus,
-  McpTestResponse,
-  McpTestResult,
-} from "@/lib/api-types";
+import type { McpRefusalReason, McpResponse, McpTestResponse } from "@pi2web/shared/mcp-api-responses";
+import type { McpServerInfo, McpServerStatus, McpTestResult } from "@pi2web/shared/mcp-api-types";
 import type { McpActionFailure, McpTestRequestResult } from "@/lib/api/mcp";
 import { mcpRowStateTone, mcpServerKey, type McpStateTone, mcpStatusTime } from "./rows";
 import { type McpWriteBlock, mcpWriteBlock } from "./switches";

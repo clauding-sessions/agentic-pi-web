@@ -1,14 +1,9 @@
 // The add pane's fields: where each value is stored, which take a variable, its suggested name and the secret paths.
 
-import {
-  fillMcpImportFields,
-  isResolvedPath,
-  type McpImportField,
-  type McpImportFieldValue,
-  type McpImportServer,
-  pathLabel,
-} from "@/lib/mcp-import";
-import { WEB_PASSWORD_VARIABLE } from "@/lib/mcp-config-values";
+import { fillMcpImportFields, type McpImportFieldValue } from "@pi2web/shared/mcp-import-fill";
+import { isResolvedPath, pathLabel } from "@pi2web/shared/mcp-import-values";
+import type { McpImportField, McpImportServer } from "@pi2web/shared/mcp-import-types";
+import { WEB_PASSWORD_VARIABLE } from "@pi2web/shared/mcp-config-values";
 import { revealHiddenCharacters } from "@/lib/mcp-server-display";
 import type { McpAddDraft } from "./add-draft";
 

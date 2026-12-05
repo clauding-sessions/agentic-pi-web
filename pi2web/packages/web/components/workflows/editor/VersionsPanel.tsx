@@ -5,7 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { workflowApi } from "@/lib/workflows/client/api";
+import { workflowApi } from "@/lib/api/workflows";
 import { formatTime } from "@/lib/workflows/client/format";
 import { Spinner, WfIcon } from "../icons";
 

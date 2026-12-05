@@ -1,4 +1,4 @@
-import { buildAtMentionsText } from "./file-fuzzy";
+import { buildAtMentionsText } from "@pi2web/shared/file-fuzzy";
 
 /**
  * One file of an upload and its path inside the target folder: its name, or

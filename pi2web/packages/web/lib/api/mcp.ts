@@ -3,21 +3,11 @@
 // `mcp-codemode.ts`, sign-in in `mcp-sign-in.ts`. Each call has a deadline, so a server that hangs
 // becomes a failure the panel can show; a refusal keeps the route's `reason`
 // and parameters. `fetchImpl` lets tests answer without a server.
-import type {
-  FreshFolderTrustBreadth,
-  McpActionResponse,
-  McpErrorResponse,
-  McpRefusalReason,
-  McpResponse,
-  McpScope,
-  McpServerInfo,
-  McpServerRef,
-  McpTestResponse,
-  McpTestResult,
-  ProjectTrustStatus,
-} from "../api-types";
+import type { FreshFolderTrustBreadth, McpScope, McpServerInfo, McpTestResult, ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
+import type { McpActionResponse, McpErrorResponse, McpRefusalReason, McpResponse, McpServerRef, McpTestResponse } from "@pi2web/shared/mcp-api-responses";
 import { errorMessage } from "../errors";
-import type { McpImportFieldValue, McpImportNote } from "../mcp-import";
+import type { McpImportFieldValue } from "@pi2web/shared/mcp-import-fill";
+import type { McpImportNote } from "@pi2web/shared/mcp-import-types";
 
 // ---------------------------------------------------------------------------
 // Loading GET /api/mcp

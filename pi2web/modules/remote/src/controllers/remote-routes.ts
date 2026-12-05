@@ -9,7 +9,8 @@
 //   PUT    /api/remote/devices/:id/models       { mode: own|orchestrator } the PC's LLM credentials (T12.6)
 //   GET    /api/remote/audit?limit=
 import { readJson, readQuery, type App } from "@pi2web/server";
-import { AuditQuery, InvitationBody, ModelModeBody, RemoteSettingsSchema } from "../models/schemas.ts";
+import { AuditQuery, InvitationBody, ModelModeBody } from "../models/schemas.ts";
+import { RemoteSettingsSchema } from "../models/remote-settings.ts";
 import type { RemoteService } from "../services/remote-service.ts";
 import { idParam } from "./id-param.ts";
 

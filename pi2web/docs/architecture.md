@@ -53,7 +53,8 @@ Rules:
 - **Controllers stay thin.** No `node:fs` and no `node:child_process`: what
   needs the disk or a process is a service or a store. A controller may read
   or write a store directly when that is all a route does; as soon as a rule
-  or a second step is involved, the work belongs in a service.
+  or a second step is involved, the work belongs in a service. A controller
+  file has at most 200 lines.
 - **Services report errors without HTTP.** They throw `ServiceError`
   (`@pi2web/server`) with a kind (`invalid`, `forbidden`, `not_found`,
   `conflict`, `unprocessable`, `too_large`, `too_many`, `unsupported`,
@@ -69,6 +70,10 @@ Rules:
   module. Where one needs another's data, `src/modules.ts` hands it over.
 - **Downward only.** `models/` imports no service or controller; `services/`
   imports no controller.
+- **No forwards.** A file exports what it defines. `export … from` is for a
+  package's or module's entry files (the files its `package.json` `exports`
+  names, such as `index.ts`); everywhere else an importer names the file that
+  defines what it imports.
 
 ### Packages (`packages/<name>/`)
 
@@ -87,13 +92,17 @@ registers every module and wires what modules share.
 
 | Layer | Folder | Rule |
 | --- | --- | --- |
-| View | `components/` | Renders and keeps UI state (open, hovered, draft). Calls hooks, or a service for a single user action; never `fetch`. |
-| Controller | `hooks/` | A page's state and its flow: loads through services, reacts to events. |
-| Service | `lib/api/` | The only place that asks the server: `fetch`, `EventSource`, `XMLHttpRequest` (uploads with progress), `sendBeacon`. One file per API area, typed answers, errors as `ApiError` with the route's message. |
-| Model | `lib/` (rest) | Pure functions and types: parsing, formatting, state reducers. No React, no `fetch`. |
+| View | `components/` | Renders and keeps UI state (open, hovered, draft). Calls hooks, or a service for a single user action; never `fetch`. Only `.tsx` files: a helper goes to `lib/`, a hook to `hooks/`. |
+| Controller | `hooks/` | A page's state and its flow: loads through services, reacts to events. Imports no component: what a hook and a view both need is a model. |
+| Service | `lib/api/` | The only place that asks the server: `fetch`, `EventSource`, `XMLHttpRequest` (uploads with progress), `sendBeacon`, and the only place that names an `/api/` URL (a link's `href`, `window.open`). One file per API area, typed answers, errors as `ApiError` with the route's message. |
+| Model | `lib/` (rest) | Pure functions and types: parsing, formatting, state reducers. Plain `.ts`: no React, no hook, no component, no `fetch`; from `lib/api/` only types. |
+
+What the server and the page share (the shapes of answers, the rules both
+apply) lives in `@pi2web/shared` and is imported from there, not through a web
+file that forwards it. The rule of no forwards holds for the web app too.
 
 The workflow editor (`components/workflows`, `lib/workflows`) follows the same
-split; its service is `lib/workflows/client/api.ts`. The service worker
+split; its service is `lib/api/workflows.ts`. The service worker
 (`public/sw.js`) is no page code: it is the browser's proxy and fetches by
 definition.
 
@@ -107,7 +116,9 @@ definition.
 
 ## Checks
 
-- `tools/architecture.test.ts`: the rules above. Code that predates them is
+- `tools/architecture.test.ts`: the rules above, each with its own name
+  (`tools/architecture.ts`, type `Rule`). Code that predates a rule would be
   listed in `tools/architecture-baseline.json`; an entry may only shrink, and
-  disappears once the file follows the rules.
+  disappears once the file follows the rules. The baseline is empty: every
+  file follows every rule.
 - `tools/loc-budget.ts`: the 400-line budget.

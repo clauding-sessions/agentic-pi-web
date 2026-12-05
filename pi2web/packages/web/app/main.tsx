@@ -13,8 +13,8 @@ import "./design/index.css";
 import { AppShell } from "@/components/AppShell";
 import { PwaRegistration } from "@/components/PwaRegistration";
 import { I18nProvider } from "@/hooks/useI18n";
-import { lazyComponent } from "@/lib/lazy-component";
-import { usePathname } from "@/lib/router";
+import { lazyComponent } from "@/components/LazyComponent";
+import { usePathname } from "@/hooks/useRouter";
 import { LoginPage } from "./pages/LoginPage";
 
 // The workflow area is its own chunk, so the chat bundle does not grow.

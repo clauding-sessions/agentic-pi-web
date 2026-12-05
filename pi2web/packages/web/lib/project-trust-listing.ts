@@ -1,13 +1,8 @@
 // What the trust dialog knows about a project's `.pi/mcp.json` and its trust, from one GET /api/project-trust answer,
 // and why Trust is no longer offered once the folder's trust changed.
 
-import type {
-  McpErrorResponse,
-  McpRefusalReason,
-  ProjectMcpListing,
-  ProjectTrustResponse,
-  ProjectTrustStatus,
-} from "@/lib/api-types";
+import type { McpErrorResponse, McpRefusalReason, ProjectMcpListing, ProjectTrustResponse } from "@pi2web/shared/mcp-api-responses";
+import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 /** How long the dialog waits for the listing before it stops holding Trust back. */
 export const MCP_LISTING_TIMEOUT_MS = 10_000;
 

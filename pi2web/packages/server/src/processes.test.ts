@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { FAKE_PI } from "@pi2web/pi-rpc/testing";
-import { ProcessError, ProcessManager, childEnv, piStartError, type ProcessManagerOptions } from "./processes.ts";
+import { ProcessManager, type ProcessManagerOptions } from "./processes.ts";
+import { ProcessError, piStartError } from "./process-errors.ts";
+import { childEnv } from "./child-env.ts";
 import { sessionsWithin } from "./session-folders.ts";
 
 const fakeClient = (o: RpcClientOptions) => new RpcClient({ ...o, command: process.execPath, args: [FAKE_PI, ...o.args] });

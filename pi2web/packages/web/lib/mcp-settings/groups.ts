@@ -1,17 +1,8 @@
 // Settings › MCP groups: servers by scope, session states, exposure, the empty states, the selection and the
 // notices for an unavailable host or an untrusted project.
 
-import type {
-  McpAvailability,
-  McpConfigFileInfo,
-  McpConfigFileProblem,
-  McpProjectInfo,
-  McpResponse,
-  McpScope,
-  McpServerInfo,
-  McpSessionState,
-  McpSessionStatus,
-} from "@/lib/api-types";
+import type { McpAvailability, McpProjectInfo, McpResponse } from "@pi2web/shared/mcp-api-responses";
+import type { McpConfigFileInfo, McpConfigFileProblem, McpScope, McpServerInfo, McpSessionState, McpSessionStatus } from "@pi2web/shared/mcp-api-types";
 import { MCP_CODEMODE_SELECTION, mcpServerKey, type McpStateTone } from "./rows";
 
 /** The state word of a session's report in the Status row, when the entry's state came from elsewhere. */

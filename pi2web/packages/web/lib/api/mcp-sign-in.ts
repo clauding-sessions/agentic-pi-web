@@ -1,7 +1,7 @@
 // Requests to `/api/mcp/sign-in` for Settings › MCP's sign-in panel
 // (components/McpSignIn.tsx): start or join a flow, poll it, paste the address
 // the browser landed on, cancel. The flow itself runs on the server.
-import type { McpServerRef, McpSignInFlowInfo } from "@/lib/api-types";
+import type { McpServerRef, McpSignInFlowInfo } from "@pi2web/shared/mcp-api-responses";
 import { requestMcpJson, withinDeadline, type FetchLike, type McpActionFailure } from "./mcp";
 
 /** How long one sign-in request may take; the flow runs on the server meanwhile, whatever the panel does. */

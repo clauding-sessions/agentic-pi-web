@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import type { OptionValue } from "@/lib/workflows/node-types";
 import type { Params } from "@/lib/workflows/types";
-import { loadDynamicOptions } from "@/lib/workflows/client/dynamic-options";
+import { loadDynamicOptions } from "@/lib/api/workflow-options";
 
 /** The project folder options depend on (profiles, skills, MCP servers): the agent's, also for its sub-nodes. */
 export const OptionsCwdContext = createContext<string | undefined>(undefined);

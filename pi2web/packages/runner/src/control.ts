@@ -22,7 +22,6 @@ import { RequestError } from "./control-error.ts";
 import { WORKSPACE_METHOD_NAMES, type Workspace, type WorkspaceMethod } from "./workspace.ts";
 import type { Maintenance } from "./maintenance.ts";
 
-export { RequestError } from "./control-error.ts";
 
 /** What a request may use of the runner. */
 export interface ControlHost {

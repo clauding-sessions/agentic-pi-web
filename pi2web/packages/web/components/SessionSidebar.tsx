@@ -48,14 +48,13 @@ import {
   type SidebarTab,
 } from "@/lib/sidebar-prefs";
 import {
-  deleteProjectSessions,
   forkFailureMessage,
   projectNameMenuEntries,
   projectRenameRequest,
   sessionMenuEntries,
   type SessionMenuActionId,
 } from "@/lib/sidebar-actions";
-import { splitBeforeForkSuffix } from "@/lib/session-fork-name";
+import { splitBeforeForkSuffix } from "@pi2web/shared/session-fork-name";
 import {
   mergeProjectChoices,
   newSessionContextKey,
@@ -67,13 +66,8 @@ import {
   type NewSessionTarget,
   type ProjectChoice,
 } from "@/lib/new-session-context";
-import {
-  chunkForSessionUiRequests,
-  MAX_PROJECT_ORDER_KEYS,
-  MAX_SESSION_UI_IDS_PER_REQUEST,
-  type ProjectMovePosition,
-  type SessionUiStateRequest,
-} from "@/lib/session-ui-state-shared";
+import { chunkForSessionUiRequests } from "@pi2web/shared/ui-state-apply";
+import { MAX_PROJECT_ORDER_KEYS, MAX_SESSION_UI_IDS_PER_REQUEST, type ProjectMovePosition, type SessionUiStateRequest } from "@pi2web/shared/ui-state";
 import { countFaviconUnread, syncFaviconBadge } from "@/lib/favicon-badge";
 import { focusIfLost, type FocusDocument } from "@/lib/stacked-dialog";
 import { noteRunningPoll } from "@/lib/page-debug";
@@ -100,14 +94,15 @@ import { DirectoryPicker } from "./DirectoryPicker";
 import { FileExplorer, type FileExplorerHandle, type FileExplorerToast } from "./FileExplorer";
 import { PiWebTitle } from "./PiWebTitle";
 import { WfIcon } from "./workflows/icons"; // [agentic-fork]
-import { Link } from "@/lib/router"; // [agentic-fork]
+import { Link } from "@/components/Link"; // [agentic-fork]
 const WORKFLOW_RUNS_KEY = "pi-web:workflow-runs-expanded"; // [agentic-fork]
 import { ProjectWorktreePicker } from "./ProjectWorktreePicker";
 import type { ProjectWorktreePickerHandle } from "@/hooks/useWorktreeMenu";
 import { useWorktreeListing } from "@/hooks/useWorktreeListing";
 import { SessionSearch } from "./SessionSearch";
 import { SessionTree, sessionRowTitle, type SessionTreeReveal } from "./SessionTree";
-import { SidebarMenu, SidebarMenuQuestion, type SidebarMenuAnchor, type SidebarMenuItem } from "./SidebarMenu";
+import { SidebarMenu, SidebarMenuQuestion, type SidebarMenuItem } from "./SidebarMenu";
+import type { SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
 import { SidebarToast, type SidebarToastAction, type SidebarToastData } from "./SidebarToast";
 import {
   ArchiveIcon,
@@ -146,7 +141,7 @@ import {
   validateCwd,
   type FileManagerAvailability,
 } from "@/lib/api/folders";
-import { deleteSession, forkSession, listSessions, renameSession } from "@/lib/api/sessions";
+import { deleteProjectSessions, deleteSession, forkSession, listSessions, renameSession } from "@/lib/api/sessions";
 
 // Server error codes with a translation; any other code is shown verbatim.
 const FILE_MANAGER_ERROR_KEYS: Record<string, string> = {
@@ -2284,7 +2279,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     deletingRunsRef.current.add(runKey);
     showToast(t("sidebar.deletingSessions"));
     try {
-      const outcome = await deleteProjectSessions(ids, fetch);
+      const outcome = await deleteProjectSessions(ids);
       for (const id of outcome.deleted) {
         clearDraft(id);
         onSessionDeleted?.(id);

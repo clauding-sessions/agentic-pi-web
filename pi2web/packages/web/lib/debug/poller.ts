@@ -10,7 +10,7 @@ import type {
   DebugTrackedEventSource,
 } from "@/lib/debug-types";
 import { listTrackedEventSources, readHttpProtocol, readPageVisibility, readRunningPoll } from "@/lib/page-debug";
-import { isRecord } from "@/lib/is-record";
+import { isRecord } from "@pi2web/shared/is-record";
 
 
 /** The page's own state is read this often while the panel is open. */

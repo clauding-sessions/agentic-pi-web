@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { EnabledModelsView } from "@/lib/enabled-models";
+import type { EnabledModelsView } from "@pi2web/shared/enabled-models-view";
 import { ENABLED_MODELS_FAILURE_KEYS } from "@/lib/models-settings/enabled-models-view";
 import { changeEnabledModels, readEnabledModels, type EnabledModelsChange } from "@/lib/api/models";
 import { errorMessage } from "@/lib/errors";

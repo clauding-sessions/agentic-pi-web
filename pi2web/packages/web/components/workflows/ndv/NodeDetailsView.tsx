@@ -9,7 +9,7 @@ import { useIsMobile } from "@/hooks/useIsMobile";
 import { buildGraph } from "@/lib/workflows/graph";
 import type { NodeTypeDescription } from "@/lib/workflows/node-types";
 import { withDefaults } from "@/lib/workflows/parameters";
-import { type ServerPorts } from "@/lib/workflows/client/ports";
+import type { ServerPorts } from "@/lib/workflows/client/ports";
 import type { NodePatch } from "@/lib/workflows/client/editor-ops";
 import type {
   AgentRunRecord,
@@ -26,7 +26,7 @@ import { ParameterForm } from "../parameters/ParameterForm";
 import { CodeEditorContext } from "../parameters/CodeEditor";
 import { codeErrorLine } from "@/lib/workflows/client/expression-highlight";
 import { ExpressionEnvironmentContext, type ExpressionEnvironment } from "../parameters/ExpressionInput";
-import { workflowApi, type AgentCatalogEntry, type CredentialListItem } from "@/lib/workflows/client/api";
+import { workflowApi, type AgentCatalogEntry, type CredentialListItem } from "@/lib/api/workflows";
 import { schemaOf } from "@/lib/workflows/client/data-view";
 import { ItemHoverContext } from "./DataPanel";
 import type { HoveredItem } from "@/lib/workflows/client/data-view";

@@ -5,7 +5,6 @@
 // into a `<session-reference>` block at send time
 // (the chat module's session-reference.ts; the format is in the shared package).
 
-export { SESSION_REFERENCE_TAG, SESSION_REFERENCE_TOKEN_RE } from "@pi2web/shared/session-reference-token";
 
 export interface SessionReferenceTarget {
   id: string;

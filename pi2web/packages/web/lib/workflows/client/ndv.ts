@@ -1,7 +1,7 @@
 // [agentic-fork] Pure helpers of the Node Details View: a Pi Agent's fields that override its profile, the
 // parameters a preview changed, and a node's latest run.
 
-import type { AgentCatalogEntry } from "./api";
+import type { AgentCatalogEntry } from "@/lib/api/workflows";
 import type { NodeRun, ParameterValue, Params, RunData, WorkflowNode } from "../types";
 
 /** Fields of a Pi Agent with a profile that override it, with the profile's value where known (06 §13). */

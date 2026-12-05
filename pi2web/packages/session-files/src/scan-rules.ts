@@ -37,7 +37,6 @@ export interface ScanTotals {
   meta?: RelationMeta | undefined;
 }
 
-export { SUBAGENT_META_TYPE, SUBAGENT_RESULT_TYPE, SUBAGENT_STATUS_TYPE };
 export const SIDE_META_TYPE = "pi-web:side";
 export const WORKFLOW_RUN_META_TYPE = "pi-web:workflow-run";
 export const WORKFLOW_BUILDER_META_TYPE = "pi-web:workflow-builder";

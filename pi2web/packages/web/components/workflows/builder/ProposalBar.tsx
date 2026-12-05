@@ -3,7 +3,7 @@
 
 import { useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import type { BuilderProposal } from "@/lib/workflows/client/api";
+import type { BuilderProposal } from "@/lib/api/workflows";
 import type { WorkflowFile } from "@/lib/workflows/types";
 import { Spinner, WfIcon } from "../icons";
 

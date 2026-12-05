@@ -1,5 +1,7 @@
 // Sessions: the list and search, GET /api/sessions/[id] with its live state,
-// pages of its context and a thinking block's text, and rename, delete, fork.
+// pages of its context and a thinking block's text, and rename, delete (one, or a
+// project's all), fork.
+import { errorMessage } from "../errors";
 import type { SandboxChoice } from "../sandbox";
 import { MAX_SESSION_STATS_IDS, type SessionFileStats, type SessionUsageSummary } from "../session-stats";
 import type { SessionSearchResponse } from "../session-search";
@@ -121,4 +123,52 @@ export async function readSessionUsage(ids: readonly string[], signal?: AbortSig
     Object.assign(stats, data.stats);
   }
   return stats;
+}
+
+/** The session's exported HTML, shown in the browser rather than downloaded. */
+export function sessionExportUrl(sessionId: string): string {
+  return `/api/sessions/${seg(sessionId)}/export?inline=1`;
+}
+
+/** Root ids per POST /api/sessions/delete (the route's MAX_SESSION_DELETE_IDS). */
+export const PROJECT_DELETE_IDS_PER_REQUEST = 500;
+
+/** What a project's "Delete all sessions" did, summed over its requests. */
+export interface ProjectSessionsDeleteOutcome {
+  /** The root ids deleted; their subagent sessions went with them. */
+  deletedRoots: string[];
+  /** Every session id deleted, subagent sessions included. */
+  deleted: string[];
+  /** Root ids kept because they started running after the confirmation. */
+  running: string[];
+  /** Why a request failed; the parts sent before it were deleted. */
+  error: string | null;
+}
+
+/**
+ * Deletes the root ids a project's confirmation showed, in parts of
+ * PROJECT_DELETE_IDS_PER_REQUEST, one request at a time. A refused part ends
+ * the run: what was deleted until then is reported with the error.
+ */
+export async function deleteProjectSessions(ids: readonly string[]): Promise<ProjectSessionsDeleteOutcome> {
+  const outcome: ProjectSessionsDeleteOutcome = { deletedRoots: [], deleted: [], running: [], error: null };
+  for (let start = 0; start < ids.length; start += PROJECT_DELETE_IDS_PER_REQUEST) {
+    const part = ids.slice(start, start + PROJECT_DELETE_IDS_PER_REQUEST);
+    try {
+      const res = await fetch("/api/sessions/delete", jsonRequest("POST", { ids: part }));
+      const data = await res.json().catch(() => ({})) as { deleted?: string[]; running?: string[]; error?: string };
+      if (!res.ok || !Array.isArray(data.deleted)) {
+        outcome.error = data.error ?? `HTTP ${res.status}`;
+        break;
+      }
+      const deleted = new Set(data.deleted);
+      outcome.deleted.push(...data.deleted);
+      outcome.deletedRoots.push(...part.filter((id) => deleted.has(id)));
+      outcome.running.push(...(data.running ?? []));
+    } catch (error) {
+      outcome.error = errorMessage(error);
+      break;
+    }
+  }
+  return outcome;
 }

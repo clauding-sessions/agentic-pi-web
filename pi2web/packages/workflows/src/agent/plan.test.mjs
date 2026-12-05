@@ -5,7 +5,8 @@ import test from "node:test";
 // 06-pi-agent.md §4 (plan precedence), §5.2 (subagent policy), §11 (structured output).
 import { resolveAgentPlan, schemaFromExample } from "./plan.ts";
 import { extractJson, validateJsonSchema, classifyProviderError } from "./output.ts";
-import { workflowToolOptions, parseSubagentPolicy, allowedSubagentProfiles } from "./resources.ts";
+import { workflowToolOptions } from "./resources.ts";
+import { parseSubagentPolicy, allowedSubagentProfiles } from "@pi2web/shared/workflow-session";
 
 const profiles = {
   lead: { name: "lead", systemPrompt: "LEAD", tools: ["read", "bash"], loadSkills: false, loadExtensions: false, mcp: "on", model: "p/lead:high", maxTurns: 12, promptMode: "append", enabled: true, color: "#123456" },

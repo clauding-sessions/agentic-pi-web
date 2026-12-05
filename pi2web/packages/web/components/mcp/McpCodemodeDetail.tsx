@@ -1,13 +1,8 @@
 // Settings › MCP pane of the Code mode row: the choice, the mode and the inline budget, with why each applies.
 
 import { useEffect, useId, useRef, useState } from "react";
-import type {
-  CodemodeMode,
-  McpCodemodeInfo,
-  McpCodemodeInlineBudget,
-  McpCodemodeMode,
-  McpCodemodePreference,
-} from "@/lib/api-types";
+import type { CodemodeMode, McpCodemodePreference } from "@pi2web/shared/mcp-api-types";
+import type { McpCodemodeInfo, McpCodemodeInlineBudget, McpCodemodeMode } from "@pi2web/shared/mcp-api-responses";
 import { useI18n } from "@/hooks/useI18n";
 import { revealHiddenCharacters } from "@/lib/mcp-server-display";
 import { focusIfLost } from "@/lib/stacked-dialog";

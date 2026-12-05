@@ -1,7 +1,8 @@
 // Settings › MCP view state (components/McpConfig.tsx and its hooks): what is loaded, what a save or change is doing,
 // and the notices it leaves.
 
-import type { McpResponse, McpScope } from "@/lib/api-types";
+import type { McpResponse } from "@pi2web/shared/mcp-api-responses";
+import type { McpScope } from "@pi2web/shared/mcp-api-types";
 import type { McpActionFailure, McpLoadFailure } from "@/lib/api/mcp";
 
 /** What the panel has loaded; a project the route refused leaves the global listing and `projectError`. */

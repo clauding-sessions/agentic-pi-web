@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 async function loadSubject() {
-  return import("./file-fuzzy.ts");
+  return import("@pi2web/shared/file-fuzzy");
 }
 
 test("builds closed file mentions and quotes paths containing spaces", async () => {

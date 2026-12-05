@@ -3,7 +3,7 @@
 // folder's current trust to `onStatus`.
 
 import { useEffect, useRef, useState } from "react";
-import type { ProjectTrustStatus } from "@/lib/api-types";
+import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { readProjectTrustListing } from "@/lib/api/project-trust";
 import { errorMessage } from "@/lib/errors";
 import { MCP_LISTING_TIMEOUT_MS, projectTrustListingFrom, type ProjectTrustMcpListing } from "@/lib/project-trust-listing";

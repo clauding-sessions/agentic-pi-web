@@ -16,11 +16,13 @@ import type { DebugRegistry } from "./debug-registry.ts";
 import { apiHeaders, pageCsp, pageHeaders } from "./headers.ts";
 import { jsonError, readJson, readQuery } from "./http.ts";
 import type { PiCheck } from "@pi2web/pi-rpc";
-import { ProcessError, type ProcessManager } from "./processes.ts";
+import type { ProcessManager } from "./processes.ts";
+import { ProcessError } from "./process-errors.ts";
 import type { PublicApp } from "./public-app.ts";
 import { guard } from "./request-guard.ts";
 import { ServiceError, serviceErrorStatus } from "./service-error.ts";
 import { ClientError } from "@pi2web/shared/client-error";
+import { isApiPath } from "@pi2web/shared/api-path";
 import { PLACEHOLDER_HTML, indexFile, inlineScriptHashes, readStatic } from "./static.ts";
 
 export interface Logger {
@@ -77,7 +79,6 @@ const DEFAULT_BODY_LIMIT = 1024 * 1024;
 const PUBLIC_PAGE = /^\/(login|manifest\.webmanifest|sw\.js|favicon\.ico|icons\/.+|assets\/.+)$/;
 const PUBLIC_API = new Set(["/api/web-auth", "/api/health"]);
 
-const isApi = (path: string) => path === "/api" || path.startsWith("/api/");
 const isSecure = (c: Context) =>
   new URL(c.req.url).protocol === "https:" || c.req.header("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
 
@@ -91,7 +92,7 @@ export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): Ap
   app.use(async (c, next) => {
     await next();
     // Routes may set their own CSP (exports, previews); the rest get ours.
-    const headers = isApi(c.req.path) ? apiHeaders() : pageHeaders({ frameAncestors: ctx.config.frameAncestors });
+    const headers = isApiPath(c.req.path) ? apiHeaders() : pageHeaders({ frameAncestors: ctx.config.frameAncestors });
     for (const [name, value] of headers) {
       if (name === "Content-Security-Policy" && c.res.headers.has(name)) continue;
       c.res.headers.set(name, value);
@@ -114,12 +115,12 @@ export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): Ap
     const authenticated = !ctx.auth.enabled || ctx.auth.verifySession(getCookie(c, SESSION_COOKIE));
     c.set("authenticated", authenticated);
     // A public path never reads Basic credentials: it would be an unthrottled guessing oracle.
-    if (authenticated || publicApi.has(path) || (!isApi(path) && PUBLIC_PAGE.test(path))) return next();
+    if (authenticated || publicApi.has(path) || (!isApiPath(path) && PUBLIC_PAGE.test(path))) return next();
 
-    const token = !isApi(path) && c.req.method === "GET" ? c.req.query("token") : undefined;
+    const token = !isApiPath(path) && c.req.method === "GET" ? c.req.query("token") : undefined;
     if (token !== undefined) return tokenLogin(c, ctx, token);
 
-    const authorization = isApi(path) ? c.req.header("authorization") : undefined;
+    const authorization = isApiPath(path) ? c.req.header("authorization") : undefined;
     if (authorization && /^Basic\s/i.test(authorization)) {
       // Every Basic header is a guess, so it shares the login throttle. While
       // blocked even the right credential is refused, or the answer would leak.
@@ -131,7 +132,7 @@ export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): Ap
       }
       ctx.throttle.recordFailure();
     }
-    if (isApi(path)) {
+    if (isApiPath(path)) {
       c.header("WWW-Authenticate", 'Basic realm="Pi2Web", charset="UTF-8"');
       return jsonError(c, 401, "Authentication required");
     }
@@ -185,7 +186,7 @@ export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): Ap
     ctx.log.error(`${c.req.method} ${c.req.path} failed`, error);
     return jsonError(c, 500, "Internal error");
   });
-  app.notFound((c) => (isApi(c.req.path) ? jsonError(c, 404, "Not found") : c.text("Not found", 404)));
+  app.notFound((c) => (isApiPath(c.req.path) ? jsonError(c, 404, "Not found") : c.text("Not found", 404)));
   return app;
 }
 

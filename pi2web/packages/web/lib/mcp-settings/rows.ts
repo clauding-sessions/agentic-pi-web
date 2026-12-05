@@ -2,7 +2,8 @@
 // Every state is derived from the files GET /api/mcp read, refined by a server's last known status (a Test or an
 // open session) where the file lets it connect. The requests are in lib/api/mcp.ts.
 
-import type { McpProjectInfo, McpResponse, McpServerInfo, McpServerStatus } from "@/lib/api-types";
+import type { McpProjectInfo, McpResponse } from "@pi2web/shared/mcp-api-responses";
+import type { McpServerInfo, McpServerStatus } from "@pi2web/shared/mcp-api-types";
 
 /** The sidebar selection of the Code mode row; a server's key always holds a NUL. */
 export const MCP_CODEMODE_SELECTION = "codemode";

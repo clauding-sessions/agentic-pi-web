@@ -18,7 +18,6 @@ const {
   ThinkingBlock,
   formatToolDuration,
   getModelDisplayName,
-  getTokenEstimateText,
   getToolCallInputText,
   readImageUnsupportedModel,
   replaceUserMessageText,
@@ -27,6 +26,7 @@ const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { splitFinalAssistantBlocks } = await jiti.import("@/lib/message-display");
 const { clearExpandedToolCalls, setToolCallExpanded } = await jiti.import("@/lib/tool-call-expansion");
 const { parseUnifiedPatch } = await jiti.import("@/lib/patch");
+const { getTokenEstimateText } = await jiti.import("@/lib/token-estimate");
 
 function renderMessage(message, props = {}) {
   return renderToStaticMarkup(

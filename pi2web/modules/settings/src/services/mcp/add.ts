@@ -1,7 +1,9 @@
 import type { McpServerConfig } from "@pi2web/shared/mcp-types";
 import type { McpRefusalReason } from "@pi2web/shared/mcp-api-responses";
 import type { McpScope } from "@pi2web/shared/mcp-api-types";
-import { isValidServerName, type McpImportNote, parseMcpImport, suggestFreeName } from "@pi2web/shared/mcp-import";
+import { parseMcpImport } from "@pi2web/shared/mcp-import";
+import { isValidServerName, suggestFreeName } from "@pi2web/shared/mcp-import-names";
+import type { McpImportNote } from "@pi2web/shared/mcp-import-types";
 import { fillMcpImportFields, type McpImportFieldValue } from "@pi2web/shared/mcp-import-fill";
 import { findWebPasswordField, resolvedConfigValues, WEB_PASSWORD_VARIABLE } from "@pi2web/shared/mcp-config-values";
 import { validateMcpServerConfig, VALUE_PARSERS } from "./validate.ts";

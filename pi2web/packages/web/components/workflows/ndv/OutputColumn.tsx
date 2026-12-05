@@ -9,7 +9,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { mainOutputs, outputLabel, resolveNodePorts } from "@/lib/workflows/client/ports";
 import type { BinaryRef, Item } from "@/lib/workflows/types";
 import { Spinner, WfIcon } from "../icons";
-import { executionBinaryUrl, readExecutionBinaryStart } from "@/lib/workflows/client/api";
+import { executionBinaryUrl, readExecutionBinaryStart } from "@/lib/api/workflows";
 import { DataModeSwitch, ItemsView, type DataMode } from "./DataPanel";
 import { AgentTranscript, agentCostLine } from "./AgentExtras";
 import type { NodeDetailsViewProps } from "./NodeDetailsView";

@@ -7,10 +7,10 @@ import type { Translate } from "@/lib/i18n/types";
 import type { ApiKeyProvider, OAuthProvider } from "@/lib/api/auth";
 import { readModelsJson, saveModelsJson } from "@/lib/api/models-config";
 import { errorMessage } from "@/lib/errors";
-import type { DiscoveredModel } from "@/lib/model-discovery";
-import { ContextWindowError, normalizeContextWindowOverrides, withContextWindowOverride } from "@/lib/model-context";
-import { checkImageMaxBytes, ImageMaxBytesError } from "@/lib/model-image-limits";
-import { checkProviderEntries, ProviderEntryError } from "@/lib/model-provider-check";
+import type { DiscoveredModel } from "@pi2web/shared/model-discovery";
+import { ContextWindowError, normalizeContextWindowOverrides, withContextWindowOverride } from "@pi2web/shared/model-context";
+import { checkImageMaxBytes, ImageMaxBytesError } from "@pi2web/shared/model-image-limits";
+import { checkProviderEntries, ProviderEntryError } from "@pi2web/shared/model-provider-check";
 import type { ModelEntry, ModelsJson, ProviderEntry } from "@/lib/models-json";
 import {
   collectModelRenames,

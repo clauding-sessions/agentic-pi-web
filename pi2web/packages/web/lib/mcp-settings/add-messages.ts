@@ -3,7 +3,7 @@
 import { displayMcpPath, revealHiddenCharacters } from "@/lib/mcp-server-display";
 import type { McpActionFailure } from "@/lib/api/mcp";
 import type { Translate } from "@/lib/i18n/types";
-import type { McpImportField } from "@/lib/mcp-import";
+import type { McpImportField } from "@pi2web/shared/mcp-import-types";
 import { MCP_ADD_BREADTH_KEYS, mcpAddProjectBlockText, type McpAddSubmitBlock } from "@/lib/mcp-settings/add-target";
 import { mcpSecretPathTakesVariable } from "@/lib/mcp-settings/add-fields";
 import { mcpImportNoteText } from "@/lib/mcp-settings/add-notes";

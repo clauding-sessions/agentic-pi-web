@@ -1,12 +1,11 @@
 import type { ClientAssistantMessageEvent } from "./agent-event-wire";
-import { normalizeStreamingToolCalls } from "./normalize";
+import { normalizeStreamingToolCalls } from "@pi2web/shared/normalize";
 import type {
   AgentMessage,
   AssistantContentBlock,
   AssistantMessage,
 } from "./types";
 
-export type { ClientAssistantMessageEvent } from "./agent-event-wire";
 
 export interface StreamingState {
   isStreaming: boolean;

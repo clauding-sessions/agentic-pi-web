@@ -1,6 +1,7 @@
 // A project folder's trust (GET/POST /api/project-trust): the status with the
 // project's MCP servers, and trusting it, which rebuilds the folder's sessions.
-import type { McpErrorResponse, McpRefusalReason, ProjectTrustResponse, ProjectTrustStatus } from "../api-types";
+import type { McpErrorResponse, McpRefusalReason, ProjectTrustResponse } from "@pi2web/shared/mcp-api-responses";
+import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { jsonRequest, readAnswer, readJsonOrThrow } from "./http";
 
 /** The folder's trust and its `.pi/mcp.json` servers (files only). */

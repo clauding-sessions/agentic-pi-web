@@ -1,10 +1,12 @@
 // [agentic-fork] Browser calls of the workflow API (08-api.md). Errors keep the route's `code`.
 
-import type { CredentialTypeDescription } from "../credentials/types";
-import type { NodeTypeDescription } from "../node-types";
-import type { AgentRunRecord, ExecutionEvent, ExecutionStatus, ExecutionSummary, Issue, RunData, WorkflowFile, WorkflowSettings } from "../types";
-import type { ServerPorts } from "./ports";
-import type { WorkflowDiff } from "../builder/proposal";
+import type { CredentialTypeDescription } from "@/lib/workflows/credentials/types";
+import type { NodeTypeDescription } from "@/lib/workflows/node-types";
+import type { AgentRunRecord, ExecutionEvent, ExecutionStatus, ExecutionSummary, Issue, RunData, WorkflowFile } from "@/lib/workflows/types";
+import type { ServerPorts } from "@/lib/workflows/client/ports";
+import type { WorkflowDiff } from "@/lib/workflows/builder/proposal";
+import type { InsightsReport } from "@/lib/workflows/insights";
+import type { EvaluationResult, EvaluationRow, EvaluationRunSummary } from "@/lib/workflows/evaluations";
 
 export class WorkflowApiError extends Error {
   constructor(message: string, readonly code: string, readonly status: number, readonly details?: unknown) {
@@ -151,7 +153,6 @@ export interface HealthState {
   unprotectedHost?: string;
 }
 
-export type { WorkflowSettings };
 
 export interface ExecutionDetail {
   execution: ExecutionSummary;
@@ -251,6 +252,8 @@ export const workflowApi = {
     const search = new URLSearchParams({ from: params.from, to: params.to, ...(params.workflowId ? { workflowId: params.workflowId } : {}) });
     return request<InsightsReport>(`/api/workflows/insights?${search}`);
   },
+  /** The workflow as a JSON file, for a download link. */
+  exportUrl: (id: string, format: "n8n" | "pi") => `/api/workflows/${encodeURIComponent(id)}/export?format=${format}`,
   templates: () => request<{ templates: TemplateSummary[] }>("/api/workflows/templates"),
   useTemplate: (templateId: string, name?: string) => request<WorkflowResponse>(`/api/workflows/templates/${encodeURIComponent(templateId)}`, { method: "POST", json: name ? { name } : {} }),
   dataset: (id: string) => request<{ rows: EvaluationRow[]; updatedAt?: string }>(`/api/workflows/${encodeURIComponent(id)}/evaluations/dataset`),
@@ -261,11 +264,6 @@ export const workflowApi = {
   cancelEvaluation: (id: string, runId: string) => request<{ canceled: boolean }>(`/api/workflows/${encodeURIComponent(id)}/evaluations/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST", json: {} }),
   deleteEvaluationRun: (id: string, runId: string) => request<void>(`/api/workflows/${encodeURIComponent(id)}/evaluations/runs/${encodeURIComponent(runId)}`, { method: "DELETE" }),
 };
-
-export type { InsightsReport } from "../insights";
-import type { InsightsReport } from "../insights";
-import type { EvaluationResult, EvaluationRow, EvaluationRunSummary } from "../evaluations";
-export type { EvaluationResult, EvaluationRow, EvaluationRunSummary } from "../evaluations";
 
 export interface TemplateSummary {
   id: string;

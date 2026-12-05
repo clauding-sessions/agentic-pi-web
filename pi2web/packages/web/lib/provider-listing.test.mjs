@@ -4,9 +4,9 @@ import test from "node:test";
 async function loadSubject() {
   try {
     const { createJiti } = await import("jiti");
-    return createJiti(import.meta.url).import("./provider-listing.ts");
+    return createJiti(import.meta.url).import("@pi2web/shared/provider-listing");
   } catch {
-    return import("./provider-listing.ts");
+    return import("@pi2web/shared/provider-listing");
   }
 }
 

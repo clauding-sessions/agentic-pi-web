@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { workflowApi, type WorkflowProjectFolder } from "@/lib/workflows/client/api";
+import { workflowApi, type WorkflowProjectFolder } from "@/lib/api/workflows";
 import { WfIcon } from "./icons";
 
 export function folderName(cwd: string): string {

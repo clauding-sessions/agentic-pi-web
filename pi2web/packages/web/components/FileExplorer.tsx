@@ -1,9 +1,9 @@
 import { createContext, forwardRef, useContext, useState, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { getFileIcon, FolderIcon } from "./FileIcons";
 import { DownloadIcon, FolderOpenIcon, FolderPlusIcon, MentionIcon, MoreIcon, PencilIcon, TrashIcon } from "./SidebarIcons";
-import { SidebarMenu, SidebarMenuQuestion, type SidebarMenuAnchor, type SidebarMenuItem } from "./SidebarMenu";
+import { SidebarMenu, SidebarMenuQuestion, type SidebarMenuItem } from "./SidebarMenu";
+import type { SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
 import {
-  encodeFilePathForApi,
   getFileDirectory,
   getFileName,
   getRelativeFilePath,
@@ -25,7 +25,7 @@ import {
   type DroppedItem,
   type UploadItem,
 } from "@/lib/file-upload";
-import { formatImageBytes } from "@/lib/model-image-limits";
+import { formatImageBytes } from "@pi2web/shared/model-image-limits";
 import { buildSearchTree, type SearchTreeNode } from "@/lib/search-tree";
 import type { FileTreeHiddenReason } from "@/lib/file-tree-visibility";
 import { createExpandedPathsMemory } from "@/lib/file-tree-expansion";
@@ -34,8 +34,8 @@ import { droppedItems } from "@/hooks/useDragDrop";
 import { useI18n } from "@/hooks/useI18n";
 import type { Translate } from "@/lib/i18n/types";
 import { errorMessage } from "@/lib/errors";
-import { buildAtMentionText } from "@/lib/file-fuzzy";
-import { allowOutsideLink, checkUpload, createFolder, deleteFileEntry, listDirectory, moveFileEntry, uploadFiles, type UploadConflictStrategy, type UploadResponse } from "@/lib/api/files";
+import { buildAtMentionText } from "@pi2web/shared/file-fuzzy";
+import { allowOutsideLink, checkUpload, createFolder, deleteFileEntry, fileUrl, listDirectory, moveFileEntry, uploadFiles, type UploadConflictStrategy, type UploadResponse } from "@/lib/api/files";
 import { FILE_ENTRY_DRAG_MIME, fileEntryDragData } from "@/lib/file-entry-drag";
 /** Why a listed entry is normally left out; only listings with `hidden=1` report it. */
 type HiddenReason = Exclude<FileTreeHiddenReason, "always">;
@@ -1393,7 +1393,7 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
         icon: <DownloadIcon />,
         onSelect: () => {
           const link = document.createElement("a");
-          link.href = `/api/files/${encodeFilePathForApi(node.fullPath)}?type=download`;
+          link.href = fileUrl(node.fullPath, "download");
           link.download = node.name;
           link.click();
         },

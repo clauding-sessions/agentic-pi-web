@@ -6,7 +6,7 @@ import { ReactFlowProvider } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import { subscribeExecutions, workflowApi, type ExecutionDetail as Detail } from "@/lib/workflows/client/api";
+import { subscribeExecutions, workflowApi, type ExecutionDetail as Detail } from "@/lib/api/workflows";
 import { requestDebugInEditor } from "@/lib/workflows/client/debug-handoff";
 import { isFinished, reduceRunEvent, runViewFromRunData, type RunView } from "@/lib/workflows/client/run-state";
 import { WorkflowCanvas } from "../canvas/WorkflowCanvas";

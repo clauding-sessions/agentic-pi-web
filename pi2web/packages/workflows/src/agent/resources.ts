@@ -1,7 +1,6 @@
 // The subagent policy of a workflow agent (06 §5.1, §10) as its workflow-run entry stores it.
 // The server reads a session's whole entry back (@pi2web/shared/workflow-session).
 
-export { allowedSubagentProfiles, parseSubagentPolicy } from "@pi2web/shared/workflow-session";
 
 const CONTROL_TOOLS: readonly string[] = ["Agent", "get_subagent_result", "steer_subagent"];
 

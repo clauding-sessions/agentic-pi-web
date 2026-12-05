@@ -4,8 +4,9 @@ import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
 
+// What the chat shows of a message: the web app's rules and the shared ones they build on.
 async function loadSubject() {
-  return jiti.import("./message-display.ts");
+  return { ...(await jiti.import("@pi2web/shared/message-display")), ...(await jiti.import("./message-display.ts")) };
 }
 
 function assistant(content) {

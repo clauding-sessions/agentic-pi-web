@@ -1,7 +1,7 @@
 // Settings › MCP's Code mode choice, saved through `PUT /api/tools/settings`:
 // automatic or always, on or only, and the inline budget. Each save has a
 // deadline and answers with the value the route read back after writing.
-import type { CodemodeInlineBudgetSetting, CodemodeMode, CodemodeModeSetting, McpCodemodePreference } from "../api-types";
+import type { CodemodeInlineBudgetSetting, CodemodeMode, CodemodeModeSetting, McpCodemodePreference } from "@pi2web/shared/mcp-api-types";
 import { requestMcpJson, withinDeadline, mcpJsonRequest, type FetchLike, type McpLoadFailure } from "./mcp";
 
 // ---------------------------------------------------------------------------

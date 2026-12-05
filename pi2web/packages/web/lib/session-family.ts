@@ -2,7 +2,6 @@ import { SIDE_SESSION_NAME } from "@pi2web/shared/side-chat";
 import type { SessionInfo } from "./types";
 
 // Moved to the shared package: the server names and makes side chats with the same rules.
-export { SIDE_BOUNDARY_MESSAGE_TYPE, SIDE_SESSION_NAME, sideChatNameFrom, sideChatNameFromText } from "@pi2web/shared/side-chat";
 
 /** An unnamed side chat has the same number in the tab and the Agents family. */
 export function sideChatTitle(session: Pick<SessionInfo, "id" | "name">, untitled: string, family: readonly SessionInfo[]): string {

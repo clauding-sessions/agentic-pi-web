@@ -1,11 +1,11 @@
 // Settings › Models view state: what a login, a Test, a discovery or a catalog fill is doing, the selected row
 // (remembered across visits), and the words for a provider entry pi would not load.
 
-import type { ModelCatalogRecommendation } from "@/lib/model-catalog";
-import type { DiscoveredModel } from "@/lib/model-discovery";
+import type { ModelCatalogRecommendation } from "@pi2web/shared/model-catalog";
+import type { DiscoveredModel } from "@pi2web/shared/model-discovery";
 import { getLastSettingsSelection } from "@/lib/settings-navigation";
 import type { ModelsJson, ProviderEntry } from "@/lib/models-json";
-import type { ProviderEntryProblem } from "@/lib/model-provider-check";
+import type { ProviderEntryProblem } from "@pi2web/shared/model-provider-check";
 
 export type OAuthLoginState =
   | { phase: "idle" }

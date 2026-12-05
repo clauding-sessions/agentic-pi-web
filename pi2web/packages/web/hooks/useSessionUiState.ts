@@ -1,12 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  applySessionUiStateRequest,
-  emptySessionUiState,
-  snapshotSessionUiFlags,
-  type SessionUiFlagsSnapshot,
-  type SessionUiState,
-  type SessionUiStateRequest,
-} from "@/lib/session-ui-state-shared";
+import { applySessionUiStateRequest, snapshotSessionUiFlags } from "@pi2web/shared/ui-state-apply";
+import { emptySessionUiState, type SessionUiFlagsSnapshot, type SessionUiState, type SessionUiStateRequest } from "@pi2web/shared/ui-state";
 import { errorMessage } from "@/lib/errors";
 import { changeSessionUiState, readSessionUiState } from "@/lib/api/session-ui-state";
 

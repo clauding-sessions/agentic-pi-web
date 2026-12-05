@@ -1,3 +1,10 @@
+// Links in rendered Markdown that name a local file (an absolute or relative path, a file:// URL, a path with
+// :line): which ones open in the app's viewer, and the path and line they name.
+
+import { isApiPath } from "@pi2web/shared/api-path";
+import { safeDecode } from "@pi2web/shared/safe-decode";
+import { normalizeFilePathSlashes } from "./file-paths";
+
 interface LocalFileClickEvent {
   defaultPrevented: boolean;
   button: number;
@@ -14,21 +21,6 @@ export function shouldOpenLocalFileInApp(event: LocalFileClickEvent): boolean {
     && event.button === 0
     && !event.shiftKey
     && !event.altKey;
-}
-
-function safeDecode(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
-
-function normalizeFilePathSlashes(filePath: string): string {
-  if (/^[a-zA-Z]:[\\/]/.test(filePath) || filePath.startsWith("\\\\")) {
-    return filePath.replace(/\\/g, "/");
-  }
-  return filePath;
 }
 
 /** Whether a path is written the way Windows writes one. */
@@ -190,7 +182,7 @@ export function resolveLocalFileLink(
   const normalizedHref = normalizeFilePathSlashes(decodedHref);
   const lowerHref = normalizedHref.toLowerCase();
 
-  if (lowerHref.startsWith("/api/") || lowerHref.startsWith("/_next/")) return null;
+  if (isApiPath(lowerHref)) return null;
   if (!isBackslashUncPath && normalizedHref.startsWith("//")) return null;
   if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/i.test(normalizedHref) && !lowerHref.startsWith("file:") && !/^[a-zA-Z]:\//.test(normalizedHref) && !isBareFileLineHref(normalizedHref)) {
     return null;

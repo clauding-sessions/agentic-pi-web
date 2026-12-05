@@ -4,6 +4,7 @@
 // - Browser requests to the API, and every state-changing request, must be
 //   same-origin by Origin and Fetch Metadata. That defeats CSRF.
 import { isIP } from "node:net";
+import { isApiPath } from "@pi2web/shared/api-path";
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
@@ -116,8 +117,7 @@ export function guard(
 ): GuardVerdict {
   if (!isHostAllowed(req, options.allowedHosts)) return "bad-host";
   const { pathname } = new URL(req.url);
-  const isApi = pathname === "/api" || pathname.startsWith("/api/");
-  if (!isApi && SAFE_METHODS.has(req.method)) return "ok";
+  if (!isApiPath(pathname) && SAFE_METHODS.has(req.method)) return "ok";
   if (isSameOrigin(req)) return "ok";
   if (options.navigationPaths && isUserNavigation(req, options.navigationPaths)) return "ok";
   return "cross-origin";

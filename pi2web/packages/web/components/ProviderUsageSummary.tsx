@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { formatUpdatedTime } from "@/lib/i18n/format";
-import { isProviderUsageId } from "@/lib/provider-usage-ids";
+import { isProviderUsageId } from "@pi2web/shared/provider-usage-ids";
 import { queryProviderUsage, type UsageBucket, type UsageMetric, type UsageResponse } from "@/lib/api/provider-usage";
 
 const STORAGE_PREFIX = "pi-web:provider-usage:";

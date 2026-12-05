@@ -1,4 +1,4 @@
-import { Link } from "@/lib/router"; // [agentic-fork]
+import { Link } from "@/components/Link"; // [agentic-fork]
 import {
   memo,
   useCallback,
@@ -15,8 +15,8 @@ import {
   type RefObject,
 } from "react";
 import type { SessionFamily } from "@/lib/session-family";
-import { splitForkSuffix } from "@/lib/session-fork-name";
-import { MAX_PROJECT_NAME_LENGTH, type ProjectMovePosition } from "@/lib/session-ui-state-shared";
+import { splitForkSuffix } from "@pi2web/shared/session-fork-name";
+import { MAX_PROJECT_NAME_LENGTH, type ProjectMovePosition } from "@pi2web/shared/ui-state";
 import { getRowOffsets, getVisibleRowIndices, type RevealMisses, revealScrollTop, revealStep } from "@/lib/session-tree/layout";
 import {
   PINNED_MORE_KEY,
@@ -29,11 +29,11 @@ import type { SessionInfo } from "@/lib/types";
 import { isPlainActivation, sessionDeepLink } from "@/lib/session-links";
 import { SESSION_DRAG_MIME, sessionDragData } from "@/lib/session-drag";
 import { formatRelativeTime, formatShortRelativeTime } from "@/lib/i18n/format";
-import { skillExpansionToCommand } from "@/lib/slash-display";
+import { skillExpansionToCommand } from "@pi2web/shared/slash-display";
 import { useGroupDrag, type GroupDragHandlers } from "@/hooks/useGroupDrag";
 import { useI18n } from "@/hooks/useI18n";
 import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
-import type { SidebarMenuAnchor } from "./SidebarMenu";
+import type { SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
 import {
   ArchiveIcon,
   BranchIcon,

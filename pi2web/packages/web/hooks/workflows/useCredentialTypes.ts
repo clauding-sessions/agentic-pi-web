@@ -1,7 +1,7 @@
 // [agentic-fork] The credential types (built-in and plugins', P7) for labels; one request per page load.
 
 import { useEffect, useState } from "react";
-import { workflowApi } from "@/lib/workflows/client/api";
+import { workflowApi } from "@/lib/api/workflows";
 import { CREDENTIAL_TYPES, type CredentialTypeDescription } from "@/lib/workflows/credentials/types";
 
 let cached: Promise<CredentialTypeDescription[]> | undefined;

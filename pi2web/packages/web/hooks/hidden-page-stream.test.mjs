@@ -14,7 +14,8 @@ import { createJiti } from "jiti";
 const shimPath = fileURLToPath(new URL("./__fixtures__/react-hook-shim.mjs", import.meta.url));
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true, alias: { react: shimPath } });
 const { renderHook } = await import(pathToFileURL(shimPath).href);
-const { peekPageId, useAgentSession } = await jiti.import("./useAgentSession.ts");
+const { useAgentSession } = await jiti.import("./useAgentSession.ts");
+const { peekPageId } = await jiti.import("@/lib/page-debug");
 const { HIDDEN_PAGE_GRACE_MS } = await jiti.import("./usePageHidden.ts");
 // useAgentSession's SESSION_LEASE_RENEW_INTERVAL_MS.
 const SESSION_LEASE_RENEW_MS = 30_000;
@@ -420,7 +421,7 @@ test("the debug reader asks nothing and opens nothing, however often it reads", 
     assert.ok(!state.requests.some((url) => url.startsWith("/api/agent/s1/lease?")));
     // A Fast Refresh evaluates the module again; the page, and its open stream, keep their id.
     const reloaded = await createJiti(import.meta.url, { tsconfigPaths: true, alias: { react: shimPath }, moduleCache: false })
-      .import("./useAgentSession.ts");
+      .import("@/lib/page-debug");
     assert.equal(reloaded.peekPageId(), pageId);
     assert.equal(snapshot.lease.requests, 1);
     assert.equal(snapshot.lease.inFlightSince, null);

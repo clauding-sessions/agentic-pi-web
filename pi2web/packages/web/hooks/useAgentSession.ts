@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo, useReducer } from "react";
-import { stripAnsi } from "@/lib/ansi";
+import { stripAnsi } from "@pi2web/shared/ansi";
 import type {
   AgentMessage,
   BlockingExtensionUiRequest,
@@ -11,8 +11,8 @@ import type {
   ToolResultMessage,
   UserMessage,
 } from "@/lib/types";
-import { isBlockingExtensionUiRequest } from "@/lib/browser-notifications";
-import { normalizeToolCalls } from "@/lib/normalize";
+import { isBlockingExtensionUiRequest } from "@/lib/extension-ui-queue";
+import { normalizeToolCalls } from "@pi2web/shared/normalize";
 import { createNoticeId, noticeReducer, type NoticeType } from "@/lib/notice-queue";
 import { useSessionSandbox } from "@/hooks/useSessionSandbox";
 import { AgentCommandError, EXTENSION_REPORTED_CODE, isPromptRejectedError, openAgentEvents, readAgentState, readAgentStatus, renewSessionLease, sendAgentCommand, startNewSession, type AgentStateResponse } from "@/lib/api/agent";
@@ -20,7 +20,7 @@ import { ApiError } from "@/lib/api/http";
 import { readAllModels, readModels, saveDefaultModel, type ModelEntry, type ModelsResponse, type SelectedModel } from "@/lib/api/models";
 import { readSession, readSessionContext, readSessionState, type SessionData } from "@/lib/api/sessions";
 import { createSideChat, SIDE_REFUSAL_MESSAGES } from "@/lib/api/side-chat";
-import { missingCwdFromBody } from "@/lib/missing-cwd";
+import { missingCwdFromBody } from "@pi2web/shared/missing-cwd";
 import { useSessionFork } from "@/hooks/useSessionFork";
 import {
   deleteSessionViewSnapshot,
@@ -37,7 +37,7 @@ import { formatSessionSummary } from "@/lib/session-stats-format";
 import { userMessageKey } from "@/lib/prompt-recovery";
 import { carryMessageKeys, messageRenderKeys, withLiveUserEntryId, type DeliveredUserMessage } from "@/lib/message-keys";
 import { createIdleMessageReads, entriesAfter } from "@/lib/idle-message-read";
-import { isHiddenCustomMessage } from "@/lib/message-display";
+import { isHiddenCustomMessage } from "@pi2web/shared/message-display";
 import {
   AgentEventConnection,
   canReleaseHiddenEventStream,
@@ -50,7 +50,7 @@ import type { DebugClientLease, DebugClientSession, DebugEventConnectionSnapshot
 import { pageId, peekPageId, trackEventSource } from "@/lib/page-debug";
 import type { TranslationParams } from "@/lib/i18n/types";
 import { AGENT_EVENT_HEARTBEAT_MS, isNestedToolExecutionEvent, isSystemMessageEvent, toolResultFromExecutionEnd } from "@/lib/agent-event-wire";
-import { runStatePhase } from "@/lib/chat-phase-label";
+import { runStatePhase, type AgentPhase } from "@/lib/chat-phase-label";
 import { getToolExecutionProgress } from "@/lib/tool-execution-progress";
 import { CODEMODE_TOOL_NAME, getCodemodeProgress } from "@/lib/codemode-view";
 import { updateExtensionWidgets } from "@/lib/extension-widgets";
@@ -58,7 +58,7 @@ import { createShownNotices, extensionErrorMessage } from "@/lib/startup-issues"
 import { bareMcpOpensSettings } from "@/lib/mcp-command";
 import { copyText } from "@/lib/clipboard";
 import type { SettingsSection } from "@/lib/settings-navigation";
-import { withTranscriptNotices, type TranscriptNotice } from "@/lib/transcript-notices";
+import { withTranscriptNotices, type TranscriptNotice } from "@pi2web/shared/transcript-notices";
 import { applyToolClockEvent, endedToolClocks, NO_TOOL_CLOCKS, withoutToolClock, type ToolClocks } from "@/lib/tool-clock";
 import {
   enqueueExtensionUiRequest,
@@ -72,10 +72,8 @@ import {
   getLiveFollowAttached,
   shouldShowScrollToLatest,
 } from "@/lib/chat-lazy-load";
-import {
-  createStreamingStore,
-  type ClientAssistantMessageEvent,
-} from "@/lib/streaming-message";
+import { createStreamingStore } from "@/lib/streaming-message";
+import type { ClientAssistantMessageEvent } from "@/lib/agent-event-wire";
 
 interface AgentEvent {
   type: string;
@@ -114,13 +112,6 @@ function normalizeQueuedMessages(q?: { steering?: string[]; followUp?: string[] 
 
 type ExtensionUiDialogRequest = Extract<ExtensionUiRequest, { method: "select" | "confirm" | "input" | "editor" }>;
 type ExtensionUiCustomRequest = Extract<ExtensionUiRequest, { method: "custom" }>;
-export type { NoticeItem, NoticeType } from "@/lib/notice-queue";
-
-export type AgentPhase =
-  | { kind: "waiting_model" }
-  | { kind: "running_command" }
-  | { kind: "running_tools"; tools: { id: string; name: string; progress?: string }[] }
-  | null;
 
 export interface CompactResultInfo {
   reason: "manual" | "threshold" | "overflow" | "auto" | string;
@@ -261,7 +252,6 @@ const SESSION_LEASE_RENEW_INTERVAL_MS = 30_000;
 const EVENT_STREAM_STALE_MS = AGENT_EVENT_HEARTBEAT_MS * 2.5;
 type SessionLeaseOutcome = SessionLeaseReply | "unanswered" | null;
 // This page's id, the `?holder=` of its event streams: lib/page-debug.ts.
-export { peekPageId };
 // Retry temporary model-list failures without requiring a page refresh.
 const MODELS_RETRY_DELAYS_MS = [2_000, 5_000, 10_000];
 const NOTICE_VISIBLE_MS = 5000;

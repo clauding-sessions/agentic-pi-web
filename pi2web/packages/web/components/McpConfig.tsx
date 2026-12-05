@@ -1,4 +1,4 @@
-import type { ProjectTrustStatus } from "@/lib/api-types";
+import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { useMcpChanges } from "@/hooks/mcp-settings/useMcpChanges";
 import { useMcpCodemodeSave } from "@/hooks/mcp-settings/useMcpCodemodeSave";
 import { useMcpOverview } from "@/hooks/mcp-settings/useMcpOverview";

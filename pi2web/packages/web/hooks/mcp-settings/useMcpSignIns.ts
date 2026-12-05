@@ -2,7 +2,7 @@
 // A sign-in writes mcp-auth.json, never mcp.json, so it runs beside changes, as a Test does.
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import type { McpServerInfo } from "@/lib/api-types";
+import type { McpServerInfo } from "@pi2web/shared/mcp-api-types";
 import { cancelMcpSignInFlow, getMcpSignIn, pasteMcpSignIn, postMcpSignIn } from "@/lib/api/mcp-sign-in";
 import { mcpServerKey } from "@/lib/mcp-settings/rows";
 import {

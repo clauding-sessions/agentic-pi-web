@@ -3,7 +3,7 @@ import { formatShortRelativeTime } from "@/lib/i18n/format";
 import { isPlainActivation, sessionDeepLink } from "@/lib/session-links";
 import { useOpenSession } from "@/hooks/useOpenSession";
 import { EXPANDABLE_DETAILS_STYLE, EXPANDABLE_TITLE_STYLE, ExpandableBlock } from "./ExpandableBlock";
-import type { SessionReferenceView } from "@/lib/session-reference-block";
+import type { SessionReferenceView } from "@pi2web/shared/session-reference-block";
 
 /** One quoted session inside a sent message (the `#` reference the server
  *  expanded, lib/session-reference.ts): a single line by default — title,

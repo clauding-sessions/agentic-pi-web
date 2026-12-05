@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
-import { has, realPiApp, skipWithoutPi as skip, stream, textDeltas } from "./test-support.ts";
+import { has, realPiApp, stream, textDeltas } from "./test-support.ts";
+import { skipWithoutPi as skip } from "@pi2web/server/testing";
 
 let llm: MockLlm;
 let home: string;

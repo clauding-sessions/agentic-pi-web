@@ -1,8 +1,8 @@
 // The add pane of Settings › MCP (components/McpAddServer.tsx): its draft and what a paste turns it into. Nothing in
 // lib/mcp-settings/add-*.ts sends anything; postMcpAction() does, with mcpAddRequest()'s body.
 
-import type { McpScope } from "@/lib/api-types";
-import { parseMcpImport } from "@/lib/mcp-import";
+import type { McpScope } from "@pi2web/shared/mcp-api-types";
+import { parseMcpImport } from "@pi2web/shared/mcp-import";
 
 /** What the user has typed into the add pane; the panel keeps it while another row is shown. */
 export interface McpAddDraft {

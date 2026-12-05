@@ -4,7 +4,7 @@ import { createJiti } from "jiti";
 import { importSystemPi, skipWithoutPi } from "../test-support/system-pi.mjs";
 
 const jiti = createJiti(import.meta.url);
-const { parseJsonc, stripJsonComments } = await jiti.import("./jsonc.ts");
+const { parseJsonc, stripJsonComments } = await jiti.import("@pi2web/shared/jsonc");
 // pi's own helper, which models.json reads must keep agreeing with.
 const sdkJson = await importSystemPi("@earendil-works/pi-coding-agent", "dist/utils/json.js");
 const sdkStripJsonComments = sdkJson?.stripJsonComments;

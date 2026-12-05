@@ -1,6 +1,24 @@
+// The files panel's tabs: opening one, keeping its viewer's state, following a file that moved or was deleted,
+// and each project's set of tabs parked while another project is shown.
+
 import type { FileLineRange } from "./file-links";
-import type { FileViewerState } from "./file-viewer/state";
-import type { Tab } from "@/components/TabBar";
+import type { FileViewerDisplayMode, FileViewerState } from "./file-viewer/state";
+
+/** A tab of the files panel: a file, or a subagent's or side chat's session. */
+export interface Tab {
+  id: string;
+  label: string;
+  filePath: string;
+  kind?: "agent" | "side";
+  sourceSessionId?: string | null;
+  initialDisplayMode?: FileViewerDisplayMode;
+  /** PDF page requested by the link that opened this tab (`#page=N`). */
+  page?: number;
+  /** Lines requested by the link that opened this tab (`:42`, `:10-20`); dropped once its viewer reports. */
+  lines?: FileLineRange;
+  viewerState?: FileViewerState;
+  viewerRevision?: number;
+}
 
 export interface FileWorkspaceState {
   tabs: Tab[];

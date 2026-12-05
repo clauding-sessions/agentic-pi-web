@@ -11,7 +11,6 @@ import { basename } from "node:path";
 import { HEADER_MAX_BYTES, listSessionFiles } from "./files.ts";
 import { foldEntry, newTotals, readRelationMeta, type ScanTotals, type ScannedSession } from "./scan-rules.ts";
 
-export type { ScannedSession } from "./scan-rules.ts";
 
 interface ResumePoint {
   ino: number;

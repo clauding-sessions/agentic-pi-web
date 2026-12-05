@@ -7,7 +7,8 @@
 import { z } from "zod";
 import { NOTICE_KEYS } from "@pi2web/pi-config";
 import { readJson, type App } from "@pi2web/server";
-import { MAX_SUBAGENT_MAX_CONCURRENT, type GeneralSettings } from "../services/general-settings.ts";
+import { type GeneralSettings } from "../services/general-settings.ts";
+import { MAX_SUBAGENT_MAX_CONCURRENT } from "@pi2web/pi-config";
 
 const SubagentsBody = z
   .object({ enabled: z.boolean().optional(), maxConcurrent: z.number().int().min(1).max(MAX_SUBAGENT_MAX_CONCURRENT).optional() })

@@ -1,7 +1,7 @@
 // Settings › Models' models.json editor: the file, a provider's upstream model
 // list, one model's test call and the models.dev presets.
-import type { ModelCatalogRecommendation } from "../model-catalog";
-import type { DiscoveredModel } from "../model-discovery";
+import type { ModelCatalogRecommendation } from "@pi2web/shared/model-catalog";
+import type { DiscoveredModel } from "@pi2web/shared/model-discovery";
 import type { ModelEntry, ModelsJson, ProviderEntry } from "../models-json";
 import { jsonRequest, readAnswer, readJsonOrThrow } from "./http";
 

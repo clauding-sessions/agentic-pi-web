@@ -1,13 +1,7 @@
 import { useState, useEffect, useCallback, useLayoutEffect, useRef } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import type {
-  SkillInfo as Skill,
-  SkillInstallScope,
-  SkillSearchResult,
-  SkillToggleResult,
-  SkillUpdateResult,
-  ProjectTrustStatus,
-} from "@/lib/api-types";
+import type { SkillInfo as Skill, SkillInstallScope, SkillSearchResult, SkillToggleResult, SkillUpdateResult } from "@/lib/api-types";
+import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { displayPathWithin, shortenPath } from "@/lib/display-path";
 import { parseFrontmatter } from "@/lib/frontmatter";
 import {

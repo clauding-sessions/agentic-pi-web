@@ -2,7 +2,7 @@
 // target, the fields and variables it reads, overrides, and the file's problems.
 
 import { useI18n } from "@/hooks/useI18n";
-import type { McpConfigFieldRef, McpConfigFileInfo, McpOverrideKey, McpServerInfo } from "@/lib/api-types";
+import type { McpConfigFieldRef, McpConfigFileInfo, McpOverrideKey, McpServerInfo } from "@pi2web/shared/mcp-api-types";
 import {
   mcpFieldLabel,
   mcpFileProblemDetail,

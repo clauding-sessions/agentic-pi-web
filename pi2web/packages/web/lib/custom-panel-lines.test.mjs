@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+// The panel's lines, checked with the shared ANSI reader they build on.
 async function loadSubject() {
-  return import("./ansi.ts");
+  return { ...(await import("@pi2web/shared/ansi")), ...(await import("./custom-panel-lines.ts")) };
 }
 
 test("strips ANSI escape sequences", async () => {

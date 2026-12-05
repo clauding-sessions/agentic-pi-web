@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import type { DiscoveredModel } from "@/lib/model-discovery";
+import type { DiscoveredModel } from "@pi2web/shared/model-discovery";
 import { setProviderDisplayName } from "@/lib/models-settings/config";
 import { ConfigButton, ConfigDetailActions, ConfigDetailHeader, ConfigDetailHeaderInfo, ConfigField } from "@/components/SettingsUi";
 import type { EnabledModelsController } from "@/hooks/models-settings/useEnabledModels";

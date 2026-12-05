@@ -1,11 +1,5 @@
-import type {
-  McpRefusalReason,
-  McpResponse,
-  McpServerInfo,
-  McpSignInFailure,
-  McpSignInFlowInfo,
-  McpSignInPhase,
-} from "@/lib/api-types";
+import type { McpRefusalReason, McpResponse, McpSignInFailure, McpSignInFlowInfo, McpSignInPhase } from "@pi2web/shared/mcp-api-responses";
+import type { McpServerInfo } from "@pi2web/shared/mcp-api-types";
 import { mcpTestBlock, type McpTestBlock } from "./test-runs";
 import { mcpWriteBlock } from "./switches";
 import type { McpActionFailure } from "@/lib/api/mcp";

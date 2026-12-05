@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { sendAgentCommand } from "@/lib/api/agent";
-import type {
-  PluginPackageInfo,
-  PluginStandaloneExtensionInfo,
-  PluginUpdateResult,
-  PluginsResponse,
-  ProjectTrustStatus,
-} from "@/lib/api-types";
+import type { PluginPackageInfo, PluginStandaloneExtensionInfo, PluginUpdateResult, PluginsResponse } from "@/lib/api-types";
+import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { useI18n } from "@/hooks/useI18n";
 import { shortenPath } from "@/lib/display-path";
 import {

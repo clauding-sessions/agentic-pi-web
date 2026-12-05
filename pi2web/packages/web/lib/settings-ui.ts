@@ -1,4 +1,4 @@
-import type { ProjectTrustStatus } from "./api-types";
+import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import type { Translate } from "./i18n/types";
 
 /**

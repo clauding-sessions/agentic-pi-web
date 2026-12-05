@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { parseSkillExpansion, skillExpansionToCommand } = await import("./slash-display.ts");
+const { parseSkillExpansion, skillExpansionToCommand } = await import("@pi2web/shared/slash-display");
 
 function skillExpansion({
   name = "review",

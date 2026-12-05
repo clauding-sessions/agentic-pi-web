@@ -1,17 +1,12 @@
 // The add pane's preview: the server entry a paste becomes, secrets masked.
 
-import type { McpExposure } from "@/lib/pi-sdk-types";
-import type { McpConfigFieldRef, McpVariableReference } from "@/lib/api-types";
-import {
-  configValueEnvVarNames,
-  isCommandConfigValue,
-  type McpImportFieldValue,
-  type McpImportFillResult,
-  type McpImportFormat,
-  type McpImportServer,
-} from "@/lib/mcp-import";
-import { type McpResolvedConfigValue, resolvedConfigValues } from "@/lib/mcp-config-values";
-import { SECRET_MASK } from "@/lib/mcp-secrets";
+import type { McpExposure } from "@pi2web/shared/mcp-types";
+import type { McpConfigFieldRef, McpVariableReference } from "@pi2web/shared/mcp-api-types";
+import { configValueEnvVarNames, isCommandConfigValue } from "@pi2web/shared/mcp-import-values";
+import type { McpImportFieldValue, McpImportFillResult } from "@pi2web/shared/mcp-import-fill";
+import type { McpImportFormat, McpImportServer } from "@pi2web/shared/mcp-import-types";
+import { type McpResolvedConfigValue, resolvedConfigValues } from "@pi2web/shared/mcp-config-values";
+import { SECRET_MASK } from "@pi2web/shared/mcp-secrets";
 import { formatMcpCommandLine, revealHiddenCharacters } from "@/lib/mcp-server-display";
 
 export interface McpAddPreview {

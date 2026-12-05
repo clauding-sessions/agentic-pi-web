@@ -1,6 +1,7 @@
 // Settings › MCP switches: when writes are off, the in-project view and which servers a group switch turns on or off.
 
-import type { McpAvailability, McpOverrideKey, McpRefusalReason, McpResponse, McpScope, McpServerInfo } from "@/lib/api-types";
+import type { McpAvailability, McpRefusalReason, McpResponse } from "@pi2web/shared/mcp-api-responses";
+import type { McpOverrideKey, McpScope, McpServerInfo } from "@pi2web/shared/mcp-api-types";
 import { itemsToSwitch } from "@/lib/settings-ui";
 import { mcpProjectServersLoad, mcpServerKey } from "./rows";
 

@@ -1,6 +1,6 @@
 // A provider pi reads an API key for in Settings › Models: the stored key, and its models.
 
-import { LLAMA_CPP_PROVIDER_ID } from "@/lib/provider-listing";
+import { LLAMA_CPP_PROVIDER_ID } from "@pi2web/shared/provider-listing";
 import { useCallback, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { ModelContextSettings } from "@/components/ModelContextWindow";

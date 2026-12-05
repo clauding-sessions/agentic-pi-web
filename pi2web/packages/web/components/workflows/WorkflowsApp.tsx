@@ -2,12 +2,13 @@
 // behind /workflows/**, chosen from the URL. Loaded lazily from app/workflows, so the chat bundle
 // does not carry it.
 
-import { Link, useParams, useRouter } from "@/lib/router";
+import { Link } from "@/components/Link";
+import { useParams, useRouter } from "@/hooks/useRouter";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import type { NodeTypeDescription } from "@/lib/workflows/node-types";
-import { workflowApi } from "@/lib/workflows/client/api";
+import { workflowApi } from "@/lib/api/workflows";
 import { WfIcon } from "./icons";
 import { WorkflowList } from "./WorkflowList";
 import { ExecutionsPage } from "./executions/ExecutionsPage";

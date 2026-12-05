@@ -10,7 +10,8 @@ import { CHANNELS, type ControlToRunner, type MethodParams, type RunnerStatus, t
 import { Link, RunnerIdentity, type LinkTiming } from "@pi2web/remote-tls";
 import { sessionsDir } from "@pi2web/session-files";
 import { ChannelRefused, Waiters, openChannel } from "./channel.ts";
-import { ControlAnswers, RequestError } from "./control.ts";
+import { ControlAnswers } from "./control.ts";
+import { RequestError } from "./control-error.ts";
 import { Workspace } from "./workspace.ts";
 import { RunnerGate } from "./gate.ts";
 import { RunnerSession, SessionStartError } from "./session.ts";

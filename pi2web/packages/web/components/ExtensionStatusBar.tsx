@@ -1,4 +1,4 @@
-import { stripAnsi } from "@/lib/ansi";
+import { stripAnsi } from "@pi2web/shared/ansi";
 import type { ExtensionStatusItem, ExtensionWidgetItem } from "@/lib/types";
 import { AnsiText } from "./AnsiText";
 import { ExtensionWidgets } from "./ExtensionWidgets";

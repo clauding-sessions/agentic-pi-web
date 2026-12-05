@@ -2,7 +2,8 @@
 // trust, the removal that can be undone and what the last Add wrote; and the footer's file problems or server count.
 
 import type { Ref } from "react";
-import type { McpConfigFileInfo, McpConfigFileProblem, McpResponse, McpServerInfo } from "@/lib/api-types";
+import type { McpConfigFileInfo, McpConfigFileProblem, McpServerInfo } from "@pi2web/shared/mcp-api-types";
+import type { McpResponse } from "@pi2web/shared/mcp-api-responses";
 import { useI18n } from "@/hooks/useI18n";
 import { displayPathWithin } from "@/lib/display-path";
 import { displayMcpPath, mcpFileProblemDetail, revealHiddenCharacters } from "@/lib/mcp-server-display";

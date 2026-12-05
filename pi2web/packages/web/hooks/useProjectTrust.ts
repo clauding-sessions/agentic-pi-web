@@ -2,7 +2,7 @@
 // and the trust dialog: open, busy, its error, and Trust, after which `onTrusted` reloads what trust unlocks.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ProjectTrustStatus } from "@/lib/api-types";
+import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { readProjectTrust, trustProject } from "@/lib/api/project-trust";
 import { errorMessage } from "@/lib/errors";
 import type { ProjectTrustFailure } from "@/lib/project-trust-listing";

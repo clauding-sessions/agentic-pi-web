@@ -4,14 +4,13 @@
 // subagents, and Pi2Web's own published version (B4). Open sessions see a pi
 // setting at their next start or /reload, as in pi. A file that cannot be
 // read is refused with its own message (reason `internal`).
-import { globalSettingsPath, MAX_SUBAGENT_MAX_CONCURRENT, modifySettingsFile, noticesOf, readSettingsFile, readSubagentSettings, writeSubagentSettings, type NoticeFlags, type Settings } from "@pi2web/pi-config";
+import { globalSettingsPath, modifySettingsFile, noticesOf, readSettingsFile, readSubagentSettings, writeSubagentSettings, type NoticeFlags, type Settings } from "@pi2web/pi-config";
 import { ServiceError } from "@pi2web/server";
 import { isRecord } from "@pi2web/shared/is-record";
 import { checkAppUpdate } from "./app-update.ts";
 import { builtinToolsOf, SETTINGS_BUILTIN_TOOLS, withBuiltinTools } from "./builtin-tools.ts";
 import { CODEMODE_INLINE_BUDGET_MAX, defaultToolEntries, isCodemodeInlineBudget, readCodemodeGlobal, writeCodemodeInlineBudget, writeCodemodeMode, writeCodemodePreference } from "./codemode-settings.ts";
 
-export { MAX_SUBAGENT_MAX_CONCURRENT };
 
 export type NoticeKey = keyof NoticeFlags;
 

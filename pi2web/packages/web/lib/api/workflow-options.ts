@@ -2,10 +2,10 @@
 // from POST /api/workflows/node-options; models from GET /api/models, which already applies
 // enabledModels and the selector's order. Each method is fetched once per page.
 
-import type { OptionValue } from "../node-types";
-import type { Params } from "../types";
-import { workflowApi } from "./api";
-import { readModels } from "@/lib/api/models";
+import type { OptionValue } from "@/lib/workflows/node-types";
+import type { Params } from "@/lib/workflows/types";
+import { workflowApi } from "./workflows";
+import { readModels } from "./models";
 
 const cache = new Map<string, Promise<OptionValue[]>>();
 

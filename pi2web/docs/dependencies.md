@@ -78,7 +78,7 @@ Not packages, on purpose:
 - `parseStreamingJson` (pi-ai, with `partial-json`): own code in
   `lib/streaming-json.ts`.
 - pi's types: written out in `lib/pi-sdk-types.ts`.
-- Routing: `lib/router.tsx` on the History API instead of a router package.
+- Routing: `lib/router.ts` on the History API instead of a router package (hooks in `hooks/useRouter.ts`).
 
 ## Tooling (repository root of Pi2Web)
 

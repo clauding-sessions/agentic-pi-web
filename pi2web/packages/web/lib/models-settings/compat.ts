@@ -1,6 +1,6 @@
 // A model's compat flags in Settings › Models, and the catalog fill of a model's empty fields.
 
-import type { ModelCatalogPreset } from "@/lib/model-catalog";
+import type { ModelCatalogPreset } from "@pi2web/shared/model-catalog";
 import { modelCostToDraft, parseCompleteModelCost } from "@/lib/models-settings/config";
 import type { ModelEntry, ProviderEntry } from "@/lib/models-json";
 

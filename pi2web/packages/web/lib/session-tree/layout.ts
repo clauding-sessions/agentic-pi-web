@@ -2,7 +2,7 @@
 // virtualizer, and revealing a session's row.
 
 import { getSessionFamily } from "../session-family";
-import type { ProjectMovePosition } from "../session-ui-state-shared";
+import type { ProjectMovePosition } from "@pi2web/shared/ui-state";
 import {
   type RecentSection,
   type SessionTreeInput,

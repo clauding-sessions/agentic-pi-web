@@ -8,7 +8,7 @@
 // hooks/useAgentSession.ts. This helper collapses that down to one line.
 
 import type { SessionLeaseReply } from "../agent-event-connection";
-import { missingCwdFromBody } from "../missing-cwd";
+import { missingCwdFromBody } from "@pi2web/shared/missing-cwd";
 import type { ExtensionStatusItem, ExtensionWidgetItem } from "../types";
 import { errorText, jsonRequest, readOkJson, seg } from "./http";
 

@@ -27,7 +27,17 @@ const {
   suggestFreeName,
   UNION_GRAMMAR,
   validationProblem,
-} = await jiti.import("./mcp-import.ts");
+} = Object.assign({}, ...(await Promise.all([
+  "mcp-import",
+  "mcp-import-draft",
+  "mcp-import-encode",
+  "mcp-import-fill",
+  "mcp-import-links",
+  "mcp-import-names",
+  "mcp-import-types",
+  "mcp-import-validate",
+  "mcp-import-values",
+].map((name) => jiti.import(`@pi2web/shared/${name}`)))));
 const { literalSecretFields } = await jiti.import("@pi2web/shared/mcp-literal-secrets");
 
 function importAll(text, options) {
