@@ -13,7 +13,7 @@ import { THINKING_LEVELS } from "../agent/plan.ts";
 import { PUBLIC_INPUT_ACCESS, isPublicInputRestricted } from "../agent/public-input.ts";
 import { isExpression } from "../expressions/parse.ts";
 import { withItem } from "./action-helpers.ts";
-import { EXTERNAL_DATA_NOTICE, markExternalDataTemplate, parseModelReference } from "./pi-agent.ts";
+import { EXTERNAL_DATA_NOTICE, markExternalDataTemplate, parseModelReference } from "./agent-run-input.ts";
 
 export const remoteAgent: NodeType = {
   apiVersion: 1,

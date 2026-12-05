@@ -13,7 +13,7 @@ import { WORKFLOW_RUN_META_TYPE } from "@pi2web/shared/workflow-session";
 import { WorkflowError, type WorkflowService } from "@pi2web/workflows";
 import type { ModelRef, PlanProfile, PlanSources } from "@pi2web/workflows/agent/plan";
 import { databaseAgentSessionDriver, type AgentSessionDriver, type AgentSessionLike, type CreateAgentSessionInput } from "@pi2web/workflows/agent/session";
-import { parseModelReference } from "@pi2web/workflows/nodes/pi-agent";
+import { parseModelReference } from "@pi2web/workflows/nodes/agent-run-input";
 import { branchMessages, checkedSessionFile, templateBranch, writeSessionFile } from "./agent-files.ts";
 import { RpcAgentSession } from "./agent-session.ts";
 
