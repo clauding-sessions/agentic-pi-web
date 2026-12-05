@@ -5,7 +5,7 @@ import {
   resolveInitialFileDisplayMode,
   resolveInitialWrapLines,
   wrapsByDefault,
-} from "./file-viewer-state.ts";
+} from "./state.ts";
 
 test("a restored display mode wins over a stale open hint", () => {
   const state = {

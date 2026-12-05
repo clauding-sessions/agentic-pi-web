@@ -3,7 +3,7 @@ import { getFileIcon } from "./FileIcons";
 import { useHorizontalStrip } from "@/hooks/useHorizontalStrip";
 import { useI18n } from "@/hooks/useI18n";
 import type { FileLineRange } from "@/lib/file-links";
-import type { FileViewerDisplayMode, FileViewerState } from "@/lib/file-viewer-state";
+import type { FileViewerDisplayMode, FileViewerState } from "@/lib/file-viewer/state";
 
 export interface Tab {
   id: string;

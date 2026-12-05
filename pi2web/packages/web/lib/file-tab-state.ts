@@ -1,5 +1,5 @@
 import type { FileLineRange } from "./file-links";
-import type { FileViewerState } from "./file-viewer-state";
+import type { FileViewerState } from "./file-viewer/state";
 import type { Tab } from "@/components/TabBar";
 
 export interface FileWorkspaceState {

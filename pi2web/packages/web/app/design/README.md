@@ -65,7 +65,7 @@ pressed `scale(0.98)`, one focus ring, one disabled look, a pulse while
   Controls inside content (message actions, chips, Copy) stay small to the
   eye and reach 44px through an invisible `::after`; bars and lists grow for
   real. Touch rows of the sidebar are 44px in `app/globals.css` and
-  `ROW_SIZES` (`lib/session-tree.ts`), kept equal by `SessionTree.test.mjs`.
+  `ROW_SIZES` (`lib/session-tree/types.ts`), kept equal by `SessionTree.test.mjs`.
 - **Fields** draw their edge in `--border-field` (3:1, WCAG 1.4.11); cards
   and dividers keep the quieter `--border`.
 - **Line length:** a reply's running text stops at `--measure`; anything

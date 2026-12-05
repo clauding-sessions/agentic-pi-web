@@ -6,7 +6,7 @@ import ts from "typescript";
 import { readSources } from "../test-support/sources.mjs";
 
 // The viewer and its parts, read as one module: a declaration is found wherever the split put it.
-const source = await readSources(import.meta.url, "./FileViewer.tsx", "../lib/file-viewer/");
+const source = await readSources(import.meta.url, "./FileViewer.tsx", "./file-viewer/", "../hooks/file-viewer/", "../lib/file-viewer/");
 const sourceFile = ts.createSourceFile("FileViewer.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
 /** A declaration as it reads inside a function body, where `export` cannot stand. */
@@ -79,8 +79,7 @@ test("lightweight source rows are skipped for highlighted, diff, and preview vie
 });
 
 test("the diff view wraps when the viewer wraps, and the key reaches the diff", () => {
-  const diffView = source.slice(source.indexOf("function DiffView"), source.indexOf("function ImageViewer"));
-  assert.notEqual(source.indexOf("function DiffView"), -1);
+  const diffView = declarations("DiffView");
 
   // Wrapped: the box stops being the widest line's width and the row's text
   // column gives way instead of pushing a horizontal scrollbar.
@@ -99,8 +98,7 @@ test("the diff view wraps when the viewer wraps, and the key reaches the diff", 
 });
 
 test("a highlighted diff line keeps the row's line box, wrap and background", () => {
-  const lineCode = source.slice(source.indexOf("function DiffLineCode"), source.indexOf("function DiffView"));
-  assert.notEqual(source.indexOf("function DiffLineCode"), -1);
+  const lineCode = declarations("DiffLineCode");
   const customStyle = lineCode.slice(lineCode.indexOf("customStyle={{"), lineCode.indexOf("}}", lineCode.indexOf("customStyle={{")));
   // The theme's <pre> rules land on the inline wrapper: vs draws a border, both
   // set their own font and `white-space: pre`, which grew every row by a pixel

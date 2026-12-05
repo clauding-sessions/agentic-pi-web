@@ -9,7 +9,6 @@
   "packages/web/components/DirectoryPicker.tsx": 418,
   "packages/web/components/EnabledModelsSection.tsx": 485,
   "packages/web/components/FileExplorer.tsx": 1923,
-  "packages/web/components/FileViewer.tsx": 2249,
   "packages/web/components/MermaidBlock.tsx": 493,
   "packages/web/components/MessageView.tsx": 2441,
   "packages/web/components/ModelSelector.tsx": 446,
