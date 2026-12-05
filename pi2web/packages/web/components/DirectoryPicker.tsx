@@ -1,68 +1,13 @@
-import { type CSSProperties, type FormEvent, useCallback, useEffect, useRef, useState } from "react";
+// The folder picker: browse to a folder (typed, or through its parents, subfolders, drives and remote places),
+// create one inside it, and select it. Listing is useDirectoryBrowser's; the New folder dialog is its own.
+
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "@/hooks/useI18n";
-import { browseDirectories, createChildDirectory, type DirectoryChoice } from "@/lib/api/folders";
-import { errorMessage } from "@/lib/errors";
+import { useDirectoryBrowser } from "@/hooks/useDirectoryBrowser";
 import { RemotePlaces } from "./RemotePlaces";
-
-const panelSurfaceStyle: CSSProperties = {
-  overflow: "hidden",
-  background: "var(--bg)",
-  border: "1px solid var(--border)",
-  borderRadius: 10,
-  boxShadow: "0 8px 32px rgba(0,0,0,0.18)",
-};
-
-const textInputStyle: CSSProperties = {
-  height: 36,
-  padding: "0 10px",
-  border: "1px solid var(--border)",
-  borderRadius: 6,
-  outline: "none",
-  background: "var(--bg-panel)",
-  color: "var(--text)",
-  fontFamily: "var(--font-mono)",
-  fontSize: 12,
-};
-
-const actionButtonStyle: CSSProperties = {
-  padding: "6px 16px",
-  borderRadius: 6,
-  fontSize: 13,
-};
-
-const primaryActionStyle: CSSProperties = {
-  ...actionButtonStyle,
-  border: 0,
-  background: "var(--accent)",
-  color: "var(--accent-contrast)",
-  fontWeight: 600,
-};
-
-const secondaryActionStyle: CSSProperties = {
-  ...actionButtonStyle,
-  border: "1px solid var(--border)",
-  background: "none",
-  color: "var(--text-muted)",
-};
-
-function FolderIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
-      <path d="M1.5 3h4l1.5 2h7.5v7.5h-13z" />
-    </svg>
-  );
-}
-
-function DriveIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <rect x="2" y="3" width="12" height="10" rx="1.5" />
-      <path d="M2 9h12" />
-      <circle cx="11.5" cy="11" r="0.6" fill="currentColor" stroke="none" />
-    </svg>
-  );
-}
+import { CreateDirectoryDialog } from "./directory-picker/CreateDirectoryDialog";
+import { DriveIcon, FolderIcon, panelSurfaceStyle, primaryActionStyle, secondaryActionStyle, textInputStyle } from "./directory-picker/PickerStyle";
 
 function isWindowsDriveRoot(directory: string): boolean {
   return /^[a-zA-Z]:[\\/]?$/.test(directory);
@@ -79,47 +24,15 @@ interface Props {
 export function DirectoryPicker({ onCancel, onSelect, initialPath, busy = false, error }: Props) {
   const { t } = useI18n();
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
-  const [currentPath, setCurrentPath] = useState("");
-  const [parentDirectory, setParentDirectory] = useState<string | null>(null);
-  const [pathInput, setPathInput] = useState(initialPath ?? "");
-  const [directories, setDirectories] = useState<DirectoryChoice[]>([]);
-  const [drives, setDrives] = useState<DirectoryChoice[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { currentPath, parentDirectory, pathInput, editPath, directories, drives, loadError, loading, navigateTo } = useDirectoryBrowser(initialPath);
   const [createOpen, setCreateOpen] = useState(false);
-  const [directoryName, setDirectoryName] = useState("");
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
   const backdropPressRef = useRef(false);
-  const createBackdropPressRef = useRef(false);
   const pathInputRef = useRef<HTMLInputElement>(null);
   const mountedRef = useRef(false);
 
-  // Resolves to the listed folder's path, or null when it could not be listed.
-  const navigateTo = useCallback(async (directory?: string): Promise<string | null> => {
-    setLoading(true);
-    setLoadError(null);
-    try {
-      const data = await browseDirectories(directory);
-      const nextPath = data.path ?? directory ?? "/";
-      setCurrentPath(nextPath);
-      setParentDirectory(data.parentPath ?? null);
-      setPathInput(nextPath);
-      setDirectories(data.directories ?? []);
-      setDrives(data.drives ?? null);
-      return nextPath;
-    } catch (cause) {
-      setLoadError(errorMessage(cause));
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
     setPortalTarget(document.body);
-    void navigateTo(initialPath || undefined);
-  }, [initialPath, navigateTo]);
+  }, []);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -137,33 +50,6 @@ export function DirectoryPicker({ onCancel, onSelect, initialPath, busy = false,
     event.preventDefault();
     const candidate = pathInput.trim();
     if (candidate) void navigateTo(candidate);
-  };
-
-  const closeCreateDialog = () => {
-    if (creating) return;
-    setCreateOpen(false);
-    setDirectoryName("");
-    setCreateError(null);
-  };
-
-  // Open the new directory rather than selecting it, so "Select this folder" stays the
-  // picker's only commit point and nested folders can be created the same way.
-  const handleCreateDirectory = async () => {
-    const name = directoryName.trim();
-    if (!currentPath || !name || creating) return;
-
-    setCreating(true);
-    setCreateError(null);
-    try {
-      const createdPath = await createChildDirectory(currentPath, name);
-      setCreateOpen(false);
-      setDirectoryName("");
-      await navigateTo(createdPath);
-    } catch (cause) {
-      setCreateError(errorMessage(cause));
-    } finally {
-      setCreating(false);
-    }
   };
 
   // A typed path that is not the listed folder needs no Go first: Select browses
@@ -248,10 +134,7 @@ export function DirectoryPicker({ onCancel, onSelect, initialPath, busy = false,
             autoFocus
             autoComplete="off"
             spellCheck={false}
-            onChange={(event) => {
-              setPathInput(event.target.value);
-              setLoadError(null);
-            }}
+            onChange={(event) => editPath(event.target.value)}
             style={{ ...textInputStyle, minWidth: 0, flex: 1 }}
           />
           <button
@@ -313,10 +196,7 @@ export function DirectoryPicker({ onCancel, onSelect, initialPath, busy = false,
           <button
             className="directory-picker-action"
             type="button"
-            onClick={() => {
-              setCreateOpen(true);
-              setCreateError(null);
-            }}
+            onClick={() => setCreateOpen(true)}
             disabled={!canCreate}
             style={{ ...secondaryActionStyle, marginRight: "auto", opacity: canCreate ? 1 : 0.6, cursor: canCreate ? "pointer" : "default" }}
           >
@@ -336,80 +216,7 @@ export function DirectoryPicker({ onCancel, onSelect, initialPath, busy = false,
         </div>
 
         {createOpen && (
-          <div
-            style={{ position: "absolute", inset: 0, zIndex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 12, background: "rgba(0,0,0,0.35)" }}
-            onPointerDown={(event) => {
-              createBackdropPressRef.current = event.target === event.currentTarget;
-            }}
-            onClick={(event) => {
-              const pressedBackdrop = createBackdropPressRef.current;
-              createBackdropPressRef.current = false;
-              if (pressedBackdrop && event.target === event.currentTarget) closeCreateDialog();
-            }}
-            onPointerCancel={() => {
-              createBackdropPressRef.current = false;
-            }}
-            onKeyDown={(event) => {
-              event.stopPropagation();
-              if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-              if (event.key === "Escape") closeCreateDialog();
-            }}
-          >
-            <form
-              role="dialog"
-              aria-modal="true"
-              aria-label={t("directoryPicker.createDirectory")}
-              onSubmit={(event) => {
-                event.preventDefault();
-                void handleCreateDirectory();
-              }}
-              style={{ ...panelSurfaceStyle, width: 400, maxWidth: "100%" }}
-            >
-              <div style={{ padding: "12px 18px", borderBottom: "1px solid var(--border)", color: "var(--text)", fontSize: 15, fontWeight: 700 }}>
-                {t("directoryPicker.createDirectory")}
-              </div>
-              <div style={{ padding: "12px 18px" }}>
-                <label htmlFor="new-directory-name" style={{ display: "block", marginBottom: 6, color: "var(--text-muted)", fontSize: 11 }}>
-                  {t("directoryPicker.directoryName")}
-                </label>
-                <input
-                  id="new-directory-name"
-                  value={directoryName}
-                  autoFocus
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder={t("directoryPicker.directoryNamePlaceholder")}
-                  onChange={(event) => {
-                    setDirectoryName(event.target.value);
-                    setCreateError(null);
-                  }}
-                  disabled={creating}
-                  className="directory-picker-path"
-                  style={{ ...textInputStyle, width: "100%", boxSizing: "border-box" }}
-                />
-                {createError && <div style={{ marginTop: 7, color: "var(--danger)", fontSize: 11, lineHeight: 1.35 }}>{createError}</div>}
-                <div style={{ display: "flex", gap: 6, marginTop: 10 }}>
-                  <button
-                    className="directory-picker-action"
-                    type="submit"
-                    disabled={creating || !directoryName.trim()}
-                    style={{ ...primaryActionStyle, flex: 1, opacity: creating ? 0.65 : 1, cursor: creating || !directoryName.trim() ? "default" : "pointer" }}
-                  >
-                    {creating ? t("directoryPicker.creating") : t("directoryPicker.create")}
-                  </button>
-                  <button
-                    className="directory-picker-action"
-                    type="button"
-                    onClick={closeCreateDialog}
-                    disabled={creating}
-                    style={{ ...secondaryActionStyle, flex: 1, cursor: creating ? "default" : "pointer" }}
-                  >
-                    {t("i18n.cancel")}
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
+          <CreateDirectoryDialog parentPath={currentPath} onCreated={navigateTo} onClose={() => setCreateOpen(false)} />
         )}
       </div>
     </div>,
