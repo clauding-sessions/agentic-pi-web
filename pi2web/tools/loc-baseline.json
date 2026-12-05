@@ -6,8 +6,6 @@
   "packages/web/components/ChatInput.tsx": 3694,
   "packages/web/components/ChatMinimap.tsx": 856,
   "packages/web/components/ChatWindow.tsx": 2153,
-  "packages/web/components/debug-panel-state.ts": 1122,
-  "packages/web/components/DebugPanel.tsx": 2258,
   "packages/web/components/DirectoryPicker.tsx": 418,
   "packages/web/components/EnabledModelsSection.tsx": 485,
   "packages/web/components/FileExplorer.tsx": 1923,

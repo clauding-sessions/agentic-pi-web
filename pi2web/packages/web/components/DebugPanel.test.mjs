@@ -11,14 +11,17 @@ const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { DebugPanelView } = await jiti.import("./DebugPanel.tsx");
-const { EMPTY_DEBUG_SERVER_READING } = await jiti.import("./debug-panel-state.ts");
+const { EMPTY_DEBUG_SERVER_READING } = { ...(await jiti.import("@/lib/debug/poller.ts")), ...(await jiti.import("../lib/debug/poller.ts")) };
 const { focusIfLost } = await jiti.import("@/lib/stacked-dialog.ts");
 const { enLocale } = await jiti.import("@/lib/i18n/messages/en.ts");
 const { zhCNLocale } = await jiti.import("@/lib/i18n/messages/zh-CN.ts");
 const { interpolateMessage } = await jiti.import("@/lib/i18n/format.ts");
-const panelSource = await readFile(new URL("./DebugPanel.tsx", import.meta.url), "utf8");
 const shellSource = await readFile(new URL("./AppShell.tsx", import.meta.url), "utf8");
 const sidebarSource = await readFile(new URL("./SessionSidebar.tsx", import.meta.url), "utf8");
+const panelCss = await readFile(new URL("../app/debug-panel.css", import.meta.url), "utf8");
+// The panel's sources: its component, its parts in debug/ and its stylesheet.
+const panelParts = ["./DebugPanel.tsx", "./debug/DebugMarks.tsx", "./debug/PageColumn.tsx", "./debug/ServerColumn.tsx", "./debug/SessionDetail.tsx"];
+const panelSource = `${(await Promise.all(panelParts.map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n")}\n${panelCss}`;
 
 const h = React.createElement;
 const SECOND = 1000;
@@ -682,10 +685,10 @@ test("the panel keeps to the theme and to Safari 16.2: tokens, the three state c
   const colors = new Set((panelSource.match(/#[0-9a-fA-F]{3,8}\b/g) ?? []).map((color) => color.toLowerCase()));
   assert.deepEqual([...colors].sort(), ["#16a34a", "#d97706", "#ef4444"]);
   assert.doesNotMatch(panelSource, /AbortSignal\.(any|timeout)|\(\?<[=!]/, "Safari 16.2");
-  const css = panelSource.slice(panelSource.indexOf("const DEBUG_PANEL_CSS"));
+  const css = panelCss;
   assert.doesNotMatch(css, /:has\(|&|transition/);
   // Rules are flat: only the container queries hold rules inside braces.
-  const outside = css.replace(/@container debug-panel \(max-width: \d+px\) \{[^]*?\n {2}\}\n/g, "");
+  const outside = css.replace(/@container debug-panel \(max-width: \d+px\) \{[^]*?\n\}\n/g, "");
   // Three columns on a wide panel, each but the page's capped; the sessions under the server's
   // pages on a narrower one (its height going to their row); one above the other on a phone.
   assert.match(css, /\.debug-cols \{\s*display: grid;\s*grid-template-areas: "page server sessions";\s*grid-template-columns: minmax\(320px, max-content\) minmax\(340px, 480px\) minmax\(360px, 560px\);/);
