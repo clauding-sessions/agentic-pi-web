@@ -9,13 +9,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { ServerContext, SessionProcess } from "@pi2web/server";
 import { fakePiTestApp } from "@pi2web/server/testing";
-import { checkEndpoint } from "./endpoints.ts";
+import { checkEndpoint } from "./services/push-endpoints.ts";
 import { announcesCompletion, createNotifyModule } from "./index.ts";
-import { PushNotifier, fitPayload, type PushSender } from "./notifier.ts";
-import { MAX_SUBSCRIPTIONS } from "./store.ts";
-import { PUSH_LOCALES, PUSH_TEXTS } from "./texts.ts";
+import { PushNotifier, fitPayload, type PushSender } from "./services/push-notifier.ts";
+import { MAX_SUBSCRIPTIONS } from "./models/push-store.ts";
+import { PUSH_LOCALES, PUSH_TEXTS } from "./views/push-texts.ts";
 import { testBrowser } from "./test-support.ts";
-import { MAX_PLAINTEXT_BYTES, fromBase64Url } from "./web-push.ts";
+import { MAX_PLAINTEXT_BYTES, fromBase64Url } from "./models/web-push.ts";
 
 const FCM = "https://fcm.googleapis.com/fcm/send/abc:def";
 

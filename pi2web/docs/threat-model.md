@@ -47,7 +47,7 @@ remote PCs.
 | S9 | Server key separate from the password, with rotation | `packages/server/src/secrets.ts`, `pi2web rotate-secrets` | Live: a cookie from before `rotate-secrets` is refused afterwards; the cookie is `HttpOnly`, `SameSite` and holds no password | Met |
 | S10 | — | — | — | Not identifiable without REVIEW.md (T11.1/1) |
 | S11 | Short error texts, no internals | central error handler, `process-errors.ts` | Live: broken JSON, missing files, odd session ids, paths with markup: 4xx, under 300 characters, no stack, no server path, no `ENOENT`, nothing echoed | Met |
-| S12 | Push only to known push services, over https | `modules/notify/src/endpoints.ts` | Live: a foreign host, `http`, user info, a port, an IP refused (400); FCM accepted | Met |
+| S12 | Push only to known push services, over https | `modules/notify/src/services/push-endpoints.ts` | Live: a foreign host, `http`, user info, a port, an IP refused (400); FCM accepted | Met |
 | S13 | A cleaned environment for child processes | `packages/server/src/child-env.ts`, `packages/workflows/src/command-env.ts` | Live: pi's environment holds no `P2W_`/`PI_WEB_` variable (except the bridge's own) and none of the server's secret values | Met |
 | W1 | The public workflow listener is separate | `modules/workflows` (T9.4, PLAN §8 E41) | Live: on the public port no API, page, login or workflow route answers, credentials or not (404) | Met |
 | W2 | Agent nodes behind public triggers read-only or chat-only by default | `packages/workflows` (T9.4) | `packages/workflows/src/**/*.test.mjs` (validation and run time) | Met |

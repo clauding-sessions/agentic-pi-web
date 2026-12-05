@@ -73,24 +73,6 @@
     "module-layout": 1,
     "http-outside-controller": 2
   },
-  "modules/notify/src/endpoints.ts": {
-    "module-layout": 1
-  },
-  "modules/notify/src/index.ts": {
-    "http-outside-controller": 1
-  },
-  "modules/notify/src/notifier.ts": {
-    "module-layout": 1
-  },
-  "modules/notify/src/store.ts": {
-    "module-layout": 1
-  },
-  "modules/notify/src/texts.ts": {
-    "module-layout": 1
-  },
-  "modules/notify/src/web-push.ts": {
-    "module-layout": 1
-  },
   "modules/remote/src/connections.ts": {
     "module-layout": 1
   },

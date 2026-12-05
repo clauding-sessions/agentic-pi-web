@@ -2,10 +2,11 @@
 // each bounded in time, never following a redirect. A push service answering
 // 404 or 410 says the subscription is gone; it is dropped (as Pi Web did).
 // Endpoints are capability URLs: they are never logged.
-import { checkEndpoint } from "./endpoints.ts";
-import { PUSH_TEXTS, pushLocale, type PushLocale } from "./texts.ts";
-import { MAX_SUBSCRIPTIONS, PushStore, type StoredSubscription } from "./store.ts";
-import { MAX_PLAINTEXT_BYTES, encryptPayload, isSubscriptionKeys, vapidAuthorization, type SubscriptionKeys, type VapidKeys } from "./web-push.ts";
+import { checkEndpoint } from "./push-endpoints.ts";
+import { PUSH_TEXTS, pushLocale, type PushLocale } from "../views/push-texts.ts";
+import { MAX_SUBSCRIPTIONS, PushStore, type StoredSubscription } from "../models/push-store.ts";
+import { MAX_PLAINTEXT_BYTES, encryptPayload, isSubscriptionKeys, vapidAuthorization, type SubscriptionKeys, type VapidKeys } from "../models/web-push.ts";
+import type { ServerContext } from "@pi2web/server";
 
 /** What the service worker shows (`public/sw.js`): title, body, the page to open, and a tag that replaces an earlier one. */
 export interface PushPayload {
@@ -160,3 +161,21 @@ const fetchSender: PushSender = async ({ endpoint, headers, body }) => {
   await response.body?.cancel().catch(() => undefined);
   return response.status;
 };
+
+const notifiers = new WeakMap<ServerContext, PushNotifier>();
+
+/** The server's one notifier (its state lives in the state directory); `send` replaces the network in tests. */
+export function pushNotifier(ctx: ServerContext, send?: PushSender): PushNotifier {
+  let notifier = notifiers.get(ctx);
+  if (!notifier) {
+    notifier = new PushNotifier({
+      stateDir: ctx.config.stateDir,
+      subject: ctx.config.push.subject,
+      extraHosts: ctx.config.push.extraHosts,
+      warn: (message) => ctx.log.warn(message),
+      ...(send ? { send } : {}),
+    });
+    notifiers.set(ctx, notifier);
+  }
+  return notifier;
+}

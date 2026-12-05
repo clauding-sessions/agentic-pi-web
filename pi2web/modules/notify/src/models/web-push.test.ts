@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createECDH, createPublicKey, verify } from "node:crypto";
 import { test } from "node:test";
-import { decryptPush as decrypt } from "./test-support.ts";
+import { decryptPush as decrypt } from "../test-support.ts";
 import {
   MAX_PLAINTEXT_BYTES,
   encryptPayload,

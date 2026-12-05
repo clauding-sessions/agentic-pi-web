@@ -14,7 +14,7 @@ do, and whoever looks for something knows which folder holds it.
 | --- | --- | --- |
 | **Controller** | Reads the request (Zod schema), calls services, shapes the answer, turns errors into status codes. | Touch files, start processes, talk to pi, hold business rules. |
 | **Service** | One use case or domain rule: what happens when a session is forked, which models are enabled, how a push is encrypted. | Know about HTTP: no Hono, no `fail()`, no status codes. |
-| **Model** | Data: types, request and file schemas, stores that read and write one file or table. | Call services or controllers. |
+| **Model** | Data: types, request and file schemas, stores that read and write one file or table, and pure formats (an encoding, a protocol's messages). | Call services or controllers. |
 | **View** | What the user sees: React components in the web app, HTML a route answers with. | Fetch data or decide business rules. |
 
 ```
@@ -22,7 +22,9 @@ Server:   Controller ──► Service ──► Model        Controller ──�
 Web app:  View ──► Controller (hook) ──► Service (lib/api) ──► /api
 ```
 
-A server view gets its data from the controller; it calls no service. In the
+A server view gets its data from its caller and calls no service. Usually the
+caller is a controller; work that runs without a request (a push, an answer to
+the bridge) is a service, and may render a view itself. In the
 web app a component may call a service directly for a single user action (a
 button that renames a session); anything with state over time belongs in a hook.
 
