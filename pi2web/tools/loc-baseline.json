@@ -4,7 +4,6 @@
   "packages/web/components/ChatWindow.tsx": 1379,
   "packages/web/components/FileExplorer.tsx": 1870,
   "packages/web/components/MessageView.tsx": 2375,
-  "packages/web/components/PluginsConfig.tsx": 1016,
   "packages/web/components/SessionSidebar.tsx": 3363,
   "packages/web/components/SessionTree.tsx": 1204,
   "packages/web/components/SkillsConfig.tsx": 1014,

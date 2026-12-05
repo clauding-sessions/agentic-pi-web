@@ -18,7 +18,7 @@ test("every add pane chooses its scope in one place: the save target under its t
   const sources = Object.fromEntries(configSources);
   const panes = {
     SkillsConfig: sources.SkillsConfig.match(/function AddSkillPanel[\s\S]*?\n\}\n/)?.[0] ?? "",
-    PluginsConfig: sources.PluginsConfig.match(/function AddPluginPanel[\s\S]*?\n\}\n/)?.[0] ?? "",
+    PluginsConfig: await readFile(new URL("./plugins/AddPluginPanel.tsx", import.meta.url), "utf8"),
     AgentsConfig: sources.AgentsConfig,
     McpAddServer: await readFile(new URL("./mcp/McpAddServer.tsx", import.meta.url), "utf8"),
   };
