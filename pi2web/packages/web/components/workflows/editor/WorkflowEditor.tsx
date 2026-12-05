@@ -6,7 +6,7 @@ import { ReactFlowProvider, type ReactFlowInstance } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import { buildGraph, compareByPosition } from "@/lib/workflows/graph";
+import { buildGraph, compareByPosition, mainNeighbours } from "@/lib/workflows/graph";
 import type { NodeTypeDescription } from "@/lib/workflows/node-types";
 import { subscribeExecutions, workflowApi, WorkflowApiError, type ActivationState, type AgentCatalogEntry, type BuilderProposal, type CredentialListItem, type ExecutionDetail as Detail, type WorkflowResponse } from "@/lib/api/workflows";
 import { copyFragment, parseFragment, pasteFragment, type WorkflowFragment } from "@/lib/workflows/client/clipboard";
@@ -37,6 +37,7 @@ import { VersionsPanel } from "./VersionsPanel";
 import { diffWorkflows } from "@/lib/workflows/builder/proposal";
 import type { WorkflowFile } from "@/lib/workflows/types";
 import { previewWorkflow, ProposalBar } from "../builder/ProposalBar";
+import { withKey } from "@pi2web/shared/record-keys";
 
 type CreatorState =
   | { mode: "trigger" | "action" | "all"; from?: { node: string; output: number }; edge?: ops.ConnectInput; at?: [number, number]; subnode?: { agent: string; port: ConnectionType } }
@@ -524,29 +525,30 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
 
   const addNodeOfType = useCallback((type: NodeTypeDescription, context: NonNullable<CreatorState>, preset?: CreatorPreset) => {
     const current = store.getSnapshot().workflow;
+    const { subnode, from, edge } = context;
     let position = context.at ?? viewportCenter();
-    if (context.subnode) {
+    if (subnode) {
       // Below the agent, next to the sub-nodes it already has.
-      const agent = current.nodes.find((node) => node.name === context.subnode!.agent);
+      const agent = current.nodes.find((node) => node.name === subnode.agent);
       if (agent) {
         const existing = Object.entries(current.connections ?? {}).filter(([, byType]) => Object.entries(byType ?? {}).some(([portType, outputs]) => portType !== "main" && (outputs ?? []).flat().some((target) => target?.node === agent.name))).length;
         position = [agent.position[0] + existing * 100, agent.position[1] + 200];
       }
     }
-    if (context.from) {
-      const source = current.nodes.find((node) => node.name === context.from!.node);
+    if (from) {
+      const source = current.nodes.find((node) => node.name === from.node);
       if (source) {
         const box = nodeBox(source, typesByName.get(source.type));
         const outputs = mainOutputs(resolveNodePorts(source, typesByName.get(source.type), serverPorts)).length;
-        position = [source.position[0] + box.width + 120, source.position[1] + (context.from.output - (outputs - 1) / 2) * 140];
+        position = [source.position[0] + box.width + 120, source.position[1] + (from.output - (outputs - 1) / 2) * 140];
       }
-    } else if (context.edge) {
-      const source = current.nodes.find((node) => node.name === context.edge!.source);
-      const target = current.nodes.find((node) => node.name === context.edge!.target);
+    } else if (edge) {
+      const source = current.nodes.find((node) => node.name === edge.source);
+      const target = current.nodes.find((node) => node.name === edge.target);
       if (source && target) position = [(source.position[0] + target.position[0]) / 2, (source.position[1] + target.position[1]) / 2 + 60];
     }
     let added = "";
-    store.apply(context.edge ? "insertNode" : "addNodes", (draft) => {
+    store.apply(edge ? "insertNode" : "addNodes", (draft) => {
       // A project workflow's folder fills the node's folder fields (agent cwd, repository, …).
       const projectCwd = initial?.scope === "project" ? initial.projectCwd : undefined;
       const folders = projectCwd
@@ -556,10 +558,10 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
       const result = ops.addNode(draft, { type: type.type, typeVersion: type.defaultVersion, name: preset?.name ?? defaultNodeName(type), position, webhook: type.isWebhook, ...(Object.keys(parameters).length ? { parameters } : {}) });
       added = result.node.name;
       let next = result.workflow;
-      if (context.subnode) next = ops.connect(next, { source: added, sourceOutput: 0, target: context.subnode.agent, targetInput: 0, type: context.subnode.port });
-      if (context.from) next = ops.connect(next, { source: context.from.node, sourceOutput: context.from.output, target: added, targetInput: 0 });
-      if (context.edge) {
-        next = ops.insertOnConnection(next, context.edge, added);
+      if (subnode) next = ops.connect(next, { source: added, sourceOutput: 0, target: subnode.agent, targetInput: 0, type: subnode.port });
+      if (from) next = ops.connect(next, { source: from.node, sourceOutput: from.output, target: added, targetInput: 0 });
+      if (edge) {
+        next = ops.insertOnConnection(next, edge, added);
         // Make room: everything right of the insert point moves one column.
         const at = result.node.position[0];
         const shift: Record<string, [number, number]> = {};
@@ -570,7 +572,7 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
     }, { selection: [] });
     store.select(added ? [added] : []);
     setCreator(null);
-    if (added && type.type !== "core.stickyNote" && !(context.subnode && preset)) setNdv(added);
+    if (added && type.type !== "core.stickyNote" && !(subnode && preset)) setNdv(added);
   }, [store, viewportCenter, typesByName, serverPorts, initial]);
 
   const writeClipboard = useCallback((fragment: WorkflowFragment) => {
@@ -654,14 +656,14 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
     }
     const graph = buildGraph(current.workflow);
     let next: string | undefined;
-    if (direction === "right") next = (graph.children.get(from) ?? []).map((edge) => graph.nodes.get(edge.node)!).sort(compareByPosition)[0]?.name;
-    else if (direction === "left") next = (graph.parents.get(from) ?? []).map((edge) => graph.nodes.get(edge.node)!).sort(compareByPosition)[0]?.name;
+    if (direction === "right") next = mainNeighbours(graph, from, "children").sort(compareByPosition)[0]?.name;
+    else if (direction === "left") next = mainNeighbours(graph, from, "parents").sort(compareByPosition)[0]?.name;
     else {
       const self = graph.nodes.get(from);
       if (!self) return;
       const parent = (graph.parents.get(from) ?? [])[0]?.node;
       const siblings = parent
-        ? (graph.children.get(parent) ?? []).map((edge) => graph.nodes.get(edge.node)!).filter(Boolean)
+        ? mainNeighbours(graph, parent, "children")
         : nodes.filter((node) => node.position[0] === self.position[0]);
       const sorted = [...new Set(siblings)].sort((left, right) => left.position[1] - right.position[1]);
       const index = sorted.findIndex((node) => node.name === from);
@@ -1200,14 +1202,12 @@ function EditorBody({ store, initial, tab, executionId, typesByName, types }: Bo
           credentials={credentials}
           onCredential={(name, reference) => store.apply("updateSettings", (draft) => {
             const current = draft.nodes.find((entry) => entry.name === ndvNode.name)?.credentials ?? {};
-            const next = { ...current };
-            if (reference) next[name] = reference;
-            else delete next[name];
+            const next = withKey(current, name, reference || undefined);
             return ops.updateNode(draft, ndvNode.name, { credentials: Object.keys(next).length ? next : undefined });
           })}
           onCredentialsChanged={loadCredentials}
           onProfilesChanged={loadProfiles}
-          {...(run.view.nodes[ndvNode.name]?.sessions ? { liveSessions: run.view.nodes[ndvNode.name]!.sessions } : {})}
+          liveSessions={run.view.nodes[ndvNode.name]?.sessions}
           {...(ndvWebhook ? { webhook: ndvWebhook } : {})}
         />
       )}

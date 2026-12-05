@@ -50,7 +50,9 @@ export function toTerminalKeyData(event: TerminalKeyEventLike): string | null {
   const sequence = SPECIAL_KEY_SEQUENCES[event.key];
   const modifier = 1 + (event.shiftKey ? 1 : 0) + (event.altKey ? 2 : 0) + (event.ctrlKey ? 4 : 0);
   if (modifier > 1 && !(event.altKey && !event.ctrlKey && !event.shiftKey && ALT_ARROW_SEQUENCES[event.key])) {
+    // eslint-disable-next-line no-control-regex -- terminal escapes are what is matched
     if (/^\x1b\[[ABCDHF]$/.test(sequence ?? "")) return `\x1b[1;${modifier}${sequence.at(-1)}`;
+    // eslint-disable-next-line no-control-regex -- terminal escapes are what is matched
     if (/^\x1b\[\d+~$/.test(sequence ?? "")) return `${sequence.slice(0, -1)};${modifier}~`;
   }
 

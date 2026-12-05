@@ -25,6 +25,7 @@ test("normalizes boxed custom panel lines while preserving ANSI codes", async ()
 
   assert.equal(normalized.length, 1);
   assert.equal(stripAnsi(normalized[0]), "OK");
+  // eslint-disable-next-line no-control-regex -- terminal escapes are what is matched
   assert.match(normalized[0], /\x1b\[32m/);
 });
 

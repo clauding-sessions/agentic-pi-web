@@ -45,7 +45,7 @@ function stubDom({ execResult, throwOnExec = false, clipboard } = {}) {
     restore: () => {
       for (const [name, descriptor] of Object.entries(previous)) {
         if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-        else delete globalThis[name];
+        else Reflect.deleteProperty(globalThis, name);
       }
     },
   };

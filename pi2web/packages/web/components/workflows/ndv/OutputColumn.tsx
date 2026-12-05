@@ -70,7 +70,6 @@ function BinaryPreview({ ref_: ref, url }: { ref_: BinaryRef; url: string }) {
     };
   }, [isText, ref.data, ref.id]);
   if (IMAGE_PREVIEW.test(ref.mimeType)) {
-    // eslint-disable-next-line @next/next/no-img-element -- run data, not a static asset
     return <img className="wf-binary-preview" src={url} alt={ref.fileName ?? ""} loading="lazy" />;
   }
   if (isText && text) return <pre className="wf-binary-preview wf-binary-text">{text}{ref.fileSize > TEXT_PREVIEW_CHARS ? "\n…" : ""}</pre>;
@@ -122,12 +121,15 @@ export function OutputColumn({ node, description, runData, agentRuns, serverPort
         ) : <h3>{t("workflows.ndv.output")}</h3>}
         {view === "transcript" ? null : outputs.length > 1 && (
           <div className="wf-seg wf-seg-sm" role="tablist" aria-label={t("workflows.ndv.outputBranch")}>
-            {outputs.map((_, index) => (
-              <button key={index} type="button" role="tab" aria-selected={output === index} className={output === index ? "is-on" : ""} onClick={() => setOutput(index)}>
-                {outputLabel(ports, index) ?? index + 1}
-                {run?.data?.main?.[index] ? ` (${run.data.main[index]!.length})` : ""}
-              </button>
-            ))}
+            {outputs.map((_, index) => {
+              const items = run?.data?.main?.[index];
+              return (
+                <button key={index} type="button" role="tab" aria-selected={output === index} className={output === index ? "is-on" : ""} onClick={() => setOutput(index)}>
+                  {outputLabel(ports, index) ?? index + 1}
+                  {items ? ` (${items.length})` : ""}
+                </button>
+              );
+            })}
           </div>
         )}
         <span className="wf-spacer" />

@@ -181,7 +181,7 @@ export const workflowApi = {
   removeProject: (cwd: string) => request<{ projects: WorkflowProjectFolder[] }>("/api/workflows/projects", { method: "DELETE", json: { cwd } }),
   get: (id: string) => request<WorkflowResponse>(`/api/workflows/${encodeURIComponent(id)}`),
   save: (workflow: WorkflowFile, versionId: string, source: "editor" | "restore" = "editor") => request<WorkflowResponse>(`/api/workflows/${encodeURIComponent(workflow.id)}`, { method: "PUT", json: { workflow, versionId, source } }),
-  remove: (id: string) => request<void>(`/api/workflows/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  remove: (id: string) => request<undefined>(`/api/workflows/${encodeURIComponent(id)}`, { method: "DELETE" }),
   duplicate: (id: string) => request<WorkflowFile>(`/api/workflows/${encodeURIComponent(id)}/duplicate`, { method: "POST", json: {} }),
   run: (id: string, body: { workflow?: WorkflowFile; triggerNode?: string; destinationNode?: string; previousExecutionId?: string }) =>
     request<{ executionId: string }>(`/api/workflows/${encodeURIComponent(id)}/run`, { method: "POST", json: body }),
@@ -212,15 +212,15 @@ export const workflowApi = {
   acceptProposal: (id: string, proposalId: string, versionId: string, nodeNames?: string[]) =>
     request<WorkflowResponse>(`/api/workflows/${encodeURIComponent(id)}/builder/proposal/${encodeURIComponent(proposalId)}`, { method: "POST", json: { action: "accept", versionId, ...(nodeNames ? { nodeNames } : {}) } }),
   rejectProposal: (id: string, proposalId: string) =>
-    request<void>(`/api/workflows/${encodeURIComponent(id)}/builder/proposal/${encodeURIComponent(proposalId)}`, { method: "POST", json: { action: "reject" } }),
-  putBuilderDraft: (workflow: WorkflowFile) => request<void>(`/api/workflows/${encodeURIComponent(workflow.id)}/builder/draft`, { method: "PUT", json: { workflow } }),
-  stopTestWebhook: (id: string) => request<void>(`/api/workflows/${encodeURIComponent(id)}/test-webhook`, { method: "DELETE" }),
+    request<undefined>(`/api/workflows/${encodeURIComponent(id)}/builder/proposal/${encodeURIComponent(proposalId)}`, { method: "POST", json: { action: "reject" } }),
+  putBuilderDraft: (workflow: WorkflowFile) => request<undefined>(`/api/workflows/${encodeURIComponent(workflow.id)}/builder/draft`, { method: "PUT", json: { workflow } }),
+  stopTestWebhook: (id: string) => request<undefined>(`/api/workflows/${encodeURIComponent(id)}/test-webhook`, { method: "DELETE" }),
   credentials: (type?: string) => request<{ items: CredentialListItem[]; keyStatus: string }>(`/api/workflows/credentials${type ? `?type=${encodeURIComponent(type)}` : ""}`),
   credentialTypes: () => request<{ types: CredentialTypeDescription[]; oauthRedirectUrl?: string }>("/api/workflows/credential-types"),
   credential: (id: string) => request<{ id: string; name: string; type: string; data: Record<string, unknown> }>(`/api/workflows/credentials/${encodeURIComponent(id)}`),
   createCredential: (body: { name: string; type: string; data: Record<string, unknown> }) => request<{ id: string; name: string; type: string }>("/api/workflows/credentials", { method: "POST", json: body }),
   updateCredential: (id: string, body: { name?: string; data?: Record<string, unknown> }) => request<{ id: string; name: string; type: string }>(`/api/workflows/credentials/${encodeURIComponent(id)}`, { method: "PUT", json: body }),
-  deleteCredential: (id: string, force = false) => request<void>(`/api/workflows/credentials/${encodeURIComponent(id)}${force ? "?force=1" : ""}`, { method: "DELETE" }),
+  deleteCredential: (id: string, force = false) => request<undefined>(`/api/workflows/credentials/${encodeURIComponent(id)}${force ? "?force=1" : ""}`, { method: "DELETE" }),
   testCredential: (id: string) => request<{ ok: boolean; message: string }>(`/api/workflows/credentials/${encodeURIComponent(id)}/test`, { method: "POST", json: {} }),
   previewExpression: (body: { workflow: WorkflowFile; nodeName: string; expression: string; itemIndex?: number; runData?: RunData }) =>
     request<{ ok: true; value: unknown; type: string } | { ok: false; error: string }>("/api/workflows/expression/preview", { method: "POST", json: body }),
@@ -262,7 +262,7 @@ export const workflowApi = {
   startEvaluation: (id: string) => request<{ runId: string }>(`/api/workflows/${encodeURIComponent(id)}/evaluations`, { method: "POST", json: {} }),
   evaluationRun: (id: string, runId: string) => request<{ run: EvaluationRunSummary & { results: EvaluationResult[] } }>(`/api/workflows/${encodeURIComponent(id)}/evaluations/runs/${encodeURIComponent(runId)}`),
   cancelEvaluation: (id: string, runId: string) => request<{ canceled: boolean }>(`/api/workflows/${encodeURIComponent(id)}/evaluations/runs/${encodeURIComponent(runId)}/cancel`, { method: "POST", json: {} }),
-  deleteEvaluationRun: (id: string, runId: string) => request<void>(`/api/workflows/${encodeURIComponent(id)}/evaluations/runs/${encodeURIComponent(runId)}`, { method: "DELETE" }),
+  deleteEvaluationRun: (id: string, runId: string) => request<undefined>(`/api/workflows/${encodeURIComponent(id)}/evaluations/runs/${encodeURIComponent(runId)}`, { method: "DELETE" }),
 };
 
 export interface TemplateSummary {

@@ -16,8 +16,8 @@ import { createJiti } from "jiti";
 class FakeStyle {
   setProperty(name, value) { this[name] = value; }
   removeProperty(name) {
-    delete this[name];
-    delete this[name.replace(/-([a-z])/g, (_, c) => c.toUpperCase())];
+    Reflect.deleteProperty(this, name);
+    Reflect.deleteProperty(this, name.replace(/-([a-z])/g, (_, c) => c.toUpperCase()));
   }
 }
 

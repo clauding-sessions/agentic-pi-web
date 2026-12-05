@@ -45,7 +45,7 @@ export function useMcpServerTests(cwd: string | null, loadRef: RefObject<McpConf
     const listing = loadRef.current;
     const listed = listing.state === "loaded" ? listing.data.servers.find((item) => mcpServerKey(item) === key) : undefined;
     if (mcpTestAnswerOutdates(result, listed)) void refresh();
-  }, [cwd, refresh]);
+  }, [cwd, loadRef, refresh]);
 
   return { tests, setTests, testServer };
 }

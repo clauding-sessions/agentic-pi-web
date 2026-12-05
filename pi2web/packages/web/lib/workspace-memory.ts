@@ -1,4 +1,5 @@
 import { getBrowserStorage } from "./browser-storage";
+import { withoutKey } from "@pi2web/shared/record-keys";
 
 /**
  * Per-workspace "last open session" memory.
@@ -70,9 +71,9 @@ export function clearLastOpen(
 ): void {
   if (!storage) return;
   try {
-    const map = readMap(storage);
-    if (!(workspaceKey in map)) return;
-    delete map[workspaceKey];
+    const remembered = readMap(storage);
+    if (!(workspaceKey in remembered)) return;
+    const map = withoutKey(remembered, workspaceKey);
     // Keep the store clean: drop the key entirely when nothing is remembered.
     if (Object.keys(map).length === 0) storage.removeItem(STORAGE_KEY);
     else storage.setItem(STORAGE_KEY, JSON.stringify(map));

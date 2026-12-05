@@ -60,7 +60,7 @@ export interface NodeDetailsViewProps {
   onCredentialsChanged?: () => void;
   webhook?: WebhookInfo;
   /** Sessions of the agent's current run, live (by item). */
-  liveSessions?: string[];
+  liveSessions?: string[] | undefined;
   /** After "Save as agent profile". */
   onProfilesChanged?: () => void;
   /** A preview (builder proposal, old version): the node's parameters before, shown where they changed. */

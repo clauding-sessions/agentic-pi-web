@@ -70,8 +70,9 @@ export function TextFileViewer({
 
   const isBinary = data?.binary === true;
   const isDelimitedTable = !isBinary && isDelimitedTablePath(filePath);
-  const hasGitDiff = gitDiff?.supported === true && typeof gitDiff.patch === "string";
-  const isDeletedDiff = hasGitDiff && gitDiff.status === "deleted";
+  const diffPatch = gitDiff?.supported === true && typeof gitDiff.patch === "string" ? gitDiff.patch : null;
+  const hasGitDiff = diffPatch !== null;
+  const isDeletedDiff = hasGitDiff && gitDiff?.status === "deleted";
   const {
     requestedInitialDisplayMode,
     displayMode,
@@ -238,11 +239,12 @@ export function TextFileViewer({
         ...(hasPreview ? ["preview" as const] : []),
         ...(hasGitDiff ? ["diff" as const] : []),
       ];
-  const metadata = isDeletedDiff
+  // Without data, only a deleted file's diff is left to show.
+  const metadata = isDeletedDiff || !data
     ? t("files.deleted")
     : isBinary
-      ? `${t("files.binary")} · ${formatSize(data!.size)}`
-      : `${language} · ${sourceLines.length} lines · ${formatSize(data!.size)}`;
+      ? `${t("files.binary")} · ${formatSize(data.size)}`
+      : `${language} · ${sourceLines.length} lines · ${formatSize(data.size)}`;
 
   return (
     <div className="file-viewer-shell" style={{ display: "flex", flexDirection: "column", height: "100%", overflow: "hidden", position: "relative" }}>
@@ -280,9 +282,9 @@ export function TextFileViewer({
         onScroll={(event) => recordScroll(event.currentTarget)}
         style={{ flex: 1, overflow: "auto", background: "var(--bg)", paddingBottom: showLoadMore ? 48 : undefined }}
       >
-        {effectiveDisplayMode === "diff" && hasGitDiff ? (
+        {effectiveDisplayMode === "diff" && diffPatch !== null ? (
           <MemoizedDiffView
-            patch={gitDiff.patch!}
+            patch={diffPatch}
             wrapLines={wrapLines}
             language={language}
             prismReady={prismReady}

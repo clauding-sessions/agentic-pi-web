@@ -24,7 +24,7 @@ function render(props) {
 test("the paste box is always shown, with the submit button off until there is a value", () => {
   const empty = render({ value: "  " });
   assert.match(empty, /<p class="oauth-paste-message">Paste the redirected address below\.<\/p>/);
-  assert.match(empty, /<input class="oauth-paste-input" placeholder="http:\/\/localhost:1455\/auth\/callback\?code=…" value="  "\/>/);
+  assert.match(empty, /<input class="oauth-paste-input" placeholder="http:\/\/localhost:1455\/auth\/callback\?code=…" value=" {2}"\/>/);
   assert.match(empty, /<button type="button" class="oauth-paste-submit" disabled="">Submit<\/button>/);
   assert.doesNotMatch(empty, /oauth-paste-hint/);
 

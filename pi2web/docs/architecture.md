@@ -122,3 +122,9 @@ definition.
   disappears once the file follows the rules. The baseline is empty: every
   file follows every rule.
 - `tools/loc-budget.ts`: the 400-line budget.
+- `npm run lint`: ESLint over the server, the packages and the web app. In the
+  web app it also enforces React's rules of hooks and complete effect
+  dependencies (`react-hooks/exhaustive-deps`). Non-null assertions (`x!`)
+  and `delete obj[key]` are refused everywhere: a value is narrowed where it
+  is used, and an object loses a key through `withoutKey` / `withKey`
+  (`@pi2web/shared/record-keys`).

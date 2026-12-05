@@ -20,6 +20,7 @@ const {
   saveChangesViewMode,
   saveFilesCollapsed,
   saveGroupExpansion,
+  withNewestGroupChoices,
   saveListMode,
   savePinnedCollapsed,
   saveRecentCollapsed,
@@ -157,6 +158,13 @@ test("saves and restores the changes panel view mode, defaulting to list", () =>
   assert.equal(loadChangesViewMode(unavailable), "list");
   saveChangesViewMode("tree", unavailable);
   assert.equal(loadChangesViewMode(null), "list");
+});
+
+test("a new group choice is set and moved last, the others keep their order", () => {
+  const expansion = { "/a": true, "/b": false, "/c": true };
+  const next = withNewestGroupChoices(expansion, { "/a": false });
+  assert.deepEqual(Object.entries(next), [["/b", false], ["/c", true], ["/a", false]]);
+  assert.deepEqual(expansion, { "/a": true, "/b": false, "/c": true });
 });
 
 test("group choices round-trip and drop malformed entries", () => {

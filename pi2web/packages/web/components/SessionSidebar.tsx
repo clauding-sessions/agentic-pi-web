@@ -38,6 +38,7 @@ import {
   loadShowIgnoredFiles,
   loadSidebarTab,
   saveArchiveCollapsed,
+  withNewestGroupChoices,
   saveFilesCollapsed,
   saveGroupExpansion,
   saveListMode,
@@ -575,8 +576,8 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   // its marker is dated then, no later than the run's end, so a read written
   // at that end covers it, and a read written earlier in the run does not.
   const runningObservedAtRef = useRef<{ latest: number | null; before: number | null }>({ latest: null, before: null });
-  const serverClockRef = useRef<ReturnType<typeof createServerClock> | null>(null);
-  serverClockRef.current ??= createServerClock();
+  // The server clock as this page estimates it, one per sidebar.
+  const [serverClock] = useState(() => createServerClock());
   // Selected sessions whose run finished while nobody was looking at the
   // page: read as soon as someone is (subscribePageAttention below).
   const pendingReadIdsRef = useRef(new Set<string>());
@@ -1062,7 +1063,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
         answeredAt = Date.now();
         if (stopped || controller !== current) return;
         runningPollAuthoritativeRef.current = true;
-        if (typeof data.serverNow === "number") serverClockRef.current?.note(data.serverNow, startedAt, answeredAt);
+        if (typeof data.serverNow === "number") serverClock.note(data.serverNow, startedAt, answeredAt);
         // The request's start: the server saw this set no earlier, so a marker dated by it is never late.
         runningObservedAtRef.current = { latest: startedAt, before: runningObservedAtRef.current.latest };
         currentSuppressedCompletionSessionIdsRef.current = new Set(
@@ -1122,7 +1123,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
       controller?.abort();
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [loadSessions, noteUiRevision]);
+  }, [loadSessions, noteUiRevision, serverClock]);
 
   useEffect(() => {
     onRunningSessionIdsChange?.(runningSessionIds);
@@ -1166,7 +1167,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     if (completedWithNotifications.length > 0 || newlyRunning.length > 0) {
       // Dated by the last poll that saw them running, on the server's clock.
       const observedAt = runningObservedAtRef.current.before;
-      const markedAt = serverClockRef.current!.toServer(observedAt ?? undefined);
+      const markedAt = serverClock.toServer(observedAt ?? undefined);
       setUnreadMarks((prev) => {
         const next = new Map(prev);
         runningSessionIds.forEach((id) => next.delete(id));
@@ -1207,7 +1208,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
           || (previousSuppressed.has(id) && !runningSessionIds.has(id)),
       ),
     );
-  }, [runningSessionIds, subagentsActiveSessionIds, selectedSessionId, allSessions, loadSessions, onBackgroundTaskDone, sendRead]);
+  }, [runningSessionIds, subagentsActiveSessionIds, selectedSessionId, allSessions, loadSessions, onBackgroundTaskDone, sendRead, serverClock]);
 
   // Opening a session reads it here, and everywhere once someone has looked.
   useEffect(() => {
@@ -1840,7 +1841,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     }
     const reads = readContextRef.current.readAt;
     const lastRead = reads && Object.prototype.hasOwnProperty.call(reads, family.root.id) ? reads[family.root.id] : undefined;
-    const markedAt = manualMarkTime(serverClockRef.current!.toServer(), lastRead);
+    const markedAt = manualMarkTime(serverClock.toServer(), lastRead);
     setUnreadMarks((prev) => {
       const next = new Map(prev);
       if (read) {
@@ -1851,7 +1852,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
       }
       return next;
     });
-  }, [sendRead]);
+  }, [sendRead, serverClock]);
 
   // Unread markers coming back (Undo, a refused archive) with their times,
   // except on the session that is open by now: it has been read.
@@ -2076,11 +2077,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
       saveRecentCollapsed(next);
     }
     if (location.unfoldGroup) {
-      const next = { ...groupExpansion };
-      // Re-inserted, so the choice counts as the newest one kept.
-      delete next[location.projectKey];
-      next[location.projectKey] = true;
-      saveGroupChoices(next, [location.projectKey]);
+      saveGroupChoices(withNewestGroupChoices(groupExpansion, { [location.projectKey]: true }), [location.projectKey]);
     }
     treeRevealIdRef.current += 1;
     setTreeReveal({
@@ -2154,7 +2151,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
         // copy waits in its group, unread (so it shows beyond the group's
         // limit), and the toast offers to open it.
         setAllSessions((current) => (current.some((session) => session.id === forked.id) ? current : [forked, ...current]));
-        const forkMarkedAt = serverClockRef.current!.toServer();
+        const forkMarkedAt = serverClock.toServer();
         setUnreadMarks((prev) => new Map(prev).set(forked.id, forkMarkedAt));
         void loadSessions();
         showToast(message, [{ id: "open", label: t("sidebar.open"), onClick: () => openForkedRef.current(forked, null) }], tail);
@@ -2167,7 +2164,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     } finally {
       forkingIdsRef.current.delete(source.id);
     }
-  }, [loadSessions, showToast, t]);
+  }, [loadSessions, serverClock, showToast, t]);
 
   // Open in new tab (the row menu's T): the row's session in a browser tab of
   // its own, by the same link its title carries. This tab's selection, cwd and
@@ -2412,14 +2409,9 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
   }, [handleSelectSessionFromList]);
 
   // Every group at once: a group's menu, or Alt+click on its header.
-  // Re-inserted, so the choices count as the newest ones kept.
   const setAllGroupsExpanded = useCallback((expanded: (project: SidebarProject) => boolean) => {
-    const next = { ...groupExpansion };
-    for (const project of model.projects) {
-      delete next[project.key];
-      next[project.key] = expanded(project);
-    }
-    saveGroupChoices(next, null);
+    const choices = Object.fromEntries(model.projects.map((project) => [project.key, expanded(project)]));
+    saveGroupChoices(withNewestGroupChoices(groupExpansion, choices), null);
   }, [groupExpansion, model.projects, saveGroupChoices]);
 
   // Expanding or collapsing a group only changes the view: it never moves the
@@ -2433,11 +2425,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
       setAllGroupsExpanded(() => expanded);
       return;
     }
-    const next = { ...groupExpansion };
-    // Re-inserted, so the choice counts as the newest one kept.
-    delete next[projectKey];
-    next[projectKey] = expanded;
-    saveGroupChoices(next, [projectKey]);
+    saveGroupChoices(withNewestGroupChoices(groupExpansion, { [projectKey]: expanded }), [projectKey]);
   }, [groupExpansion, projectByKey, saveGroupChoices, setAllGroupsExpanded, shownGroupExpansion]);
 
   // The window a click opens is the one its row offers now (`nextShown`):

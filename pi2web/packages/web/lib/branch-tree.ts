@@ -11,8 +11,8 @@ export function buildActivePath(nodes: SessionTreeNode[], targetId: string | nul
   if (!targetId) return new Set();
   const target = targetId;
   const stack: { node: SessionTreeNode; path: string[] }[] = nodes.map((n) => ({ node: n, path: [n.entry.id] }));
-  while (stack.length > 0) {
-    const { node, path } = stack.pop()!;
+  for (let entry = stack.pop(); entry; entry = stack.pop()) {
+    const { node, path } = entry;
     if (node.entry.id === target || node.compressedEntryIds?.includes(target)) {
       return new Set(path);
     }
@@ -87,8 +87,7 @@ export function hasSessionBranches(nodes: SessionTreeNode[]): boolean {
   // Sessions branched from the very first message have multiple root nodes.
   if (nodes.length > 1) return true;
   const stack: SessionTreeNode[] = [...nodes];
-  while (stack.length > 0) {
-    const node = stack.pop()!;
+  for (let node = stack.pop(); node; node = stack.pop()) {
     if (node.children.length > 1) return true;
     for (const child of node.children) stack.push(child);
   }

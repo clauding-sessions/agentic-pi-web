@@ -3,6 +3,7 @@
 
 import { TUI_CURSOR_MARKER_RE, stripAnsi } from "@pi2web/shared/ansi";
 
+// eslint-disable-next-line no-control-regex -- terminal escapes are what is matched
 const ANSI_ESCAPE_AT_START_RE = /^\x1B(?:\][^\x07\x1B]*(?:\x07|\x1B\\)|\[[0-?]*[ -/]*[@-~]|[@-Z\\-_])/;
 
 function visibleCharPositions(text: string): Array<{ start: number; end: number; char: string }> {

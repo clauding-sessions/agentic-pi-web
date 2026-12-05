@@ -95,7 +95,7 @@ export function useMcpChanges({
     if (result.ok) applyOverview(result.data, select?.(result.data));
     else void refresh();
     return result;
-  }, [applyOverview, cwd, refresh]);
+  }, [applyOverview, cwd, loadRef, refresh]);
 
   const switchServer = useCallback(async (server: McpServerInfo, enabled: boolean) => {
     const key = mcpServerKey(server);
@@ -195,7 +195,7 @@ export function useMcpChanges({
       });
     }
     setFocusBack({ control: pressed });
-  }, [runAction]);
+  }, [runAction, setSignIns, setTests]);
 
   // Add writes through POST /api/mcp like any change, after the explicit click
   // that followed the preview; the server is then tested once, as the ADR has

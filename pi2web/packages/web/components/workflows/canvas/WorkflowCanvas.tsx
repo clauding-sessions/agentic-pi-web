@@ -19,6 +19,7 @@ import { resolveNodePorts, type ServerPorts } from "@/lib/workflows/client/ports
 import { edgeItemCount, type RunView } from "@/lib/workflows/client/run-state";
 import type { ConnectInput } from "@/lib/workflows/client/editor-ops";
 import type { ConnectionType, Issue, WorkflowFile } from "@/lib/workflows/types";
+import { entryOf } from "@pi2web/shared/map-entry";
 import { CanvasEdge, type WfFlowEdge } from "./CanvasEdge";
 import { CanvasNode, StickyNode, nodeBox, type CanvasNodeActions, type WfFlowNode } from "./CanvasNode";
 
@@ -73,13 +74,13 @@ export function WorkflowCanvas(props: WorkflowCanvasProps) {
     const subs = new Map<string, Map<string, string[]>>();
     for (const [source, byType] of Object.entries(workflow.connections ?? {})) {
       (byType?.main ?? []).forEach((targets, index) => {
-        if ((targets ?? []).length) (connected.get(source) ?? connected.set(source, new Set()).get(source)!).add(index);
+        if ((targets ?? []).length) entryOf(connected, source, () => new Set()).add(index);
       });
       for (const [type, outputs] of Object.entries(byType ?? {})) {
         if (type === "main") continue;
         for (const target of (outputs ?? []).flat()) {
           if (!target) continue;
-          const byPort = subs.get(target.node) ?? subs.set(target.node, new Map()).get(target.node)!;
+          const byPort = entryOf(subs, target.node, () => new Map<string, string[]>());
           byPort.set(type, [...(byPort.get(type) ?? []), source]);
         }
       }

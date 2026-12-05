@@ -7,23 +7,13 @@ import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { ServiceError } from "@pi2web/server";
 import { LoginOutput, terminalAnswer, type LoginEvent } from "./login-output.ts";
+import type { LoginPageEvent } from "@pi2web/shared/login-events";
 
 export const LOGIN_TIMEOUT_MS = 10 * 60_000;
 const MAX_FLOWS = 4;
 
 /** Starts pi with these arguments in a terminal (ProcessManager.spawnCli with `terminal`). */
 export type SpawnTerminal = (args: readonly string[]) => ChildProcess;
-
-/** What the page gets, in Pi Web's event shapes (ModelsConfig's login panel). */
-export type PageEvent =
-  | { type: "auth"; url: string; instructions: string | null; token: string }
-  | { type: "device_code"; userCode: string; verificationUri: string; intervalSeconds: null; expiresInSeconds: null }
-  | { type: "prompt_request"; message: string; placeholder: string | null; token: string }
-  | { type: "select_request"; message: string; options: { id: string; label: string }[]; token: string }
-  | { type: "progress"; message: string }
-  | { type: "success" }
-  | { type: "error"; message: string }
-  | { type: "cancelled" };
 
 class Flow {
   readonly provider: string;
@@ -38,7 +28,7 @@ class Flow {
   private exited = false;
   private lastLine = "";
   private readonly timer: NodeJS.Timeout;
-  readonly done: Promise<PageEvent>;
+  readonly done: Promise<LoginPageEvent>;
 
   constructor(provider: string, child: ChildProcess, onEvent: (flow: Flow, event: LoginEvent) => void) {
     this.provider = provider;
@@ -123,7 +113,7 @@ function begin(provider: string, args: readonly string[], spawnTerminal: SpawnTe
  * An account sign-in (`pi auth login <provider>`), its events sent to the page as they come; ends with success,
  * error or cancelled. `signal` (the page went away) cancels it.
  */
-export function startAccountLogin(provider: string, spawnTerminal: SpawnTerminal, send: (event: PageEvent) => void, signal: AbortSignal): Promise<PageEvent> {
+export function startAccountLogin(provider: string, spawnTerminal: SpawnTerminal, send: (event: LoginPageEvent) => void, signal: AbortSignal): Promise<LoginPageEvent> {
   const flow = begin(provider, ["auth", "login", provider], spawnTerminal, (current, event) => {
     if (event.type === "auth") send({ ...event, token: current.token });
     else if (event.type === "device_code") send({ ...event, intervalSeconds: null, expiresInSeconds: null });

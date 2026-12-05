@@ -76,12 +76,17 @@ export function compareByPosition(left: WorkflowNode | undefined, right: Workflo
   return ly - ry || lx - rx;
 }
 
+/** The nodes at the other end of `name`'s main edges: its children or its parents. */
+export function mainNeighbours(graph: WorkflowGraph, name: string, side: "children" | "parents"): WorkflowNode[] {
+  return (graph[side].get(name) ?? []).flatMap((edge) => graph.nodes.get(edge.node) ?? []);
+}
+
 /** All nodes reachable through main edges from `start` (including it). */
 export function reachableFrom(graph: WorkflowGraph, start: Iterable<string>): Set<string> {
   const seen = new Set<string>();
   const queue = [...start];
-  while (queue.length) {
-    const name = queue.shift()!;
+  // for…of also visits what the loop pushes.
+  for (const name of queue) {
     if (seen.has(name)) continue;
     seen.add(name);
     for (const edge of graph.children.get(name) ?? []) queue.push(edge.node);
@@ -93,8 +98,8 @@ export function reachableFrom(graph: WorkflowGraph, start: Iterable<string>): Se
 export function ancestorsOf(graph: WorkflowGraph, node: string): Set<string> {
   const seen = new Set<string>();
   const queue = (graph.parents.get(node) ?? []).map((edge) => edge.node);
-  while (queue.length) {
-    const name = queue.shift()!;
+  // for…of also visits what the loop pushes.
+  for (const name of queue) {
     if (seen.has(name)) continue;
     seen.add(name);
     for (const edge of graph.parents.get(name) ?? []) queue.push(edge.node);

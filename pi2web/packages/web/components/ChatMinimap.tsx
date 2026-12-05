@@ -271,7 +271,6 @@ export const ChatMinimap = memo(function ChatMinimap({
         }
 
         if (isAnchor) {
-          currentTurn = null;
           const elementRect = element?.getBoundingClientRect();
           currentTurn = {
             userMessage: message as UserMessage | CustomMessage,

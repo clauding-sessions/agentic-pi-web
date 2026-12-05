@@ -11,7 +11,7 @@ import { panelSurfaceStyle, primaryActionStyle, secondaryActionStyle, textInputS
 export function CreateDirectoryDialog({ parentPath, onCreated, onClose }: {
   /** The listed folder the new one goes into. */
   parentPath: string;
-  onCreated: (path: string) => void | Promise<unknown>;
+  onCreated: (path: string) => unknown;
   onClose: () => void;
 }) {
   const { t } = useI18n();

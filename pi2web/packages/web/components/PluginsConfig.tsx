@@ -43,6 +43,7 @@ import { itemsToSwitch, projectTrustReloadKey, scopeLabel } from "@/lib/settings
 import type { Translate } from "@/lib/i18n/types";
 import { changePlugins, changePluginsMany, checkPluginUpdates, readPlugins } from "@/lib/api/plugins";
 import { errorMessage } from "@/lib/errors";
+import { withoutKey } from "@pi2web/shared/record-keys";
 
 type PluginScope = PluginPackageInfo["scope"];
 type PluginAction = "install" | "remove" | "update" | "disable" | "enable";
@@ -711,11 +712,7 @@ export function PluginsConfig({
             : null);
         if (next.packages.length === 0 && next.standaloneExtensions.length === 0) setAddMode(true);
         setActionMessage(t("i18n.packageRemoved"));
-        setUpdateStatuses((current) => {
-          const nextStatuses = { ...current };
-          delete nextStatuses[key];
-          return nextStatuses;
-        });
+        setUpdateStatuses((current) => withoutKey(current, key));
       } else {
         const messages: Record<Exclude<PluginAction, "remove">, string> = {
           install: t("i18n.packageInstalled"),
@@ -724,13 +721,7 @@ export function PluginsConfig({
           enable: t("i18n.packageEnabled"),
         };
         setActionMessage(messages[action]);
-        if (action === "update") {
-          setUpdateStatuses((current) => {
-            const nextStatuses = { ...current };
-            delete nextStatuses[key];
-            return nextStatuses;
-          });
-        }
+        if (action === "update") setUpdateStatuses((current) => withoutKey(current, key));
       }
     } catch (err) {
       setActionError(errorMessage(err));

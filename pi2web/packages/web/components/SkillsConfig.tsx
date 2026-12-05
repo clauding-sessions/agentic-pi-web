@@ -86,9 +86,16 @@ export function applySkillToggleResults<
 }
 
 function updateKey(skill: Skill): string | null {
-  return skill.install
-    ? `${skill.install.scope}\0${skill.install.package}`
-    : null;
+  return skill.install ? updateKeyOf(skill.install) : null;
+}
+
+function updateKeyOf(install: NonNullable<Skill["install"]>): string {
+  return `${install.scope}\0${install.package}`;
+}
+
+/** The packages that skills were installed from, in one scope. */
+function installedPackages(skills: Skill[], scope: NonNullable<Skill["install"]>["scope"]): Set<string> {
+  return new Set(skills.flatMap((skill) => (skill.install?.scope === scope ? [skill.install.package] : [])));
 }
 
 function shortVersion(version: string | undefined, unknown: string): string {
@@ -157,7 +164,7 @@ function SkillDetail({
   const [instructions, setInstructions] = useState<string | null>(null);
   const [instructionsError, setInstructionsError] = useState<string | null>(null);
   // Documents opened from the instructions' links; the last one shows.
-  const rootDocument = skill.filePath.split(/[\\/]/).pop()!;
+  const rootDocument = skill.filePath.split(/[\\/]/).at(-1) ?? skill.filePath;
   const [documents, setDocuments] = useState<string[]>([]);
   const documentPath = documents.at(-1) ?? rootDocument;
   const instructionsRef = useRef<HTMLDivElement>(null);
@@ -712,19 +719,20 @@ export function SkillsConfig({
   }, [cwd, skills]);
 
   const updateInstalledSkill = useCallback(async (skill: Skill) => {
-    if (!skill.install) return;
-    const key = updateKey(skill)!;
+    const install = skill.install;
+    if (!install) return;
+    const key = updateKeyOf(install);
     setUpdatingSkill(key);
     setUpdateError(null);
     try {
-      const updated = await updateSkill(cwd, skill.install.package, skill.install.scope);
+      const updated = await updateSkill(cwd, install.package, install.scope);
       await loadSkills();
       const versionHash = updated?.install?.versionHash;
       setUpdateStatuses((current) => ({
         ...current,
         [key]: {
-          package: skill.install!.package,
-          scope: skill.install!.scope,
+          package: install.package,
+          scope: install.scope,
           state: "up-to-date",
           currentVersion: versionHash,
           latestVersion: versionHash,
@@ -805,6 +813,7 @@ export function SkillsConfig({
   }, [t]);
 
   const selectedSkill = skills.find((s) => s.filePath === selected) ?? null;
+  const selectedUpdateKey = selectedSkill ? updateKey(selectedSkill) : null;
   const bulkBusy = loading || toggling.size > 0 || updatingSkill !== null;
 
   return (
@@ -948,16 +957,8 @@ export function SkillsConfig({
                 cwd={cwd}
                 projectResourcesLoaded={projectResourcesLoaded}
                 installedPackages={{
-                  global: new Set(
-                    skills
-                      .filter((skill) => skill.install?.scope === "global")
-                      .map((skill) => skill.install!.package),
-                  ),
-                  project: new Set(
-                    skills
-                      .filter((skill) => skill.install?.scope === "project")
-                      .map((skill) => skill.install!.package),
-                  ),
+                  global: installedPackages(skills, "global"),
+                  project: installedPackages(skills, "project"),
                 }}
                 onInstalled={() => {
                   void loadSkills();
@@ -971,17 +972,9 @@ export function SkillsConfig({
                 onToggle={toggle}
                 toggling={toggling.has(selectedSkill.filePath)}
                 saveError={saveError}
-                updateStatus={
-                  updateKey(selectedSkill)
-                    ? updateStatuses[updateKey(selectedSkill)!]
-                    : undefined
-                }
-                checkingUpdate={
-                  updateKey(selectedSkill)
-                    ? checkingUpdates.has(updateKey(selectedSkill)!)
-                    : false
-                }
-                updating={updatingSkill === updateKey(selectedSkill)}
+                updateStatus={selectedUpdateKey ? updateStatuses[selectedUpdateKey] : undefined}
+                checkingUpdate={selectedUpdateKey ? checkingUpdates.has(selectedUpdateKey) : false}
+                updating={selectedUpdateKey !== null && updatingSkill === selectedUpdateKey}
                 updateError={updateError}
                 onCheckUpdate={() => void checkForUpdates(selectedSkill)}
                 onUpdate={() => void updateInstalledSkill(selectedSkill)}

@@ -87,19 +87,18 @@ export interface PasteResult {
  */
 export function pasteFragment(workflow: WorkflowFile, fragment: WorkflowFragment, at?: [number, number], knownCredentialIds: ReadonlySet<string> = new Set()): PasteResult {
   const taken = new Set(workflow.nodes.map((node) => node.name));
-  const renames = new Map<string, string>();
-  for (const node of fragment.nodes) {
+  const named = fragment.nodes.map((node) => {
     const name = uniqueNodeName(node.name, taken);
     taken.add(name);
-    renames.set(node.name, name);
-  }
+    return { node, name };
+  });
+  const renames = new Map(named.map(({ node, name }) => [node.name, name]));
   const minX = Math.min(...fragment.nodes.map((node) => node.position[0]));
   const minY = Math.min(...fragment.nodes.map((node) => node.position[1]));
   const dx = at ? at[0] - minX : 40;
   const dy = at ? at[1] - minY : 40;
   const droppedCredentials: string[] = [];
-  const nodes = fragment.nodes.map((node) => {
-    const name = renames.get(node.name)!;
+  const nodes = named.map(({ node, name }) => {
     const next: WorkflowNode = {
       ...structuredClone(node),
       id: newId(),

@@ -1,3 +1,5 @@
+import { withoutKey } from "@pi2web/shared/record-keys";
+
 export interface CompatEntry {
   compat?: Record<string, unknown>;
 }
@@ -62,8 +64,7 @@ export function setCompatBool<T extends CompatEntry>(entry: T, key: string, valu
 export function setCompatFlag<T extends CompatEntry>(entry: T, key: string, value: boolean, inherited = false): T {
   if (value !== inherited) return setCompatBool(entry, key, value);
   if (!entry.compat || !Object.prototype.hasOwnProperty.call(entry.compat, key)) return entry;
-  const rest = { ...entry.compat };
-  delete rest[key];
+  const rest = withoutKey(entry.compat, key);
   return { ...entry, compat: Object.keys(rest).length ? rest : undefined };
 }
 
@@ -339,9 +340,7 @@ export function deleteProviderEntry<T extends ModelsConfigDraft>(
     tracking.savedProviders.delete(original);
   }
   tracking.slots.delete(name);
-  const providers = { ...(config.providers ?? {}) };
-  delete providers[name];
-  return { ...config, providers };
+  return { ...config, providers: withoutKey(config.providers ?? {}, name) };
 }
 
 /** Add provider's search: a provider matches by its id or its shown name, case-insensitive. */

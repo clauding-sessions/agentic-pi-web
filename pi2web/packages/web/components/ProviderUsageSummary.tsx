@@ -32,7 +32,7 @@ function ProviderUsageContent({ providerId, enabled }: { providerId: string; ena
         }
       }
     } catch {
-      try { localStorage.removeItem(`${STORAGE_PREFIX}${providerId}`); } catch {}
+      try { localStorage.removeItem(`${STORAGE_PREFIX}${providerId}`); } catch { /* storage blocked: nothing to clear */ }
     }
     setError(null);
     return () => {
@@ -47,7 +47,7 @@ function ProviderUsageContent({ providerId, enabled }: { providerId: string; ena
       const result = await queryProviderUsage(providerId);
       if (result.status === "ready") {
         setSnapshot(result);
-        try { localStorage.setItem(`${STORAGE_PREFIX}${providerId}`, JSON.stringify(result)); } catch {}
+        try { localStorage.setItem(`${STORAGE_PREFIX}${providerId}`, JSON.stringify(result)); } catch { /* storage full or blocked: the next visit fetches again */ }
         setRefreshDone(true);
         if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
         refreshTimerRef.current = setTimeout(() => setRefreshDone(false), 2000);

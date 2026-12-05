@@ -406,7 +406,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const [extensionWidgets, setExtensionWidgets] = useState<ExtensionWidgetItem[]>([]);
   const [queuedMessages, setQueuedMessages] = useState<QueuedMessages>({ steering: [], followUp: [] });
 
-  const eventConnectionRef = useRef<AgentEventConnection | null>(null);
   const eventStreamGraceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const eventStreamGraceGenerationRef = useRef(0);
   const eventStreamGraceActiveRef = useRef(false);
@@ -528,23 +527,22 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     )
   ), []);
 
-  if (!eventConnectionRef.current) {
-    eventConnectionRef.current = new AgentEventConnection({
-      createSource: (sid) => trackEventSource(
-        "agent",
-        openAgentEvents(sid, pageId()),
-        sid,
-      ),
-      onEvent: (event) => handleAgentEventRef.current?.(event as AgentEvent),
-      shouldMaintain: wantsEventStream,
-      readinessTimeoutMs: EVENT_STREAM_READY_TIMEOUT_MS,
-      reconnectDelayMs: EVENT_STREAM_RECONNECT_DELAY_MS,
-      staleAfterMs: EVENT_STREAM_STALE_MS,
-      onUnexpectedError: (error) => {
-        console.error("Failed to maintain the agent event stream:", error);
-      },
-    });
-  }
+  // One connection for the hook's life; what it calls reads refs, so the first render's callbacks stay right.
+  const [eventConnection] = useState(() => new AgentEventConnection({
+    createSource: (sid) => trackEventSource(
+      "agent",
+      openAgentEvents(sid, pageId()),
+      sid,
+    ),
+    onEvent: (event) => handleAgentEventRef.current?.(event as AgentEvent),
+    shouldMaintain: wantsEventStream,
+    readinessTimeoutMs: EVENT_STREAM_READY_TIMEOUT_MS,
+    reconnectDelayMs: EVENT_STREAM_RECONNECT_DELAY_MS,
+    staleAfterMs: EVENT_STREAM_STALE_MS,
+    onUnexpectedError: (error) => {
+      console.error("Failed to maintain the agent event stream:", error);
+    },
+  }));
 
   const setToolPresetState = opts.setToolPreset ?? setToolPreset;
   const existingSessionId = session?.id;
@@ -738,11 +736,12 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       // collapsing back to the fresh 50-entry window. The state hooks then
       // only need the server's tree/leaf/stats — never a history reset.
       const cached = getSessionViewSnapshot(sid);
-      const revisionUnchanged = Boolean(
-        d.snapshotRevision
+      const unchangedRevision = d.snapshotRevision
         && cached?.revision === d.snapshotRevision
-        && cached.entryIds.length >= (d.context.entryIds ?? []).length,
-      );
+        && cached.entryIds.length >= (d.context.entryIds ?? []).length
+        ? d.snapshotRevision
+        : null;
+      const revisionUnchanged = unchangedRevision !== null;
       const persistedMessages = revisionUnchanged ? messagesRef.current : d.context.messages;
       setData(revisionUnchanged
         ? {
@@ -758,12 +757,12 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           }
         : d);
       setActiveLeafId(d.leafId);
-      if (revisionUnchanged) {
+      if (unchangedRevision !== null) {
         // Refresh the cached snapshot with the newest leaf/tree/stats while
         // preserving the wider loaded window.
         setSessionViewSnapshot({
           sessionId: sid,
-          revision: d.snapshotRevision!,
+          revision: unchangedRevision,
           messages: messagesRef.current,
           entryIds: entryIdsRef.current,
           leafId: d.leafId,
@@ -816,8 +815,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         });
       }
       if (d.wrapperRebuilt) {
-        eventConnectionRef.current?.close("rebuilt");
-        eventConnectionRef.current?.maintain(sid);
+        eventConnection.close("rebuilt");
+        eventConnection.maintain(sid);
       }
       if (!includeState && d.context.thinkingLevel && d.context.thinkingLevel !== "off") {
         setLiveThinkingLevel(asConcreteThinkingLevel(d.context.thinkingLevel));
@@ -863,7 +862,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
       if (loadFlightsRef.current.get(flightKey) === flight) loadFlightsRef.current.delete(flightKey);
     });
     return await flight;
-  }, [applyLiveUsage, applyStoredSandbox, setToolPresetState, syncLiveModel]);
+  }, [applyLiveUsage, applyStoredSandbox, eventConnection, setToolPresetState, syncLiveModel]);
 
   const loadContext = useCallback(async (sid: string, leafId: string | null, before?: string | null, options?: { tail?: number; signal?: AbortSignal }) => {
     try {
@@ -1045,7 +1044,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   // after, as before, unless something in the page still needs it. A selected session keeps its own.
   const withSessionStartStream = useCallback(async <T,>(sid: string, request: () => Promise<T>): Promise<T> => {
     const fresh = sessionPropIdRef.current === null && sessionHookMountedRef.current;
-    if (fresh) void eventConnectionRef.current?.ensureConnected(sid).catch(() => {});
+    if (fresh) void eventConnection.ensureConnected(sid).catch(() => {});
     try {
       return await request();
     } finally {
@@ -1057,10 +1056,10 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         && !agentRunningRef.current
         && !bashRunningRef.current
       ) {
-        eventConnectionRef.current?.close("grace_end");
+        eventConnection.close("grace_end");
       }
     }
-  }, []);
+  }, [eventConnection]);
 
   // Null when get_commands failed, which an empty list (a Chat-only session's) must not be mistaken for.
   const requestSlashCommands = useCallback((): Promise<SlashCommandInfo[] | null> => {
@@ -1132,16 +1131,16 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
 
   // `reason` only labels the close for the debug panel.
   const closeEvents = useCallback((reason?: DebugStreamCloseReason) => {
-    eventConnectionRef.current?.close(reason);
-  }, []);
+    eventConnection.close(reason);
+  }, [eventConnection]);
 
   const ensureEventsConnected = useCallback((sid: string) => (
-    eventConnectionRef.current!.ensureConnected(sid)
-  ), []);
+    eventConnection.ensureConnected(sid)
+  ), [eventConnection]);
 
   const maintainEventsConnected = useCallback((sid: string) => {
-    eventConnectionRef.current!.maintain(sid);
-  }, []);
+    eventConnection.maintain(sid);
+  }, [eventConnection]);
 
   // Keep the selected session's stream open even while its agent is idle. The
   // session itself stays alive on the page's lease renewals (below), which stop
@@ -1158,9 +1157,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     eventStreamReleasedRef.current = false;
     maintainEventsConnected(sid);
     return () => {
-      if (sessionIdRef.current === sid) eventConnectionRef.current?.close("deselected");
+      if (sessionIdRef.current === sid) eventConnection.close("deselected");
     };
-  }, [maintainEventsConnected, session?.id]);
+  }, [eventConnection, maintainEventsConnected, session?.id]);
 
   // One lease request: it resets the session's idle countdown (renewIdleTimer())
   // and reports what is under way there (SessionLeaseReply). A reply that does
@@ -1211,7 +1210,9 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
               subagentsActive: reply.subagentsActive === true,
             },
           };
-        } catch {}
+        } catch {
+          // The debug panel's record is never worth a failed lease.
+        }
       }
     })();
     leaseRequestRef.current = request;
@@ -1562,26 +1563,24 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     // must not overwrite the messages of the run currently streaming.
     if (promptRunIdRef.current !== runId) return;
     const readSeqBefore = sessionReadSeqRef.current;
-    try {
-      if (sid) await loadSession(sid);
-    } finally {
-      if (promptRunIdRef.current !== runId) return;
-      // The server is idle: an unconfirmed send of this run either is in the
-      // read just made or never arrived.
-      if (sid) settleUnconfirmedSend(sid, runId, readSeqBefore);
-      const promptWasPending = rpcPromptPendingRef.current;
-      const agentWasActive = sdkAgentActiveRef.current;
-      rpcPromptPendingRef.current = false;
-      sdkAgentActiveRef.current = false;
-      optimisticUserMessageKeyRef.current = null;
-      const wasRunning = settleUiStage();
-      if (promptWasPending) {
-        notifyPromptStage(runId);
-      } else if (agentWasActive && wasRunning) {
-        onAgentEnd?.({ aborted: false });
-      }
-      if (sid) scheduleEventStreamClose(sid);
+    // loadSession reports its own failures; a newer run meanwhile makes this finish stale.
+    if (sid) await loadSession(sid);
+    if (promptRunIdRef.current !== runId) return;
+    // The server is idle: an unconfirmed send of this run either is in the
+    // read just made or never arrived.
+    if (sid) settleUnconfirmedSend(sid, runId, readSeqBefore);
+    const promptWasPending = rpcPromptPendingRef.current;
+    const agentWasActive = sdkAgentActiveRef.current;
+    rpcPromptPendingRef.current = false;
+    sdkAgentActiveRef.current = false;
+    optimisticUserMessageKeyRef.current = null;
+    const wasRunning = settleUiStage();
+    if (promptWasPending) {
+      notifyPromptStage(runId);
+    } else if (agentWasActive && wasRunning) {
+      onAgentEnd?.({ aborted: false });
     }
+    if (sid) scheduleEventStreamClose(sid);
   }, [loadSession, notifyPromptStage, onAgentEnd, scheduleEventStreamClose, settleUiStage, settleUnconfirmedSend]);
 
   const waitForPromptSettlement = useCallback(async (sid: string, runId?: number) => {
@@ -1762,7 +1761,8 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     messagesRef.current = [...messagesRef.current, ...added.messages];
     setEntryIds((prev) => (prev.at(-1) === anchor ? [...prev, ...added.entryIds] : prev));
     setMessages((prev) => (prev.at(-1) === anchorMessage ? [...prev, ...added.messages] : prev));
-    if (leafId) appendedLeafRef.current = { base: activeLeafIdRef.current, lastEntryId: added.entryIds.at(-1)!, leafId };
+    const lastEntryId = added.entryIds.at(-1);
+    if (leafId && lastEntryId) appendedLeafRef.current = { base: activeLeafIdRef.current, lastEntryId, leafId };
     // The cached view covers them too, or the unmount drops it (snapshotCoversLoadedEntries()).
     // Its revision stays the old one, so coming back still reads the session.
     const snapshot = getSessionViewSnapshot(sid);
@@ -1788,7 +1788,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         // unmounts; until then nothing reconnects, which would start the runtime again.
         endedSessionRef.current = sid;
         cancelEventStreamGrace();
-        eventConnectionRef.current?.close();
+        eventConnection.close();
         deleteSessionViewSnapshot(sid);
         onSessionEnded?.(sid);
         return;
@@ -2153,7 +2153,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         setExtensionDialogs((queue) => removeExtensionUiRequest(queue, event.id as string));
         break;
     }
-  }, [addNotice, applyLiveUsage, opts.chatInputRef, cancelEventStreamGrace, dispatch, handleExtensionUiRequest, loadSession, markPromptLanded, notifyPromptStage, onAgentEnd, onSessionEnded, onToolEnd, refreshContextUsage, scheduleEventStreamClose, scrollToBottom, settleUiStage, syncLiveModel]);
+  }, [markPromptLanded, cancelEventStreamGrace, dispatch, addNotice, opts.chatInputRef, handleExtensionUiRequest, eventConnection, onSessionEnded, refreshContextUsage, loadSession, syncLiveModel, applyLiveUsage, settleUiStage, scheduleEventStreamClose, onAgentEnd, notifyPromptStage, scrollToBottom, onToolEnd]);
   handleAgentEventRef.current = handleAgentEvent;
 
   const handleSend = useCallback(async (message: string, images?: AttachedImage[]) => {
@@ -3294,10 +3294,10 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   // The debug panel's view of this page's stream and lease, read on its own
   // clock. Refs and plain copies only: it requests, opens, arms and renders nothing.
   const readDebugSnapshot = useCallback((): DebugClientSession => {
-    let connection: DebugEventConnectionSnapshot | null = null;
+    let connection: DebugEventConnectionSnapshot | null;
     try {
       // A connection built before a hot reload may lack snapshot().
-      connection = eventConnectionRef.current?.snapshot?.() ?? null;
+      connection = eventConnection.snapshot?.() ?? null;
     } catch {
       connection = null;
     }
@@ -3332,7 +3332,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
         last: lease.last && { ...lease.last, reply: lease.last.reply && { ...lease.last.reply } },
       },
     };
-  }, [wantsEventStream]);
+  }, [eventConnection, wantsEventStream]);
 
   useEffect(() => {
     onDebugSnapshotReaderChange?.(readDebugSnapshot);

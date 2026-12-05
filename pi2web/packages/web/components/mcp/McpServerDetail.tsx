@@ -155,7 +155,9 @@ export function McpServerDetail({
           : undefined;
   const whyId = note ? noteId : block ? blockNoticeId : undefined;
   // A test, sign-in or sign-out block that is the write block is said by that notice too.
-  const saidAbove = (reason: McpTestBlock | undefined) => reason !== undefined && reason === block && blockNoticeId !== undefined;
+  /** The notice above that already says why, when it says this reason. */
+  const saidAboveBy = (reason: McpTestBlock | undefined) => (reason !== undefined && reason === block ? blockNoticeId : undefined);
+  const saidAbove = (reason: McpTestBlock | undefined) => saidAboveBy(reason) !== undefined;
 
   return (
     <ConfigDetailStack>
@@ -170,7 +172,7 @@ export function McpServerDetail({
               server={server}
               test={test}
               testBlock={testBlock}
-              describedBy={saidAbove(testBlock) ? blockNoticeId! : testBlockId}
+              describedBy={saidAboveBy(testBlock) ?? testBlockId}
               onTest={onTest}
             />
             <ConfigButton
@@ -269,8 +271,8 @@ export function McpServerDetail({
             run={signIn}
             block={signInBlock}
             signOutBlock={signOutBlock}
-            blockSaidBy={saidAbove(signInBlock) ? blockNoticeId : undefined}
-            signOutBlockSaidBy={saidAbove(signOutBlock) ? blockNoticeId : undefined}
+            blockSaidBy={saidAboveBy(signInBlock)}
+            signOutBlockSaidBy={saidAboveBy(signOutBlock)}
             controlsBusy={controlsBusy}
             signingOut={busy === `sign-out:${key}`}
             onSignIn={onSignIn}

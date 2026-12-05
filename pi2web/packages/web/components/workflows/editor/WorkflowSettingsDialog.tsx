@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { workflowApi, type WorkflowListItem } from "@/lib/api/workflows";
 import type { WorkflowSettings } from "@/lib/workflows/types";
+import { withKey } from "@pi2web/shared/record-keys";
 
 type Draft = WorkflowSettings;
 
@@ -24,20 +25,10 @@ export function WorkflowSettingsDialog({ workflowId, settings, onClose, onApply 
     workflowApi.list().then((body) => setWorkflows(body.items.filter((item) => item.id !== workflowId))).catch(() => undefined);
   }, [workflowId]);
 
-  const set = <K extends keyof Draft>(key: K, value: Draft[K] | undefined) => setDraft((current) => {
-    const next = { ...current };
-    if (value === undefined || value === "") delete next[key];
-    else next[key] = value;
-    return next;
-  });
+  const set = <K extends keyof Draft>(key: K, value: Draft[K] | undefined) => setDraft((current) => withKey(current, key, value === "" ? undefined : value));
   const setBudget = (key: "maxCostUsd" | "maxTokens", value: number | undefined) => setDraft((current) => {
-    const budget = { ...(current.budget ?? {}) };
-    if (value === undefined) delete budget[key];
-    else budget[key] = value;
-    const next: Draft = { ...current };
-    if (Object.keys(budget).length) next.budget = budget;
-    else delete next.budget;
-    return next;
+    const budget = withKey(current.budget ?? {}, key, value);
+    return withKey(current, "budget", Object.keys(budget).length ? budget : undefined);
   });
   const errorTargets = workflows.filter((item) => item.triggerTypes.includes("pi.errorTrigger"));
 

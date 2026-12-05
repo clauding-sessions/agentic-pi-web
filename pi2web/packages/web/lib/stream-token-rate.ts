@@ -28,7 +28,8 @@ export function streamRateStart(key: string | null, tokens: number, now: number)
   const start = { at: now, tokens };
   if (key !== null) {
     starts.set(key, start);
-    if (starts.size > MAX_TRACKED_REPLIES) starts.delete(starts.keys().next().value!);
+    const oldest = starts.keys().next();
+    if (starts.size > MAX_TRACKED_REPLIES && !oldest.done) starts.delete(oldest.value);
   }
   return start;
 }

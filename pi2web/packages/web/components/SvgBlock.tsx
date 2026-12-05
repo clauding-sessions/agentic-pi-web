@@ -67,7 +67,6 @@ export function SvgBlock({ code, isStreaming }: { code: string; isStreaming?: bo
 
   const ready = url !== null && failedUrl !== url;
   const image = (className: string) => (
-    // eslint-disable-next-line @next/next/no-img-element
     <img
       src={url ?? undefined}
       alt={t("i18n.svgImage")}

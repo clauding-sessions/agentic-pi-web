@@ -176,13 +176,13 @@ export function EvaluationsPanel({ workflowId, hasTrigger, unsaved, onOpenExecut
             <table className="wf-table">
               <thead><tr><th>#</th><th>{t("workflows.exec.status")}</th><th>{t("workflows.eval.metrics")}</th><th>{t("workflows.eval.output")}</th><th /></tr></thead>
               <tbody>
-                {open.results.map((result) => (
+                {open.results.map(({ executionId, ...result }) => (
                   <tr key={result.rowIndex}>
                     <td>{result.rowIndex + 1}</td>
                     <td>{t(`workflows.status.${result.status}`)}</td>
                     <td className="wf-mono">{Object.entries(result.metrics).map(([name, value]) => `${name} ${metricText(value)}`).join(" · ") || "–"}</td>
                     <td className="wf-eval-output">{result.errorMessage ?? result.output ?? "–"}</td>
-                    <td>{result.executionId && <button type="button" className="wf-btn wf-btn-sm" onClick={() => onOpenExecution(result.executionId!)}>{t("workflows.list.open")}</button>}</td>
+                    <td>{executionId && <button type="button" className="wf-btn wf-btn-sm" onClick={() => onOpenExecution(executionId)}>{t("workflows.list.open")}</button>}</td>
                   </tr>
                 ))}
               </tbody>

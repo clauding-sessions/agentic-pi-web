@@ -100,7 +100,7 @@ test("a late completion A cannot clear request B's Escape-cancellable pending ma
   const controllerB = new AbortController();
   let currentRequestId = 1;
   let currentController = controllerA;
-  let pendingSnapshot = "A";
+  let pendingSnapshot;
   const finish = (id, controller) => {
     if (!ownsArgumentCompletionRequest(id, currentRequestId, controller, currentController)) return;
     pendingSnapshot = null;

@@ -72,11 +72,10 @@ export function parseDelimitedRecords(
 
   while (index < length && records.length < maxRecords) {
     let value = "";
-    let quotedOpen = false;
     if (text.charCodeAt(index) === 34 /* " */) {
       recordWasQuoted = true;
       index += 1;
-      quotedOpen = true;
+      let quotedOpen = true;
       let segment = index;
       while (index < length) {
         const quote = text.indexOf("\"", index);

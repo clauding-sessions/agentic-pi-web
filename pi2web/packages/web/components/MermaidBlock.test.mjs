@@ -122,7 +122,7 @@ test("CodeBlock keeps a block comment's color on every line it spans", () => {
 
   // The comment's middle line is a row of its own, styled by the row's classes.
   const first = html.match(/<span class="token" style="([^"]*)">\/\* one\n<\/span>/)?.[1];
-  const middle = html.match(/<span class="token markdown-code-line-text" style="([^"]*)">   two\n<\/span>/)?.[1];
+  const middle = html.match(/<span class="token markdown-code-line-text" style="([^"]*)"> {3}two\n<\/span>/)?.[1];
   assert.ok(first);
   assert.equal(middle, first);
   assert.deepEqual(lineRows(html), ["1", "2", "3", "4"]);
@@ -144,7 +144,7 @@ test("CodeBlock owns the pre background without a competing shorthand", () => {
     const pre = html.match(/<pre\b[^>]*>/)?.[0];
     assert.ok(pre);
     assert.match(pre, /background-color:color-mix/);
-    assert.doesNotMatch(pre, /(?:[;\"]|^)background:/);
+    assert.doesNotMatch(pre, /(?:[;"]|^)background:/);
   }
 });
 

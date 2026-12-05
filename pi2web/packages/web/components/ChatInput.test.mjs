@@ -812,7 +812,7 @@ function chatInputCallback(name, context) {
 
 test("while a run streams, a bare /mcp opens Settings or is queued as before", async () => {
   const run = async (value, handled, { mode = "steer", images = [], references = [] } = {}) => {
-    const calls = { builtin: [], prompts: [], steered: [], steered: [], cleared: 0 };
+    const calls = { builtin: [], prompts: [], steered: [], cleared: 0 };
     const sendQueued = chatInputCallback("sendQueued", {
       value,
       attachedImages: images,

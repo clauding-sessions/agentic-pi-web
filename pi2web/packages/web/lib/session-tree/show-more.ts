@@ -3,6 +3,7 @@
 import type { SessionFamily } from "../session-family";
 import { SHOW_MORE_STEP } from "./types";
 import { type FamilyFlagsInput, familyStatus } from "./families";
+import { withoutKey } from "@pi2web/shared/record-keys";
 
 /**
  * The first `limit` families, the `shown` positions "show more" opened past
@@ -69,15 +70,11 @@ export function forgetShownMoreOfFolded(
 ): Record<string, number> {
   const folded = (keys ?? Object.keys(choices)).filter((key) => choices[key] === false && Object.hasOwn(moreShown, key));
   if (folded.length === 0) return moreShown as Record<string, number>;
-  const next = { ...moreShown };
-  for (const key of folded) delete next[key];
-  return next;
+  return Object.fromEntries(Object.entries(moreShown).filter(([key]) => !folded.includes(key)));
 }
 
 /** "Show less": back to the base limit for `key`. */
 export function showLessFamilies(moreShown: Readonly<Record<string, number>>, key: string): Record<string, number> {
   if (!Object.hasOwn(moreShown, key)) return moreShown as Record<string, number>;
-  const next = { ...moreShown };
-  delete next[key];
-  return next;
+  return withoutKey(moreShown, key);
 }

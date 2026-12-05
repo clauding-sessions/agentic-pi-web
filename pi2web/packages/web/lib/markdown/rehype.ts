@@ -58,9 +58,10 @@ function rehypeMatchClobberedIds(): (tree: unknown) => void {
   return (tree: unknown): void => {
     const visit = (node: SanitizedNode): void => {
       if (!node || typeof node !== "object") return;
-      const href = node.properties?.href;
-      if (node.type === "element" && typeof href === "string" && href.startsWith("#") && href.length > 1) {
-        node.properties!.href = `#${markdownClobberPrefix}${href.slice(1)}`;
+      const properties = node.properties;
+      const href = properties?.href;
+      if (properties && node.type === "element" && typeof href === "string" && href.startsWith("#") && href.length > 1) {
+        properties.href = `#${markdownClobberPrefix}${href.slice(1)}`;
       }
       for (const child of node.children ?? []) visit(child);
     };
@@ -79,8 +80,9 @@ function rewriteHrefs(rewrite: (href: string) => string): () => (tree: unknown) 
   return () => (tree: unknown): void => {
     const visit = (node: SanitizedNode): void => {
       if (!node || typeof node !== "object") return;
-      const href = node.properties?.href;
-      if (node.type === "element" && typeof href === "string") node.properties!.href = rewrite(href);
+      const properties = node.properties;
+      const href = properties?.href;
+      if (properties && node.type === "element" && typeof href === "string") properties.href = rewrite(href);
       for (const child of node.children ?? []) visit(child);
     };
     visit(tree as SanitizedNode);
@@ -156,8 +158,9 @@ function markdownHeadingAnchors() {
         // As github-slugger numbers repeats: "a", "a", "a-1" become a, a-1, a-1-1.
         let slug = base;
         while (seen.has(slug)) {
-          seen.set(base, seen.get(base)! + 1);
-          slug = `${base}-${seen.get(base)}`;
+          const count = (seen.get(base) ?? 0) + 1;
+          seen.set(base, count);
+          slug = `${base}-${count}`;
         }
         seen.set(slug, 0);
         child.properties.dataHeadingAnchor = slug;

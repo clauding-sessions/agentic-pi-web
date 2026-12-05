@@ -1,6 +1,7 @@
 // A model's thinking level map in Settings › Models: which provider value each of pi's levels sends.
 
 import { useI18n } from "@/hooks/useI18n";
+import { withKey } from "@pi2web/shared/record-keys";
 
 const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 
@@ -27,12 +28,7 @@ export function ThinkingLevelMapEditor({
   const map = value ?? {};
 
   const setLevel = (level: ThinkingLevel, entry: string | null | "omit") => {
-    const next = { ...map };
-    if (entry === "omit") {
-      delete next[level];
-    } else {
-      next[level] = entry;
-    }
+    const next = withKey(map, level, entry === "omit" ? undefined : entry);
     onChange(Object.keys(next).length ? next : undefined);
   };
 

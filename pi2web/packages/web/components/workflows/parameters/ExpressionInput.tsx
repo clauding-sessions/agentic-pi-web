@@ -89,13 +89,14 @@ export function ExpressionInput({ id, value, readOnly, autoFocusEnd, onChange, m
 
   // Live preview, debounced; nothing to evaluate without data.
   useEffect(() => {
-    if (!env?.preview || !env.hasData || !value.includes("{{")) {
+    const evaluate = env?.preview;
+    if (!evaluate || !env.hasData || !value.includes("{{")) {
       setPreview(null);
       return;
     }
     let live = true;
     const timer = window.setTimeout(() => {
-      env.preview!(`=${value}`).then((result) => live && setPreview(result)).catch(() => undefined);
+      evaluate(`=${value}`).then((result) => live && setPreview(result)).catch(() => undefined);
     }, 150);
     return () => {
       live = false;

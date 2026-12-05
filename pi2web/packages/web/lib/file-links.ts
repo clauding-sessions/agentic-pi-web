@@ -55,8 +55,8 @@ export function normalizeShellDrivePath(filePath: string): string {
   if (!filePath.startsWith("/") || filePath.startsWith("//")) return filePath;
   const match = filePath.match(SHELL_DRIVE_PATH);
   if (!match) return filePath;
-  const [, drive, rest] = match;
-  return `${drive!.toUpperCase()}:/${rest ?? ""}`;
+  const [, drive = "", rest = ""] = match;
+  return `${drive.toUpperCase()}:/${rest}`;
 }
 
 // A file name with a line suffix and no folder (`app.ts:42`, `README.md:3:7`,

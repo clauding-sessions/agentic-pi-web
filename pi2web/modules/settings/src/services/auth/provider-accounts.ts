@@ -11,7 +11,8 @@ import { ServiceError, type ServerContext } from "@pi2web/server";
 import { isProviderUsageId } from "@pi2web/shared/provider-usage-ids";
 import { z } from "zod";
 import { quietBrowserDir } from "../mcp/sign-in.ts";
-import { answerLogin, saveApiKey, startAccountLogin, type PageEvent, type SpawnTerminal } from "./login-flows.ts";
+import { answerLogin, saveApiKey, startAccountLogin, type SpawnTerminal } from "./login-flows.ts";
+import type { LoginPageEvent } from "@pi2web/shared/login-events";
 import { controlBridge, credentialTypes, providerLists } from "./providers.ts";
 import { normalizeUsage } from "./usage-normalize.ts";
 
@@ -58,7 +59,7 @@ export class ProviderAccounts {
   }
 
   /** An account login: `send` gets its events (a URL to open, a question); resolves with how it ended. */
-  async login(provider: string, send: (event: PageEvent) => void, signal: AbortSignal): Promise<PageEvent> {
+  async login(provider: string, send: (event: LoginPageEvent) => void, signal: AbortSignal): Promise<LoginPageEvent> {
     try {
       const end = await this.#withTerminal((spawnTerminal) => startAccountLogin(provider, spawnTerminal, send, signal));
       if (end.type === "success") await this.#forgetCredentials();

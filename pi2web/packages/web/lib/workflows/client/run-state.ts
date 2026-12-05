@@ -23,6 +23,9 @@ export interface RunView {
   costUsd?: number;
 }
 
+/** A node's live sessions, kept when its run view is replaced. */
+const sessionsOf = (node: NodeRunView | undefined): Pick<NodeRunView, "sessions"> => (node?.sessions ? { sessions: node.sessions } : {});
+
 export const EMPTY_RUN_VIEW: RunView = Object.freeze({ nodes: {} }) as RunView;
 
 export function runViewFromRunData(runData: RunData | undefined, status?: ExecutionStatus, executionId?: string): RunView {
@@ -72,7 +75,7 @@ export function reduceRunEvent(view: RunView, event: ExecutionEvent): RunView {
         nodes: {
           ...view.nodes,
           [event.node]: {
-            ...(view.nodes[event.node]?.sessions ? { sessions: view.nodes[event.node]!.sessions } : {}),
+            ...sessionsOf(view.nodes[event.node]),
             status: event.status,
             itemCounts: event.itemCounts,
             runs: event.runIndex + 1,

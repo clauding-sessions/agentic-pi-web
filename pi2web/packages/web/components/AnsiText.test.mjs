@@ -87,6 +87,7 @@ test("strips pi-tui internal cursor and fake cursor markers", () => {
   const html = toHtml("> \x1b_pi:c\x07\x1b_pi:fc\x07中\x1b_pi:/fc\x07");
   assert.equal(html, "<span>&gt; 中</span>");
   assert.doesNotMatch(html, /_pi:/);
+  // eslint-disable-next-line no-control-regex -- terminal escapes are what is matched
   assert.doesNotMatch(html, /\x07/);
 });
 

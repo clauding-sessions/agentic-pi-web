@@ -111,9 +111,18 @@ export function loadGroupExpansion(storage: StorageLike | null = getBrowserStora
   return collapsed;
 }
 
+/** The group choices with `choices` set and put last, so they count as the newest ones kept. */
+export function withNewestGroupChoices(
+  expansion: Readonly<Record<string, boolean>>,
+  choices: Readonly<Record<string, boolean>>,
+): Record<string, boolean> {
+  const older = Object.entries(expansion).filter(([key]) => !Object.hasOwn(choices, key));
+  return { ...Object.fromEntries(older), ...choices };
+}
+
 /**
  * Keeps at most 300 entries, dropping the oldest by insertion order. To mark
- * a choice as recent, delete the key before setting it again.
+ * a choice as recent, put it last (withNewestGroupChoices).
  */
 export function saveGroupExpansion(
   value: Record<string, boolean>,

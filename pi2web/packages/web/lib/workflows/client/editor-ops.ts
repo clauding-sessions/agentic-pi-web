@@ -5,6 +5,7 @@
 import { renameNodeReferences } from "../graph";
 import { newId } from "../ids";
 import type { Connection, ConnectionType, Connections, Item, ParameterValue, Params, WorkflowFile, WorkflowNode } from "../types";
+import { withKey, withoutUndefined } from "@pi2web/shared/record-keys";
 
 export const GRID = 20;
 
@@ -106,11 +107,8 @@ export function updateNode(workflow: WorkflowFile, name: string, patch: NodePatc
     ...workflow,
     nodes: workflow.nodes.map((node) => {
       if (node.name !== name) return node;
-      const next: WorkflowNode = { ...node, ...structuredClone(patch) };
-      for (const [key, value] of Object.entries(patch)) {
-        if (value === undefined) delete (next as unknown as Record<string, unknown>)[key];
-      }
-      return next;
+      // A key the patch sets to undefined is removed: the node falls back to its default.
+      return withoutUndefined<WorkflowNode>({ ...node, ...structuredClone(patch) });
     }),
   };
 }
@@ -119,9 +117,7 @@ export function updateNode(workflow: WorkflowFile, name: string, patch: NodePatc
 export function setParameter(workflow: WorkflowFile, nodeName: string, parameter: string, value: ParameterValue | undefined): WorkflowFile {
   const node = workflow.nodes.find((entry) => entry.name === nodeName);
   if (!node) return workflow;
-  const parameters: Params = { ...node.parameters };
-  if (value === undefined) delete parameters[parameter];
-  else parameters[parameter] = structuredClone(value);
+  const parameters = withKey<Params, string>(node.parameters ?? {}, parameter, value === undefined ? undefined : structuredClone(value));
   return updateNode(workflow, nodeName, { parameters });
 }
 
@@ -161,7 +157,7 @@ export function disconnect(workflow: WorkflowFile, input: ConnectInput): Workflo
   const type = input.type ?? "main";
   if (!hasConnection(workflow, input)) return workflow;
   const connections = cloneConnections(workflow.connections);
-  const outputs = connections[input.source]![type]!;
+  const outputs = connections[input.source]?.[type] ?? [];
   outputs[input.sourceOutput] = (outputs[input.sourceOutput] ?? [])
     .filter((target) => !(target.node === input.target && target.index === input.targetInput && target.type === type));
   return { ...workflow, connections: pruneConnections(connections) };
@@ -206,9 +202,7 @@ export function renameNode(workflow: WorkflowFile, oldName: string, requested: s
 }
 
 export function setPinData(workflow: WorkflowFile, nodeName: string, items: Item[] | undefined): WorkflowFile {
-  const pinData = { ...(workflow.pinData ?? {}) };
-  if (items === undefined) delete pinData[nodeName];
-  else pinData[nodeName] = structuredClone(items);
+  const pinData = withKey(workflow.pinData ?? {}, nodeName, items === undefined ? undefined : structuredClone(items));
   return { ...workflow, pinData };
 }
 

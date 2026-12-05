@@ -88,6 +88,7 @@ import { focusIfLost } from "@/lib/stacked-dialog";
 import { loadAgentStripLocked, saveAgentStripLocked } from "@/lib/agent-strip-lock";
 import { claimDoneChime } from "@/lib/done-chime";
 import { errorMessage } from "@/lib/errors";
+import { withoutKey } from "@pi2web/shared/record-keys";
 
 type SessionCopyField = "file" | "id" | "projectDir" | "gitBranch" | "gitWorktree";
 
@@ -551,9 +552,10 @@ export function AppShell() {
   }, [isMobile, isNarrowMobile, selectedSession?.id, newSessionDraftId]);
 
   useEffect(() => {
-    if (!activeTopPanel || !topBarRef.current) return;
+    const topBar = topBarRef.current;
+    if (!activeTopPanel || !topBar) return;
     const update = () => {
-      const topBarRect = topBarRef.current!.getBoundingClientRect();
+      const topBarRect = topBar.getBoundingClientRect();
       if (activeTopPanel === "agents") {
         setTopPanelPos({
           top: topBarRect.bottom,
@@ -566,7 +568,7 @@ export function AppShell() {
     };
     update();
     const ro = new ResizeObserver(update);
-    ro.observe(topBarRef.current);
+    ro.observe(topBar);
     return () => ro.disconnect();
   }, [activeTopPanel, isMobile]);
 
@@ -921,7 +923,7 @@ export function AppShell() {
       if (!skipWorkspaceRestore) restoreWorkspaceContext(newProject, cwd);
     }
     router.replace(typeof window !== "undefined" ? window.location.pathname : "/", { scroll: false });
-  }, [activeCwd, changeFileWorkspace, invalidateWorkspaceRestore, newSessionCwd, router, selectedSession, restoreWorkspaceContext]);
+  }, [invalidateWorkspaceRestore, newSessionCwd, activeCwd, selectedSession, clearBranches, router, changeFileWorkspace, restoreWorkspaceContext]);
 
   const handleSelectSession = useCallback((session: SessionInfo, isRestore = false, entryId?: string, blockIndex?: number, options?: SelectSessionOptions) => {
     setSearchTarget(entryId ? { sessionId: session.id, entryId, blockIndex } : null);
@@ -974,7 +976,7 @@ export function AppShell() {
     if (!isRestore || new URLSearchParams(window.location.search).get("session") !== session.id) {
       router.replace(`?session=${encodeURIComponent(session.id)}`, { scroll: false });
     }
-  }, [activeCwd, changeFileWorkspace, invalidateWorkspaceRestore, router, isMobile, newSessionCwd, selectedSession]);
+  }, [invalidateWorkspaceRestore, newSessionCwd, selectedSession, activeCwd, clearBranches, isMobile, changeFileWorkspace, router]);
 
   const handleNewSession = useCallback((sessionId: string, cwd: string, projectKey?: string | null, options?: NewSessionOptions) => {
     invalidateWorkspaceRestore();
@@ -1026,7 +1028,7 @@ export function AppShell() {
         chatInputRef.current?.focus();
       });
     }
-  }, [activeCwd, changeFileWorkspace, invalidateWorkspaceRestore, isMobile, newSessionCwd, router, selectedSession]);
+  }, [activeCwd, changeFileWorkspace, clearBranches, invalidateWorkspaceRestore, isMobile, newSessionCwd, router, selectedSession]);
 
   // Global keyboard shortcuts (handles Esc, Ctrl+Alt+N etc.)
   useGlobalKeyboardShortcuts({
@@ -1232,7 +1234,7 @@ export function AppShell() {
       setActiveTopPanel((panel) => panel === "debug" ? panel : null);
       router.replace(cwd ? `?cwd=${encodeURIComponent(cwd)}` : (typeof window !== "undefined" ? window.location.pathname : "/"), { scroll: false });
     }
-  }, [invalidateWorkspaceRestore, router]);
+  }, [clearBranches, invalidateWorkspaceRestore, router]);
 
   const handleOpenFile = useCallback((
     filePath: string,
@@ -2901,12 +2903,9 @@ export function AppShell() {
               onSessionEnded={handleSessionEnded}
               running={runningSessionIds.has(activeAgentTab.sessionId)}
               initialPrompt={sideChatPrompts[activeAgentTab.sessionId]}
-              onInitialPromptConsumed={() => setSideChatPrompts((prev) => {
-                if (!(activeAgentTab.sessionId in prev)) return prev;
-                const next = { ...prev };
-                delete next[activeAgentTab.sessionId];
-                return next;
-              })}
+              onInitialPromptConsumed={() => setSideChatPrompts((prev) => (
+                activeAgentTab.sessionId in prev ? withoutKey(prev, activeAgentTab.sessionId) : prev
+              ))}
               modelsRefreshKey={modelsRefreshKey}
               quoteSelectionEnabled={quoteSelectionEnabled}
               onOpenFile={handleOpenLinkedFile}

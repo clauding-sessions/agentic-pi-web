@@ -29,7 +29,7 @@ export function useMcpCodemodeSave(setLoad: Dispatch<SetStateAction<McpConfigLoa
     // Read back what is stored: a save that timed out may still land, and one
     // refused because the file no longer parses should show that file's error.
     void refresh();
-  }, [refresh]);
+  }, [refresh, setLoad]);
 
   // The mode and the budget share the choice's save state, so each waits for and is waited for by the same writes.
   const saveCodemodeMode = useCallback(async (mode: CodemodeMode) => {
@@ -46,7 +46,7 @@ export function useMcpCodemodeSave(setLoad: Dispatch<SetStateAction<McpConfigLoa
         : current);
     }
     void refresh();
-  }, [refresh]);
+  }, [refresh, setLoad]);
 
   const saveCodemodeInlineBudget = useCallback(async (budget: number | null) => {
     const controller = new AbortController();
@@ -62,7 +62,7 @@ export function useMcpCodemodeSave(setLoad: Dispatch<SetStateAction<McpConfigLoa
         : current);
     }
     void refresh();
-  }, [refresh]);
+  }, [refresh, setLoad]);
 
   useEffect(() => () => {
     saveControllerRef.current?.abort();

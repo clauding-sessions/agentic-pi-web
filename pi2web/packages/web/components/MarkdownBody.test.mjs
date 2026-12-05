@@ -411,7 +411,7 @@ test("keeps typed line breaks in tight list items and headings", () => {
 test("keeps a custom message's text layout as pi's TUI does", () => {
   const layout = (markdown) => renderMarkdown(markdown, { keepTextLayout: true });
 
-  assert.match(layout("╭──╮\n│  ACP  │\n╰──╯\nnext"), /<p>╭──╮<br\/>│  ACP  │<br\/>╰──╯<br\/>next<\/p>/);
+  assert.match(layout("╭──╮\n│  ACP  │\n╰──╯\nnext"), /<p>╭──╮<br\/>│ {2}ACP {2}│<br\/>╰──╯<br\/>next<\/p>/);
   assert.match(layout("Breakdown:\n  Tool   ██  46%\n  Code   █   15%"), /<p>Breakdown:<br\/> {2}Tool {3}██ {2}46%<br\/> {2}Code {3}█ {3}15%<\/p>/);
   // The first line's indent, and each line's own: more than a code block's four.
   assert.match(layout("  one\n      two\nthree"), /<p> {2}one<br\/> {6}two<br\/>three<\/p>/);

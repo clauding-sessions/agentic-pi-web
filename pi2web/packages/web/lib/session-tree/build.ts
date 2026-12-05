@@ -226,8 +226,9 @@ export function buildSessionTree(input: SessionTreeInput): SessionTreeModel {
         if (more) rows.push({ kind: "group-more", key: `more:${project.key}`, projectKey: project.key, ...more, nextShown });
       }
       // The open session's row shows: its header opens with it.
+      const selected = input.selectedSessionId;
       const open = (input.workflowRunsExpanded?.has(project.key) ?? false)
-        || (input.selectedSessionId !== null && workflowFamilies.some((family) => familyIds(family).includes(input.selectedSessionId!)));
+        || (selected !== null && workflowFamilies.some((family) => familyIds(family).includes(selected)));
       rows.push({ kind: "workflow-runs", key: `workflow-runs:${project.key}`, projectKey: project.key, count: workflowFamilies.length, expanded: open, ...activityCounts(workflowFamilies, input) });
       if (open) for (const family of workflowFamilies.slice(0, WORKFLOW_RUNS_VISIBLE_LIMIT)) rows.push(sessionRow(family, "group", project, input));
       if (open && workflowFamilies.length > WORKFLOW_RUNS_VISIBLE_LIMIT) {

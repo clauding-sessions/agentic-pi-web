@@ -11,6 +11,7 @@ import { ConfigField } from "@/components/SettingsUi";
 import type { McpAddDraft } from "@/lib/mcp-settings/add-draft";
 import { mcpFieldOptionalHeader, mcpFieldStoredAs, mcpFieldTakesVariable } from "@/lib/mcp-settings/add-fields";
 import { MCP_IMPORT_FIELD_REASON_KEYS, mcpImportNoteSeverity, mcpImportNoteText } from "@/lib/mcp-settings/add-notes";
+import { withKey } from "@pi2web/shared/record-keys";
 
 /** The importer's notes about the server's name, shown under the name box instead of with the rest. */
 export const NAME_NOTE_CODES: ReadonlySet<string> = new Set(["name-derived", "name-sanitized", "name-deduplicated", "name-taken"]);
@@ -87,12 +88,7 @@ export function McpAddFieldInput({
     ? (reference && !problem ? mcpFieldStoredAs(field, fields, "${" + reference + "}", true) : undefined)
     : mcpFieldStoredAs(field, fields, `‹${t("mcp.add.field.slot")}›`);
   const setValue = (next: string) => onDraftChange({ ...draft, values: { ...draft.values, [field.id]: next } });
-  const setReference = (next: string | undefined) => {
-    const references = { ...draft.references };
-    if (next === undefined) delete references[field.id];
-    else references[field.id] = next;
-    onDraftChange({ ...draft, references });
-  };
+  const setReference = (next: string | undefined) => onDraftChange({ ...draft, references: withKey(draft.references, field.id, next) });
   return (
     <div className="mcp-add-field">
       <ConfigField label={label}>
@@ -202,12 +198,7 @@ export function McpAddSecretInput({
   const reference = draft.secretReferences[label];
   const usesVariable = reference !== undefined;
   const shown = revealHiddenCharacters(label);
-  const setReference = (next: string | undefined) => {
-    const secretReferences = { ...draft.secretReferences };
-    if (next === undefined) delete secretReferences[label];
-    else secretReferences[label] = next;
-    onDraftChange({ ...draft, secretReferences });
-  };
+  const setReference = (next: string | undefined) => onDraftChange({ ...draft, secretReferences: withKey(draft.secretReferences, label, next) });
   return (
     <div className="mcp-add-field">
       <span className="mcp-config-lines">

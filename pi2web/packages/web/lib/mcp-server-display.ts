@@ -16,7 +16,10 @@ import { shortenPath } from "./display-path";
 const HIDDEN_CHARACTERS =
   "\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000"
   + "\\uFE00-\\uFE0F\\u{E0100}-\\u{E01EF}\\u115F\\u1160\\u3164\\uFFA0\\u2800";
+// Each variation selector and filler is matched on its own: what combines with them is what they hide in.
+// eslint-disable-next-line no-misleading-character-class -- single code points, never a combined character
 const HIDDEN_CHARACTER = new RegExp(`[${HIDDEN_CHARACTERS}]`, "gu");
+// eslint-disable-next-line no-misleading-character-class -- as above
 const HAS_HIDDEN_CHARACTER = new RegExp(`[${HIDDEN_CHARACTERS}]`, "u");
 
 /** Whether `text` holds a character `revealHiddenCharacters()` would replace. */

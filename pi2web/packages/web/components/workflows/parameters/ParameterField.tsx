@@ -15,6 +15,7 @@ import { droppedSnippet, ExpressionInput, isFieldDrag } from "./ExpressionInput"
 import { ColorPicker, NumberInput } from "./FieldInputs";
 import { FilterEditor, storedValue } from "./FilterEditor";
 import { FolderField, ModelField } from "./PiPickers";
+import { withoutKey } from "@pi2web/shared/record-keys";
 
 export interface FieldProps {
   /** The field overrides the agent's profile (06 §13): a marker and "Reset to profile". */
@@ -259,11 +260,7 @@ function CollectionEditor({ property, value, nodeType, readOnly, path, onChange 
           />
           {!readOnly && (
             <button type="button" className="wf-icon-btn" aria-label={t("workflows.form.removeOption", { name: child.displayName })}
-              onClick={() => {
-                const next = { ...current };
-                delete next[child.name];
-                onChange(next);
-              }}>
+              onClick={() => onChange(withoutKey(current, child.name))}>
               <WfIcon name="trash" size={14} />
             </button>
           )}

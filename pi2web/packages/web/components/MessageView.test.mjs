@@ -143,6 +143,7 @@ test("a reply's terminal escape sequences are not shown as text (#1753)", () => 
           blockIndex: 0,
         }),
       ));
+      // eslint-disable-next-line no-control-regex -- terminal escapes are what is matched
       assert.doesNotMatch(html, /\x1b|\[\d+(?:;\d+)*m/);
       assert.match(html, /Thinking: Interesting: a plan/);
       assert.equal(html.includes("Second line"), expanded);
@@ -152,6 +153,7 @@ test("a reply's terminal escape sequences are not shown as text (#1753)", () => 
     else globalThis.window = previousWindow;
   }
   const answer = renderMessage({ role: "assistant", content: [{ type: "text", text: "\x1b[1mDone\x1b[0m: **ok**" }] });
+  // eslint-disable-next-line no-control-regex -- terminal escapes are what is matched
   assert.doesNotMatch(answer, /\x1b|\[\d+m/);
   assert.match(answer, /Done: <strong>ok<\/strong>/);
 });

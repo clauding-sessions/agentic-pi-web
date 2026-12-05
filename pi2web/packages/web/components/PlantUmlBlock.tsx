@@ -106,7 +106,6 @@ function PlantUmlImage({ url }: { url: string }) {
   if (failed) return <div className="mermaid-block mermaid-block-error">{t("i18n.plantUmlLoadFailed")}</div>;
 
   const image = (className: string) => (
-    // eslint-disable-next-line @next/next/no-img-element
     <img
       src={url}
       alt={t("i18n.plantUmlDiagram")}

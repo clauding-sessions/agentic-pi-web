@@ -2,6 +2,7 @@
 // diff against the editor's state (nodes matched by their stable id), and applying all of it or
 // only the nodes the person ticked. Client-safe: the editor renders the same diff.
 
+import { entryOf } from "@pi2web/shared/map-entry";
 import { tidyUpPositions } from "../client/layout";
 import { uniqueNodeName } from "../client/editor-ops";
 import { newId } from "../ids";
@@ -138,19 +139,22 @@ export function normalizeProposal(base: WorkflowFile, candidate: unknown, option
 /** New nodes take their place in a tidy-up layout, moved by the offset of a placed neighbour. */
 function placeNewNodes(workflow: WorkflowFile, unplaced: Set<string>, boxOf: (node: WorkflowNode) => { width: number; height: number }): WorkflowFile {
   const byName = new Map(workflow.nodes.map((node) => [node.name, node]));
-  const layout = tidyUpPositions(workflow, (name) => (byName.get(name) ? boxOf(byName.get(name)!) : DEFAULT_BOX));
+  const layout = tidyUpPositions(workflow, (name) => {
+    const node = byName.get(name);
+    return node ? boxOf(node) : DEFAULT_BOX;
+  });
   const placed = workflow.nodes.filter((node) => !unplaced.has(node.name));
   const neighbours = new Map<string, string[]>();
   for (const edge of edgesOf(workflow)) {
-    (neighbours.get(edge.target) ?? neighbours.set(edge.target, []).get(edge.target)!).push(edge.source);
-    (neighbours.get(edge.source) ?? neighbours.set(edge.source, []).get(edge.source)!).push(edge.target);
+    entryOf(neighbours, edge.target, () => []).push(edge.source);
+    entryOf(neighbours, edge.source, () => []).push(edge.target);
   }
   // With nothing placed, the layout is used as it is; otherwise relative to a placed node.
   const anchorOf = (name: string): WorkflowNode | undefined => {
     const seen = new Set([name]);
     const queue = [...(neighbours.get(name) ?? [])];
-    while (queue.length) {
-      const next = queue.shift()!;
+    // for…of also visits what the loop pushes.
+    for (const next of queue) {
       if (seen.has(next)) continue;
       seen.add(next);
       const node = byName.get(next);
@@ -241,7 +245,8 @@ export function applySelectedChanges(base: WorkflowFile, proposal: WorkflowFile,
   const nodes: WorkflowNode[] = [];
   for (const node of base.nodes) {
     if (removedIds.has(node.id)) continue;
-    nodes.push(chosenIds.has(node.id) ? structuredClone(proposalById.get(node.id)!) : node);
+    const proposed = chosenIds.has(node.id) ? proposalById.get(node.id) : undefined;
+    nodes.push(proposed ? structuredClone(proposed) : node);
   }
   for (const node of proposal.nodes) if (chosenIds.has(node.id) && !base.nodes.some((entry) => entry.id === node.id)) nodes.push(structuredClone(node));
   // Names must stay unique when an unchosen base node holds a name a chosen node takes.
@@ -253,18 +258,20 @@ export function applySelectedChanges(base: WorkflowFile, proposal: WorkflowFile,
   const nameById = new Map(nodes.map((node) => [node.id, node.name]));
   const baseIdByName = new Map(base.nodes.map((node) => [node.name, node.id]));
   const proposalIdByName = new Map(proposal.nodes.map((node) => [node.name, node.id]));
+  // An edge between ids, named as the merged nodes are; none when an end is gone.
+  const named = (edge: ProposalEdge, sourceId: string | undefined, targetId: string | undefined): ProposalEdge[] => {
+    const source = sourceId === undefined ? undefined : nameById.get(sourceId);
+    const target = targetId === undefined ? undefined : nameById.get(targetId);
+    return source && target ? [{ ...edge, source, target }] : [];
+  };
   const result: ProposalEdge[] = [];
   for (const edge of edgesOf(base)) {
     const source = baseIdByName.get(edge.source);
-    const target = baseIdByName.get(edge.target);
-    if (!source || !target || chosenIds.has(source) || !nameById.has(source) || !nameById.has(target)) continue;
-    result.push({ ...edge, source: nameById.get(source)!, target: nameById.get(target)! });
+    if (source && !chosenIds.has(source)) result.push(...named(edge, source, baseIdByName.get(edge.target)));
   }
   for (const edge of edgesOf(proposal)) {
     const source = proposalIdByName.get(edge.source);
-    const target = proposalIdByName.get(edge.target);
-    if (!source || !target || !chosenIds.has(source) || !nameById.has(target)) continue;
-    result.push({ ...edge, source: nameById.get(source)!, target: nameById.get(target)! });
+    if (source && chosenIds.has(source)) result.push(...named(edge, source, proposalIdByName.get(edge.target)));
   }
   const connections: Connections = {};
   const seen = new Set<string>();
@@ -273,12 +280,13 @@ export function applySelectedChanges(base: WorkflowFile, proposal: WorkflowFile,
     if (seen.has(key)) continue;
     seen.add(key);
     const outputs = ((connections[edge.source] ??= {})[edge.type] ??= []);
-    while (outputs.length <= edge.sourceIndex) outputs.push([]);
-    outputs[edge.sourceIndex]!.push({ node: edge.target, type: edge.type, index: edge.targetIndex });
+    while (outputs.length < edge.sourceIndex) outputs.push([]);
+    (outputs[edge.sourceIndex] ??= []).push({ node: edge.target, type: edge.type, index: edge.targetIndex });
   }
   const pinData = Object.fromEntries(Object.entries(base.pinData ?? {}).flatMap(([name, items]) => {
     const id = baseIdByName.get(name);
-    return id && nameById.has(id) ? [[nameById.get(id)!, items]] : [];
+    const merged = id === undefined ? undefined : nameById.get(id);
+    return merged ? [[merged, items]] : [];
   }));
   return { ...base, nodes, connections, pinData: pinData as WorkflowFile["pinData"] };
 }

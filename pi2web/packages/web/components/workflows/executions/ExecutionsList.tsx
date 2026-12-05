@@ -98,6 +98,7 @@ export function ExecutionsList({ workflowId, compact = false, selectedId, onOpen
   });
 
   const items = page?.items ?? [];
+  const nextCursor = page?.nextCursor;
   return (
     <div className={`wf-executions${compact ? " is-compact" : ""}`}>
       <div className="wf-toolbar">
@@ -193,8 +194,8 @@ export function ExecutionsList({ workflowId, compact = false, selectedId, onOpen
           </table>
         </div>
       )}
-      {page?.nextCursor && (
-        <button type="button" className="wf-btn wf-btn-ghost wf-btn-sm" onClick={() => void load(page.nextCursor!)}>{t("workflows.exec.more")}</button>
+      {nextCursor && (
+        <button type="button" className="wf-btn wf-btn-ghost wf-btn-sm" onClick={() => void load(nextCursor)}>{t("workflows.exec.more")}</button>
       )}
     </div>
   );

@@ -79,7 +79,6 @@ export function ImageViewer({ filePath, cwd, sourceSessionId, watchEnabled = tru
         {error ? (
           <div style={{ color: "var(--danger)", fontSize: 13 }}>{error}</div>
         ) : (
-          // eslint-disable-next-line @next/next/no-img-element
           <img
             src={src}
             alt={filePath}

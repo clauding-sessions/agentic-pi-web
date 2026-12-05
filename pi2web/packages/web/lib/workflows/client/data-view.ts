@@ -1,6 +1,7 @@
 // [agentic-fork] Item views of the NDV (09-ui.md §5): the schema tree and the table columns.
 
 import type { Item } from "../types";
+import { entryOf } from "@pi2web/shared/map-entry";
 
 export type ValueKind = "string" | "number" | "boolean" | "null" | "array" | "object" | "undefined";
 
@@ -41,19 +42,15 @@ export function childPath(parent: string, key: string | number): string {
 const MAX_DEPTH = 6;
 
 function fieldsOf(values: unknown[], parent: string, depth: number): SchemaField[] {
-  const order: string[] = [];
   const byKey = new Map<string, unknown[]>();
   for (const value of values) {
     if (!value || typeof value !== "object" || Array.isArray(value)) continue;
     for (const [key, entry] of Object.entries(value)) {
-      if (!byKey.has(key)) {
-        byKey.set(key, []);
-        order.push(key);
-      }
-      byKey.get(key)!.push(entry);
+      entryOf(byKey, key, () => []).push(entry);
     }
   }
-  return order.map((key) => describe(key, childPath(parent, key), byKey.get(key)!, depth));
+  // A Map keeps its keys in the order they were first set.
+  return [...byKey].map(([key, entries]) => describe(key, childPath(parent, key), entries, depth));
 }
 
 function describe(key: string, path: string, values: unknown[], depth: number): SchemaField {

@@ -47,7 +47,7 @@ export function useMcpSignIns(cwd: string | null, loadRef: RefObject<McpConfigLo
     if (!mountedRef.current) return;
     setSignIns((runs) => ({ ...runs, [key]: mcpSignInRunAfterStart(result) }));
     if (!result.ok && result.error.reason !== undefined && !result.error.timedOut) void refresh();
-  }, [cwd, refresh]);
+  }, [cwd, loadRef, refresh]);
 
   const pasteSignIn = useCallback(async (server: McpServerInfo, flowId: string, value: string) => {
     const key = mcpServerKey(server);

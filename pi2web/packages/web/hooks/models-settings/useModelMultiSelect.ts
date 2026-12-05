@@ -124,7 +124,7 @@ export function useModelMultiSelect({
     selectionAnchorRef.current = anchor;
     draggedModelRef.current = null;
     setModelDrop(null);
-  }, []);
+  }, [setSelection]);
 
   const exitModelSelection = useCallback(() => {
     setModelSelection(null);

@@ -11,6 +11,7 @@ import { ProviderUsageSummary } from "@/components/ProviderUsageSummary";
 import { answerLogin, logout, type OAuthProvider, openLogin } from "@/lib/api/auth";
 import type { OAuthLoginState } from "@/lib/models-settings/view-state";
 import { SectionTitle } from "./ModelsInputs";
+import type { LoginPageEvent } from "@pi2web/shared/login-events";
 
 export function OAuthDetail({ provider, onRefresh, enabledModels, contextSettings }: {
   provider: OAuthProvider; onRefresh: () => void; enabledModels: EnabledModelsController;
@@ -49,37 +50,32 @@ export function OAuthDetail({ provider, onRefresh, enabledModels, contextSetting
     eventSourceRef.current = es;
 
     es.onmessage = (e) => {
-      const data = JSON.parse(e.data) as {
-        type: string; url?: string; instructions?: string | null;
-        token?: string; message?: string; placeholder?: string | null;
-        userCode?: string; verificationUri?: string; intervalSeconds?: number | null; expiresInSeconds?: number | null;
-        options?: { id: string; label: string }[];
-      };
+      const data = JSON.parse(e.data) as LoginPageEvent;
       if (data.type === "auth") {
-        setLoginState({ phase: "auth", url: data.url!, instructions: data.instructions ?? null, token: data.token! });
-        window.open(data.url!, "_blank", "noopener,noreferrer");
+        setLoginState({ phase: "auth", url: data.url, instructions: data.instructions, token: data.token });
+        window.open(data.url, "_blank", "noopener,noreferrer");
       } else if (data.type === "device_code") {
         setLoginState({
           phase: "device_code",
-          userCode: data.userCode!,
-          verificationUri: data.verificationUri!,
-          intervalSeconds: data.intervalSeconds ?? null,
-          expiresInSeconds: data.expiresInSeconds ?? null,
+          userCode: data.userCode,
+          verificationUri: data.verificationUri,
+          intervalSeconds: data.intervalSeconds,
+          expiresInSeconds: data.expiresInSeconds,
         });
-        window.open(data.verificationUri!, "_blank", "noopener,noreferrer");
+        window.open(data.verificationUri, "_blank", "noopener,noreferrer");
       } else if (data.type === "prompt_request") {
-        setLoginState({ phase: "prompt", message: data.message!, placeholder: data.placeholder ?? null, token: data.token! });
+        setLoginState({ phase: "prompt", message: data.message, placeholder: data.placeholder, token: data.token });
       } else if (data.type === "select_request") {
-        setLoginState({ phase: "select", message: data.message!, options: data.options ?? [], token: data.token! });
+        setLoginState({ phase: "select", message: data.message, options: data.options, token: data.token });
       } else if (data.type === "progress") {
-        setLoginState({ phase: "progress", message: data.message! });
+        setLoginState({ phase: "progress", message: data.message });
       } else if (data.type === "success") {
         es.close();
         setLoginState({ phase: "success" });
         onRefresh();
       } else if (data.type === "error") {
         es.close();
-        setLoginState({ phase: "error", message: data.message! });
+        setLoginState({ phase: "error", message: data.message });
       } else if (data.type === "cancelled") {
         es.close();
         setLoginState({ phase: "idle" });

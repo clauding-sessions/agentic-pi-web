@@ -1,8 +1,10 @@
 import js from "@eslint/js";
 import tseslint from "typescript-eslint";
+import reactHooks from "eslint-plugin-react-hooks";
+import globals from "globals";
 
 export default tseslint.config(
-  { ignores: ["**/node_modules/**", "**/dist/**", "packages/web/**"] },
+  { ignores: ["**/node_modules/**", "**/dist/**", "packages/web/public/**"] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   {
@@ -26,6 +28,20 @@ export default tseslint.config(
     files: ["e2e/**/*.mjs"],
     languageOptions: {
       globals: { Buffer: "readonly", URL: "readonly", fetch: "readonly", process: "readonly", setTimeout: "readonly", clearTimeout: "readonly", setInterval: "readonly", Request: "readonly", document: "readonly", localStorage: "readonly" },
+    },
+  },
+  {
+    // The web app's tests and their helpers run in Node and stand in for the browser (a DOM shim, events, File).
+    files: ["packages/web/**/*.mjs"],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
+  },
+  {
+    // The web app: hooks are called by React's rules, and an effect or memo names everything it reads.
+    files: ["packages/web/**/*.{ts,tsx}"],
+    plugins: { "react-hooks": reactHooks },
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "error",
     },
   },
   {

@@ -78,7 +78,7 @@ export function useWorktreeListing({ selectedCwd, setSelectedCwd, refreshKey, no
         }
       });
     return () => { cancelled = true; };
-  }, [selectedCwd, wtRefreshKey, refreshKey]);
+  }, [selectedCwd, wtRefreshKey, refreshKey, nonGitCwds]);
 
   // Prefer an exact UI selection while a refetch is in flight. Once the
   // response catches up, the server-resolved path handles Windows case and
@@ -130,7 +130,7 @@ export function useWorktreeListing({ selectedCwd, setSelectedCwd, refreshKey, no
     } catch (e) {
       return { error: errorMessage(e) };
     }
-  }, [currentWorktreePath]);
+  }, [currentWorktreePath, setSelectedCwd]);
 
   const refreshWorktrees = useCallback(() => setWtRefreshKey((k) => k + 1), []);
 

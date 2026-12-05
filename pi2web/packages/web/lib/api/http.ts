@@ -36,7 +36,7 @@ export async function readJsonOrThrow<T>(response: Pick<Response, "ok" | "status
     // Only a body that is not JSON becomes the status: an abort or a dropped
     // connection keeps its own error, so a caller still recognises an AbortError.
     if (!(cause instanceof SyntaxError)) throw cause;
-    throw new Error(`HTTP ${response.status}`);
+    throw new Error(`HTTP ${response.status}`, { cause });
   }
   const error = errorText(data);
   if (error) throw new Error(error);

@@ -53,13 +53,14 @@ export function tidyUpPositions(
   }
   const queue = mainNodes.filter((node) => indegree.get(node.name) === 0).sort(compareByPosition).map((node) => node.name);
   for (const name of queue) layer.set(name, 0);
-  while (queue.length) {
-    const name = queue.shift()!;
+  // for…of also visits what the loop pushes.
+  for (const name of queue) {
     for (const edge of graph.children.get(name) ?? []) {
       if (back.has(`${name}\u0000${edge.node}`) || !indegree.has(edge.node)) continue;
       layer.set(edge.node, Math.max(layer.get(edge.node) ?? 0, (layer.get(name) ?? 0) + 1));
-      indegree.set(edge.node, indegree.get(edge.node)! - 1);
-      if (indegree.get(edge.node) === 0) queue.push(edge.node);
+      const remaining = (indegree.get(edge.node) ?? 0) - 1;
+      indegree.set(edge.node, remaining);
+      if (remaining === 0) queue.push(edge.node);
     }
   }
 
@@ -76,9 +77,12 @@ export function tidyUpPositions(
     if (index === 0) column.sort((left, right) => compareByPosition(byName.get(left), byName.get(right)));
     else {
       const score = (name: string) => {
-        const parents = (graph.parents.get(name) ?? []).filter((edge) => rank.has(edge.node));
+        const parents = (graph.parents.get(name) ?? []).flatMap((edge) => {
+          const parentRank = rank.get(edge.node);
+          return parentRank === undefined ? [] : [parentRank * 100 + edge.outputIndex];
+        });
         if (!parents.length) return Number.MAX_SAFE_INTEGER;
-        return parents.reduce((sum, edge) => sum + rank.get(edge.node)! * 100 + edge.outputIndex, 0) / parents.length;
+        return parents.reduce((sum, score) => sum + score, 0) / parents.length;
       };
       column.sort((left, right) => score(left) - score(right) || compareByPosition(byName.get(left), byName.get(right)));
     }
