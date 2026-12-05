@@ -1,39 +1,12 @@
-// The DOCX preview: mammoth turns the document into HTML (no access to files
-// the document links to; images inline as data: URLs). The page is the
-// document's content, so it is served as a document that may load nothing and
-// run nothing (`default-src 'none'`), framed only by the app.
-import type { Stats } from "node:fs";
-import type { FileHandle } from "node:fs/promises";
-import mammoth from "mammoth";
-import { DOCX_PREVIEW_MAX_BYTES } from "@pi2web/files";
-import { fail } from "@pi2web/server";
+// The DOCX preview page around mammoth's HTML: a sheet of paper with the
+// file's name on top. The body is the document's own content; the route
+// serves it as a document that may load nothing and run nothing.
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-export async function docxPreview(handle: FileHandle, info: Stats, fileName: string, csp: string): Promise<Response> {
-  if (info.size > DOCX_PREVIEW_MAX_BYTES) fail(413, "DOCX too large for preview (>10MB)");
-  // Read through the handle the route checked, not by path again.
-  const buffer = await handle.readFile();
-  let body: string;
-  try {
-    body = (await mammoth.convertToHtml({ buffer }, { externalFileAccess: false, convertImage: mammoth.images.dataUri })).value;
-  } catch {
-    fail(400, "Not a readable DOCX file");
-  }
-  return new Response(wrapDocxPreviewHtml(body, fileName), {
-    headers: {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-cache",
-      "Content-Security-Policy": csp,
-      "Referrer-Policy": "no-referrer",
-      "X-Content-Type-Options": "nosniff",
-    },
-  });
-}
-
-function wrapDocxPreviewHtml(bodyHtml: string, fileName: string): string {
+export function docxPreviewPage(bodyHtml: string, fileName: string): string {
   return `<!doctype html>
 <html>
 <head>

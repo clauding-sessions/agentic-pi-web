@@ -73,37 +73,6 @@
     "module-layout": 1,
     "http-outside-controller": 2
   },
-  "modules/files/src/docx.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 1
-  },
-  "modules/files/src/file-index-routes.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 1
-  },
-  "modules/files/src/file-manager.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 1
-  },
-  "modules/files/src/folder-routes.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 1
-  },
-  "modules/files/src/read-routes.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 2
-  },
-  "modules/files/src/schemas.ts": {
-    "module-layout": 1
-  },
-  "modules/files/src/scope.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 1
-  },
-  "modules/files/src/write-routes.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 2
-  },
   "modules/notify/src/endpoints.ts": {
     "module-layout": 1
   },

@@ -22,10 +22,10 @@ test("the source follows docs/architecture.md, or no worse than the baseline", (
 test("importsOf finds static, re-exported and dynamic imports with their names", () => {
   const text = 'import { fail, type App, readJson as rj } from "@pi2web/server";\nexport { x } from "./x.ts";\nimport type { Y } from "./y.ts";\nconst z = await import("./z.ts");';
   assert.deepEqual(importsOf(text), [
-    { specifier: "@pi2web/server", names: ["fail", "App", "readJson"] },
-    { specifier: "./x.ts", names: ["x"] },
-    { specifier: "./y.ts", names: [] },
-    { specifier: "./z.ts", names: [] },
+    { specifier: "@pi2web/server", names: ["fail", "App", "readJson"], typeOnly: false },
+    { specifier: "./x.ts", names: ["x"], typeOnly: false },
+    { specifier: "./y.ts", names: [], typeOnly: true },
+    { specifier: "./z.ts", names: [], typeOnly: false },
   ]);
 });
 
@@ -35,6 +35,7 @@ test("only controllers speak HTTP, and they leave files and processes to service
   assert.deepEqual(checkModuleFile("modules/m/src/services/a.ts", http), { "http-outside-controller": 2 });
   assert.deepEqual(checkModuleFile("modules/m/src/services/a.ts", 'import { ServiceError, type App } from "@pi2web/server";'), {});
   assert.deepEqual(checkModuleFile("modules/m/src/controllers/a-routes.ts", 'import { stat } from "node:fs/promises";'), { "controller-io": 1 });
+  assert.deepEqual(checkModuleFile("modules/m/src/controllers/a-routes.ts", 'import type { Stats } from "node:fs";\nimport { type FileHandle } from "node:fs/promises";'), {});
 });
 
 test("layers import downward only, and modules never import each other", () => {

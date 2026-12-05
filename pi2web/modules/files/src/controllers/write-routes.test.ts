@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, linkSync, lstatSync, mkdirSync, readdirSync, readFileSync, statSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { filesApp, filesUrl } from "./test-support.ts";
+import { filesApp, filesUrl } from "../test-support.ts";
 
 type App = Awaited<ReturnType<typeof filesApp>>;
 

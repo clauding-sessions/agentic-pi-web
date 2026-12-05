@@ -1,12 +1,17 @@
 import { ChosenFolders, FileIndex } from "@pi2web/files";
 import { gitHiddenReasons, gitListFiles } from "@pi2web/git";
 import type { P2wModule } from "@pi2web/server";
-import { fileIndexRoutes } from "./file-index-routes.ts";
-import { fileManagerRoutes } from "./file-manager.ts";
-import { folderRoutes } from "./folder-routes.ts";
-import { readRoutes } from "./read-routes.ts";
-import { localScope } from "./scope.ts";
-import { MAX_UPLOAD_REQUEST_BYTES, writeRoutes } from "./write-routes.ts";
+import { fileIndexRoutes } from "./controllers/file-index-routes.ts";
+import { fileManagerRoutes } from "./controllers/file-manager-routes.ts";
+import { folderRoutes } from "./controllers/folder-routes.ts";
+import { readRoutes } from "./controllers/read-routes.ts";
+import { MAX_UPLOAD_REQUEST_BYTES, writeRoutes } from "./controllers/write-routes.ts";
+import { FileIndexService } from "./services/file-index-service.ts";
+import { FileManagerService } from "./services/file-manager-service.ts";
+import { FileReadService } from "./services/file-read-service.ts";
+import { localScope } from "./services/file-scope.ts";
+import { FileWriteService } from "./services/file-write-service.ts";
+import { FolderService } from "./services/folder-service.ts";
 
 export const filesModule: P2wModule = {
   name: "files",
@@ -18,10 +23,10 @@ export const filesModule: P2wModule = {
   routes(app, ctx) {
     const scope = localScope(ctx);
     const chosen = ChosenFolders.at(ctx.config.stateDir);
-    readRoutes(app, scope, gitHiddenReasons, ctx.config.frameAncestors);
-    writeRoutes(app, scope, chosen);
-    fileIndexRoutes(app, scope, new FileIndex(gitListFiles));
-    folderRoutes(app, ctx, chosen);
-    fileManagerRoutes(app, ctx, scope);
+    readRoutes(app, new FileReadService(scope, gitHiddenReasons), ctx.config.frameAncestors);
+    writeRoutes(app, new FileWriteService(scope, chosen));
+    fileIndexRoutes(app, new FileIndexService(scope, new FileIndex(gitListFiles)));
+    folderRoutes(app, new FolderService(ctx.config.home, chosen));
+    fileManagerRoutes(app, new FileManagerService(scope, ctx.config.host));
   },
 };

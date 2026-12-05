@@ -4,7 +4,7 @@ import { mkdirSync, symlinkSync, writeFileSync, unlinkSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { EXT_TO_LANGUAGE } from "@pi2web/files";
-import { filesApp, filesUrl, minimalDocx } from "./test-support.ts";
+import { filesApp, filesUrl, minimalDocx } from "../test-support.ts";
 
 const json = async (res: Response | Promise<Response>) => (await res).json() as Promise<any>;
 

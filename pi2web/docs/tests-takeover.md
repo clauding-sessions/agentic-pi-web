@@ -149,7 +149,7 @@ handed to `ctx.ui.custom()` components; RPC has no `custom()` (see
 
 | Pi Web | Pi2Web |
 | --- | --- |
-| `app/api/cwd/validate/route.test.mjs` | `modules/files/src/folder-routes.test.ts` (the project's identity; the folder becomes a file root) |
+| `app/api/cwd/validate/route.test.mjs` | `modules/files/src/controllers/folder-routes.test.ts` (the project's identity; the folder becomes a file root) |
 | `lib/directory-browser.test.mjs` | `folder-routes.test.ts` (folders and links to folders, home, parent, a new folder, names that cannot escape). Windows drives are dropped |
 | `lib/default-cwd.test.mjs` | `folder-routes.test.ts` (`defaultFolder`: local date under `~/pi-cwd`) |
 | `app/api/open-in-explorer/route.test.mjs`, `lib/open-in-file-manager.test.mjs` | `folder-routes.test.ts` (only this machine, only the scope, open and reveal commands, WSL) |
@@ -176,7 +176,7 @@ Not taken over:
 | `lib/file-tree-visibility.test.mjs` | `packages/git/src/visibility.test.mjs` (`gitHiddenReasons`), unchanged but for the import |
 | `app/api/git/diff/route.test.mjs` | `modules/git/src/controllers/diff-routes.test.mjs`, the same cases on the Hono routes; the Windows junction case is a POSIX link here, which git takes for a file of its own (no diff) |
 | `lib/worktree.test.mjs`: worktree operations | `packages/git/src/worktree.test.ts` (list, New worktree, refusals #1431, removal, bare clones #1049, submodules) |
-| `app/api/files/list-route.test.mjs`, `app/api/file-index/route.test.mjs`: the Git half | `modules/files/src/read-routes.test.ts` (a tracked `build/`, an ignored `dist/`, a merge conflict listed once) |
+| `app/api/files/list-route.test.mjs`, `app/api/file-index/route.test.mjs`: the Git half | `modules/files/src/controllers/read-routes.test.ts` (a tracked `build/`, an ignored `dist/`, a merge conflict listed once) |
 | (new) | `packages/git/src/run.test.ts`: the acceptance. A repository whose config names fsmonitor, hooks, filters, a diff driver, textconv and an external diff goes through every git function; nothing runs. Also: the environment, the user's own filters kept |
 | (new) | `modules/git/src/controllers/git-routes.test.ts`: status, worktrees in the page's shapes, refusals |
 
@@ -187,12 +187,12 @@ Not taken over:
 
 | Pi Web | Pi2Web |
 | --- | --- |
-| `app/api/files/list-route.test.mjs` | `modules/files/src/read-routes.test.ts` (the name list, `hidden=1`, `.git` never; the Git half moves with T5.2) |
+| `app/api/files/list-route.test.mjs` | `modules/files/src/controllers/read-routes.test.ts` (the name list, `hidden=1`, `.git` never; the Git half moves with T5.2) |
 | `app/api/files/language-route.test.mjs` | `read-routes.test.ts` (languages, a binary file answers `binary`) |
 | `app/api/files/range-route.test.mjs`, `stream-route.test.mjs` | `read-routes.test.ts` (ranges, nosniff, SVG's policy, framing), `packages/files/src/stream.test.ts` (`parseRange`) |
 | `app/api/files/backpressure-route.test.mjs` | `packages/files/src/stream.test.ts` (a client that reads nothing), `read-routes.test.ts` (a client that reads gets the whole file) |
 | `app/api/files/watch-route.test.mjs` | `read-routes.test.ts` (connected, change on write and delete, refusals). The watch counts of the Debug panel come with T10.1 |
-| `app/api/files/manage-route.test.mjs` | `modules/files/src/write-routes.test.ts` |
+| `app/api/files/manage-route.test.mjs` | `modules/files/src/controllers/write-routes.test.ts` |
 | `app/api/files/upload-route.test.mjs`, `lib/file-upload-mode.test.mjs` | `write-routes.test.ts` (conflicts, folder uploads, links on the way, 100 MB, permissions kept) |
 | `lib/file-upload.test.mjs` | `packages/files/src/upload.test.ts` |
 | `app/api/files/linked-directory-route.test.mjs`, `lib/linked-directory.test.mjs` | `read-routes.test.ts` (a link out is listed with its target, not browsable; one to a parent asks first), `write-routes.test.ts` (allow-link: only the target shown, only for a link in the roots, saved) |

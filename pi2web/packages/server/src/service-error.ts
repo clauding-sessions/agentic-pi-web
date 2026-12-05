@@ -2,7 +2,8 @@
 // an HTTP status. The server's error handler turns the kind into one
 // (docs/architecture.md: only controllers speak HTTP).
 
-export type ServiceErrorKind = "invalid" | "forbidden" | "not_found" | "conflict" | "too_large" | "unavailable";
+/** `failed`: a known failure whose message is safe to show (a program that would not start). */
+export type ServiceErrorKind = "invalid" | "forbidden" | "not_found" | "conflict" | "too_large" | "unavailable" | "failed";
 
 export class ServiceError extends Error {
   override name = "ServiceError";
@@ -16,15 +17,18 @@ export class ServiceError extends Error {
   }
 }
 
-const STATUS: Record<ServiceErrorKind, 400 | 403 | 404 | 409 | 413 | 503> = {
+type Status = 400 | 403 | 404 | 409 | 413 | 500 | 503;
+
+const STATUS: Record<ServiceErrorKind, Status> = {
   invalid: 400,
   forbidden: 403,
   not_found: 404,
   conflict: 409,
   too_large: 413,
   unavailable: 503,
+  failed: 500,
 };
 
-export function serviceErrorStatus(error: ServiceError): 400 | 403 | 404 | 409 | 413 | 503 {
+export function serviceErrorStatus(error: ServiceError): Status {
   return STATUS[error.kind];
 }

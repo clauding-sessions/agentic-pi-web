@@ -3,30 +3,25 @@
 import type { Context } from "hono";
 import {
   IMAGE_PREVIEW_MAX_BYTES,
-  checkListableDirectory,
-  checkWatchable,
   documentPreviewKind,
   fileBodyStream,
   getFileExt,
   getImageMime,
   languageOf,
-  listDirectory,
   mediaMime,
-  openFileForRead,
   parseRange,
   pathFromSegments,
   readTextPreviewChunk,
-  watchFile,
-  type FileScope,
-  type HiddenReasons,
 } from "@pi2web/files";
 import { contentDisposition, fail, readQuery, sse, type App } from "@pi2web/server";
 import { basename } from "node:path";
 import type { Stats } from "node:fs";
 import type { FileHandle } from "node:fs/promises";
-import { docxPreview } from "./docx.ts";
-import { ReadQuery } from "./schemas.ts";
-import { fileErrors } from "./scope.ts";
+import { ReadQuery } from "../models/schemas.ts";
+import { docxToHtml } from "../services/docx-preview.ts";
+import type { FileReadService } from "../services/file-read-service.ts";
+import { docxPreviewPage } from "../views/docx-preview-page.ts";
+import { fileErrors } from "./file-errors.ts";
 
 /** The viewer's watch heartbeat (packages/web/lib/file-version.ts: FILE_WATCH_HEARTBEAT_MS). */
 export const FILE_WATCH_HEARTBEAT_MS = 30_000;
@@ -51,14 +46,17 @@ export function filePathOf(c: Context): string {
   return pathFromSegments(pathname.slice("/api/files/".length).split("/"));
 }
 
-export function readRoutes(app: App, scope: FileScope, hiddenReasons: HiddenReasons, ancestors: readonly string[]): void {
+export function readRoutes(app: App, files: FileReadService, ancestors: readonly string[]): void {
   app.get("/api/files/*", async (c) => {
     const query = readQuery(c, ReadQuery);
     return fileErrors(async () => {
       const filePath = filePathOf(c);
-      if (query.type === "list") return list(c, scope, hiddenReasons, filePath, query.hidden === "1");
-      if (query.type === "watch") return watch(c, scope, filePath, query.holder);
-      const { handle, info } = await openFileForRead(scope, filePath);
+      if (query.type === "list") {
+        c.header("Cache-Control", "no-store");
+        return c.json(await files.list(filePath, query.hidden === "1"));
+      }
+      if (query.type === "watch") return watch(c, files, filePath, query.holder);
+      const { handle, info } = await files.open(filePath);
       let handed = false;
       try {
         const response = await answer(c, query, filePath, handle, info, ancestors);
@@ -70,13 +68,6 @@ export function readRoutes(app: App, scope: FileScope, hiddenReasons: HiddenReas
       }
     });
   });
-}
-
-async function list(c: Context, scope: FileScope, hiddenReasons: HiddenReasons, directory: string, showHidden: boolean) {
-  await checkListableDirectory(scope, directory);
-  const entries = await listDirectory(directory, { showHidden, hiddenReasons, realRoots: await scope.realRoots() });
-  c.header("Cache-Control", "no-store");
-  return c.json({ entries, path: directory });
 }
 
 async function answer(c: Context, query: { type: string; offset?: string | undefined }, filePath: string, handle: FileHandle, info: Stats, ancestors: readonly string[]): Promise<Response> {
@@ -93,7 +84,16 @@ async function answer(c: Context, query: { type: string; offset?: string | undef
   if (query.type === "download") return stream(c, handle, info, filePath, mediaMime(filePath) ?? "application/octet-stream", true, ancestors);
   if (query.type === "preview") {
     if (getFileExt(filePath) !== "docx") fail(400, "No preview for this file type");
-    return docxPreview(handle, info, basename(filePath), documentCsp(ancestors));
+    const page = docxPreviewPage(await docxToHtml(handle, info), basename(filePath));
+    return new Response(page, {
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-cache",
+        "Content-Security-Policy": documentCsp(ancestors),
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
   }
   const mime = mediaMime(filePath);
   if (mime) {
@@ -130,12 +130,12 @@ function stream(c: Context, handle: FileHandle, info: Stats, filePath: string, c
   return response;
 }
 
-async function watch(c: Context, scope: FileScope, filePath: string, holder: string | undefined): Promise<Response> {
-  await checkWatchable(scope, filePath);
+async function watch(c: Context, files: FileReadService, filePath: string, holder: string | undefined): Promise<Response> {
+  await files.checkWatchable(filePath);
   return sse(c, (sink) => {
     let stop: (() => void) | undefined;
     try {
-      stop = watchFile(
+      stop = files.watch(
         filePath,
         (change) => sink.send(change, "change"),
         () => sink.close(),

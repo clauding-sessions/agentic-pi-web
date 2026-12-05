@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { defaultFolder, expandFolder } from "./folder-routes.ts";
-import { fileManagerCommand, fileManagerPlatform, windowsPathForWsl } from "./file-manager.ts";
-import { filesApp, filesUrl } from "./test-support.ts";
+import { defaultFolder, expandFolder } from "../services/folder-service.ts";
+import { fileManagerCommand, fileManagerPlatform, windowsPathForWsl } from "../services/file-manager-service.ts";
+import { filesApp, filesUrl } from "../test-support.ts";
 
 const json = async (res: Response | Promise<Response>) => {
   const r = await res;

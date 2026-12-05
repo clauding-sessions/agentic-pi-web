@@ -51,6 +51,8 @@ function sourceFiles(dir: string, pattern: RegExp): string[] {
 interface Import {
   specifier: string;
   names: string[];
+  /** `import type …`: no code runs, so no I/O. */
+  typeOnly: boolean;
 }
 
 /** Every `import … from`, `export … from` and `import("…")` of a file, with the names it takes. */
@@ -63,9 +65,10 @@ export function importsOf(text: string): Import[] {
       .split(",")
       .map((part) => part.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]?.trim() ?? "")
       .filter(Boolean);
-    found.push({ specifier: match[3] ?? "", names: match[1] ? [] : names });
+    const typeOnly = Boolean(match[1]) || (names.length > 0 && /^\{([^}]*)\}$/.test(clause.trim()) && braced.split(",").every((part) => !part.trim() || /^type\s/.test(part.trim())));
+    found.push({ specifier: match[3] ?? "", names: match[1] ? [] : names, typeOnly });
   }
-  for (const match of text.matchAll(/(?:^|[^\w.])import\(\s*["']([^"']+)["']\s*\)/g)) found.push({ specifier: match[1] ?? "", names: [] });
+  for (const match of text.matchAll(/(?:^|[^\w.])import\(\s*["']([^"']+)["']\s*\)/g)) found.push({ specifier: match[1] ?? "", names: [], typeOnly: false });
   return found;
 }
 
@@ -94,10 +97,10 @@ export function checkModuleFile(file: string, text: string): Counts {
   const layer = moduleLayer(file);
   if (layer === undefined) return counts;
   if (layer === "misplaced") add(counts, "module-layout");
-  for (const { specifier, names } of importsOf(text)) {
+  for (const { specifier, names, typeOnly } of importsOf(text)) {
     const http = specifier === "hono" || specifier.startsWith("hono/") || (specifier === "@pi2web/server" && names.some((n) => HTTP_HELPERS.has(n)));
     if (http && layer !== "controllers") add(counts, "http-outside-controller");
-    if (layer === "controllers" && IO_MODULES.has(specifier)) add(counts, "controller-io");
+    if (layer === "controllers" && !typeOnly && IO_MODULES.has(specifier)) add(counts, "controller-io");
     if (specifier.startsWith("@pi2web/module-")) add(counts, "cross-module");
     const target = targetLayer(file, specifier);
     if (layer === "models" && (target === "services" || target === "controllers")) add(counts, "upward-import");
