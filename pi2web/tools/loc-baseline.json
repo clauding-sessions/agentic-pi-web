@@ -1,7 +1,6 @@
 {
   "packages/web/components/AppShell.tsx": 2956,
   "packages/web/components/ChatInput.tsx": 3683,
-  "packages/web/components/ChatMinimap.tsx": 753,
   "packages/web/components/ChatWindow.tsx": 1379,
   "packages/web/components/FileExplorer.tsx": 1870,
   "packages/web/components/MessageView.tsx": 2375,
