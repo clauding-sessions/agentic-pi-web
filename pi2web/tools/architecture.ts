@@ -4,7 +4,7 @@
 // shrink, never grow, and the entry leaves once the file follows the rules.
 // `node tools/architecture.ts --update` lowers the entries to the current counts.
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { dirname, join, normalize, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export type Rule =
@@ -35,7 +35,9 @@ export type Rule =
   /** `export … from`: a forward. Only a package's or module's entry files (its package.json `exports`) may gather others. */
   | "re-export"
   /** A controller file past CONTROLLER_MAX_LINES: its work belongs in services. */
-  | "controller-size";
+  | "controller-size"
+  /** A relative web import into another top folder (`../lib/x`): those name the layer, `@/lib/x`. */
+  | "web-relative-layer";
 
 export type Counts = Partial<Record<Rule, number>>;
 export type Baseline = Record<string, Counts>;
@@ -205,6 +207,8 @@ export function checkWebFile(file: string, text: string): Counts {
   if (reExports > 0) add(counts, "re-export", reExports);
   if (parts[2] === "components" && file.endsWith(".ts")) add(counts, "component-ts");
   const imports = importsOf(code);
+  const crossing = imports.filter(({ specifier }) => specifier.startsWith(".") && normalize(join(dirname(file), specifier)).split(sep).slice(0, 3).join("/") !== parts.slice(0, 3).join("/")).length;
+  if (crossing > 0) add(counts, "web-relative-layer", crossing);
   if (parts[2] === "lib" && !WEB_API(file)) {
     const react = imports.filter(({ specifier }) => REACT_SPECIFIER.test(specifier)).length + (file.endsWith(".tsx") ? 1 : 0);
     if (react > 0) add(counts, "web-model-react", react);

@@ -79,7 +79,8 @@ test("only the API layer names the server's routes, even without a request", () 
 
 test("the web model is plain TypeScript: no React, no hooks, no components, no service calls", () => {
   const react = 'import { useMemo } from "react";\nimport type { ReactNode } from "react";\nimport { Row } from "@/components/Row";\nimport { useX } from "../hooks/useX";';
-  assert.deepEqual(checkWebFile("packages/web/lib/a.ts", react), { "web-model-react": 4 });
+  // The relative import also counts as one into another folder.
+  assert.deepEqual(checkWebFile("packages/web/lib/a.ts", react), { "web-model-react": 4, "web-relative-layer": 1 });
   assert.deepEqual(checkWebFile("packages/web/lib/a.tsx", ""), { "web-model-react": 1 });
   assert.deepEqual(checkWebFile("packages/web/lib/a.ts", "export function useThing() {}\nexport const useOther = () => 1;\nexport function user() {}"), { "hook-in-lib": 2 });
   const service = 'import { readModels } from "@/lib/api/models";\nimport { type ModelsResponse, seg } from "./api/http";\nimport type { Answer } from "./api/agent";';
@@ -94,8 +95,8 @@ test("components hold views only, and hooks never reach into them", () => {
   assert.deepEqual(checkWebFile("packages/web/components/helpers.ts", ""), { "component-ts": 1 });
   assert.deepEqual(checkWebFile("packages/web/components/A.tsx", ""), {});
   const view = 'import type { Anchor } from "@/components/Menu";\nimport { Row } from "../components/Row";\nimport { x } from "@/lib/x";';
-  assert.deepEqual(checkWebFile("packages/web/hooks/useA.ts", view), { "hook-imports-component": 2 });
-  assert.deepEqual(checkWebFile("packages/web/components/B.tsx", view), {});
+  assert.deepEqual(checkWebFile("packages/web/hooks/useA.ts", view), { "hook-imports-component": 2, "web-relative-layer": 1 });
+  assert.deepEqual(checkWebFile("packages/web/components/B.tsx", view.replace("../components/Row", "./Row")), {});
 });
 
 test("a forward is a re-export outside a package's entry files", () => {
@@ -130,4 +131,16 @@ test("a baseline entry allows its count, never more, and shrinks to what is left
   assert.equal(violations(root, {}).length, 2);
   const baseline = { "modules/m/src/helpers.ts": { "module-layout": 1 }, "modules/m/src/gone.ts": { "module-layout": 1 }, "modules/m/src/services/a.ts": { "http-outside-controller": 3 } };
   assert.deepEqual(tightenBaseline(root, baseline), { "modules/m/src/helpers.ts": { "module-layout": 1 }, "modules/m/src/services/a.ts": { "http-outside-controller": 1 } });
+});
+
+test("a web import into another top folder names the layer, not a relative path", () => {
+  const text = [
+    'import { a } from "../../lib/a";',
+    'import type { B } from "../../hooks/useB";',
+    'import { c } from "./c";',
+    'import { d } from "../d";',
+    'import { e } from "@/lib/e";',
+  ].join("\n");
+  assert.deepEqual(checkWebFile("packages/web/components/x/X.tsx", text), { "web-relative-layer": 2 });
+  assert.deepEqual(checkWebFile("packages/web/lib/x.ts", 'import { s } from "../../shared/src/s";'), { "web-relative-layer": 1 });
 });
