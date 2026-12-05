@@ -1,5 +1,5 @@
 // P7 in the UI (new in Pi2Web; Pi Web tested its bundled connectors on the engine only, as
-// modules/workflows/src/bundled-plugins.test.ts does): Workflows › Settings lists the four bundled
+// modules/workflows/src/services/bundled-plugins.test.ts does): Workflows › Settings lists the four bundled
 // plugins with their node types, Reload finds them again, and the Node Creator offers their nodes;
 // a Telegram node added from it is saved with the plugin's type. Then an OAuth2 credential (as
 // the GitHub plugin's) signs in through the popup against a fake provider on another origin: the

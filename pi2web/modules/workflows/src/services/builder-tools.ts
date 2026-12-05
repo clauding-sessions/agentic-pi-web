@@ -8,8 +8,7 @@ import { WorkflowError } from "@pi2web/workflows";
 import { proposalReply, truncateResult, type WorkflowBuilder } from "@pi2web/workflows/builder/host";
 import { z } from "zod";
 import type { EditorOptions } from "./editor-options.ts";
-import type { AgentProfiles } from "./host.ts";
-import type { SkillList } from "./http.ts";
+import type { AgentProfiles, SkillList } from "./host.ts";
 
 const LIST_TIMEOUT_MS = 60_000;
 /** The test run's own limit is ten minutes; the bridge waits a little longer. */

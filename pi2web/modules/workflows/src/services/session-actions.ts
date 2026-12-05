@@ -1,7 +1,8 @@
 // The engine's session operations (WorkflowHost.sessions, deleteSessions, cliSessions), built from
 // the sessions module's handover. That handover answers `undefined`/false for a session that does
 // not exist; here that becomes the engine's `not_found`, which the Pi Session node reports.
-import { HTTPException } from "hono/http-exception";
+import { ServiceError } from "@pi2web/server";
+import { ClientError } from "@pi2web/shared/client-error";
 import { WorkflowError, type SessionActions } from "@pi2web/workflows";
 
 /** The sessions module's handover (its `SessionOperations`), typed here so the modules stay apart. */
@@ -24,14 +25,14 @@ function found<T>(value: T | undefined): T {
 }
 
 /**
- * The sessions module refuses some operations with a message written for the user (`fail()`, such as
- * a session whose folder is gone); those reach the node as they are. Any other error stays internal.
+ * The sessions module refuses some operations with a message written for the user (a ServiceError or
+ * a ClientError, such as a session whose folder is gone); those reach the node as they are. Any other error stays internal.
  */
 async function relay<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
-    if (error instanceof HTTPException) throw new WorkflowError("session_failed", error.message);
+    if (error instanceof ServiceError || error instanceof ClientError) throw new WorkflowError("session_failed", error.message);
     throw error;
   }
 }

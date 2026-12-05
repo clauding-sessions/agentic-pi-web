@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { ServiceError } from "@pi2web/server";
 import { WorkflowError } from "@pi2web/workflows";
 import { sessionActions, type SessionHandover } from "./session-actions.ts";
 
@@ -44,11 +45,10 @@ test("an existing session answers each operation with the handover's value", asy
 });
 
 test("a refusal the sessions module words for the user reaches the node; any other failure stays internal", async () => {
-  const { HTTPException } = await import("hono/http-exception");
   const refusing = sessionActions({
     ...nothing,
     rename: async () => {
-      throw new HTTPException(409, { message: "The session's folder no longer exists, so pi cannot open it to rename it" });
+      throw new ServiceError("conflict", "The session's folder no longer exists, so pi cannot open it to rename it");
     },
     deleteSessions: async () => {
       throw new Error("disk on fire");

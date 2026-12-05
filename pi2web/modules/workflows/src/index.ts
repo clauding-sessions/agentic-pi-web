@@ -15,27 +15,38 @@ import { setAgentSessionDriver } from "@pi2web/workflows/agent/session";
 import { MigrationError } from "@pi2web/workflows/db/index";
 import { closeAllWorkflowEventStreams } from "@pi2web/workflows/engine/events";
 import { z } from "zod";
-import { adminRoutes } from "./admin-routes.ts";
+import { adminRoutes } from "./controllers/admin-routes.ts";
 import { TO_SERVER } from "@pi2web/bridge";
 import { WorkflowBuilder } from "@pi2web/workflows/builder/host";
-import { availableModels, createRpcAgentDriver } from "./agent-driver.ts";
-import { builderRoutes } from "./builder-routes.ts";
-import { editorOptions } from "./editor-options.ts";
-import { WorkflowToolCalls } from "./tool-calls.ts";
-import { credentialRoutes } from "./credential-routes.ts";
-import { editorRoutes } from "./editor-routes.ts";
-import { executionRoutes } from "./execution-routes.ts";
-import { createHost, remoteAgentHost, type AgentProfiles } from "./host.ts";
-import { ApiError, type RouteDeps, type SkillList } from "./http.ts";
-import { evaluationRoutes, projectRoutes } from "./project-routes.ts";
-import { publicWorkflowRoutes } from "./public-routes.ts";
-import { discoverPlugins } from "./plugin-discovery.ts";
-import { OAUTH2_PATHS, oauth2Routes } from "./oauth2-routes.ts";
-import { relayedDelete, sessionActions, type SessionHandover } from "./session-actions.ts";
-import { workflowRoutes } from "./workflow-routes.ts";
+import { availableModels, createRpcAgentDriver } from "./services/agent-driver.ts";
+import { builderRoutes } from "./controllers/builder-routes.ts";
+import { editorOptions } from "./services/editor-options.ts";
+import { WorkflowToolCalls } from "./services/tool-calls.ts";
+import { credentialRoutes } from "./controllers/credential-routes.ts";
+import { editorRoutes } from "./controllers/editor-routes.ts";
+import { executionRoutes } from "./controllers/execution-routes.ts";
+import { createHost, remoteAgentHost, type AgentProfiles } from "./services/host.ts";
+import { ApiError } from "./services/api-error.ts";
+import { BuilderSessions } from "./services/builder-sessions.ts";
+import { CredentialActions } from "./services/credential-actions.ts";
+import { EditorSupport } from "./services/editor-support.ts";
+import { Evaluations } from "./services/evaluations.ts";
+import { ExecutionActions } from "./services/execution-actions.ts";
+import { OAuth2SignIn } from "./services/oauth2-sign-in.ts";
+import { ProjectFolders } from "./services/project-folders.ts";
+import { WorkflowActions } from "./services/workflow-actions.ts";
+import { WorkflowAdmin } from "./services/workflow-admin.ts";
+import type { SkillList } from "./services/host.ts";
+import { evaluationRoutes } from "./controllers/evaluation-routes.ts";
+import { projectRoutes } from "./controllers/project-routes.ts";
+import { publicWorkflowRoutes } from "./controllers/public-routes.ts";
+import { discoverPlugins } from "./services/plugin-discovery.ts";
+import { OAUTH2_PATHS, oauth2Routes } from "./controllers/oauth2-routes.ts";
+import { relayedDelete, sessionActions, type SessionHandover } from "./services/session-actions.ts";
+import { workflowRoutes } from "./controllers/workflow-routes.ts";
 
-export { ProfileRefusal, type AgentProfileDraft, type AgentProfileEntry, type AgentProfiles } from "./host.ts";
-export type { SkillList } from "./http.ts";
+export { ProfileRefusal, type AgentProfileDraft, type AgentProfileEntry, type AgentProfiles } from "./services/host.ts";
+export type { SkillList } from "./services/host.ts";
 
 export interface WorkflowsModuleDeps {
   agentProfiles?(ctx: ServerContext): AgentProfiles;
@@ -138,24 +149,19 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
         }
         return service;
       };
-      const routeDeps: RouteDeps = {
-        service: () => {
-          const current = open?.();
-          if (!current) throw new ApiError("manager_unavailable", "Workflows are not available", 503);
-          return current;
-        },
-        status: () => {
-          const current = open?.();
-          return current ? workflowHealthStatus(current) : (failure ?? "error");
-        },
-        scope,
-        options,
-        ctx,
-        profiles,
-        skills,
+      /** The workflow service; refused while it is unavailable. */
+      const workflows = () => {
+        const current = open?.();
+        if (!current) throw new ApiError("manager_unavailable", "Workflows are not available");
+        return current;
+      };
+      /** The health status: the service's, or why it could not start. */
+      const status = () => {
+        const current = open?.();
+        return current ? workflowHealthStatus(current) : (failure ?? "error");
       };
       // The tools of workflow agents and builder sessions, over the bridge (T9.3).
-      const toolCalls = new WorkflowToolCalls({ service: routeDeps.service, builder: builderOf, lists: { options, profiles, skills, models } });
+      const toolCalls = new WorkflowToolCalls({ service: workflows, builder: builderOf, lists: { options, profiles, skills, models } });
       ctx.processes.onStart((proc) => {
         proc.bridge?.handle(TO_SERVER.workflowTools, () => toolCalls.config(proc));
         proc.bridge?.handle(TO_SERVER.workflowCall, (params) => toolCalls.call(proc, params));
@@ -164,16 +170,17 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
       });
       // The Debug panel's workflow line; it never starts the service.
       ctx.debug.add({ workflows: () => (service ? workflowDebug(service) : null) });
+      const actions = new WorkflowActions(workflows, ctx);
       // Fixed paths first; the routes of one workflow (`/api/workflows/:id`) last.
-      executionRoutes(app, routeDeps);
-      credentialRoutes(app, routeDeps);
-      editorRoutes(app, routeDeps);
-      builderRoutes(app, routeDeps, builderOf);
-      adminRoutes(app, routeDeps);
-      projectRoutes(app, routeDeps);
-      evaluationRoutes(app, routeDeps);
-      oauth2Routes(app, routeDeps);
-      workflowRoutes(app, routeDeps);
+      executionRoutes(app, new ExecutionActions(workflows));
+      credentialRoutes(app, new CredentialActions(workflows));
+      editorRoutes(app, new EditorSupport({ service: workflows, ctx, scope, options, profiles, skills }));
+      builderRoutes(app, new BuilderSessions(workflows, builderOf, ctx), actions);
+      adminRoutes(app, new WorkflowAdmin(workflows, status, scope));
+      projectRoutes(app, new ProjectFolders(workflows, ctx));
+      evaluationRoutes(app, new Evaluations(workflows));
+      oauth2Routes(app, new OAuth2SignIn(workflows));
+      workflowRoutes(app, actions);
     },
     // Webhooks, forms, chats and resumes: on the public listener only (W1, T9.4).
     publicRoutes(app, ctx) {

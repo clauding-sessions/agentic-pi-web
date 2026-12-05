@@ -122,3 +122,6 @@ export async function allowedProject(service: WorkflowService, cwd: string): Pro
   if (!service.store.isTrusted(path)) throw new WorkflowError("project_not_trusted", `The project ${path} is not trusted; trust it first`);
   return path;
 }
+
+/** The skills a session in `cwd` loads (the settings module's lister, handed over in src/modules.ts). */
+export type SkillList = (cwd: string) => Promise<{ name: string; description?: string }[]>;

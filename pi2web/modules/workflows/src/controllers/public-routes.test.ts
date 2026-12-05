@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { segmentsAfter } from "./public-routes.ts";
-import { workflowsApp } from "./test-support.ts";
+import { workflowsApp } from "../test-support.ts";
 
 const node = (id: string, name: string, type: string, parameters: Record<string, unknown> = {}, x = 0) =>
   ({ id, name, type, typeVersion: 1, position: [x, 0], parameters });

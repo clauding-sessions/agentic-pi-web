@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import type { DiscoveredPlugin } from "@pi2web/workflows";
 
 /** `pi2web/workflow-plugins`, next to `modules/`. */
-export const BUNDLED_PLUGINS_DIR = fileURLToPath(new URL("../../../workflow-plugins", import.meta.url));
+export const BUNDLED_PLUGINS_DIR = fileURLToPath(new URL("../../../../workflow-plugins", import.meta.url));
 
 /** A folder with a `package.json` directly below `root`, sorted by name. */
 export function bundledPlugins(root: string = BUNDLED_PLUGINS_DIR): DiscoveredPlugin[] {

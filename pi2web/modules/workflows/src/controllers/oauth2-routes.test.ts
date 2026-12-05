@@ -8,8 +8,8 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { decryptCredential, parseKey, workflowsKeyPath } from "@pi2web/workflows/credentials/store";
-import { DONE_SCRIPT_HASH } from "./oauth2-routes.ts";
-import { workflowsApp } from "./test-support.ts";
+import { DONE_SCRIPT_HASH } from "../views/oauth2-done-page.ts";
+import { workflowsApp } from "../test-support.ts";
 
 /** A credential's stored data as the engine reads it: decrypted from the state folder's database. */
 function storedCredential(stateDir: string, id: string): Record<string, unknown> {
