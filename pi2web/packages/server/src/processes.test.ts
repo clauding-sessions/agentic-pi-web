@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { RpcClient, type RpcClientOptions } from "@pi2web/pi-rpc";
 import { FAKE_PI } from "@pi2web/pi-rpc/testing";
 import { ProcessError, ProcessManager, childEnv, piStartError, type ProcessManagerOptions } from "./processes.ts";
+import { sessionsWithin } from "./session-folders.ts";
 
 const fakeClient = (o: RpcClientOptions) => new RpcClient({ ...o, command: process.execPath, args: [FAKE_PI, ...o.args] });
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -33,6 +37,23 @@ test("starts pi with --session-id for a new session and reuses the process", asy
   await m.open({ cwd: "/tmp", sessionId: "s2", sessionFile: "/x/s2.jsonl" });
   assert.deepEqual(seen[1], ["--mode", "rpc", "--session", "/x/s2.jsonl"]);
   assert.deepEqual(m.all().map((s) => s.sessionId).sort(), ["s1", "s2"]);
+});
+
+test("sessionsWithin finds the sessions in a folder and below it, links resolved, not its namesakes", async (t) => {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "p2w-within-")));
+  const { m } = manager();
+  t.after(async () => {
+    await m.closeAll();
+    rmSync(base, { recursive: true, force: true });
+  });
+  for (const dir of ["proj/sub", "proj2"]) mkdirSync(join(base, dir), { recursive: true });
+  symlinkSync(join(base, "proj"), join(base, "link"));
+  await m.open({ cwd: join(base, "proj"), sessionId: "root" });
+  await m.open({ cwd: join(base, "proj/sub"), sessionId: "below" });
+  await m.open({ cwd: join(base, "link"), sessionId: "linked" });
+  await m.open({ cwd: join(base, "proj2"), sessionId: "namesake" });
+  const ids = (await sessionsWithin(m.sessions(), join(base, "proj"))).map((p) => p.sessionId).sort();
+  assert.deepEqual(ids, ["below", "linked", "root"]);
 });
 
 test("a new session without an id gets a fresh UUID", async (t) => {

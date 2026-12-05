@@ -3,10 +3,10 @@
 // mcp/describe.ts). Trusting stops the folder's pi processes, which load the
 // project's resources when they start again, never in the middle of a run.
 // Refusals carry a `reason` the dialog translates.
-import { realpath, stat } from "node:fs/promises";
-import { isWithin, type FileScope } from "@pi2web/files";
+import { stat } from "node:fs/promises";
+import type { FileScope } from "@pi2web/files";
 import { TrustStore, TrustUnreadableError, canonical } from "@pi2web/pi-config";
-import { ServiceError, type ServerContext } from "@pi2web/server";
+import { ServiceError, sessionsWithin, type ServerContext } from "@pi2web/server";
 import { readProjectMcpListing } from "./mcp/describe.ts";
 
 export class ProjectTrust {
@@ -41,11 +41,7 @@ export class ProjectTrust {
     try {
       const current = await this.#store.status(cwd, config.home);
       if (!current.requiresTrust) throw refusal("conflict", "trust-not-required", "This project has no resources that require trust");
-      const folder = canonical(cwd);
-      const affected = [];
-      for (const proc of processes.sessions()) {
-        if (isWithin(await realpath(proc.cwd).catch(() => proc.cwd), folder)) affected.push(proc);
-      }
+      const affected = await sessionsWithin(processes.sessions(), canonical(cwd));
       if (affected.some((p) => p.busy)) throw refusal("conflict", "session-busy", "Wait for the active session to finish before trusting this project");
       const decisionPath = await this.#store.trust(cwd);
       await Promise.all(affected.map((p) => processes.close(p.sessionId)));

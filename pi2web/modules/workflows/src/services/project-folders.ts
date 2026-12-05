@@ -1,10 +1,8 @@
 // Project folders whose .pi/workflows the list reads (01 §1, 12 §4): added
 // (and trusted, if the user says so) or forgotten; the files stay.
-import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
-import { isWithin } from "@pi2web/files";
 import { TrustStore, TrustUnreadableError, canonical } from "@pi2web/pi-config";
-import type { ServerContext } from "@pi2web/server";
+import { sessionsWithin, type ServerContext } from "@pi2web/server";
 import type { WorkflowService } from "@pi2web/workflows";
 import { ApiError } from "./api-error.ts";
 import { allowedProject } from "./host.ts";
@@ -65,11 +63,7 @@ export class ProjectFolders {
         await this.#trust.trust(path);
         return;
       }
-      const folder = canonical(path);
-      const affected = [];
-      for (const proc of processes.sessions()) {
-        if (isWithin(await realpath(proc.cwd).catch(() => proc.cwd), folder)) affected.push(proc);
-      }
+      const affected = await sessionsWithin(processes.sessions(), canonical(path));
       if (affected.some((proc) => proc.busy)) throw new ApiError("folder_busy", "Wait for the active session in this folder to finish before trusting it");
       await this.#trust.trust(path);
       await Promise.all(affected.map((proc) => processes.close(proc.sessionId)));

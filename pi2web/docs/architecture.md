@@ -61,6 +61,10 @@ Rules:
   Errors of the packages that are the user's to see (`FileError`) extend
   `ClientError` (`@pi2web/shared`) and carry their status; the same handler
   answers them.
+  Two areas keep an error of their own, because their panels translate a
+  code rather than a message: MCP settings throw `Refusal` (`reason`), the
+  workflows `ApiError` (`code`, the n8n-style answers of 08-api.md). Their
+  controllers turn them into the answer.
 - **Modules are independent.** A module imports `packages/*`, never another
   module. Where one needs another's data, `src/modules.ts` hands it over.
 - **Downward only.** `models/` imports no service or controller; `services/`
