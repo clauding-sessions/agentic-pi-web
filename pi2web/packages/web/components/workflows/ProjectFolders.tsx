@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Workflows › project folders (01-data-model.md §1, 12 §4): the folders whose
 // `.pi/workflows/` the list reads, their trust, adding (optionally trusting) and forgetting one.
 

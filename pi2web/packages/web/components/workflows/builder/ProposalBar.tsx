@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] The proposal's bar over the canvas (10-builder.md §4): the agent's summary, issues,
 // Accept, Discard, and "Review one by one" with a tick per node and its parameters before and after.
 

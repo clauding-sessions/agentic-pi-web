@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Pi Web's own pickers for workflow parameters (06 §3): the chat's ModelSelector for
 // `loadOptionsMethod: "models"` and the DirectoryPicker for project folders
 // (`loadOptionsMethod: "projects"`), so a node is configured the way a chat is.

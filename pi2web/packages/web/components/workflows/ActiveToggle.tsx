@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] The Active switch of a workflow (09-ui.md §2.1, §3.1): list rows and the editor
 // header. A failed activation stays off and reports its message to the caller.
 

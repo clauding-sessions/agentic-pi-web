@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] The line above a workflow session's transcript (06-pi-agent.md §10): which workflow,
 // execution and node started it, or that it is the workflow's builder, with links.
 

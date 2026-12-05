@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] The workflow area (09-ui.md §1): its own narrow left navigation and the views
 // behind /workflows/**, chosen from the URL. Loaded lazily from app/workflows, so the chat bundle
 // does not carry it.

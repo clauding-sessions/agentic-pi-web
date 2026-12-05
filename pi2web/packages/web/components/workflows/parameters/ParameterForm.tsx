@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Forms generated from a node type's `properties` (09-ui.md §6, 11 §2). Every field
 // but `noDataExpression` options switches between Fixed and Expression; an expression is stored
 // n8n-style with a leading "=".

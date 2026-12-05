@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Node Creator, the right panel (09-ui.md §4): search with focus on open, the trigger
 // list for an empty workflow, otherwise categories. Arrows move, Enter adds, → opens a category,
 // ← goes back.

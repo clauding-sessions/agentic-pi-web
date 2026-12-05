@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Overview › Workflows (09-ui.md §2.1): search (`/` focuses it), sort, rows with tags,
 // update time, trigger icons, last run and 7-day cost, the Active switch; menu with open,
 // duplicate, export, delete. A failed activation shows as a toast with a link into the editor.

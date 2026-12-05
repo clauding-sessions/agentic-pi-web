@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Create or edit a credential (09-ui.md §2.3): type choice, then a form generated
 // from the credential type. Secrets come back as "__secret__" and stay unchanged unless typed over.
 

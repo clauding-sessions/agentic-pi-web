@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] The credential types (built-in and plugins', P7) for labels; one request per page load.
 
 import { useEffect, useState } from "react";

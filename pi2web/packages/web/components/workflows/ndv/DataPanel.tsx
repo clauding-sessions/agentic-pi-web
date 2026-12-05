@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Items of a node run as Schema, Table or JSON (09-ui.md §5), used for the NDV's
 // INPUT and OUTPUT columns. The table renders only the rows in view (virtual scrolling), its columns
 // can be resized, and hovering a row marks the linked items on the other side (pairedItem); JSON

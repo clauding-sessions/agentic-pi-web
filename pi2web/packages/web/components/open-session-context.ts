@@ -1,5 +1,3 @@
-"use client";
-
 import { createContext } from "react";
 
 /** Opens a session inside this page, as picking its sidebar row does; false

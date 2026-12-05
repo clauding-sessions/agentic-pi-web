@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Editor menu ⋯ › Versions (09 §9): the saved versions with their source; picking one
 // shows it read-only on the canvas with the differences to the current state (like the builder's
 // preview); "Compare with" picks another version as the base instead of the current state; Restore

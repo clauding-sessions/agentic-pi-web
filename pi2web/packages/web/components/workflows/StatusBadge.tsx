@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Execution status as symbol plus text (09-ui.md §2.2, §12: never colour alone).
 
 import { useI18n } from "@/hooks/useI18n";

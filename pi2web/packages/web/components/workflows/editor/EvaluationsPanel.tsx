@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Editor › Evaluations (plan §2.1, P6): the workflow's test dataset (rows of input
 // and expected output, edited as JSON), "Run evaluation" over the saved version, and past runs
 // with their average metrics, the change to the run before and each row's result.

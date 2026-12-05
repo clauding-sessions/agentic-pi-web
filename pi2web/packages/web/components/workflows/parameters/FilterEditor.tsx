@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Condition editor of the `filter` parameter type (If, later Filter and Switch). The
 // value keeps n8n's filter shape, so conditions copy between n8n and Pi Web.
 

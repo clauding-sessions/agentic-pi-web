@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Overview › Executions (09-ui.md §2.2). A row opens the execution in its workflow's
 // editor frame.
 

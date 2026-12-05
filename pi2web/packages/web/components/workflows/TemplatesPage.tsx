@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Overview › Templates (plan §2.1, P6): the workflows that ship with Pi Web. "Use"
 // creates an inactive copy and opens it in the editor.
 

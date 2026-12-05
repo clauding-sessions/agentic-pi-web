@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useId, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import {

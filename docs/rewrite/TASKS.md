@@ -980,6 +980,11 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
       - Typecheck, Lint und LOC-Budget grün. Die Wurzel ist unverändert (nur `docs/rewrite`).
     - **Abweichungen, offen zur Bestätigung:** T11.1/1–7 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md). Zur Entscheidung: S10 (Inhalt fehlt), W3 (eigener Prozess statt Kennzeichnung?), KaTeX-Major-Update.
 
+- [x] **T11.1a Gesamt-Review vor der Paketierung** (auf Wunsch des Nutzers, 2026-12-05)
+  - **Umfang:** der ganze Code in `pi2web/` auf Sicherheit, UI-Design, UX, Barrierefreiheit, Sprache, Build und Doku; gegenprüfen und korrigieren.
+  - **Ergebnis:** [REVIEW-GESAMT.md](REVIEW-GESAMT.md): zehn Befunde behoben (u. a. offene Weiterleitung nach dem Token-Login, fehlender Tastaturfokus an 11 Feldern, Status-Farben unter WCAG-Kontrast im hellen Theme, unübersetzte Texte, Build-Warnung, veraltete README), fünf offen zur Entscheidung (dort am Ende). Bedrohungsmodell ergänzt (`pi2web/docs/threat-model.md`).
+  - Typecheck, Lint, LOC-Budget, `npm test` (1 230, 136 ohne `pi`/`bwrap` übersprungen) und Web-Tests (1 956) grün; `npm run build` ohne Warnung; `test:slow` nicht gelaufen (kein `pi` in der Umgebung). Keine Abweichung vom Plan.
+
 - [ ] **T11.2 Doku und Paketierung**
   - **Doku:** README mit Positionierung und Vergleich, Installation, Konfiguration, Docker (fail closed), Bedrohungsmodell.
   - **Paket:** npm-Paket `pi2web`, Docker-Image, `CHANGELOG.md`.

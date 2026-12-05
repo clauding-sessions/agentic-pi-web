@@ -7,7 +7,7 @@
 import type { Context } from "hono";
 import { FileError, IMAGE_PREVIEW_MAX_BYTES, getImageMime, languageOf, mediaMime, pathFromSegments } from "@pi2web/files";
 import { methodAvailable, type Method, type MethodParams, type MethodResult } from "@pi2web/remote-protocol";
-import { contentDisposition, fail, type App } from "@pi2web/server";
+import { contentDisposition, fail, requireJsonBody, type App } from "@pi2web/server";
 import { isRemotePath, parseRemotePath, remotePath } from "@pi2web/shared/remote-ids";
 import { z } from "zod";
 import type { RemoteConnections } from "./connections.ts";
@@ -131,7 +131,8 @@ export function workspaceRoutes(app: App, deps: WorkspaceDeps): void {
   });
 
   app.post("/api/cwd/validate", async (c, next) => {
-    // Hono keeps the parsed body: the local route reads it again when this one hands on.
+    // The same refusal as the local route's readJson; Hono keeps the parsed body, so that route reads it again when this one hands on.
+    requireJsonBody(c);
     const body = ValidateBody.safeParse(await c.req.json().catch(() => undefined));
     const device = body.success ? target(body.data.cwd) : undefined;
     if (!device) return next();

@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] NDV blocks above the parameters: the node's credentials (choose or create one)
 // and a webhook node's Test / Production URLs with "Listen for test event" (07 §4, 09 §5).
 

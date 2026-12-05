@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Field assignments of Edit Fields (`assignmentCollection`): name, type, value; the
 // value may be an expression ("=…").
 

@@ -1,5 +1,3 @@
-"use client";
-
 // Settings › Permissions (T7.4): the rules every tool call is checked against
 // before it runs (GET/PUT /api/tool-permissions). A rule names a tool (with
 // `*` wildcards) and, for bash and pi's file tools, a command or path pattern;

@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, type RefObject } from "react";
 import { subscribeChatAppearance } from "@/hooks/useChatAppearance";
 import { subscribeFontPreferences } from "@/hooks/useFontPreferences";

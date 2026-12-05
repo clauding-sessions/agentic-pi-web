@@ -1,5 +1,3 @@
-"use client";
-
 import { createContext, Fragment, memo, useContext, useMemo, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import { useI18n } from "@/hooks/useI18n";

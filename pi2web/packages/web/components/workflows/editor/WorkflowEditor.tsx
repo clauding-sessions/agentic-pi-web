@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] The workflow editor (09-ui.md §3): header with name, tags, Editor | Executions and
 // Save; the canvas with its footer (zoom, tidy up, undo, Execute workflow); the Node Creator on the
 // right; the NDV as a modal. All edits go through the EditorStore as undo steps.

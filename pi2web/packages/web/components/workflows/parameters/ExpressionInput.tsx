@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] The expression field (09-ui.md §6, 03-expressions.md §5): autocomplete of roots,
 // fields of the available data, methods by type and node names; a live preview evaluated on the
 // server against the editor's run data (150 ms debounce); fields dragged from INPUT insert at the

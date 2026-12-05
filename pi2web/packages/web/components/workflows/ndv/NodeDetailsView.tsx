@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Node Details View (09-ui.md §5): INPUT | Parameters/Settings | OUTPUT in a modal,
 // as tabs on the phone. Input shows the chosen parent's latest output; Output the node's own,
 // with output tabs, Pin and pin editing.

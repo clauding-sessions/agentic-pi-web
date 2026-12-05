@@ -134,6 +134,16 @@ test("the startup URL's token logs in and is removed from the address", async ()
   assert.equal(bad.headers.get("set-cookie"), null);
 });
 
+test("the token login stays on this site when the path starts with two slashes", async () => {
+  const { request } = setup();
+  for (const path of ["//evil.example/x", "///evil.example", "/%2Fevil.example"]) {
+    const res = await request(`${path}?token=${TOKEN}`);
+    assert.equal(res.status, 303);
+    const location = res.headers.get("location") ?? "";
+    assert.equal(new URL(location, ORIGIN).origin, ORIGIN, `${path} → ${location}`);
+  }
+});
+
 test("the token in the URL is ignored when a password is configured", async () => {
   const { request } = setup({ env: { P2W_PASSWORD: "pw" }, credential: "pw" });
   const res = await request("/?token=pw");

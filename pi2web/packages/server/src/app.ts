@@ -225,7 +225,8 @@ function tokenLogin(c: Context, ctx: ServerContext, token: string): Response {
   const url = new URL(c.req.url);
   url.searchParams.delete("token");
   c.header("Referrer-Policy", "no-referrer");
-  return c.redirect(url.pathname + url.search, 303);
+  // One leading slash: `//host/…` in Location is another site (open redirect).
+  return c.redirect(`/${url.pathname.replace(/^[/\\]+/, "")}${url.search}`, 303);
 }
 
 function startSession(c: Context, ctx: ServerContext): void {

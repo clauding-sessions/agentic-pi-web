@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] The editor of `code` and `json` parameters (Code node, JSON fields): a textarea over
 // a Prism rendering of the same text, with line numbers and Tab indentation. Pi Web already ships
 // Prism (react-syntax-highlighter's PrismLight, languages loaded on demand), so no editor library is

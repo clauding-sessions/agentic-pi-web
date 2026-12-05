@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { buildQuotedSelection } from "@/lib/quoted-selection";
@@ -188,7 +186,7 @@ export function QuoteSelectionPopover({ rootRef, chatInputRef, startSideChat }: 
             onAbort={closeQuotedSelection}
             isStreaming={false}
           />
-          {quoteError && <div role="alert" style={{ color: "#dc2626", fontSize: 12, overflowWrap: "anywhere" }}>{quoteError}</div>}
+          {quoteError && <div role="alert" style={{ color: "var(--danger)", fontSize: 12, overflowWrap: "anywhere" }}>{quoteError}</div>}
         </fieldset>
       ) : <>
       <button

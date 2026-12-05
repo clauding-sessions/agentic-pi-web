@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { ChatWindow } from "./ChatWindow";
 import type { ChatInputHandle } from "./ChatInput";

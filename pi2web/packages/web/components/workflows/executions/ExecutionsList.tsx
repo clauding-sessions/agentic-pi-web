@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Executions as a table (global, 09-ui.md §2.2) or a narrow list (in the editor,
 // §7). Live: any start or finish event reloads the first page; status filter, multi-select delete,
 // cursor paging.

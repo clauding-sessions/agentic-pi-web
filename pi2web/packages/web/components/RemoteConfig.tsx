@@ -1,5 +1,3 @@
-"use client";
-
 // Settings › Remote (T12.4): orchestrator mode and its listener, invitations
 // (with the verification code to compare before a PC is paired), and the
 // paired PCs with their versions, allowed folders and rights. Folders and

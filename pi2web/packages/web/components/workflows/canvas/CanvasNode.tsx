@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Nodes on the canvas (09-ui.md §3.2): the square standard node, the D-shaped
 // trigger, the wide Pi Agent with its sub-node ports, and the sticky note. Status is shown as
 // symbol and text, never by colour alone (§12).

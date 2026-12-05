@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] The Pi Agent's parts of the NDV (06 §13): the live transcript of its session (the
 // chat panel, with steer and stop), the cost line, and "Save as agent profile" (06 §2).
 

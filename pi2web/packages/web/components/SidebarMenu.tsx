@@ -1,5 +1,3 @@
-"use client";
-
 import { Children, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref, type SyntheticEvent } from "react";
 import { createPortal } from "react-dom";
 import { CheckIcon } from "./SidebarIcons";

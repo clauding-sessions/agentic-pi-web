@@ -1,7 +1,7 @@
 export { createApp, type App, type AppEnv, type Logger, type P2wModule, type ServerContext } from "./app.ts";
 export { AuthThrottle, Authenticator } from "./auth.ts";
 export { ConfigError, DEFAULT_PUBLIC_PORT, expandHome, isLoopbackHost, loadConfig, type Config } from "./config.ts";
-export { contentDisposition, fail, jsonError, readJson, readQuery } from "./http.ts";
+export { contentDisposition, fail, jsonError, readJson, readQuery, requireJsonBody } from "./http.ts";
 export { checkPi, resolvePiPath, MIN_PI_VERSION, type PiCheck } from "@pi2web/pi-rpc";
 export { ProcessError, ProcessManager, SessionProcess, childEnv, type ExitReason, type OpenTarget } from "./processes.ts";
 export type { RemoteOpenTarget, RemoteOpened, RemotePc, RemoteSessionHost, RemoteSessionInfo, RemoteSessionRow, RemoteTaskInput, RemoteTaskResult, RemoteTasks } from "./remote-host.ts";

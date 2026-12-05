@@ -1,5 +1,3 @@
-"use client";
-
 import { useCallback, useState, type RefObject } from "react";
 import { sendAgentCommand } from "@/lib/agent-client";
 import { rekeyDraft, setDraft, type ChatDraft } from "@/lib/draft-store";

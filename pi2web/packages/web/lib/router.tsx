@@ -1,5 +1,3 @@
-"use client";
-
 // The app's few routes (`/`, `/login`, `/workflows/**`) on the History API.
 // It offers the parts of next/navigation and next/link that Pi Web used, so the
 // components kept their calls: `useRouter`, `useSearchParams`, `useParams`, `Link`.

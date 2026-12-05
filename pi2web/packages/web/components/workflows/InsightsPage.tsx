@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Overview › Insights (plan §7, P6): runs, failure rate, run time and cost over a
 // range, with the change against the range before; runs per day; cost per workflow and model; the
 // most frequent errors. Read from GET /api/workflows/insights.

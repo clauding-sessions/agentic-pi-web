@@ -57,7 +57,7 @@ test("a collapsed link that leaves the project is marked on its row", () => {
 test("ordinary directories render no link notice", () => {
   const html = renderNode({ ...linkedNode, outsideLinkTarget: undefined, loaded: true });
   assert.doesNotMatch(html, /outside this project|Allow browsing/);
-  assert.match(html, />empty</);
+  assert.match(html, />Empty folder</);
 });
 
 test("a link that encloses the project or home folder warns and confirms before allowing", () => {

@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Options a property loads at runtime (`typeOptions.loadOptionsMethod`). Projects come
 // from POST /api/workflows/node-options; models from GET /api/models, which already applies
 // enabledModels and the selector's order. Each method is fetched once per page.

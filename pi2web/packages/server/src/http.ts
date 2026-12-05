@@ -15,12 +15,17 @@ export function fail(status: ContentfulStatusCode, message: string): never {
   throw new HTTPException(status, { message });
 }
 
+/** Refuses a body that is not declared as JSON (415), before anything reads it. */
+export function requireJsonBody(c: Context): void {
+  if (!isJsonContentType(c.req.header("content-type"))) fail(415, "Content-Type must be application/json");
+}
+
 /**
  * Reads a JSON body and validates it. Requiring a JSON content type also keeps
  * HTML forms out: a cross-site form cannot send `application/json`.
  */
 export async function readJson<S extends z.ZodType>(c: Context, schema: S): Promise<z.infer<S>> {
-  if (!isJsonContentType(c.req.header("content-type"))) fail(415, "Content-Type must be application/json");
+  requireJsonBody(c);
   let body: unknown;
   try {
     body = await c.req.json();

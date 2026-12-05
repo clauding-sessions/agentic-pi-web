@@ -1,5 +1,3 @@
-"use client";
-
 // Settings › General: the model that names a new session from its first
 // message (`/api/sessions/title-settings`); the session's own model when none.
 import { useEffect, useState } from "react";

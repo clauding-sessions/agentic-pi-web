@@ -1,5 +1,3 @@
-"use client";
-
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useHorizontalStrip } from "@/hooks/useHorizontalStrip";
 import { useI18n } from "@/hooks/useI18n";

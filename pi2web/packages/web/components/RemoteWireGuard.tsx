@@ -1,5 +1,3 @@
-"use client";
-
 // Settings › Remote › WireGuard (T12.6): the tunnel for PCs outside the LAN.
 // The orchestrator's key is made here on first use; its file is a download
 // for `wg-quick up`, and again, with every PC in it, for `wg syncconf` while

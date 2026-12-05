@@ -1,5 +1,3 @@
-"use client";
-
 import { useContext } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { formatShortRelativeTime } from "@/lib/i18n/format";

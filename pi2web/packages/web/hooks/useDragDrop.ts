@@ -1,5 +1,3 @@
-"use client";
-
 import { useState, useCallback, useRef } from "react";
 import type { DroppedItem } from "@/lib/file-upload-client";
 import { readSessionDrag, SESSION_DRAG_MIME } from "@/lib/session-drag";

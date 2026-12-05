@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Workflows › Settings (08 §6, 12 §3, §7, §8.5): global settings, retention and
 // pruning, provider rate limits, the credential key's state, a backup, and the audit log.
 

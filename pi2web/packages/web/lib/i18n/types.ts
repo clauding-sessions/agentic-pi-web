@@ -1,16 +1,16 @@
-/** 内置的可用界面语言。 */
+/** The interface languages that ship with Pi2Web. */
 export type Locale = "en" | "zh-CN" | "zh-TW" | "de"; // [agentic-fork] "de"
 
-/** 翻译字符串使用的简单插值参数。 */
+/** Values for a message's `{name}` placeholders. */
 export type TranslationParams = Record<string, string | number>;
 
-/** 可注册的语言包定义。 */
+/** A language pack. */
 export interface LocalePlugin {
-  /** 语言包唯一标识。 */
+  /** Unique id (a locale). */
   id: string;
-  /** 用于语言选择菜单的显示名称。 */
+  /** Its name in the language menu. */
   label: string;
-  /** 以稳定 key 索引的翻译消息。 */
+  /** Messages by stable key. */
   messages: Record<string, string>;
 }
 

@@ -22,6 +22,14 @@ body {
   outline-offset: var(--focus-offset);
 }
 
+/* Fields that turn the outline off inline and draw no focus of their own
+   (WCAG 2.4.7): the same ring, inset so a clipping container keeps it.
+   The composer's card shows its own focus (composer.css). */
+:is(input, select, textarea)[style*="outline: none"]:not(.chat-input-textarea):focus-visible {
+  outline: var(--focus-w) solid var(--focus-color) !important;
+  outline-offset: calc(var(--focus-w) * -1) !important;
+}
+
 /* Quiet scrollbars: a thin thumb in the dim text color, no track. */
 * {
   scrollbar-color: color-mix(in srgb, var(--text-dim) 32%, transparent) transparent;

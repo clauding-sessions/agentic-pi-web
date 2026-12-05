@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Workflow settings (09-ui.md §8, 01 §2.2), grouped: general, execution, saved data,
 // budget, notifications. Changes go into the editor's draft as one undo step and save with it.
 

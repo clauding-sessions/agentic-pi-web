@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] The canvas (09-ui.md §3.2) on @xyflow/react. The workflow is the truth: nodes and
 // edges are derived from it, React Flow keeps only transient drag positions, and every change goes
 // back through the callbacks (the editor turns them into undo steps). Read-only for executions.

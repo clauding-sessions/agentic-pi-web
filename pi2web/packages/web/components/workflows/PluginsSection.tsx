@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Workflows › Settings › Workflow plugins (11 §4, P7): what loaded, from where, with
 // which node types, and why a plugin did not load. Packages are installed in Settings › Plugins.
 

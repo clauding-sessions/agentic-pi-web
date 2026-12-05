@@ -1,5 +1,3 @@
-"use client";
-
 // The folder picker's way to a paired remote PC (T12.4): one button per
 // connected PC, which opens its allowed folders (`/@remote/<device>`), and
 // one back to this computer while a remote folder is shown. Nothing shows

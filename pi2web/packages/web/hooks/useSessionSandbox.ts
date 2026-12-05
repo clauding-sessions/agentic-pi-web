@@ -1,5 +1,3 @@
-"use client";
-
 // The composer's sandbox switch (T8.1). An open session shows the choice its
 // file records (the detail's `sandbox`), refined by the bridge once pi runs it
 // (get_sandbox: on, or unavailable with a reason); changing it is set_sandbox,

@@ -1,5 +1,3 @@
-"use client";
-
 // The composer's sandbox switch (T8.1): off, on without network, on with
 // network; the bridge's state (unavailable, with its reason) and the project's
 // choice for new sessions. Styled like the tool preset menu next to it.
@@ -25,7 +23,7 @@ const CHOICES: Record<Option, SandboxChoice> = {
 
 const optionOf = (choice: SandboxChoice): Option => (!choice.enabled ? "off" : choice.network ? "online" : "offline");
 
-const WARNING = "#d97706";
+const WARNING = "var(--warning)";
 
 export function SandboxControl({ sandbox, changing, error, disabled, projectChoice, onChange, onSaveProjectChoice, isMobile, controlSize, showLabel }: Props) {
   const { t } = useI18n();

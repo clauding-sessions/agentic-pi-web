@@ -125,3 +125,13 @@ test("a file path the routes refuse (an encoded slash) answers 403, not an inter
   assert.deepEqual(await response.json(), { error: "Access denied" });
   assert.equal((await call("/api/files/tmp%2fx?type=mkdir", {})).status, 403);
 });
+
+test("the remote folder check refuses a body that is not JSON, as the local route does", async (t) => {
+  const { raw } = setup(t);
+  const response = await raw("/api/cwd/validate", {
+    method: "POST",
+    headers: { "content-type": "text/plain" },
+    body: JSON.stringify({ cwd: "/@remote/abc/home" }),
+  });
+  assert.equal(response.status, 415);
+});

@@ -2,8 +2,8 @@
 
 A secure, auditable web UI for the [pi coding agent](https://github.com/earendil-works/pi) you already have installed.
 
-> **Status: under construction.** Pi2Web is being rebuilt in this folder next to the
-> current app. It is not usable yet. Progress: [`../docs/rewrite/TASKS.md`](../docs/rewrite/TASKS.md).
+> **Status: pre-release.** The features below are complete and tested; the npm package and
+> the Docker image are not published yet. Progress: [`../docs/rewrite/TASKS.md`](../docs/rewrite/TASKS.md).
 
 ## What makes it different
 
@@ -14,9 +14,9 @@ A secure, auditable web UI for the [pi coding agent](https://github.com/earendil
   extension code never sees the server's secrets.
 - **Secure by default.** A random access token from the first start, optional
   password, no network binding without authentication, fail closed.
-- **Tool approval** (planned): allow, ask or deny per tool and command pattern.
+- **Tool approval:** allow, ask or deny per tool and command pattern, asked in the browser (Settings › Permissions).
 - **Optional OS sandbox** for the agent's commands and file tools: bubblewrap on Linux, `sandbox-exec` on macOS; per session in the composer, per project and with granted folders in Settings › Sandbox.
-- **Workflows** (planned): a visual workflow editor with pi as an agent node.
+- **Workflows:** a visual workflow editor with pi as an agent node, triggers (schedule, webhooks, forms, chats) on a public listener of their own, and Build with pi.
 - **Small code.** Every new source file stays under 400 lines; CI enforces it. Files taken over
   from Pi Web's UI are listed in `tools/loc-baseline.json` and may only shrink.
 
@@ -91,6 +91,13 @@ modules/     One package per feature area (chat, sessions, files, …): routes, 
 | `P2W_DEV` | `0` | `1` adds a bare chat page at `/dev/chat` |
 | `P2W_ENCRYPTION_KEY` | unset | Key for workflow credentials (32 bytes, Base64 or hex); without it, `workflows.key` in the state folder |
 | `P2W_WORKFLOW_SHUTDOWN_GRACE_MS` | `30000` | On shutdown, running workflow executions get this long to finish before they are canceled |
+| `P2W_WORKFLOWS` | unset | `0` starts no workflow triggers (schedules, webhooks, forms, session and file events) |
+| `P2W_WEBHOOK_SYNC_TIMEOUT_MS` | `300000` | How long a webhook that answers with the workflow's result waits for it |
+| `P2W_WORKFLOW_ENV_ALLOW` | unset | Environment variables a workflow may read as `$env`, comma-separated; none otherwise |
+| `P2W_WORKFLOW_JS_ALLOW` | unset | Modules the JavaScript Code node may `require()`, comma-separated |
+| `P2W_WORKFLOW_JS_MODULES_DIR` | the server's folder | Where those modules are resolved from |
+| `P2W_WORKFLOW_PYTHON` | `python3` | The interpreter of the Python Code node |
+| `P2W_SKIP_VERSION_CHECK` | unset | `1` turns off the check for a newer Pi2Web (as does pi's `PI_OFFLINE`) |
 
 `pi2web rotate-secrets` replaces the server key and access token, which logs every browser out.
 `pi2web workflows backup <folder> [--no-binary]` copies the workflow data into a new folder (never the

@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Overview › Variables (09-ui.md §2.3): an editable key/value table, saved as a
 // whole (PUT /api/workflows/variables), read in expressions as `$vars.<key>`.
 

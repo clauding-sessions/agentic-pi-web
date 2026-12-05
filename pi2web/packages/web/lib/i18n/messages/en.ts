@@ -1,6 +1,6 @@
 import type { LocalePlugin } from "../types";
 
-/** Pi2Web 内置英语语言包。 */
+/** The English messages, the reference every other language follows. */
 export const enLocale: LocalePlugin = {
   id: "en",
   label: "English",
@@ -795,6 +795,7 @@ export const enLocale: LocalePlugin = {
     "files.deleted": "Deleted",
     "files.renamed": "Renamed",
     "files.untracked": "Untracked",
+    "files.emptyFolder": "Empty folder",
     "files.conflict": "Conflict",
     "files.newlyUploaded": "Newly uploaded",
     "files.containsChangedFiles": "Contains changed files",
@@ -845,6 +846,7 @@ export const enLocale: LocalePlugin = {
     "files.audioLoadFailed": "Failed to load audio",
     "files.videoLoadFailed": "Failed to load video",
     "files.dropToUpload": "Release to upload to {directory}",
+    "chat.providerError": "Error: {message}",
     "chat.loadingSession": "Loading session...",
     "chat.runningTool": "Running tool...",
     "chat.generatingToolInput": "Generating parameters...",
@@ -1674,6 +1676,8 @@ export const enLocale: LocalePlugin = {
     "i18n.subscription": "Subscription",
     "i18n.subscriptions": "Subscriptions",
     "i18n.customEndpoint": "Custom endpoint format",
+    "i18n.compatibleEndpoint": "OpenAI- or Anthropic-compatible",
+    "i18n.apiKeys": "API keys",
     "i18n.noChanges": "No changes",
     "i18n.branches": "Branches",
     "i18n.noActiveSession": "No active session",

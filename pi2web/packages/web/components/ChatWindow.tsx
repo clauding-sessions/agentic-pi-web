@@ -1,4 +1,3 @@
-"use client";
 import { registerAbortHandler } from "@/hooks/useKeyboardShortcuts";
 import { isHiddenRelation, SIDE_BOUNDARY_MESSAGE_TYPE } from "@/lib/session-family";
 import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -1460,8 +1459,8 @@ const StreamingReply = memo(function StreamingReply({ store, onCommit, toolResul
 const NOTICE_MIN_HEIGHT_PX = 60;
 const NOTICE_LINE_BOX_PX = 21;
 const NOTICE_TEXT_PADDING_Y_PX = (NOTICE_MIN_HEIGHT_PX - 2 - NOTICE_LINE_BOX_PX) / 2;
-// Toast 整体高度上限；文本区高度上限 = 整体上限 - 上下边框（全局 box-sizing: border-box，
-// 文本区的 max-height 已包含它自己的上下 padding，不能再减一次）
+// The toast's height limit; its text area's is that minus the top and bottom border
+// (box-sizing is border-box everywhere, so the text area's max-height already holds its padding).
 const NOTICE_MAX_HEIGHT_PX = 500;
 const NOTICE_TEXT_MAX_HEIGHT_PX = NOTICE_MAX_HEIGHT_PX - 2;
 
@@ -1492,9 +1491,9 @@ function NoticeShelf({ notices, floating = false, onPauseChange }: { notices: No
     >
       {notices.map((notice, index) => {
         const color = notice.type === "error"
-          ? "#ef4444"
+          ? "var(--danger)"
           : notice.type === "warning"
-            ? "#d97706"
+            ? "var(--warning)"
             : notice.type === "success"
               ? "#10b981"
               : "var(--accent)";
@@ -1517,8 +1516,8 @@ function NoticeShelf({ notices, floating = false, onPauseChange }: { notices: No
               gap: 10,
               minHeight: NOTICE_MIN_HEIGHT_PX,
               height: "auto",
-              // 整体高度上限：超出后由文本区内部滚动承担（见下方 span 的 overflowY），
-              // 容器自身保持 hidden，小圆点固定在顶部不随文本滚动
+              // Past the limit the text area scrolls (the span's overflowY below); the container
+              // stays hidden, so the dot stays at the top instead of scrolling with the text.
               maxHeight: NOTICE_MAX_HEIGHT_PX,
               // The floating wrapper is pointerEvents:"none" (click-through by design),
               // so the toast itself must opt back into interactivity or hover events never reach it

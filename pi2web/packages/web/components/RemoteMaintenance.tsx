@@ -1,5 +1,3 @@
-"use client";
-
 // Settings › Remote, one PC's pi and runner (T12.7): their versions against
 // what this orchestrator offers, the updates, and pi's packages. With remote
 // maintenance on at the PC, the orchestrator runs them there; otherwise the

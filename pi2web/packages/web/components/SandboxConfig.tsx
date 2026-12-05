@@ -1,5 +1,3 @@
-"use client";
-
 // Settings › Sandbox (T8.1): which projects start new sessions sandboxed, and
 // the folders a sandboxed session's tools may read or write besides the
 // project (GET/PUT /api/sandbox/settings). A folder that weakens the sandbox

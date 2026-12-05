@@ -1,5 +1,3 @@
-"use client";
-
 import { Link } from "@/lib/router"; // [agentic-fork]
 import {
   memo,

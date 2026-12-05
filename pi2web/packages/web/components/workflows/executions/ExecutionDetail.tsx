@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] One execution in the editor frame (09-ui.md §7): the read-only canvas of the
 // workflow as it ran, status per node and item counts on the edges, live while it runs. A click on
 // a node opens the NDV with that run's input and output. On the phone: the nodes as a list.

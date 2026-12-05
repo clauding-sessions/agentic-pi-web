@@ -1,5 +1,3 @@
-"use client";
-
 // [agentic-fork] Overview › Credentials (09-ui.md §2.3): name, type, used in N workflows, changed;
 // create and edit through the generated form, test, delete (asks again while in use).
 

@@ -1,5 +1,3 @@
-"use client";
-
 import { useId, useMemo } from "react";
 import type { McpServerConfig } from "@/lib/pi-sdk-types";
 import type { McpResponse } from "@/lib/api-types";

@@ -2,12 +2,7 @@ import type { Locale, TranslationParams } from "./types";
 
 type MessagesByLocale = Record<string, Record<string, string>>;
 
-/**
- * 替换翻译消息中的简单插值占位符。
- * @param message 原始翻译消息
- * @param params 插值参数
- * @returns 完成参数替换后的消息
- */
+/** Fills a message's `{name}` placeholders from `params`; unknown ones stay as written. */
 export function interpolateMessage(message: string, params: TranslationParams = {}): string {
   return message.replace(/\{([\w.-]+)\}/g, (token, name: string) => {
     const value = params[name];
@@ -15,14 +10,7 @@ export function interpolateMessage(message: string, params: TranslationParams = 
   });
 }
 
-/**
- * 从当前语言和英语语言包中解析消息。
- * @param locale 当前语言
- * @param key 翻译 key
- * @param messages 各语言的消息字典
- * @param params 可选的插值参数
- * @returns 翻译结果，缺失时返回 key
- */
+/** The message for `key` in `locale`, else in English, else the key itself. */
 export function translateMessage(
   locale: Locale,
   key: string,
@@ -37,13 +25,7 @@ export function translateMessage(
   return interpolateMessage(message, params);
 }
 
-/**
- * 按当前语言格式化相对时间。
- * @param date 要格式化的时间
- * @param locale 当前语言
- * @param now 用于测试或特殊场景的当前时间
- * @returns locale-aware 的相对时间文本
- */
+/** `date` as relative time in `locale` ("3 minutes ago"); `now` for tests. */
 export function formatRelativeTime(date: Date | string, locale: Locale, now = new Date()): string {
   const target = date instanceof Date ? date : new Date(date);
   const diffMs = target.getTime() - now.getTime();
@@ -59,13 +41,7 @@ export function formatRelativeTime(date: Date | string, locale: Locale, now = ne
   return new Intl.RelativeTimeFormat(locale, { numeric: "always" }).format(value, unit as Intl.RelativeTimeFormatUnit);
 }
 
-/**
- * 今天只显示时刻；更早的时间和会话列表一样用相对时间。
- * @param timestamp 毫秒时间戳
- * @param locale 当前语言
- * @param now 用于测试或特殊场景的当前时间
- * @returns 今天的时刻，或更早时间的相对时间文本
- */
+/** Today's times as a clock time; earlier ones as relative time, like the session list. Empty for an invalid timestamp. */
 export function formatUpdatedTime(timestamp: number, locale: Locale, now = new Date()): string {
   const target = new Date(timestamp);
   if (Number.isNaN(target.getTime())) return "";
@@ -84,11 +60,8 @@ const SHORT_TIME_UNITS: Record<Locale, { now: string; minute: string; hour: stri
 };
 
 /**
- * 侧边栏右侧一列使用的紧凑相对时间（"5m"、"3小时"）。
- * @param date 要格式化的时间
- * @param locale 当前语言（未知语言按英语）
- * @param now 用于测试或特殊场景的当前时间
- * @returns 紧凑的相对时间文本；未来时间按“刚刚”，无效时间为空字符串
+ * The compact relative time of the sidebar's right column ("5m", "3 Std."). An unknown locale
+ * uses English, a future time reads as "now", an invalid one is empty.
  */
 export function formatShortRelativeTime(date: Date | string, locale: Locale, now = new Date()): string {
   const target = date instanceof Date ? date : new Date(date);

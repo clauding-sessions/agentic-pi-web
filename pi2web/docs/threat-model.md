@@ -73,6 +73,18 @@ remote PCs.
 - **Dependencies.** `typescript-eslint` 8.74.0 and `minimatch` 11.0.10 (dev):
   the high and moderate findings of `npm audit` are gone.
 
+## Fixed in the follow-up review
+
+The whole-code review before packaging (2026-12-05) found two more:
+
+- **Open redirect after the token login.** `GET //evil.example/?token=<valid>`
+  set the cookie and redirected to `//evil.example/`, another site. The
+  redirect now keeps one leading slash. Test: `packages/server/src/app.test.ts`.
+- **Remote folder check without the JSON content type.** The remote
+  module's `POST /api/cwd/validate` read any body; it now refuses one that is
+  not `application/json` with 415, as `readJson` does everywhere else.
+  Test: `modules/remote/src/remote.test.ts`.
+
 ## Remote runners
 
 All points of [threat-model-remote.md](threat-model-remote.md) §8 are
@@ -109,3 +121,9 @@ needs majors (KaTeX 0.19, Mermaid 12.4). Proposed for after the switch
 - W4: a workflow plugin package runs in the server process (T9.5/3).
 - S10 is not checked: its content is unknown (T11.1/1).
 - Low: KaTeX (above).
+- Login cookies are signed, not stored: logging out deletes the browser's
+  cookie, but a copied cookie stays valid until it expires (30 days).
+  `pi2web rotate-secrets` (or a new password) ends every session at once.
+- One login throttle for every caller (`AuthThrottle`): whoever reaches the
+  admin port can keep the operator's next attempt waiting up to a minute.
+  That is the price of having no trustworthy client address to key on.
