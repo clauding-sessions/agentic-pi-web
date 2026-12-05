@@ -14,6 +14,7 @@ import { FLOW_NODES } from "./flow.ts";
 import { TRANSFORM_NODES } from "./transform.ts";
 import { mergeNode } from "./merge.ts";
 import { piAgent } from "./pi-agent.ts";
+import { remoteAgent } from "./remote-agent.ts";
 import { AGENT_SUBNODES } from "./agent-subnodes.ts";
 import { piNotify } from "./notify.ts";
 import { fileTrigger, gitTrigger, sessionTrigger } from "./pi-triggers.ts";
@@ -39,6 +40,7 @@ export const PI_NODES: readonly NodeType[] = [
   fileTrigger,
   gitTrigger,
   piAgent,
+  remoteAgent,
   ...AGENT_SUBNODES,
   piNotify,
   gitNode,

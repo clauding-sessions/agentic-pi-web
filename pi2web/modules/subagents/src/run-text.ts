@@ -2,6 +2,7 @@
 // subagentNotificationText, subagentToolDetails). The model sees only the
 // text, so it always names the session id; the page draws the details
 // (`kind: "pi-web-subagent"`, the Agent card).
+import { runOutcome as sharedOutcome } from "@pi2web/shared/run-outcome";
 
 export type RunStatus = "queued" | "running" | "completed" | "failed" | "aborted" | "interrupted";
 
@@ -80,29 +81,5 @@ export function notFoundText(id: string, candidates: readonly { id: string; desc
   return `${text}\nThis session's latest subagents:\n${candidates.map((c) => `- ${c.id}${c.description ? `: ${c.description}` : ""}`).join("\n")}`;
 }
 
-interface AssistantMessage {
-  content?: unknown;
-  stopReason?: unknown;
-  errorMessage?: unknown;
-}
-
-const textOf = (message: AssistantMessage) =>
-  Array.isArray(message.content)
-    ? message.content.filter((part): part is { type: "text"; text: string } => part?.type === "text" && typeof part.text === "string").map((part) => part.text).join("")
-    : "";
-const hasToolCalls = (message: AssistantMessage) => Array.isArray(message.content) && message.content.some((part) => part?.type === "toolCall");
-
-/**
- * A run's outcome from the assistant messages it appended: every message that ended its turn without
- * tool calls, joined, plus the last one however it ended; its stop reason decides the status.
- */
-export function runOutcome(messages: readonly AssistantMessage[]): Pick<RunInfo, "status" | "result" | "error"> {
-  const last = messages.at(-1);
-  if (!last) return { status: "failed", error: "The subagent ended without an answer." };
-  const texts = messages.filter((m, i) => i === messages.length - 1 || !hasToolCalls(m)).map(textOf).filter((t) => t.trim());
-  const result = texts.join("\n\n");
-  const withResult = result ? { result } : {};
-  if (last.stopReason === "aborted") return { status: "aborted", ...withResult };
-  if (last.stopReason === "error") return { status: "failed", error: typeof last.errorMessage === "string" && last.errorMessage ? last.errorMessage.slice(0, 2_000) : "The model request failed.", ...withResult };
-  return { status: "completed", ...withResult };
-}
+/** A run's outcome from the assistant messages it appended (@pi2web/shared/run-outcome). */
+export const runOutcome = (messages: Parameters<typeof sharedOutcome>[0]): Pick<RunInfo, "status" | "result" | "error"> => sharedOutcome(messages);

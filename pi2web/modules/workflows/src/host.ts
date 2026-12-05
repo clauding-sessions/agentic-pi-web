@@ -10,7 +10,8 @@ import { stat } from "node:fs/promises";
 import { isAbsolute, resolve } from "node:path";
 import type { FileScope } from "@pi2web/files";
 import { TrustStore, type THINKING_LEVELS } from "@pi2web/pi-config";
-import { WorkflowError, type WorkflowHost, type WorkflowService } from "@pi2web/workflows";
+import type { ServerContext } from "@pi2web/server";
+import { WorkflowError, type RemoteAgentHost, type WorkflowHost, type WorkflowService } from "@pi2web/workflows";
 import type { PlanProfile } from "@pi2web/workflows/agent/plan";
 
 /** A profile as the workflow routes list it (the subagents module's SubagentProfile). */
@@ -102,6 +103,15 @@ export function createHost(parts: HostParts): WorkflowHost {
         ...(profile.mcp ? { mcp: profile.mcp } : {}),
       })),
     subagentsEnabled: () => parts.profiles?.subagentsEnabled() ?? false,
+  };
+}
+
+/** The Remote agent node's PCs and runs (T12.5): the remote module's, read when used, since it may register after this one. */
+export function remoteAgentHost(ctx: ServerContext): RemoteAgentHost {
+  return {
+    pcs: () => ctx.remoteTasks?.pcs() ?? [],
+    run: (request, signal) =>
+      ctx.remoteTasks ? ctx.remoteTasks.run(request, signal) : Promise.resolve({ status: "failed", pc: request.pc, error: "Orchestrator mode is not available." }),
   };
 }
 

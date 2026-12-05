@@ -14,9 +14,12 @@ import { join } from "node:path";
 import { OrchestratorRemote, RemoteError } from "@pi2web/remote-tls";
 import { fail, readJson, type P2wModule, type ServerContext } from "@pi2web/server";
 import { z } from "zod";
+import { TO_SERVER } from "@pi2web/bridge";
 import { RemoteConnections } from "./connections.ts";
+import { RemoteDelegation } from "./delegation.ts";
 import { RemoteReads } from "./remote-reads.ts";
 import { RemoteSessions } from "./session-host.ts";
+import { RemoteTaskTool } from "./task-tool.ts";
 import { workspaceRoutes } from "./workspace-routes.ts";
 import { RemoteSettingsSchema, candidateAddresses, readSettings, remoteDir, settingsProblem, writeSettings, type RemoteSettings } from "./settings.ts";
 
@@ -31,6 +34,7 @@ class RemoteService {
   readonly connections: RemoteConnections;
   readonly reads: RemoteReads;
   readonly sessions: RemoteSessions;
+  readonly delegation: RemoteDelegation;
   /** Why the listener is not running although the mode is on. */
   problem: string | undefined;
   private queue: Promise<void> = Promise.resolve();
@@ -52,6 +56,19 @@ class RemoteService {
     // Remote sessions open like local ones (T12.4); their ids and folders never reach the local file system.
     ctx.remote = this.sessions;
     ctx.processes.setRemoteHost(this.sessions);
+    // Delegation (T12.5): the `remote_task` tool of this machine's sessions, and the workflow node through ctx.
+    this.delegation = new RemoteDelegation({ connections: this.connections, processes: ctx.processes, devices: () => this.activeDevices() });
+    ctx.remoteTasks = this.delegation;
+    const tool = new RemoteTaskTool({
+      delegation: this.delegation,
+      enabled: () => this.settings.enabled,
+      audit: (event, fields) => this.existing()?.audit.record(event, fields),
+    });
+    ctx.processes.onStart((proc) => {
+      proc.bridge?.handle(TO_SERVER.remoteTools, () => tool.config(proc));
+      proc.bridge?.handle(TO_SERVER.remoteCall, (params) => tool.call(proc, params));
+      proc.bridge?.handle(TO_SERVER.remoteCancel, (params) => tool.cancel(proc, params));
+    });
   }
 
   /** Paired devices that are not revoked; none while the mode was never on. */

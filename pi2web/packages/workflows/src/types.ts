@@ -155,6 +155,7 @@ export type IssueCode =
   | "unreachable_node"
   | "expression_syntax"
   | "untrusted_input_to_privileged_agent"
+  | "public_input_to_remote_agent"
   | "subagents_disabled";
 
 export interface Issue {

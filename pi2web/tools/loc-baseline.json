@@ -22,7 +22,7 @@
   "packages/web/components/McpAddServer.tsx": 648,
   "packages/web/components/McpConfig.tsx": 2280,
   "packages/web/components/MermaidBlock.tsx": 495,
-  "packages/web/components/MessageView.tsx": 2455,
+  "packages/web/components/MessageView.tsx": 2449,
   "packages/web/components/ModelsConfig.tsx": 2732,
   "packages/web/components/ModelSelector.tsx": 448,
   "packages/web/components/PluginsConfig.tsx": 1073,

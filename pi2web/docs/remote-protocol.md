@@ -144,6 +144,36 @@ When the PC is out of reach, the session stays open and pi works on there
 (PLAN §7.9); `/api/agent/running` lists it in `remoteDisconnectedSessionIds`
 and the sidebar marks it. Stopping the orchestrator leaves remote runs alone.
 
+## Delegation (T12.5)
+
+A task for a remote PC is a new remote session like any other
+(`modules/remote/src/delegation.ts`): opened through the process manager in
+one of the PC's allowed folders, named after the task, sent the task as its
+first prompt, and followed to pi's `agent_settled`. The assistant messages
+of the run make the answer, by the same rule as a subagent's
+(`@pi2web/shared/run-outcome`). The session shows in the sidebar under the
+PC, so its dialogs and approvals are answered there; it stays on the PC
+afterwards.
+
+- **Who delegates:** the tool `remote_task` (bridge, `remote.tools`,
+  `remote.call`, `remote.cancel`) for this machine's own sessions while
+  orchestrator mode is on and a PC is paired; never for a subagent, side
+  chat, workflow agent or builder, a remote session or the control process.
+  The workflow node "Remote agent" (`pi.remoteAgent`) runs one task per item.
+- **Where:** the PC by name (case ignored) or device id; a folder of its
+  allowed folders or one inside them, optional when it has one. A PC that is
+  not connected gets no new task (the runner takes new work only while
+  connected, PLAN §7.9).
+- **Waiting:** the call has no deadline. During a disconnect the run goes on
+  on the PC; the session's stream hands its records over after the
+  reconnect, and the answer follows.
+- **Stopping:** Stop in the delegating session (or stopping the workflow
+  execution) sends pi's `abort` on the session's stream. A reachable PC gets
+  10 s to end the run, then the call is answered; a PC out of reach gets the
+  stop after its reconnect, and the call is answered at once.
+- **Audit:** `task.delegated` and `task.ended` with the session ids, never
+  the task's text.
+
 ## Session channel
 
 | Direction | Message | Numbered |

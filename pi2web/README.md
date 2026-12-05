@@ -114,7 +114,9 @@ Sandbox and tool approval are on unless `pair` gets `--no-sandbox` or `--no-appr
 `$XDG_CONFIG_HOME/pi2web-runner` on Linux and `~/Library/Application Support/pi2web-runner` on macOS.
 A PC's sessions then show in the sidebar under its name and are led like local ones; the folder
 picker offers its allowed folders, and the file tree and Git read them (read only). A session
-whose PC is out of reach is marked and goes on there. The protocol: `docs/remote-protocol.md`.
+whose PC is out of reach is marked and goes on there. A session can hand a task to a PC with the
+tool `remote_task`, a workflow with the node "Remote agent"; both wait for the answer, also across
+a disconnect. The protocol: `docs/remote-protocol.md`.
 
 ## License
 

@@ -82,6 +82,11 @@ export function editorRoutes(app: App, deps: RouteDeps): void {
           const sessions = (await catalog.list({ allowStale: true })).slice(0, 200);
           return c.json({ options: sessions.map((session) => ({ name: session.name || session.firstMessage.slice(0, 60) || session.id, value: session.id, description: session.cwd })) });
         }
+        // Paired remote PCs and their folders (the Remote agent node, T12.5); a folder names its PC.
+        case "remotePcs":
+          return c.json({ options: (ctx.remoteTasks?.pcs() ?? []).map((pc) => ({ name: pc.name, value: pc.name, description: pc.online ? pc.folders.join(", ") : "Not connected" })) });
+        case "remoteFolders":
+          return c.json({ options: (ctx.remoteTasks?.pcs() ?? []).flatMap((pc) => pc.folders.map((folder) => ({ name: folder, value: folder, description: pc.name }))) });
         default:
           throw new ApiError("invalid_request", "Unknown options method");
       }

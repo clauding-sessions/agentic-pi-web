@@ -205,7 +205,9 @@ the orchestrator create the keys for both sides).
 | R7 | A3 | Use its certificate as the orchestrator's | EKU clientAuth only, listener key pinned (tested) | — |
 | R8 | A3 | Reach other devices or local sessions | Ids namespaced per device; no channel between devices | — |
 | R9 | A3 | Attack the admin through content (transcripts, file previews, HTML, dialog texts, device and session names) | Same rendering rules as local content (S3, S4: sandboxed HTML, text only in dialogs); remote files with `nosniff` and a CSP sandbox; names shown as text (T12.4) | — |
-| R10 | A3 | Inject instructions into a delegating session through a `remote_task` result | The result is tool output, like any fetched content | Prompt injection is not solved in general |
+| R10 | A3 | Inject instructions into a delegating session through a `remote_task` result | The result is tool output, like any fetched content (T12.5) | Prompt injection is not solved in general |
+| R24 | — | Injected instructions in a delegating session send tasks to a PC (a chain to a device with full rights) | `remote_task` only in this machine's own sessions, never in subagents, side chats or workflow agents; the PC's sandbox and approvals apply to the task; a permission rule for `remote_task` makes each delegation ask; audit `task.delegated` (T12.5) | The default rules allow `remote_task` |
+| R25 | — | Public or outside workflow data runs tasks on a PC | The Remote agent node does not run behind public data unless it is set to Run (an error at validation, a refusal at run time; no read-only fallback, the PC decides its tools); outside data from file and session triggers is flagged; refused on an instance without a password like a writing agent (T12.5) | Nodes set to Run |
 | R11 | A3 | Spend the orchestrator's model budget through the model proxy | Per-device switch, cost per device, limits, revocation; keys never leave the orchestrator | Spending up to the limit |
 | R12 | A4 | Run anything on every runner | By design. Sandbox and tool approvals on by default per device; allowed folders; local `pause`/`unpair`; local audit log | Devices with full rights are fully exposed; see R13 |
 | R13 | A4 | Bypass the sandbox through maintenance: `pi install` of any npm package (extensions run in pi, outside the sandbox, T8.1) and update scripts the runner executes itself | Q2, decided 2026-12-04: a separate per-device switch "remote maintenance", off by default and independent of full rights; while off the runner refuses every maintenance order except `pi list`, and the orchestrator shows the script and command for the user of the remote PC | Devices with the switch on: code execution as the runner user, sandbox or not |
@@ -244,6 +246,8 @@ the orchestrator create the keys for both sides).
 - [ ] Sandbox and tool approvals on by default per device; full rights only
       by an explicit switch.
 - [ ] Allowed folders enforced on the runner, changeable only locally.
+- [ ] `remote_task` only in this machine's own sessions; the Remote agent
+      node refused behind public data unless set to Run.
 - [ ] Key files `0600`, folders `0700`; nothing secret in arguments or logs.
 - [ ] Audit on both sides: pairing, sessions, prompts, tool calls,
       disconnects, maintenance orders.

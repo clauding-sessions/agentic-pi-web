@@ -16,3 +16,23 @@ export interface SubagentToolDetails {
   worktreeBranch?: string;
   worktreeCleanupError?: string;
 }
+
+/** A `remote_task` call's result (modules/remote task-tool.ts, T12.5): the session it ran on a remote PC. */
+export interface RemoteTaskToolDetails {
+  kind: "pi2web-remote-task";
+  sessionId: string;
+  pc: string;
+  folder?: string;
+  description: string;
+  status: "completed" | "failed" | "aborted";
+}
+
+/** The session a tool card opens in a tab (a subagent's, a remote task's), with the tab's label. */
+export function toolCardSession(value: unknown): { sessionId: string; label: string } | null {
+  if (!value || typeof value !== "object") return null;
+  const details = value as Partial<SubagentToolDetails> | Partial<RemoteTaskToolDetails>;
+  if (typeof details.sessionId !== "string") return null;
+  if (details.kind === "pi-web-subagent") return { sessionId: details.sessionId, label: details.description || details.profile || details.sessionId };
+  if (details.kind === "pi2web-remote-task") return { sessionId: details.sessionId, label: details.description || details.pc || details.sessionId };
+  return null;
+}

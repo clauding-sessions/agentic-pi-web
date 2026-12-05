@@ -141,8 +141,8 @@ export function unsafeExposureIssues(workflow: WorkflowFile, environment: NodeJS
   if (!host || environment.P2W_ALLOW_UNPROTECTED_ACTIVATION === "1") return [];
   const writing = new Set(["bash", "edit", "write", "powershell"]);
   return workflow.nodes.filter((node) => {
-    if (node.type !== "pi.agent" || node.disabled) return false;
-    if (mayWrite) return mayWrite(workflow, node);
+    if (node.disabled || (node.type !== "pi.agent" && node.type !== "pi.remoteAgent")) return false;
+    if (node.type === "pi.remoteAgent" || mayWrite) return node.type === "pi.remoteAgent" || mayWrite?.(workflow, node) === true; // a Remote agent has its PC's tools (T12.5)
     const tools = node.parameters.tools ?? "configured";
     if (tools === "read-only" || tools === "none") return false;
     if (tools === "custom") {

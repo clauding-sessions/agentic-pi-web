@@ -89,7 +89,7 @@ export function untrustedInputIssues(host: WorkflowHost, workflow: WorkflowFile,
   const starts = workflow.nodes.filter((node) => !node.disabled && UNTRUSTED_TRIGGERS.has(node.type)).map((node) => node.name);
   const untrusted = starts.length ? reachableFrom(buildGraph(workflow), starts) : new Set<string>();
   const publicReach = publicInputReach(workflow, registry);
-  return workflow.nodes
+  return [...workflow.nodes
     .filter((node) => node.type === "pi.agent" && !node.disabled)
     .filter((node) => untrusted.has(node.name) || (publicReach.has(node.name) && hasFullPublicAccess(node)))
     .filter((node) => agentMayWrite(workflow, node, (name, cwd) => privilegeProfile(host, name, cwd)))
@@ -100,5 +100,17 @@ export function untrustedInputIssues(host: WorkflowHost, workflow: WorkflowFile,
       message: publicReach.has(node.name) && hasFullPublicAccess(node)
         ? `"${node.name}" gets public data and may write or run commands; consider Read-only under "Tools with public data"`
         : `"${node.name}" gets outside data and may write or run commands; consider the Read-only tools`,
-    }));
+    })), ...remoteAgentIssues(workflow, untrusted, publicReach)];
+}
+
+/**
+ * T12.5: what a remote PC's agent may do is set on that PC, so behind public data a Remote agent
+ * runs only when its node says so (an error otherwise), and outside data reaching it is flagged.
+ */
+function remoteAgentIssues(workflow: WorkflowFile, untrusted: Set<string>, publicReach: Set<string>): Issue[] {
+  return workflow.nodes
+    .filter((node) => node.type === "pi.remoteAgent" && !node.disabled && (untrusted.has(node.name) || publicReach.has(node.name)))
+    .map((node) => publicReach.has(node.name) && !hasFullPublicAccess(node)
+      ? { nodeName: node.name, severity: "error" as const, code: "public_input_to_remote_agent" as const, message: `Public data reaches "${node.name}"; a Remote agent runs with it only when "With public data" is set to Run` }
+      : { nodeName: node.name, severity: "warning" as const, code: "untrusted_input_to_privileged_agent" as const, message: `"${node.name}" gets outside data and runs it on a remote PC with that PC's tools` });
 }

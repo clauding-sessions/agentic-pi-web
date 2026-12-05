@@ -61,6 +61,48 @@ export interface RemoteSessionHost {
   rights(sessionId: string): RemoteSessionInfo["rights"];
 }
 
+/** A paired PC a task can be delegated to (T12.5): its folders as the PC names them. */
+export interface RemotePc {
+  id: string;
+  name: string;
+  online: boolean;
+  folders: string[];
+}
+
+export interface RemoteTaskInput {
+  /** The PC by name (case ignored) or by device id. */
+  pc: string;
+  /** One of the PC's allowed folders or a folder inside one, as the PC names it; may be left out when it has one. */
+  folder?: string;
+  prompt: string;
+  /** The session's name, shown in the sidebar under the PC. */
+  name?: string;
+  /** A model of the PC's pi for this session (`provider/modelId` split), and its thinking level. */
+  model?: { provider: string; modelId: string };
+  thinkingLevel?: string;
+  /** The session exists (its orchestrator id); called before the task is sent. */
+  onSession?(sessionId: string): void;
+}
+
+export interface RemoteTaskResult {
+  status: "completed" | "failed" | "aborted";
+  /** The PC's name, or what the caller asked for when no PC matched. */
+  pc: string;
+  folder?: string;
+  sessionId?: string;
+  /** The assistant's answer (partial for a failed or stopped run). */
+  result?: string;
+  /** Why it failed or how a stop went; short and meant for the user and the model. */
+  error?: string;
+}
+
+/** Delegation to remote PCs: the `remote_task` tool and the workflow node "Remote agent" (modules/remote). */
+export interface RemoteTasks {
+  pcs(): RemotePc[];
+  /** Runs the task in a new session on the PC and waits for its end, across disconnects; `signal` stops it. */
+  run(input: RemoteTaskInput, signal?: AbortSignal): Promise<RemoteTaskResult>;
+}
+
 /** Opens the session through the host and tracks it as soon as its client exists; ready at pi's first answer. */
 export async function startRemote(
   host: RemoteSessionHost,

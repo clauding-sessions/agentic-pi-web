@@ -38,6 +38,40 @@ export interface SessionActions {
   setUiState(sessionId: string, flag: { pinned: boolean } | { archived: boolean }): Promise<void>;
 }
 
+/** A paired remote PC (the orchestrator's RemotePc): its folders as the PC names them. */
+export interface RemotePcSummary {
+  id: string;
+  name: string;
+  online: boolean;
+  folders: string[];
+}
+
+export interface RemoteTaskRequest {
+  pc: string;
+  folder?: string;
+  prompt: string;
+  name?: string;
+  model?: { provider: string; modelId: string };
+  thinkingLevel?: string;
+  onSession?(sessionId: string): void;
+}
+
+export interface RemoteTaskOutcome {
+  status: "completed" | "failed" | "aborted";
+  pc: string;
+  folder?: string;
+  sessionId?: string;
+  result?: string;
+  error?: string;
+}
+
+/** Delegation to paired remote PCs (T12.5): the Remote agent node. */
+export interface RemoteAgentHost {
+  pcs(): RemotePcSummary[];
+  /** Runs the task in a new session on the PC and waits for its end, across disconnects; `signal` stops it. */
+  run(request: RemoteTaskRequest, signal?: AbortSignal): Promise<RemoteTaskOutcome>;
+}
+
 export interface WorkflowHost {
   /** Rejects a folder a workflow may not use (agents, commands, files, project workflows). */
   assertCwdAllowed?(cwd: string): Promise<void>;
@@ -64,6 +98,8 @@ export interface WorkflowHost {
   publicBaseUrl?(): string | undefined;
   /** The admin UI's address, for links to an execution (error workflows). */
   adminBaseUrl?(): string | undefined;
+  /** Tasks on paired remote PCs; undefined where the server has no remote module. */
+  remote?: RemoteAgentHost;
 }
 
 const HOST_KEY = Symbol.for("pi2web.workflowHost");

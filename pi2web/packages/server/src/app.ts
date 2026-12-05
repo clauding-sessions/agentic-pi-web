@@ -2,7 +2,7 @@
 // request guard (Host, Origin) → authentication → body limit → route.
 // Security headers are added on the way out. Modules add routes with one
 // line in modules.ts and never see an unauthenticated request.
-import type { RemoteSessionHost } from "./remote-host.ts";
+import type { RemoteSessionHost, RemoteTasks } from "./remote-host.ts";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
@@ -42,6 +42,8 @@ export interface ServerContext {
   publicAddress?: { host: string; port: number };
   /** Sessions on paired remote PCs (modules/remote, T12.4); set once that module registered. */
   remote?: RemoteSessionHost;
+  /** Tasks delegated to paired remote PCs (modules/remote, T12.5); set once that module registered. */
+  remoteTasks?: RemoteTasks;
 }
 
 /** `authenticated`: whether the caller logged in; set on every request, and the one thing a module's public API path may vary by. */

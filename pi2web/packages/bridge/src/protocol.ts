@@ -187,7 +187,26 @@ export const TO_SERVER = {
   workflowConfirm: "workflow.confirm",
   /** `{ toolCallId }` → `{}`: the call was stopped; its run is stopped too. */
   workflowCancel: "workflow.cancel",
+  /** → RemoteToolConfig: whether this session gets `remote_task` (orchestrator mode with a paired PC, T12.5). */
+  remoteTools: "remote.tools",
+  /** `{ toolCallId, params }` → ToolAnswer: one `remote_task` call; answered when the remote run ends. */
+  remoteCall: "remote.call",
+  /** `{ toolCallId }` → `{}`: the call was stopped; the remote run is stopped (after the PC's reconnect, if it is away). */
+  remoteCancel: "remote.cancel",
 } as const;
+
+/** `enabled: false` registers no `remote_task`; `description` names the paired PCs and their folders. */
+export interface RemoteToolConfig {
+  enabled: boolean;
+  description: string;
+}
+
+/** A tool's result as the model and the page see it. */
+export interface ToolAnswer {
+  text: string;
+  details?: Record<string, unknown>;
+  isError?: boolean;
+}
 
 /** A tool the server defines for this session; `parameters` is JSON Schema. */
 export interface WorkflowToolDef {

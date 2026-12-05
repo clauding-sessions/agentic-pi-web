@@ -820,9 +820,37 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
       - Typecheck, Lint und LOC-Budget grün.
     - **Abweichungen, offen zur Bestätigung:** T12.4/1–13 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
-- [ ] **T12.5 Delegation**
+- [x] **T12.5 Delegation**
   - **Umfang:** Tool `remote_task` für Orchestrator-Sessions und Workflow-Node „Remote agent“; die delegierende Session wartet auch über Unterbrechungen und lässt sich abbrechen.
   - **Abnahme:** E2E: Eine Orchestrator-Session delegiert an einen Runner und erhält das Ergebnis, auch nach einer Unterbrechung.
+  - **Ergebnis:** Abnahme erfüllt.
+    - `modules/remote/src/delegation.ts` (`RemoteDelegation`, im Server als `ctx.remoteTasks`):
+      - PC nach Name oder Geräte-ID, Ordner aus seinen erlaubten Ordnern (frei, wenn er nur einen hat); Ablehnungen nennen, was es gibt.
+      - Neue Remote-Session über den Prozessmanager, benannt nach der Aufgabe, optional mit Modell und Denkstufe; Aufgabe als erster Prompt, Warten bis `agent_settled` ohne Frist, auch über Verbindungsabbrüche.
+      - Stopp per `abort` auf dem Strom: erreichbarer PC bis 10 s, getrennter PC sofort beantwortet, Abbruch nach dem Wiederverbinden.
+      - Auswertung der Antwort wie bei Subagents (`@pi2web/shared/run-outcome`).
+    - Tool `remote_task`: Bridge `packages/bridge/src/remote-tools.ts` (`remote.tools`, `remote.call`, `remote.cancel`), Server `modules/remote/src/task-tool.ts`; nur für eigene Sessions dieser Maschine bei eingeschaltetem Modus und gekoppeltem PC; Audit `task.delegated`/`task.ended` ohne Text.
+    - Workflow-Node „Remote agent“ (`pi.remoteAgent`, `packages/workflows/src/nodes/remote-agent.ts`) über `WorkflowHost.remote`; Auswahllisten `remotePcs`, `remoteFolders`; hinter öffentlichen Daten nur mit „Run (unsafe)“ (Prüfung `public_input_to_remote_agent`, Lauf `public_input_refused`), Warnung bei Datei-/Session-Triggern, abgelehnt auf einer Instanz ohne Passwort.
+    - Web: Die Werkzeugkarte öffnet die Remote-Session im Tab wie eine Subagent-Karte (`toolCardSession`).
+    - Beschreibung:
+      - `pi2web/docs/remote-protocol.md` (Abschnitt „Delegation“);
+      - `threat-model-remote.md` R10, neue R24 und R25, Prüfliste;
+      - `api-contract.md`, README;
+      - PLAN §8 E50.
+    - Tests:
+      - `src/remote-delegation.integration.test.ts` (Abnahme, echtes pi auf beiden Seiten):
+        - Die Orchestrator-Session delegiert; die Verbindung wird mitten im Lauf getrennt, der Lauf endet auf dem PC, die Session wartet und erhält nach dem Wiederverbinden das vollständige Ergebnis;
+        - Remote-Session benannt und in der Liste, Audit;
+        - Workflow mit „Remote agent“ über die API, Auswahllisten;
+        - Stopp, während der PC getrennt ist: sofortige Antwort, der Lauf auf dem PC endet nach dem Wiederverbinden mit `aborted`.
+      - `src/remote.test-support.ts`: gemeinsamer Aufbau (Kopplung über Settings auf festem Port); `src/remote.integration.test.ts` (T12.4) nutzt ihn.
+      - `modules/remote/src/delegation.test.ts`, `packages/workflows/src/nodes/remote-agent.test.mjs`, `packages/web/lib/subagent-extension.test.mjs`.
+    - Ergebnisse:
+      - `npm test` in `pi2web/` mit 1 186 Tests (1 178 bestanden, 8 übersprungen, 0 fehlgeschlagen);
+      - `test:slow` grün (14 bestanden);
+      - Web-Tests grün (1 953);
+      - Typecheck, Lint und LOC-Budget grün. Die Wurzel ist unverändert (nur `docs/rewrite`).
+    - **Abweichungen, offen zur Bestätigung:** T12.5/1–10 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
 - [ ] **T12.6 Modelle und Netz**
   - **Umfang:** LLM-Zugangsdaten pro Gerät wählbar (eigene Logins oder Modell-Proxy des Orchestrators, Kosten pro Gerät); WireGuard-Schlüssel und -Konfiguration pro Gerät erzeugen.

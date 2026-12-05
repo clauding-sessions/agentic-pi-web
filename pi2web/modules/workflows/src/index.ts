@@ -25,7 +25,7 @@ import { WorkflowToolCalls } from "./tool-calls.ts";
 import { credentialRoutes } from "./credential-routes.ts";
 import { editorRoutes } from "./editor-routes.ts";
 import { executionRoutes } from "./execution-routes.ts";
-import { createHost, type AgentProfiles } from "./host.ts";
+import { createHost, remoteAgentHost, type AgentProfiles } from "./host.ts";
 import { ApiError, type RouteDeps, type SkillList } from "./http.ts";
 import { evaluationRoutes, projectRoutes } from "./project-routes.ts";
 import { publicWorkflowRoutes } from "./public-routes.ts";
@@ -91,6 +91,7 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
         ...createHost({ scope, piAgentDir: ctx.config.piAgentDir, profiles }),
         publicBaseUrl: () => (ctx.publicAddress ? publicListenerUrl(ctx.publicAddress) : undefined),
         adminBaseUrl: () => publicListenerUrl({ host: ctx.config.host, port: ctx.config.port }),
+        remote: remoteAgentHost(ctx),
         ...(notify ? { notify } : {}),
         discoverPlugins: async () => discoverPlugins(await deps.packages?.(ctx).catch((error: unknown) => {
           ctx.log.warn(`Workflows: plugin packages not listed: ${error instanceof Error ? error.message : String(error)}`);
