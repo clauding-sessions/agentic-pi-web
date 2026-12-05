@@ -23,7 +23,8 @@ import {
   ConfigSplitView,
   useConfigDetailNavigation,
 } from "./SettingsUi";
-import { EnabledModelsBanner, useEnabledModels } from "./EnabledModelsSection";
+import { EnabledModelsBanner } from "./models/EnabledModelsSwitches";
+import { useEnabledModels } from "@/hooks/models-settings/useEnabledModels";
 import { ProviderIcon } from "./ProviderIcon";
 import { AddProviderPicker } from "./models/AddProviderPicker";
 import { ApiKeyDetail } from "./models/ApiKeyDetail";

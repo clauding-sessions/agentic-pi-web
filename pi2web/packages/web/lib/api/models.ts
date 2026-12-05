@@ -53,7 +53,20 @@ export async function readEnabledModels(cwd: string | null | undefined, signal: 
 }
 
 /** One change to the switches; a refusal names a `reason` the panel translates. */
-export async function changeEnabledModels(cwd: string | null | undefined, body: object) {
+/** One change to pi's `enabledModels` setting. */
+export type EnabledModelsChange =
+  | { op: "models"; refs: string[]; enabled: boolean }
+  | { op: "provider"; provider: string; enabled: boolean }
+  | { op: "clear" }
+  | { op: "prune" }
+  | {
+      op: "resync";
+      renames: { from: string; to: string }[];
+      modelRenames: { from: string; to: string }[];
+      fullyEnabled: string[];
+    };
+
+export async function changeEnabledModels(cwd: string | null | undefined, body: EnabledModelsChange) {
   return readAnswer<EnabledModelsView & { reason: string }>(await fetch("/api/models/enabled", jsonRequest("PUT", { ...body, ...(cwd ? { cwd } : {}) })));
 }
 

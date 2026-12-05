@@ -5,7 +5,6 @@
   "packages/web/components/ChatInput.tsx": 3693,
   "packages/web/components/ChatMinimap.tsx": 854,
   "packages/web/components/ChatWindow.tsx": 2153,
-  "packages/web/components/EnabledModelsSection.tsx": 485,
   "packages/web/components/FileExplorer.tsx": 1923,
   "packages/web/components/MermaidBlock.tsx": 493,
   "packages/web/components/MessageView.tsx": 2441,

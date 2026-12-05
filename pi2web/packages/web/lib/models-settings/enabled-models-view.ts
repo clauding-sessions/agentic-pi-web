@@ -102,3 +102,9 @@ export function providerBadgeLabel(
   if (!provider) return null;
   return `${provider.enabledCount}/${provider.models.length}`;
 }
+
+/** Message keys for the refusals the enabledModels route names. */
+export const ENABLED_MODELS_FAILURE_KEYS: Record<string, string> = {
+  "last-model": "models.enabledLastModel",
+  "project-scope": "models.enabledProjectScope",
+};
