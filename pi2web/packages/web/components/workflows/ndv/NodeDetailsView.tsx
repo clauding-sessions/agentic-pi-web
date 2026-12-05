@@ -23,7 +23,7 @@ import { DataModeSwitch, ItemHoverContext, ItemsView, type DataMode } from "./Da
 import type { HoveredItem } from "@/lib/workflows/client/data-view";
 import { CredentialsBlock, WebhookBlock, type WebhookInfo } from "./NodeExtras";
 import { AgentTranscript, agentCostLine, SaveProfileDialog } from "./AgentExtras";
-import { OptionsCwdContext } from "../parameters/dynamic-options";
+import { OptionsCwdContext } from "@/hooks/workflows/useDynamicOptions";
 
 /** Fields of a Pi Agent with a profile that override it, with the profile's value where known (06 §13). */
 const PROFILE_FIELDS: Record<string, { unset: unknown; profile: (entry: AgentCatalogEntry) => string | undefined }> = {

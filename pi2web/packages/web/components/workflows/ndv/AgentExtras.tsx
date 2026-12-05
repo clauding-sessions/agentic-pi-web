@@ -8,7 +8,7 @@ import { workflowApi } from "@/lib/workflows/client/api";
 import type { Item, WorkflowFile, WorkflowNode } from "@/lib/workflows/types";
 import { formatCost } from "../format";
 import { Spinner, WfIcon } from "../icons";
-import { invalidateDynamicOptions } from "../parameters/dynamic-options";
+import { invalidateDynamicOptions } from "@/lib/workflows/client/dynamic-options";
 
 // The chat is a large part of the app: loaded only when a transcript is opened.
 const SessionChatPanel = lazyComponent(() => import("@/components/SessionChatPanel").then((module) => module.SessionChatPanel));

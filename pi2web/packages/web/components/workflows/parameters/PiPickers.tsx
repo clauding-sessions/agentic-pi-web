@@ -8,7 +8,7 @@ import { ModelSelector } from "@/components/ModelSelector";
 import type { ModelSelectorOption } from "@/lib/model-options";
 import { useI18n } from "@/hooks/useI18n";
 import { readModels, type ModelsResponse } from "@/lib/api/models";
-import { OptionsCwdContext } from "./dynamic-options";
+import { OptionsCwdContext } from "@/hooks/workflows/useDynamicOptions";
 import { WfIcon } from "../icons";
 
 const modelCache = new Map<string, Promise<ModelSelectorOption[]>>();

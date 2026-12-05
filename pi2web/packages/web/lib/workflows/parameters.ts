@@ -1,6 +1,6 @@
 // [agentic-fork] Parameter helpers shared by engine, validation and the generated NDV forms.
 
-import type { DisplayOptions, NodeProperty } from "./node-types";
+import type { DisplayOptions, NodeProperty, OptionValue } from "./node-types";
 import type { ParameterValue, Params } from "./types";
 
 export function isExpressionValue(value: unknown): value is string {
@@ -64,4 +64,32 @@ export function isEmptyParameter(value: ParameterValue | undefined): boolean {
   if (typeof value === "string") return value.trim() === "" || value === "=";
   if (Array.isArray(value)) return value.length === 0;
   return false;
+}
+
+/** A choice of an options property, as opposed to a nested property of a collection. */
+export function isOptionValue(option: OptionValue | NodeProperty): option is OptionValue {
+  return "value" in option;
+}
+
+/** A collection's value as a record; anything else reads as empty. */
+export function asRecord(value: ParameterValue | undefined): Record<string, ParameterValue> {
+  return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, ParameterValue> : {};
+}
+
+/** Why a field's value is not valid, or null. */
+export function parameterFieldError(property: NodeProperty, value: ParameterValue | undefined, t: (key: string, params?: Record<string, string | number>) => string): string | null {
+  if (property.required && isEmptyParameter(value)) return t("workflows.form.required");
+  if (property.type === "number" && typeof value === "number") {
+    const { minValue, maxValue } = property.typeOptions ?? {};
+    if (minValue !== undefined && value < minValue) return t("workflows.form.min", { value: minValue });
+    if (maxValue !== undefined && value > maxValue) return t("workflows.form.max", { value: maxValue });
+  }
+  if (property.type === "json" && typeof value === "string" && !value.startsWith("=") && value.trim()) {
+    try {
+      JSON.parse(value);
+    } catch {
+      return t("workflows.form.invalidJson");
+    }
+  }
+  return null;
 }
