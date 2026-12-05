@@ -9,7 +9,8 @@
 import { z } from "zod";
 import { childEnv, readJson, readQuery, type App, type ServerContext } from "@pi2web/server";
 import { globalSettingsPath, mergeSettings, projectSettingsPath, readSettingsLenient } from "@pi2web/pi-config";
-import { checkedCwd, type CwdChecker } from "./cwd.ts";
+import { checkedCwd } from "@pi2web/files";
+import type { CwdChecker } from "./cwd.ts";
 import { PluginLister } from "./plugin-list.ts";
 import { setPackagesDisabled, UNTRUSTED_PROJECT } from "./plugin-toggle.ts";
 import { checkPluginUpdates, type RunCommand } from "./plugin-updates.ts";

@@ -12,3 +12,4 @@ export * from "./types.ts";
 export * from "./upload.ts";
 export * from "./watch.ts";
 export * from "./local-scope.ts";
+export * from "./checked-cwd.ts";

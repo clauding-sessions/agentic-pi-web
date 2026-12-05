@@ -4,7 +4,7 @@
 // asks, and a call reaches only that session's own children.
 import { stat } from "node:fs/promises";
 import { BridgeError } from "@pi2web/bridge/channel";
-import { readSubagentSettings } from "@pi2web/module-settings/subagent-settings";
+import { readSubagentSettings } from "@pi2web/pi-config";
 import { THINKING_LEVELS, TrustStore } from "@pi2web/pi-config";
 import { getState } from "@pi2web/pi-rpc";
 import type { ServerContext, SessionProcess } from "@pi2web/server";
@@ -13,7 +13,7 @@ import { TO_BRIDGE, type SubagentToolAnswer, type SubagentToolConfig } from "@pi
 import { allowedSubagentProfiles, type SubagentPolicy } from "@pi2web/shared/workflow-session";
 import { z } from "zod";
 import { createChildFile, readChildFile } from "./child-file.ts";
-import { profileSource } from "./profile-routes.ts";
+import { profileSource } from "./profile-service.ts";
 import { listProfiles, type SubagentProfile } from "./profiles.ts";
 import { backgroundText, finalText, notFoundText, runDetails, TERMINAL, waitTimeoutText, type RunInfo } from "./run-text.ts";
 import { newChildId, type Run, type SubagentRuns } from "./runs.ts";

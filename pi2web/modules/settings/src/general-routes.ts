@@ -13,7 +13,7 @@ import { isRecord } from "@pi2web/shared/is-record";
 import { checkAppUpdate } from "./app-update.ts";
 import { builtinToolsOf, SETTINGS_BUILTIN_TOOLS, withBuiltinTools } from "./builtin-tools.ts";
 import { CODEMODE_INLINE_BUDGET_MAX, defaultToolEntries, isCodemodeInlineBudget, readCodemodeGlobal, writeCodemodeInlineBudget, writeCodemodeMode, writeCodemodePreference } from "./codemode-settings.ts";
-import { MAX_SUBAGENT_MAX_CONCURRENT, readSubagentSettings, writeSubagentSettings } from "./subagent-settings.ts";
+import { MAX_SUBAGENT_MAX_CONCURRENT, readSubagentSettings, writeSubagentSettings } from "@pi2web/pi-config";
 
 
 /** pi's accepted proxy URL: http(s) with an origin only, or socks with a host. */

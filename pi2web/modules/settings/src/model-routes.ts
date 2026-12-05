@@ -12,7 +12,8 @@ import { clearEnabledModels, constrainProviderEntries, pruneStaleEnabledModels, 
 import { renameModelPatterns, renameProviderPatterns, type ProviderRename } from "./enabled-models-rename.ts";
 import { buildEnabledModelsInput, buildEnabledModelsView, enabledModelsSource, modelRef, patternsOf, readFolderSettings, type FolderSettings } from "./enabled-models-view.ts";
 import { refreshCatalogs } from "./model-catalog-refresh.ts";
-import { checkedCwd, type CwdChecker } from "./cwd.ts";
+import { checkedCwd } from "@pi2web/files";
+import type { CwdChecker } from "./cwd.ts";
 
 const Ref = z.string().min(1).max(512);
 const Rename = z.object({ from: Ref, to: Ref });

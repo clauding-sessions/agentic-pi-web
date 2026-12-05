@@ -8,7 +8,7 @@
 // most `maxConcurrent` children run at once; more wait in a queue.
 import { randomUUID } from "node:crypto";
 import { TO_BRIDGE } from "@pi2web/bridge";
-import { readSubagentSettings, DEFAULT_SUBAGENT_MAX_CONCURRENT } from "@pi2web/module-settings/subagent-settings";
+import { readSubagentSettings, DEFAULT_SUBAGENT_MAX_CONCURRENT } from "@pi2web/pi-config";
 import { abort, prompt } from "@pi2web/pi-rpc";
 import type { BridgeLink, DebugSubagentRun, ServerContext, SessionProcess } from "@pi2web/server";
 import { isRecord } from "@pi2web/shared/is-record";

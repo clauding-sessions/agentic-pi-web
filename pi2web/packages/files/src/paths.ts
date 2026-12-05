@@ -4,13 +4,11 @@
 import { realpathSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
+import { ClientError } from "@pi2web/shared/client-error";
 
-export class FileError extends Error {
-  readonly status: 400 | 403 | 404 | 409 | 413 | 416 | 500;
-  constructor(status: FileError["status"], message: string) {
-    super(message);
-    this.status = status;
-  }
+/** A refusal of a file operation; the server answers it with its status. */
+export class FileError extends ClientError {
+  override name = "FileError";
 }
 
 /**

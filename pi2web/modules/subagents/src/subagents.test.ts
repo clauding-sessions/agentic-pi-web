@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { ChosenFolders } from "@pi2web/files";
 import { fakePiTestApp } from "@pi2web/server/testing";
 import { createSubagentsModule } from "./index.ts";
-import { listProfiles, listProfilesSync, parseProfile } from "./profiles.ts";
+import { listProfiles, listProfilesSync, parseProfile } from "./services/profiles.ts";
 
 async function setup(t: { after(fn: () => unknown): void }) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), "p2w-agents-")));

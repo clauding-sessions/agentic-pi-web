@@ -84,8 +84,7 @@
     "module-layout": 1
   },
   "modules/settings/src/cwd.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 1
+    "module-layout": 1
   },
   "modules/settings/src/enabled-models-rename.ts": {
     "module-layout": 1
@@ -213,40 +212,6 @@
     "module-layout": 1
   },
   "modules/settings/src/skills-cli.ts": {
-    "module-layout": 1
-  },
-  "modules/settings/src/subagent-settings.ts": {
-    "module-layout": 1
-  },
-  "modules/subagents/src/child-file.ts": {
-    "module-layout": 1
-  },
-  "modules/subagents/src/index.ts": {
-    "cross-module": 1
-  },
-  "modules/subagents/src/profile-routes.ts": {
-    "module-layout": 1,
-    "cross-module": 2,
-    "http-outside-controller": 1
-  },
-  "modules/subagents/src/profile-save.ts": {
-    "module-layout": 1
-  },
-  "modules/subagents/src/profiles.ts": {
-    "module-layout": 1
-  },
-  "modules/subagents/src/run-text.ts": {
-    "module-layout": 1
-  },
-  "modules/subagents/src/runs.ts": {
-    "module-layout": 1,
-    "cross-module": 1
-  },
-  "modules/subagents/src/tool-calls.ts": {
-    "module-layout": 1,
-    "cross-module": 1
-  },
-  "modules/subagents/src/tool-setup.ts": {
     "module-layout": 1
   },
   "modules/workflows/src/admin-routes.ts": {

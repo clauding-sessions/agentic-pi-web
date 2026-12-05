@@ -4,16 +4,19 @@
 // switch allows registers the tools (tool-calls.ts).
 import { TO_SERVER } from "@pi2web/bridge";
 import type { P2wModule } from "@pi2web/server";
-import { readSubagentSettingsSync } from "@pi2web/module-settings/subagent-settings";
-import { profileRoutes, profileSource } from "./profile-routes.ts";
-import { saveProfile, type ProfileInput } from "./profile-save.ts";
-import { listProfileSources, listProfilesSync, type SubagentProfile, type SubagentWritableScope } from "./profiles.ts";
-import { SubagentRuns } from "./runs.ts";
-import { SubagentTools } from "./tool-calls.ts";
+import { readSubagentSettingsSync } from "@pi2web/pi-config";
+import { localFileScope } from "@pi2web/files";
+import { SessionCatalog } from "@pi2web/session-files";
+import { profileRoutes } from "./controllers/profile-routes.ts";
+import { profileSource, ProfileService } from "./services/profile-service.ts";
+import { saveProfile, type ProfileInput } from "./services/profile-save.ts";
+import { listProfileSources, listProfilesSync, type SubagentProfile, type SubagentWritableScope } from "./services/profiles.ts";
+import { SubagentRuns } from "./services/runs.ts";
+import { SubagentTools } from "./services/tool-calls.ts";
 
-export { SubagentRuns } from "./runs.ts";
+export { SubagentRuns } from "./services/runs.ts";
 export type { ProfileInput, SubagentProfile, SubagentWritableScope };
-export { ProfileError } from "./profile-save.ts";
+export { ProfileError } from "./services/profile-save.ts";
 
 /**
  * The profiles as the workflow module uses them (src/modules.ts hands this
@@ -34,7 +37,13 @@ export function createSubagentsModule(): P2wModule {
   return {
     name: "subagents",
     routes(app, ctx) {
-      profileRoutes(app, ctx);
+      const catalog = SessionCatalog.shared(ctx.config);
+      const scope = localFileScope({
+        stateDir: ctx.config.stateDir,
+        sessions: () => catalog.list({ allowStale: true }),
+        runningCwds: () => ctx.processes.sessions().map((p) => p.cwd),
+      });
+      profileRoutes(app, new ProfileService(ctx.config.piAgentDir), scope);
       const runs = new SubagentRuns(ctx);
       const tools = new SubagentTools(ctx, runs);
       ctx.processes.activeSubagents = () => runs.going();
