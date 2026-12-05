@@ -9,6 +9,9 @@ Thanks for helping. Pi2Web aims to stay as small and readable as pi itself.
   in pi, prefer a small change upstream or a pi extension in `packages/bridge`.
 - **Extensions behave as in the terminal.** Never add web-only options to the
   extension API.
+- **Layers.** Every file is a controller, service, model or view, and its
+  folder says which ([docs/architecture.md](docs/architecture.md)). Only
+  controllers speak HTTP; services hold the logic; models hold data.
 - **Small files.** Source files stay under 400 lines (`npm run loc`).
 - **Modules are independent.** A module under `modules/` may import from
   `packages/*`, never from another module.

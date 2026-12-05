@@ -1,0 +1,622 @@
+{
+  "modules/chat/src/bash-output.ts": {
+    "module-layout": 1
+  },
+  "modules/chat/src/dev-page.ts": {
+    "module-layout": 1
+  },
+  "modules/chat/src/events.ts": {
+    "module-layout": 1
+  },
+  "modules/chat/src/extension-ui.ts": {
+    "module-layout": 1
+  },
+  "modules/chat/src/fork.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/chat/src/images.ts": {
+    "module-layout": 1
+  },
+  "modules/chat/src/input-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/chat/src/live-notices.ts": {
+    "module-layout": 1
+  },
+  "modules/chat/src/model-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/chat/src/models.ts": {
+    "module-layout": 1
+  },
+  "modules/chat/src/queue-modes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/chat/src/queue.ts": {
+    "module-layout": 1
+  },
+  "modules/chat/src/reply.ts": {
+    "module-layout": 1
+  },
+  "modules/chat/src/routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 2
+  },
+  "modules/chat/src/sandbox.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/chat/src/schemas.ts": {
+    "module-layout": 1
+  },
+  "modules/chat/src/session-adapter.ts": {
+    "module-layout": 1
+  },
+  "modules/chat/src/session-markdown.ts": {
+    "module-layout": 1
+  },
+  "modules/chat/src/session-reference.ts": {
+    "module-layout": 1
+  },
+  "modules/chat/src/side-name.ts": {
+    "module-layout": 1
+  },
+  "modules/chat/src/tools.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/chat/src/tree.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 2
+  },
+  "modules/files/src/docx.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/files/src/file-index-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/files/src/file-manager.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/files/src/folder-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/files/src/read-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 2
+  },
+  "modules/files/src/schemas.ts": {
+    "module-layout": 1
+  },
+  "modules/files/src/scope.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/files/src/write-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 2
+  },
+  "modules/git/src/routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/git/src/schemas.ts": {
+    "module-layout": 1
+  },
+  "modules/notify/src/endpoints.ts": {
+    "module-layout": 1
+  },
+  "modules/notify/src/index.ts": {
+    "http-outside-controller": 1
+  },
+  "modules/notify/src/notifier.ts": {
+    "module-layout": 1
+  },
+  "modules/notify/src/store.ts": {
+    "module-layout": 1
+  },
+  "modules/notify/src/texts.ts": {
+    "module-layout": 1
+  },
+  "modules/notify/src/web-push.ts": {
+    "module-layout": 1
+  },
+  "modules/permissions/src/gate.ts": {
+    "module-layout": 1
+  },
+  "modules/permissions/src/routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/remote/src/connections.ts": {
+    "module-layout": 1
+  },
+  "modules/remote/src/delegation.ts": {
+    "module-layout": 1
+  },
+  "modules/remote/src/device-control.ts": {
+    "module-layout": 1
+  },
+  "modules/remote/src/index.ts": {
+    "http-outside-controller": 1
+  },
+  "modules/remote/src/maintenance-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/remote/src/maintenance.ts": {
+    "module-layout": 1
+  },
+  "modules/remote/src/model-proxy.ts": {
+    "module-layout": 1
+  },
+  "modules/remote/src/model-settings.ts": {
+    "module-layout": 1
+  },
+  "modules/remote/src/remote-reads.ts": {
+    "module-layout": 1
+  },
+  "modules/remote/src/session-host.ts": {
+    "module-layout": 1
+  },
+  "modules/remote/src/session-stream.ts": {
+    "module-layout": 1
+  },
+  "modules/remote/src/settings.ts": {
+    "module-layout": 1
+  },
+  "modules/remote/src/task-tool.ts": {
+    "module-layout": 1
+  },
+  "modules/remote/src/transfers.ts": {
+    "module-layout": 1
+  },
+  "modules/remote/src/transport.ts": {
+    "module-layout": 1
+  },
+  "modules/remote/src/wireguard-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/remote/src/wireguard.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/remote/src/workspace-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 2
+  },
+  "modules/sandbox/src/index.ts": {
+    "http-outside-controller": 1
+  },
+  "modules/sandbox/src/store.ts": {
+    "module-layout": 1
+  },
+  "modules/sessions/src/delete.ts": {
+    "module-layout": 1
+  },
+  "modules/sessions/src/detail-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/sessions/src/export.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/sessions/src/fork.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 3
+  },
+  "modules/sessions/src/index.ts": {
+    "http-outside-controller": 1
+  },
+  "modules/sessions/src/live.ts": {
+    "module-layout": 1
+  },
+  "modules/sessions/src/manage-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/sessions/src/rename.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/sessions/src/routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/sessions/src/schemas.ts": {
+    "module-layout": 1
+  },
+  "modules/sessions/src/session-markdown.ts": {
+    "module-layout": 1
+  },
+  "modules/sessions/src/shared-state.ts": {
+    "module-layout": 1
+  },
+  "modules/sessions/src/side.ts": {
+    "module-layout": 1
+  },
+  "modules/sessions/src/title-text.ts": {
+    "module-layout": 1
+  },
+  "modules/sessions/src/title.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/sessions/src/ui-state-schema.ts": {
+    "module-layout": 1
+  },
+  "modules/sessions/src/ui-state-store.ts": {
+    "module-layout": 1
+  },
+  "modules/sessions/src/workflow-host.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/app-update.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/auth/login-flows.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/auth/login-output.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/auth/providers.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/settings/src/auth/routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/settings/src/auth/usage-normalize.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/builtin-tools.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/codemode-settings.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/cwd.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/settings/src/enabled-models-rename.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/enabled-models-view.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/enabled-models.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/general-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/settings/src/http-fetch.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/mcp/add.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/mcp/config-file.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/mcp/connect-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/settings/src/mcp/describe.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/mcp/files.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/mcp/overview.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/mcp/request.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/mcp/routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/settings/src/mcp/sign-in.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/mcp/sign-out.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/mcp/status.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/mcp/test.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/mcp/trust-fresh.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/mcp/undo.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/mcp/validate.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/model-catalog-refresh.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/model-probe.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/model-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/settings/src/models-config-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/settings/src/plugin-list.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/plugin-resources.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/plugin-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/settings/src/plugin-source.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/plugin-toggle.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/plugin-types.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/plugin-updates.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/project-trust.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/settings/src/skill-frontmatter.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/skill-list.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/skill-lock.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/skill-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/settings/src/skill-search.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/skill-types.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/skill-updates.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/skills-cli.ts": {
+    "module-layout": 1
+  },
+  "modules/settings/src/subagent-settings.ts": {
+    "module-layout": 1
+  },
+  "modules/subagents/src/child-file.ts": {
+    "module-layout": 1
+  },
+  "modules/subagents/src/index.ts": {
+    "cross-module": 1
+  },
+  "modules/subagents/src/profile-routes.ts": {
+    "module-layout": 1,
+    "cross-module": 2,
+    "http-outside-controller": 1
+  },
+  "modules/subagents/src/profile-save.ts": {
+    "module-layout": 1
+  },
+  "modules/subagents/src/profiles.ts": {
+    "module-layout": 1
+  },
+  "modules/subagents/src/run-text.ts": {
+    "module-layout": 1
+  },
+  "modules/subagents/src/runs.ts": {
+    "module-layout": 1,
+    "cross-module": 1
+  },
+  "modules/subagents/src/tool-calls.ts": {
+    "module-layout": 1,
+    "cross-module": 1
+  },
+  "modules/subagents/src/tool-setup.ts": {
+    "module-layout": 1
+  },
+  "modules/workflows/src/admin-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/workflows/src/agent-driver.ts": {
+    "module-layout": 1
+  },
+  "modules/workflows/src/agent-files.ts": {
+    "module-layout": 1
+  },
+  "modules/workflows/src/agent-session.ts": {
+    "module-layout": 1
+  },
+  "modules/workflows/src/builder-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/workflows/src/builder-tools.ts": {
+    "module-layout": 1
+  },
+  "modules/workflows/src/credential-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/workflows/src/editor-options.ts": {
+    "module-layout": 1
+  },
+  "modules/workflows/src/editor-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/workflows/src/execution-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/workflows/src/host.ts": {
+    "module-layout": 1
+  },
+  "modules/workflows/src/http.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 3
+  },
+  "modules/workflows/src/oauth2-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/workflows/src/plugin-discovery.ts": {
+    "module-layout": 1
+  },
+  "modules/workflows/src/project-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/workflows/src/public-routes.ts": {
+    "module-layout": 1
+  },
+  "modules/workflows/src/schemas.ts": {
+    "module-layout": 1
+  },
+  "modules/workflows/src/session-actions.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "modules/workflows/src/tool-calls.ts": {
+    "module-layout": 1
+  },
+  "modules/workflows/src/workflow-routes.ts": {
+    "module-layout": 1,
+    "http-outside-controller": 1
+  },
+  "packages/web/components/AgentsConfig.tsx": {
+    "web-fetch": 8
+  },
+  "packages/web/components/AppShell.tsx": {
+    "web-fetch": 5
+  },
+  "packages/web/components/ChatInput.tsx": {
+    "web-fetch": 4
+  },
+  "packages/web/components/ChatWindow.tsx": {
+    "web-fetch": 1
+  },
+  "packages/web/components/DebugPanel.tsx": {
+    "web-fetch": 1
+  },
+  "packages/web/components/DirectoryPicker.tsx": {
+    "web-fetch": 2
+  },
+  "packages/web/components/EnabledModelsSection.tsx": {
+    "web-fetch": 3
+  },
+  "packages/web/components/FileExplorer.tsx": {
+    "web-fetch": 5
+  },
+  "packages/web/components/FileViewer.tsx": {
+    "web-fetch": 14
+  },
+  "packages/web/components/HttpProxyForm.tsx": {
+    "web-fetch": 2
+  },
+  "packages/web/components/MessageView.tsx": {
+    "web-fetch": 2
+  },
+  "packages/web/components/ModelsConfig.tsx": {
+    "web-fetch": 12
+  },
+  "packages/web/components/NewSessionContextBar.tsx": {
+    "web-fetch": 1
+  },
+  "packages/web/components/PermissionsConfig.tsx": {
+    "web-fetch": 2
+  },
+  "packages/web/components/PluginsConfig.tsx": {
+    "web-fetch": 6
+  },
+  "packages/web/components/ProjectTrustDialog.tsx": {
+    "web-fetch": 1
+  },
+  "packages/web/components/ProviderUsageSummary.tsx": {
+    "web-fetch": 1
+  },
+  "packages/web/components/SessionChatPanel.tsx": {
+    "web-fetch": 1
+  },
+  "packages/web/components/SessionSearch.tsx": {
+    "web-fetch": 1
+  },
+  "packages/web/components/SessionSidebar.tsx": {
+    "web-fetch": 13
+  },
+  "packages/web/components/SettingsPanel.tsx": {
+    "web-fetch": 8
+  },
+  "packages/web/components/SkillsConfig.tsx": {
+    "web-fetch": 8
+  },
+  "packages/web/components/TitleModelSetting.tsx": {
+    "web-fetch": 3
+  },
+  "packages/web/components/debug-panel-state.ts": {
+    "web-fetch": 1
+  },
+  "packages/web/components/mcp-config-helpers.ts": {
+    "web-fetch": 6
+  },
+  "packages/web/components/mcp-sign-in-helpers.ts": {
+    "web-fetch": 4
+  },
+  "packages/web/components/workflows/ndv/NodeDetailsView.tsx": {
+    "web-fetch": 1
+  },
+  "packages/web/components/workflows/parameters/PiPickers.tsx": {
+    "web-fetch": 2
+  },
+  "packages/web/components/workflows/parameters/dynamic-options.ts": {
+    "web-fetch": 1
+  },
+  "packages/web/hooks/useAgentSession.ts": {
+    "web-fetch": 18
+  },
+  "packages/web/hooks/useSessionFork.ts": {
+    "web-fetch": 1
+  },
+  "packages/web/hooks/useSessionUiState.ts": {
+    "web-fetch": 2
+  }
+}

@@ -10,6 +10,7 @@ import { AuthThrottle, Authenticator } from "./auth.ts";
 import { DebugRegistry } from "./debug-registry.ts";
 import { loadConfig } from "./config.ts";
 import { ProcessManager } from "./processes.ts";
+import { ServiceError } from "./service-error.ts";
 
 const TOKEN = "t".repeat(43);
 const ORIGIN = "http://127.0.0.1:31415";
@@ -210,6 +211,21 @@ test("a request pi did not live to answer is a 503, not an internal error", asyn
   const res = await request("/api/exit");
   assert.equal(res.status, 503);
   assert.deepEqual(await res.json(), { error: "The session's pi stopped." });
+  assert.deepEqual(errors, []);
+});
+
+test("a service's refusal becomes its status, with its message and details", async () => {
+  const module: P2wModule = {
+    name: "refuse",
+    routes: (app) =>
+      app.get("/api/refuse", () => {
+        throw new ServiceError("conflict", "Wait for the reply", { code: "busy", error: "not this" });
+      }),
+  };
+  const { request, errors } = setup({ modules: [module], credential: null, env: { P2W_AUTH: "none" } });
+  const res = await request("/api/refuse");
+  assert.equal(res.status, 409);
+  assert.deepEqual(await res.json(), { code: "busy", error: "Wait for the reply" });
   assert.deepEqual(errors, []);
 });
 

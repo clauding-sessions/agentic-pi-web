@@ -19,6 +19,7 @@ import type { PiCheck } from "@pi2web/pi-rpc";
 import { ProcessError, type ProcessManager } from "./processes.ts";
 import type { PublicApp } from "./public-app.ts";
 import { guard } from "./request-guard.ts";
+import { ServiceError, serviceErrorStatus } from "./service-error.ts";
 import { PLACEHOLDER_HTML, indexFile, inlineScriptHashes, readStatic } from "./static.ts";
 
 export interface Logger {
@@ -176,6 +177,7 @@ export function createApp(ctx: ServerContext, modules: readonly P2wModule[]): Ap
       return error.res ? error.getResponse() : jsonError(c, error.status, error.message || "Request failed");
     }
     if (error instanceof ProcessError) return jsonError(c, error.status, error.message);
+    if (error instanceof ServiceError) return c.json({ ...error.details, error: error.message }, serviceErrorStatus(error));
     // pi ended while it worked on the request: stopped, reloaded, or crashed.
     if (error instanceof RpcExitError) return jsonError(c, 503, "The session's pi stopped.");
     ctx.log.error(`${c.req.method} ${c.req.path} failed`, error);

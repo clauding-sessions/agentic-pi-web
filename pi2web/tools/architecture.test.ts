@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { checkModuleFile, checkWebFile, importsOf, tightenBaseline, violations } from "./architecture.ts";
+
+function tree(files: Record<string, string>): string {
+  const root = mkdtempSync(join(tmpdir(), "arch-"));
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(join(root, dirname(file)), { recursive: true });
+    writeFileSync(join(root, file), text);
+  }
+  return root;
+}
+
+test("the source follows docs/architecture.md, or no worse than the baseline", () => {
+  const found = violations(process.cwd());
+  assert.deepEqual(found, [], found.map((v) => `${v.file}: ${v.rule} ${v.count} (allowed ${v.allowed})`).join("\n"));
+});
+
+test("importsOf finds static, re-exported and dynamic imports with their names", () => {
+  const text = 'import { fail, type App, readJson as rj } from "@pi2web/server";\nexport { x } from "./x.ts";\nimport type { Y } from "./y.ts";\nconst z = await import("./z.ts");';
+  assert.deepEqual(importsOf(text), [
+    { specifier: "@pi2web/server", names: ["fail", "App", "readJson"] },
+    { specifier: "./x.ts", names: ["x"] },
+    { specifier: "./y.ts", names: [] },
+    { specifier: "./z.ts", names: [] },
+  ]);
+});
+
+test("only controllers speak HTTP, and they leave files and processes to services", () => {
+  const http = 'import { readJson, type App } from "@pi2web/server";\nimport { HTTPException } from "hono/http-exception";';
+  assert.deepEqual(checkModuleFile("modules/m/src/controllers/a-routes.ts", http), {});
+  assert.deepEqual(checkModuleFile("modules/m/src/services/a.ts", http), { "http-outside-controller": 2 });
+  assert.deepEqual(checkModuleFile("modules/m/src/services/a.ts", 'import { ServiceError, type App } from "@pi2web/server";'), {});
+  assert.deepEqual(checkModuleFile("modules/m/src/controllers/a-routes.ts", 'import { stat } from "node:fs/promises";'), { "controller-io": 1 });
+});
+
+test("layers import downward only, and modules never import each other", () => {
+  assert.deepEqual(checkModuleFile("modules/m/src/models/a.ts", 'import { b } from "../services/b.ts";'), { "upward-import": 1 });
+  assert.deepEqual(checkModuleFile("modules/m/src/services/a.ts", 'import { b } from "../controllers/b-routes.ts";'), { "upward-import": 1 });
+  assert.deepEqual(checkModuleFile("modules/m/src/services/a.ts", 'import { b } from "../models/b.ts";'), {});
+  assert.deepEqual(checkModuleFile("modules/m/src/services/a.ts", 'import { x } from "@pi2web/module-other";'), { "cross-module": 1 });
+});
+
+test("a module file lives in a layer folder, index.ts or test-support.ts", () => {
+  assert.deepEqual(checkModuleFile("modules/m/src/index.ts", ""), {});
+  assert.deepEqual(checkModuleFile("modules/m/src/test-support.ts", ""), {});
+  assert.deepEqual(checkModuleFile("modules/m/src/helpers.ts", ""), { "module-layout": 1 });
+  assert.deepEqual(checkModuleFile("modules/m/src/utils/helpers.ts", ""), { "module-layout": 1 });
+});
+
+test("web components and hooks leave fetch to lib/api", () => {
+  const text = 'await fetch("/api/x");\nconst s = new EventSource("/api/y");\nprefetch(a); api.fetch(b);';
+  assert.deepEqual(checkWebFile("packages/web/components/A.tsx", text), { "web-fetch": 2 });
+  assert.deepEqual(checkWebFile("packages/web/hooks/useA.ts", text), { "web-fetch": 2 });
+  assert.deepEqual(checkWebFile("packages/web/lib/api/a.ts", text), {});
+});
+
+test("a baseline entry allows its count, never more, and shrinks to what is left", () => {
+  const root = tree({ "modules/m/src/helpers.ts": "", "modules/m/src/services/a.ts": 'import { fail } from "@pi2web/server";' });
+  assert.deepEqual(violations(root, { "modules/m/src/helpers.ts": { "module-layout": 1 }, "modules/m/src/services/a.ts": { "http-outside-controller": 1 } }), []);
+  assert.equal(violations(root, {}).length, 2);
+  const baseline = { "modules/m/src/helpers.ts": { "module-layout": 1 }, "modules/m/src/gone.ts": { "module-layout": 1 }, "modules/m/src/services/a.ts": { "http-outside-controller": 3 } };
+  assert.deepEqual(tightenBaseline(root, baseline), { "modules/m/src/helpers.ts": { "module-layout": 1 }, "modules/m/src/services/a.ts": { "http-outside-controller": 1 } });
+});

@@ -1,0 +1,30 @@
+// How a service refuses: a kind and a short message meant for the user, never
+// an HTTP status. The server's error handler turns the kind into one
+// (docs/architecture.md: only controllers speak HTTP).
+
+export type ServiceErrorKind = "invalid" | "forbidden" | "not_found" | "conflict" | "too_large" | "unavailable";
+
+export class ServiceError extends Error {
+  override name = "ServiceError";
+  readonly kind: ServiceErrorKind;
+  /** Extra fields of the answer the page reads (`code`, `cwdMissing`, …). */
+  readonly details: Readonly<Record<string, unknown>>;
+  constructor(kind: ServiceErrorKind, message: string, details: Readonly<Record<string, unknown>> = {}) {
+    super(message);
+    this.kind = kind;
+    this.details = details;
+  }
+}
+
+const STATUS: Record<ServiceErrorKind, 400 | 403 | 404 | 409 | 413 | 503> = {
+  invalid: 400,
+  forbidden: 403,
+  not_found: 404,
+  conflict: 409,
+  too_large: 413,
+  unavailable: 503,
+};
+
+export function serviceErrorStatus(error: ServiceError): 400 | 403 | 404 | 409 | 413 | 503 {
+  return STATUS[error.kind];
+}
