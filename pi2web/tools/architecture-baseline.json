@@ -1,21 +1,9 @@
 {
-  "packages/web/components/AppShell.tsx": {
-    "web-fetch": 5
-  },
-  "packages/web/components/ChatInput.tsx": {
-    "web-fetch": 4
-  },
-  "packages/web/components/ChatWindow.tsx": {
-    "web-fetch": 1
-  },
   "packages/web/components/DebugPanel.tsx": {
     "web-fetch": 1
   },
   "packages/web/components/DirectoryPicker.tsx": {
     "web-fetch": 2
-  },
-  "packages/web/components/FileExplorer.tsx": {
-    "web-fetch": 5
   },
   "packages/web/components/HttpProxyForm.tsx": {
     "web-fetch": 2
@@ -25,9 +13,6 @@
   },
   "packages/web/components/PermissionsConfig.tsx": {
     "web-fetch": 2
-  },
-  "packages/web/components/ProjectTrustDialog.tsx": {
-    "web-fetch": 1
   },
   "packages/web/components/ProviderUsageSummary.tsx": {
     "web-fetch": 1

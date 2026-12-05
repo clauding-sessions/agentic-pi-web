@@ -1,6 +1,8 @@
 import React, { memo, useRef, useState, useCallback, useEffect, useLayoutEffect, useImperativeHandle, forwardRef, KeyboardEvent } from "react";
 import type { BuiltinSlashCommandResult, CompactResultInfo, QueuedMessages, SlashCommandInfo } from "@/hooks/useAgentSession";
-import type { SkillsResponse } from "@/lib/api-types";
+import { readFileIndex, searchFileIndex } from "@/lib/api/file-index";
+import { listSessions } from "@/lib/api/sessions";
+import { readSkills } from "@/lib/api/skills";
 import type { SessionInfo, TextContent, UserMessage } from "@/lib/types";
 import {
   clearDraft,
@@ -1503,12 +1505,8 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
     const fetchCwd = cwd;
     const query = atQueryText;
     const timer = setTimeout(() => {
-      fetch(`/api/file-index?cwd=${encodeURIComponent(fetchCwd)}&q=${encodeURIComponent(query)}`)
-        .then((res) => {
-          if (!res.ok) throw new Error(`file search failed: ${res.status}`);
-          return res.json() as Promise<{ matches?: FileIndexEntry[] }>;
-        })
-        .then((data) => setAtServerResult({ cwd: fetchCwd, query, matches: data.matches ?? [] }))
+      searchFileIndex(fetchCwd, query)
+        .then((matches) => setAtServerResult({ cwd: fetchCwd, query, matches }))
         .catch(() => {
           // Keep showing local matches; the next keystroke retries.
         });
@@ -1546,13 +1544,9 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
     fileIndexFetchingRef.current = cwd;
     const fetchCwd = cwd;
     setFileIndexLoading(true);
-    fetch(`/api/file-index?cwd=${encodeURIComponent(fetchCwd)}`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`file index failed: ${res.status}`);
-        return res.json() as Promise<{ files?: string[]; truncated?: boolean }>;
-      })
+    readFileIndex(fetchCwd)
       .then((data) => {
-        setFileIndex({ cwd: fetchCwd, entries: buildEntriesFromFiles(data.files ?? []), truncated: !!data.truncated });
+        setFileIndex({ cwd: fetchCwd, entries: buildEntriesFromFiles(data.files), truncated: data.truncated });
         fileIndexMetaRef.current = { cwd: fetchCwd, fetchedAt: Date.now() };
       })
       .catch(() => {
@@ -1600,11 +1594,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
     if (!hashMenuOpen || hashSessions !== null || hashFetchingRef.current) return;
     hashFetchingRef.current = true;
     setHashLoading(true);
-    fetch("/api/sessions")
-      .then((res) => {
-        if (!res.ok) throw new Error(`sessions fetch failed: ${res.status}`);
-        return res.json() as Promise<{ sessions?: SessionInfo[] }>;
-      })
+    listSessions()
       .then((data) => setHashSessions(data.sessions ?? []))
       .catch(() => {
         // Leave the menu empty; the next open retries.
@@ -2233,11 +2223,7 @@ export const ChatInput = memo(forwardRef<ChatInputHandle, Props>(function ChatIn
     const requestCwd = cwd;
     let cancelled = false;
     setSkillDormancyState({ cwd: requestCwd, values: {} });
-    fetch(`/api/skills?cwd=${encodeURIComponent(requestCwd)}`)
-      .then((res) => {
-        if (!res.ok) throw new Error(`skills fetch failed: ${res.status}`);
-        return res.json() as Promise<Partial<SkillsResponse>>;
-      })
+    readSkills(requestCwd)
       .then((data) => {
         if (cancelled) return;
         const dormancy: Record<string, boolean> = {};

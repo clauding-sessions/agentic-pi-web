@@ -68,7 +68,10 @@ import {
   SIDEBAR_MIN_WIDTH,
 } from "@/lib/panel-layout";
 import type { BlockingExtensionUiRequest, SessionInfo, SessionTreeNode } from "@/lib/types";
-import type { McpErrorResponse, ProjectTrustStatus } from "@/lib/api-types";
+import type { ProjectTrustStatus } from "@/lib/api-types";
+import { readProjectTrust, trustProject } from "@/lib/api/project-trust";
+import { listSessions } from "@/lib/api/sessions";
+import { validateCwd } from "@/lib/api/folders";
 import type { ChatInputHandle } from "./ChatInput";
 import type { AgentEndInfo, NewSessionChoices } from "@/hooks/useAgentSession";
 import type { SessionStatsInfo } from "@/lib/pi-types";
@@ -83,7 +86,6 @@ import { getLastSettingsSection, settingsSectionRequiresProject, type SettingsSe
 import { focusIfLost } from "@/lib/stacked-dialog";
 import { loadAgentStripLocked, saveAgentStripLocked } from "@/lib/agent-strip-lock";
 import { claimDoneChime } from "@/lib/done-chime";
-import { readJsonOrThrow } from "@/lib/api/http";
 import { errorMessage } from "@/lib/errors";
 
 type SessionCopyField = "file" | "id" | "projectDir" | "gitBranch" | "gitWorktree";
@@ -780,16 +782,10 @@ export function AppShell() {
     setInitialCwdStatus("validating");
     setInitialCwdError(null);
 
-    void fetch("/api/cwd/validate", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ cwd: requestedCwd }),
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        const data = await response.json().catch(() => ({})) as { cwd?: string; error?: string };
-        if (!response.ok || !data.cwd) {
-          throw new Error(data.error ?? `HTTP ${response.status}`);
+    void validateCwd(requestedCwd, controller.signal)
+      .then(({ ok, status, data }) => {
+        if (!ok || !data.cwd) {
+          throw new Error(data.error ?? `HTTP ${status}`);
         }
 
         // The sidebar will notify us when it adopts this cwd. Avoid remounting
@@ -821,14 +817,14 @@ export function AppShell() {
     const token = ++workspaceRestoreTokenRef.current;
     const lastOpenSessionId = getLastOpenSession(projectKey);
     if (!lastOpenSessionId) return;
-    const adopt = (d: { sessions: SessionInfo[] } | null) => {
+    const adopt = (d: { sessions: SessionInfo[] }) => {
       if (token !== workspaceRestoreTokenRef.current) return; // stale switch
-      const s = d?.sessions.find((x) => x.id === lastOpenSessionId);
+      const s = d.sessions.find((x) => x.id === lastOpenSessionId);
       if (!s) {
         // The list loaded but the remembered session is gone — forget it.
-        // When the list itself failed (d === null) keep the memory so a
-        // later switch retries the restore.
-        if (d) clearLastOpen(projectKey);
+        // A list that failed to load keeps the memory (the catch below), so
+        // a later switch retries the restore.
+        clearLastOpen(projectKey);
         return;
       }
       if (workspaceKeyOf(s) !== projectKey) {
@@ -859,8 +855,7 @@ export function AppShell() {
       adopt({ sessions: sessionCatalog });
       return;
     }
-    void fetch("/api/sessions")
-      .then((r) => (r.ok ? (r.json() as Promise<{ sessions: SessionInfo[] }>) : null))
+    void listSessions()
       .then(adopt)
       .catch(() => {
         // Network hiccup: keep the remembered session for a later retry.
@@ -1061,10 +1056,9 @@ export function AppShell() {
   // handleCwdChange relies on. Hydrate it from the session list so switching
   // worktrees right after creating a session doesn't close the chat.
   const hydrateSelectedSession = useCallback((sessionId: string) => {
-    void fetch("/api/sessions", { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<{ sessions: SessionInfo[] }>) : null))
+    void listSessions()
       .then((d) => {
-        const full = d?.sessions.find((s) => s.id === sessionId);
+        const full = d.sessions.find((s) => s.id === sessionId);
         if (!full) return;
         setSelectedSession((prev) => (
           prev?.id === sessionId
@@ -1540,13 +1534,8 @@ export function AppShell() {
     const controller = new AbortController();
     // The answer also lists the project's MCP servers (`mcpFile`, `mcpServers`), unused here: the
     // trust dialog fetches the listing again when it opens, since the file can change in between.
-    fetch(`/api/project-trust?cwd=${encodeURIComponent(projectTrustCwd)}`, {
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        const data = await readJsonOrThrow<ProjectTrustStatus>(response);
-        setProjectTrust(data);
-      })
+    readProjectTrust(projectTrustCwd, controller.signal)
+      .then(setProjectTrust)
       .catch((error) => {
         if (error instanceof DOMException && error.name === "AbortError") return;
         console.error("Failed to load project trust:", error);
@@ -1559,18 +1548,13 @@ export function AppShell() {
     setProjectTrustBusy(true);
     setProjectTrustError(null);
     try {
-      const response = await fetch("/api/project-trust", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cwd: projectTrustCwd }),
-      });
-      const data = await response.json() as ProjectTrustStatus & Partial<McpErrorResponse>;
-      if (!response.ok || data.error) {
+      const result = await trustProject(projectTrustCwd);
+      if (!result.ok) {
         // The dialog translates the reason; the English error is only its diagnostic.
-        setProjectTrustError({ error: data.error ?? `HTTP ${response.status}`, ...(data.reason ? { reason: data.reason } : {}) });
+        setProjectTrustError(result.error);
         return;
       }
-      setProjectTrust(data);
+      setProjectTrust(result.status);
       setProjectTrustDialogOpen(false);
       setModelsRefreshKey((key) => key + 1);
       setSessionKey((key) => key + 1);

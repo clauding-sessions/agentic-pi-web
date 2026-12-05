@@ -12,7 +12,9 @@ import { collapsesProcessDetails, countToolCallBlocks, getDisplayableAssistantBl
 import { extractTurnWrittenFiles, type WrittenFile } from "@/lib/turn-written-files";
 import { getFinalAnswerViews, keepWrittenFiles, type FinalAnswerViews } from "@/lib/turn-views";
 import { formatTurnDuration, getTurnDurationMs } from "@/lib/turn-duration";
-import { collectDroppedItems, dropMentionText, MAX_UPLOAD_TOTAL_BYTES, splitDroppedItems, summarizeNames, uploadFiles, uploadTotalBytes, type DroppedItem } from "@/lib/file-upload-client";
+import { collectDroppedItems, dropMentionText, MAX_UPLOAD_TOTAL_BYTES, splitDroppedItems, summarizeNames, uploadTotalBytes, type DroppedItem } from "@/lib/file-upload";
+import { uploadFiles } from "@/lib/api/files";
+import { checkAppUpdate, foundAppUpdate } from "@/lib/api/app-update";
 import { formatImageBytes } from "@/lib/model-image-limits";
 import type { SessionReferenceTarget } from "@/lib/session-reference-target";
 import { MessageView } from "./MessageView";
@@ -110,42 +112,15 @@ interface Props {
 const CHAT_MINIMAP_WIDTH = 36;
 const CHAT_COLUMN_PADDING = 16;
 
-// One update check per page. Every fresh composer mounts the header again
-// (each move of the new-session bar does), and a link that turned up late
-// each time would lengthen the versions line under the reader's eyes; from
-// the second header on it is there in the first paint.
-let appUpdateCheck: Promise<AppUpdateResponse | null> | null = null;
-let appUpdateFound: AppUpdateResponse | null = null;
-
-function checkAppUpdate(): Promise<AppUpdateResponse | null> {
-  appUpdateCheck ??= fetch("/api/app-update")
-    .then(async (response) => {
-      if (!response.ok) return null;
-      const result = await response.json() as AppUpdateResponse;
-      return result.updateAvailable && result.latestVersion && result.releaseUrl ? result : null;
-    })
-    .then((result) => {
-      appUpdateFound = result;
-      return result;
-    })
-    .catch(() => {
-      // Update checks are best-effort and must not interrupt a new session;
-      // a later header asks again.
-      appUpdateCheck = null;
-      return null;
-    });
-  return appUpdateCheck;
-}
-
 function NewSessionUpdateLink({
   label,
 }: {
   label: (version: string) => string;
 }) {
-  const [update, setUpdate] = useState<AppUpdateResponse | null>(() => appUpdateFound);
+  const [update, setUpdate] = useState<AppUpdateResponse | null>(foundAppUpdate);
 
   useEffect(() => {
-    if (appUpdateFound) return;
+    if (foundAppUpdate()) return;
     let cancelled = false;
     void checkAppUpdate().then((result) => {
       if (!cancelled && result) setUpdate(result);

@@ -1,22 +1,4 @@
 import { buildAtMentionsText } from "./file-fuzzy";
-import { encodeFilePathForApi } from "./file-paths";
-
-/** Browser side of `POST /api/files/[...path]?type=upload`; mirrors `lib/file-upload.ts`. */
-export type UploadConflictStrategy = "error" | "overwrite" | "skip";
-
-export interface UploadError {
-  name: string;
-  error: string;
-}
-
-export interface UploadResponse {
-  uploaded?: string[];
-  skipped?: string[];
-  errors?: UploadError[];
-  conflicts?: string[];
-  nonReplaceable?: string[];
-  error?: string;
-}
 
 /**
  * One file of an upload and its path inside the target folder: its name, or
@@ -57,50 +39,6 @@ export function pickedFolderItems(files: readonly File[]): UploadItem[] {
     items.push({ file, path: relative });
   }
   return items;
-}
-
-/**
- * Uploads files into one directory through the file API.
- * @param targetDirectory The directory the files are written to
- * @param items The files, each at its path inside that directory
- * @param strategy What the server does with a path that already exists
- * @param onProgress Upload progress in percent, when the browser reports it
- * @returns The HTTP status and the parsed response body
- */
-export function uploadFiles(
-  targetDirectory: string,
-  items: readonly UploadItem[],
-  strategy: UploadConflictStrategy,
-  onProgress?: (progress: number) => void,
-): Promise<{ status: number; data: UploadResponse }> {
-  return new Promise((resolve, reject) => {
-    const formData = new FormData();
-    for (const item of items) formData.append("files", item.file, item.file.name);
-    for (const item of items) formData.append("paths", item.path);
-
-    const xhr = new XMLHttpRequest();
-    xhr.open(
-      "POST",
-      `/api/files/${encodeFilePathForApi(targetDirectory)}?type=upload&conflict=${strategy}`,
-    );
-    xhr.upload.onprogress = (event) => {
-      if (onProgress && event.lengthComputable && event.total > 0) {
-        onProgress(Math.round((event.loaded / event.total) * 100));
-      }
-    };
-    xhr.onerror = () => reject(new Error("Network error while uploading files"));
-    xhr.onabort = () => reject(new Error("Upload cancelled"));
-    xhr.onload = () => {
-      let data: UploadResponse = {};
-      try {
-        data = JSON.parse(xhr.responseText) as UploadResponse;
-      } catch {
-        if (xhr.responseText) data.error = xhr.responseText;
-      }
-      resolve({ status: xhr.status, data });
-    };
-    xhr.send(formData);
-  });
 }
 
 /** The parts of the File and Directory Entries API a dropped folder is read with. */
@@ -223,4 +161,9 @@ export function dropMentionText(items: readonly UploadItem[], present: string[])
 export function summarizeNames(names: readonly string[], more: (count: number) => string, limit = 5): string {
   if (names.length <= limit) return names.join(", ");
   return `${names.slice(0, limit).join(", ")} ${more(names.length - limit)}`;
+}
+
+export interface UploadError {
+  name: string;
+  error: string;
 }

@@ -3,8 +3,9 @@
 // segment (lib/file-paths.ts); `sessionId` lets a session read the files it
 // was granted outside the allowed folders.
 import { encodeFilePathForApi } from "../file-paths";
+import type { UploadError, UploadItem } from "../file-upload";
 import { pageId } from "../page-debug";
-import { jsonRequest } from "./http";
+import { ensureOk, jsonRequest, readOkJson } from "./http";
 
 export type FileApiType = "read" | "download" | "meta" | "preview" | "watch";
 
@@ -60,6 +61,36 @@ export function watchFile(filePath: string, sessionId?: string | null): EventSou
   return new EventSource(fileUrl(filePath, "watch", sessionId));
 }
 
+/** One entry of a folder listing. */
+export interface DirectoryEntry {
+  name: string;
+  isDir: boolean;
+  size: number;
+  modified: string;
+  /** Where a directory link leads when that is outside the browsable roots. */
+  outsideLinkTarget?: string;
+  /** That target contains the project or the home folder. */
+  outsideLinkEncloses?: boolean;
+  /** Why the entry is normally left out; only listings with `hidden` report it. */
+  hidden?: string;
+}
+
+/** A folder's entries; `hidden` lists the ones normally left out as well. */
+export async function listDirectory(dirPath: string, hidden = false): Promise<DirectoryEntry[]> {
+  const response = await fetch(`/api/files/${encodeFilePathForApi(dirPath)}?type=list${hidden ? "&hidden=1" : ""}`);
+  return (await readOkJson<{ entries?: DirectoryEntry[] }>(response, "Failed to load files")).entries ?? [];
+}
+
+/**
+ * Lets the explorer open a link that leads outside the allowed folders. Sends
+ * the target the operator was shown, so a link pointed elsewhere since the
+ * listing is refused instead of granting a directory nobody looked at.
+ */
+export async function allowOutsideLink(linkPath: string, target: string): Promise<void> {
+  const response = await fetch(`/api/files/${encodeFilePathForApi(linkPath)}?type=allow-link`, jsonRequest("POST", { target }));
+  await ensureOk(response, "Failed to allow the linked folder");
+}
+
 /** The explorer's `mkdir`, `move` and `delete`. */
 async function manage(target: string, type: "mkdir" | "move" | "delete", body: object): Promise<{ path?: string }> {
   const res = await fetch(`/api/files/${encodeFilePathForApi(target)}?type=${type}`, jsonRequest("POST", body));
@@ -80,4 +111,66 @@ export async function moveFileEntry(source: string, destination: string, name: s
 
 export async function deleteFileEntry(source: string): Promise<void> {
   await manage(source, "delete", {});
+}
+
+/** Browser side of `POST /api/files/[...path]?type=upload`; mirrors `lib/file-upload.ts`. */
+export type UploadConflictStrategy = "error" | "overwrite" | "skip";
+
+export interface UploadResponse {
+  uploaded?: string[];
+  skipped?: string[];
+  errors?: UploadError[];
+  conflicts?: string[];
+  nonReplaceable?: string[];
+  error?: string;
+}
+
+/**
+ * Uploads files into one directory through the file API.
+ * @param targetDirectory The directory the files are written to
+ * @param items The files, each at its path inside that directory
+ * @param strategy What the server does with a path that already exists
+ * @param onProgress Upload progress in percent, when the browser reports it
+ * @returns The HTTP status and the parsed response body
+ */
+export function uploadFiles(
+  targetDirectory: string,
+  items: readonly UploadItem[],
+  strategy: UploadConflictStrategy,
+  onProgress?: (progress: number) => void,
+): Promise<{ status: number; data: UploadResponse }> {
+  return new Promise((resolve, reject) => {
+    const formData = new FormData();
+    for (const item of items) formData.append("files", item.file, item.file.name);
+    for (const item of items) formData.append("paths", item.path);
+
+    const xhr = new XMLHttpRequest();
+    xhr.open(
+      "POST",
+      `/api/files/${encodeFilePathForApi(targetDirectory)}?type=upload&conflict=${strategy}`,
+    );
+    xhr.upload.onprogress = (event) => {
+      if (onProgress && event.lengthComputable && event.total > 0) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+    xhr.onerror = () => reject(new Error("Network error while uploading files"));
+    xhr.onabort = () => reject(new Error("Upload cancelled"));
+    xhr.onload = () => {
+      let data: UploadResponse = {};
+      try {
+        data = JSON.parse(xhr.responseText) as UploadResponse;
+      } catch {
+        if (xhr.responseText) data.error = xhr.responseText;
+      }
+      resolve({ status: xhr.status, data });
+    };
+    xhr.send(formData);
+  });
+}
+
+/** Which of `paths` already exist in `directory`, asked before an upload. */
+export async function checkUpload(directory: string, paths: string[]): Promise<UploadResponse> {
+  const response = await fetch(`/api/files/${encodeFilePathForApi(directory)}?type=upload-check`, jsonRequest("POST", { paths }));
+  return readOkJson<UploadResponse>(response, "Upload check failed");
 }

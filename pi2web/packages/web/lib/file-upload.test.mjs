@@ -10,7 +10,7 @@ const {
   splitDroppedItems,
   summarizeNames,
   uploadTopEntries,
-} = await jiti.import("./file-upload-client.ts");
+} = await jiti.import("./file-upload.ts");
 
 const file = (name, type = "") => new File(["x"], name, { type });
 

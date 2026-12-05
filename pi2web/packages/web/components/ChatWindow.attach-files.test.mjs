@@ -6,7 +6,7 @@ import { createJiti } from "jiti";
 import ts from "typescript";
 
 const jiti = createJiti(import.meta.url);
-const uploadClient = await jiti.import("../lib/file-upload-client.ts");
+const uploadClient = await jiti.import("../lib/file-upload.ts");
 const { formatImageBytes } = await jiti.import("../lib/model-image-limits.ts");
 const { errorMessage } = await jiti.import("../lib/errors.ts");
 

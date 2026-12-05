@@ -111,7 +111,7 @@ test("New restores the draft after session navigation and workspace auto-restore
         URLSearchParams,
         window: { location: { pathname: "/", search: "" } },
         router: { replace() {} },
-        fetch: () => response.promise,
+        listSessions: () => response.promise,
         getLastOpenSession: (key) => key === cwd ? session.id : null,
         clearLastOpen() {},
         workspaceKeyOf: (value) => value.projectKey ?? value.cwd,
@@ -194,7 +194,7 @@ test("New restores the draft after session navigation and workspace auto-restore
       context.navigate.handleCwdChange(cwd, cwd, cwd);
       await commit();
       assert.deepEqual(draftStore.getDraft(context.activeNewSessionDraftKeyRef.current), draft);
-      response.resolve({ ok: true, json: async () => ({ sessions: [session] }) });
+      response.resolve({ sessions: [session] });
       await new Promise((resolve) => setImmediate(resolve));
       await commit();
       assert.equal(context.selectedSession.id, session.id);
@@ -220,7 +220,7 @@ test("New in another project adopts it up front and parks the composer's draft",
     URLSearchParams,
     window: { location: { pathname: "/", search: "" } },
     router: { replace() {} },
-    fetch: () => new Promise(() => {}),
+    listSessions: () => new Promise(() => {}),
     getLastOpenSession: () => null,
     clearLastOpen() {},
     workspaceKeyOf: (value) => value.projectKey ?? value.cwd,
@@ -306,7 +306,7 @@ test("the composer's bar moves the fresh composer's draft and model picks instea
     URLSearchParams,
     window: { location: { pathname: "/", search: "" } },
     router: { replace() {} },
-    fetch: () => new Promise(() => {}),
+    listSessions: () => new Promise(() => {}),
     getLastOpenSession: () => null,
     clearLastOpen() {},
     workspaceKeyOf: (value) => value.projectKey ?? value.cwd,
@@ -478,7 +478,7 @@ test("a new session puts the caret in the fresh composer on desktop only (#1313)
     URLSearchParams,
     window: { location: { pathname: "/", search: "" } },
     router: { replace() {} },
-    fetch: () => new Promise(() => {}),
+    listSessions: () => new Promise(() => {}),
     getLastOpenSession: () => null,
     clearLastOpen() {},
     workspaceKeyOf: (value) => value.projectKey ?? value.cwd,

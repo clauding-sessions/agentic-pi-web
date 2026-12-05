@@ -10,23 +10,21 @@ import {
   joinFilePath,
   normalizeFilePathSlashes,
 } from "@/lib/file-paths";
-import type { GitFileStatus, GitFileStatusKind, GitStatusResponse } from "@/lib/git-types";
-import type { FileIndexEntry } from "@/lib/file-fuzzy";
+import type { GitFileStatus, GitFileStatusKind } from "@/lib/git-types";
+import { readGitStatus } from "@/lib/api/git";
+import { searchFileIndex } from "@/lib/api/file-index";
 import {
   collectDroppedItems,
   fileUploadItems,
   MAX_UPLOAD_TOTAL_BYTES,
   pickedFolderItems,
   summarizeNames,
-  uploadFiles,
   uploadTopEntries,
   uploadTotalBytes,
   type CollectedUpload,
   type DroppedItem,
-  type UploadConflictStrategy,
   type UploadItem,
-  type UploadResponse,
-} from "@/lib/file-upload-client";
+} from "@/lib/file-upload";
 import { formatImageBytes } from "@/lib/model-image-limits";
 import { buildSearchTree, type SearchTreeNode } from "@/lib/search-tree";
 import type { FileTreeHiddenReason } from "@/lib/file-tree-visibility";
@@ -37,22 +35,10 @@ import { useI18n } from "@/hooks/useI18n";
 import type { Translate } from "@/lib/i18n/types";
 import { errorMessage } from "@/lib/errors";
 import { buildAtMentionText } from "@/lib/file-fuzzy";
-import { createFolder, deleteFileEntry, moveFileEntry } from "@/lib/api/files";
+import { allowOutsideLink, checkUpload, createFolder, deleteFileEntry, listDirectory, moveFileEntry, uploadFiles, type UploadConflictStrategy, type UploadResponse } from "@/lib/api/files";
 import { FILE_ENTRY_DRAG_MIME, fileEntryDragData } from "@/lib/file-entry-drag";
 /** Why a listed entry is normally left out; only listings with `hidden=1` report it. */
 type HiddenReason = Exclude<FileTreeHiddenReason, "always">;
-
-interface FileEntry {
-  name: string;
-  isDir: boolean;
-  size: number;
-  modified: string;
-  /** Where a directory link leads when that is outside the browsable roots. */
-  outsideLinkTarget?: string;
-  /** That target contains the project or the home folder. */
-  outsideLinkEncloses?: boolean;
-  hidden?: HiddenReason;
-}
 
 interface FileNode {
   name: string;
@@ -224,23 +210,8 @@ type UploadPhase = "idle" | "checking" | "uploading";
 const expandedPathsByCwd = createExpandedPathsMemory();
 
 
-async function responseError(res: Response, fallback: string): Promise<Error> {
-  let message = `${fallback} (HTTP ${res.status})`;
-  try {
-    const data = await res.json() as { error?: string };
-    if (data.error) message = data.error;
-  } catch {
-    // ignore non-JSON error bodies
-  }
-  return new Error(message);
-}
-
 async function fetchEntries(dirPath: string, showHidden = false): Promise<FileNode[]> {
-  const encoded = encodeFilePathForApi(dirPath);
-  const res = await fetch(`/api/files/${encoded}?type=list${showHidden ? "&hidden=1" : ""}`);
-  if (!res.ok) throw await responseError(res, "Failed to load files");
-  const data = await res.json() as { entries?: FileEntry[] };
-  return (data.entries ?? []).map((e) => ({
+  return (await listDirectory(dirPath, showHidden)).map((e) => ({
     name: e.name,
     fullPath: joinFilePath(dirPath, e.name),
     isDir: e.isDir,
@@ -249,26 +220,8 @@ async function fetchEntries(dirPath: string, showHidden = false): Promise<FileNo
     loaded: !e.isDir,
     outsideLinkTarget: e.outsideLinkTarget,
     outsideLinkEncloses: e.outsideLinkEncloses,
-    hidden: e.hidden,
+    hidden: e.hidden as HiddenReason | undefined,
   }));
-}
-
-// Sends the target the operator was shown, so a link pointed elsewhere since
-// the listing is refused instead of granting a directory nobody looked at.
-async function allowOutsideLink(linkPath: string, target: string): Promise<void> {
-  const res = await fetch(`/api/files/${encodeFilePathForApi(linkPath)}?type=allow-link`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ target }),
-  });
-  if (!res.ok) throw await responseError(res, "Failed to allow the linked folder");
-}
-
-async function fetchGitStatus(cwd: string, signal: AbortSignal): Promise<GitStatusResponse> {
-  const params = new URLSearchParams({ cwd });
-  const res = await fetch(`/api/git/status?${params.toString()}`, { signal });
-  if (!res.ok) throw new Error(`Failed to load Git status (HTTP ${res.status})`);
-  return res.json() as Promise<GitStatusResponse>;
 }
 
 const GIT_STATUS_KEYS: Record<GitFileStatusKind, string> = {
@@ -1089,9 +1042,8 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
     setSearchLoading(true);
     setSearchError(false);
     const timer = setTimeout(() => {
-      fetch(`/api/file-index?cwd=${encodeURIComponent(cwd)}&q=${encodeURIComponent(query)}`, { signal: controller.signal })
-        .then((response) => response.ok ? response.json() as Promise<{ matches?: FileIndexEntry[] }> : Promise.reject(new Error("Search failed")))
-        .then((data) => setSearchPaths((data.matches ?? []).filter((entry) => !entry.isDir).map((entry) => entry.path)))
+      searchFileIndex(cwd, query, controller.signal)
+        .then((matches) => setSearchPaths(matches.filter((entry) => !entry.isDir).map((entry) => entry.path)))
         .catch(() => {
           if (!controller.signal.aborted) {
             setSearchPaths([]);
@@ -1282,16 +1234,7 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
         return;
       }
 
-      const res = await fetch(
-        `/api/files/${encodeFilePathForApi(directory)}?type=upload-check`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ paths: items.map((item) => item.path) }),
-        },
-      );
-      const data = await res.json().catch(() => ({})) as UploadResponse;
-      if (!res.ok) throw new Error(data.error ?? `Upload check failed (HTTP ${res.status})`);
+      const data = await checkUpload(directory, items.map((item) => item.path));
 
       if (data.conflicts?.length) {
         askConflictRef.current({ directory, items, conflicts: data.conflicts, nonReplaceable: data.nonReplaceable ?? [], notes });
@@ -1646,7 +1589,7 @@ export const FileExplorer = forwardRef<FileExplorerHandle, Props>(function FileE
     let cancelled = false;
     // Aborting a replaced request also stops its scan on the server (#1584).
     const controller = new AbortController();
-    fetchGitStatus(cwd, controller.signal)
+    readGitStatus(cwd, controller.signal)
       .then((status) => {
         if (!cancelled) {
           setGitFiles(status.isGitRepository ? status.files : []);

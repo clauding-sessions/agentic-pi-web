@@ -11,6 +11,7 @@ import type {
   ProjectTrustResponse,
   ProjectTrustStatus,
 } from "@/lib/api-types";
+import { readProjectTrustListing } from "@/lib/api/project-trust";
 import {
   mcpFieldLabel,
   mcpFileProblemDetail,
@@ -134,11 +135,10 @@ export function ProjectTrustDialog({
       timedOut = true;
       controller.abort();
     }, MCP_LISTING_TIMEOUT_MS);
-    fetch(`/api/project-trust?cwd=${encodeURIComponent(cwd)}`, { signal: controller.signal, cache: "no-store" })
-      .then(async (response) => {
-        const data = await response.json() as Partial<ProjectTrustResponse & McpErrorResponse>;
+    readProjectTrustListing(cwd, controller.signal)
+      .then(({ ok, status, data }) => {
         if (!active) return;
-        const next = projectTrustListingFrom(response.ok, response.status, data);
+        const next = projectTrustListingFrom(ok, status, data);
         setListing(next);
         if (next.state === "loaded" && next.status) onStatusRef.current?.(next.status);
       })

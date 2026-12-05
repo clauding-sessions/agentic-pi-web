@@ -24,8 +24,8 @@ export interface ValidatedCwd {
   projectKey?: string;
 }
 
-export async function validateCwd(cwd: string) {
-  return readAnswer<ValidatedCwd>(await fetch("/api/cwd/validate", jsonRequest("POST", { cwd })));
+export async function validateCwd(cwd: string, signal?: AbortSignal) {
+  return readAnswer<ValidatedCwd>(await fetch("/api/cwd/validate", jsonRequest("POST", { cwd }, { signal })));
 }
 
 /** Creates (or finds) today's ~/pi-cwd/YYYYMMDD folder. */

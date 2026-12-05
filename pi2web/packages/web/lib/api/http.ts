@@ -47,15 +47,17 @@ export async function readJsonOrThrow<T>(response: Pick<Response, "ok" | "status
 /**
  * The JSON answer of an OK response; a refusal becomes an `ApiError` with the
  * route's body. Unlike `readJsonOrThrow`, an OK answer is taken as it is, even
- * when it carries an `error` field.
+ * when it carries an `error` field. A refusal without an `error` reads
+ * `<failure> (HTTP <status>)`, or `HTTP <status>` without `failure`.
  */
-export async function readOkJson<T>(response: Response): Promise<T> {
+export async function readOkJson<T>(response: Response, failure?: string): Promise<T> {
   if (!response.ok) {
     const body: unknown = await response.json().catch((cause: unknown) => {
       if (cause instanceof DOMException && cause.name === "AbortError") throw cause;
       return null;
     });
-    throw new ApiError(response.status, errorText(body) ?? `HTTP ${response.status}`, body);
+    const status = `HTTP ${response.status}`;
+    throw new ApiError(response.status, errorText(body) ?? (failure ? `${failure} (${status})` : status), body);
   }
   try {
     return await response.json() as T;
@@ -66,8 +68,8 @@ export async function readOkJson<T>(response: Response): Promise<T> {
 }
 
 /** Resolves for an OK response without reading its body; a refusal is an `ApiError` as in `readOkJson`. */
-export async function ensureOk(response: Response): Promise<void> {
-  if (!response.ok) await readOkJson<never>(response);
+export async function ensureOk(response: Response, failure?: string): Promise<void> {
+  if (!response.ok) await readOkJson<never>(response, failure);
 }
 
 /** A response's status and JSON body, refused or not. */

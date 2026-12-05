@@ -1,5 +1,5 @@
 import { useState, useCallback, useRef } from "react";
-import type { DroppedItem } from "@/lib/file-upload-client";
+import type { DroppedItem } from "@/lib/file-upload";
 import { readSessionDrag, SESSION_DRAG_MIME } from "@/lib/session-drag";
 import { FILE_ENTRY_DRAG_MIME, readFileEntryMention } from "@/lib/file-entry-drag";
 import type { SessionReferenceTarget } from "@/lib/session-reference-target";
