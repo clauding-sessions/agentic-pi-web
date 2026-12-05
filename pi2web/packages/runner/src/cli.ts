@@ -55,6 +55,17 @@ export function piEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return Object.fromEntries(Object.entries(env).filter(([key]) => !key.startsWith("P2W_") && !key.startsWith("PI_WEB_")));
 }
 
+/**
+ * The runner runs as the user who installs it. As root, the orchestrator's
+ * sessions, tools and maintenance orders would run as root (the scripts the
+ * runner runs skip their own root check), so `pair` and `start` refuse it
+ * unless the user opts in, as in a container.
+ */
+export function rootProblem(env: NodeJS.ProcessEnv, uid: number | undefined = process.getuid?.()): string | undefined {
+  if (uid !== 0 || env.P2W_RUNNER_ALLOW_ROOT === "1") return undefined;
+  return "Run the runner as the user it runs for, not as root (in a container: P2W_RUNNER_ALLOW_ROOT=1).";
+}
+
 function folderArg(path: string): string {
   let real: string;
   try {
@@ -146,6 +157,8 @@ function printStatus(status: unknown): void {
 async function main(argv: string[]): Promise<void> {
   const [command, ...rest] = argv;
   const dir = runnerDir();
+  const asRoot = command === "pair" || command === "start" ? rootProblem(process.env) : undefined;
+  if (asRoot) throw new Error(asRoot);
   switch (command) {
     case "pair":
       return pair(dir, rest);

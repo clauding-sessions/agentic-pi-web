@@ -5,7 +5,7 @@
 // Read only: uploads, new folders, moves, deletes, worktrees and live
 // refresh are refused for a remote folder (ABWEICHUNGEN T12.4).
 import type { Context } from "hono";
-import { IMAGE_PREVIEW_MAX_BYTES, getImageMime, languageOf, mediaMime, pathFromSegments } from "@pi2web/files";
+import { FileError, IMAGE_PREVIEW_MAX_BYTES, getImageMime, languageOf, mediaMime, pathFromSegments } from "@pi2web/files";
 import { methodAvailable, type Method, type MethodParams, type MethodResult } from "@pi2web/remote-protocol";
 import { contentDisposition, fail, type App } from "@pi2web/server";
 import { isRemotePath, parseRemotePath, remotePath } from "@pi2web/shared/remote-ids";
@@ -162,8 +162,14 @@ export function workspaceRoutes(app: App, deps: WorkspaceDeps): void {
   });
 }
 
+/** The path in the URL; a refused one (`..`, an encoded `/`) answers with its own status, as the local routes do. */
 function filePathOf(c: Context): string {
-  return pathFromSegments(new URL(c.req.url).pathname.slice("/api/files/".length).split("/"));
+  try {
+    return pathFromSegments(new URL(c.req.url).pathname.slice("/api/files/".length).split("/"));
+  } catch (error) {
+    if (error instanceof FileError) fail(error.status, error.message);
+    throw error;
+  }
 }
 
 function remoteQuery<T, R>(c: Context, schema: z.ZodType<T>, pick: (query: T) => R): R | undefined {

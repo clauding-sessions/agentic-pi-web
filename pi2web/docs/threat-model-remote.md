@@ -246,32 +246,68 @@ listeners also bind the tunnel address; mTLS stays on inside the tunnel.
 
 ## 8. Checklist for T11.1
 
-- [ ] Main listener: TLS 1.3 only, `rejectUnauthorized: true`, device list
+Worked through on 2026-12-05 ([threat-model.md](threat-model.md)). "Live"
+is `e2e/security-remote.test.ts`: the real server in its own process, a
+runner paired over TCP, raw TLS connections.
+
+- [x] Main listener: TLS 1.3 only, `rejectUnauthorized: true`, device list
       checked after the handshake, revocation closes connections.
-- [ ] Pairing listener only while an invitation is open; code hashed, single
+      Live, and `packages/remote-tls/src/listener.test.ts`.
+- [x] Pairing listener only while an invitation is open; code hashed, single
       use, attempt limit, verification code confirmed by the admin.
-- [ ] Runner pins the listener key and dials only the pinned address.
-- [ ] Every frame checked by Zod with limits; rate limits per device.
-- [ ] Ids namespaced per device; no remote path joined with a local one.
-- [ ] Sandbox and tool approvals on by default per device; full rights only
-      by an explicit switch.
-- [ ] Allowed folders enforced on the runner, changeable only locally.
-- [ ] `remote_task` only in this machine's own sessions; the Remote agent
+      Live (closed without an invitation, closed after five wrong codes, the
+      code in no answer, a second confirm refused, the same digits on both
+      ends), and `pairing.test.ts`.
+- [x] Runner pins the listener key and dials only the pinned address.
+      `listener.test.ts` and `pairing.test.ts` (wrong pin: the runner sends
+      nothing), `extra-hosts.test.ts` (the order of the addresses, T12.8/2).
+- [x] Every frame checked by Zod with limits; rate limits per device.
+      Live (an oversized header closes before the body; an unknown field is
+      `protocol_error`), `packages/remote-protocol/src/*.test.ts`. The
+      limits per device are caps on what runs at once (sessions, waiting
+      requests, 8 model calls), with connections per address and a
+      handshake timeout before the device is known; there is no limit per
+      unit of time (T11.1/6).
+- [x] Ids namespaced per device; no remote path joined with a local one.
+      `packages/shared/src/remote-ids.test.ts`, `modules/remote/src/*.test.ts`;
+      a refused remote path answers the file layer's status (fixed in T11.1).
+- [x] Sandbox and tool approvals on by default per device; full rights only
+      by an explicit switch. `packages/runner/src/runner.test.ts` (local
+      settings), `src/sandbox.integration.test.ts`, `e2e/remote.test.ts`.
+- [x] Allowed folders enforced on the runner, changeable only locally.
+      `runner.test.ts`, `modules/remote/src/runner-control.integration.test.ts`.
+- [x] `remote_task` only in this machine's own sessions; the Remote agent
       node refused behind public data unless set to Run.
-- [ ] Model proxy: a device on its own logins gets `not_allowed`; no key,
+      `src/remote-delegation.integration.test.ts`,
+      `packages/workflows/src/nodes/remote-agent.test.mjs`.
+- [x] Model proxy: a device on its own logins gets `not_allowed`; no key,
       header or URL in the offer, the options or a PC file (acceptance test
       in `src/remote-models.integration.test.ts`); usage per device.
-- [ ] WireGuard: the PC's private key never leaves the PC; no wg-quick value
+- [x] WireGuard: the PC's private key never leaves the PC; no wg-quick value
       can add a line; the listener binds only the tunnel address extra.
       Across real networks (`e2e/remote.test.ts`, T12.8): the PC reaches the
       orchestrator's TCP ports only through the tunnel, and its key is in no
       file of the orchestrator.
-- [ ] Key files `0600`, folders `0700`; nothing secret in arguments or logs.
-- [ ] Audit on both sides: pairing, sessions, prompts, tool calls,
-      disconnects, maintenance orders.
-- [ ] Maintenance: off by default and switched only on the PC; a wrong
+- [x] Key files `0600`, folders `0700`; nothing secret in arguments or logs.
+      Live: no group or other bits on any file or folder of the orchestrator's
+      remote state or the runner's folder; no code or key in the server's
+      output. Exception: the invitation is an argument of
+      `pi2web-runner pair` and `install-runner.sh` (T11.1/7).
+- [x] Audit on both sides: pairing, sessions, prompts, tool calls,
+      disconnects, maintenance orders. Live (invitation, wrong codes, claim,
+      confirmation, refused connections, revocation); the runner's sessions,
+      commands, tool checks and connections in
+      `modules/remote/src/runner.integration.test.ts`.
+- [x] Maintenance: off by default and switched only on the PC; a wrong
       SHA-256, size or version runs nothing (acceptance test in
-      `src/remote-maintenance.integration.test.ts`); scripts not run as root.
-- [ ] Bypass attempts repeated live: no certificate, foreign CA, expired,
+      `src/remote-maintenance.integration.test.ts`); scripts not run as root:
+      the scripts refuse root, and since T11.1 so do `pair` and `start` of
+      the runner, whose orders skip that check (T11.1/4).
+- [x] Bypass attempts repeated live: no certificate, foreign CA, expired,
       revoked, device certificate as server, wrong pin, oversized frame,
-      replayed command id, wrong protocol version.
+      replayed command id, wrong protocol version. Live against the
+      orchestrator: all but the runner-side three; those run over real
+      sockets in `listener.test.ts` (wrong pin), `pairing.test.ts` (a
+      listener with another key) and `packages/runner/src/runner.test.ts`
+      ("a request id runs once"). Also live: an unknown device of the same
+      CA, the listener's certificate as a client's, TLS 1.2.

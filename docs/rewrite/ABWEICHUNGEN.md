@@ -49,6 +49,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T9.6 | 6 |  |  |
 | T10.1 | 12 |  |  |
 | T10.2 | 4 |  |  |
+| T11.1 | 7 |  |  |
 | T12.0 | 5 | 2 |  |
 | T12.1 | 6 |  | 1 |
 | T12.2 | 10 |  |  |
@@ -58,7 +59,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T12.6 | 12 |  |  |
 | T12.7 | 12 |  |  |
 | T12.8 | 7 |  |  |
-| **Summe** | **207** | **12** | **13** |
+| **Summe** | **214** | **12** | **13** |
 
 ---
 
@@ -286,6 +287,17 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T10.2/2** · offen · Neu formuliert, weil sie Pi Web beschrieben: `mcp.unavailable.operator-disabled` nennt nicht mehr `PI_WEB_DISABLE_MCP` („MCP ist aus: Es ist dort abgeschaltet, wo Pi2Web läuft.“; Pi2Web sendet diesen Grund nie, pi hostet MCP selbst); `models.refreshCatalogHint` spricht von der installierten pi-Version statt der, „mit der pi-web ausgeliefert wird“ (Pi2Web bringt kein pi mit); `models.catalogOffline` nennt Pi2Web.
 - **T10.2/3** · offen · `workflows.builder.conflictMessage` bleibt in allen Sprachen Englisch, wie in Pi Web: Der Text geht als Anweisung an das Builder-Modell (mit Werkzeugnamen), nicht an den Nutzer.
 - **T10.2/4** · offen · Grenzen des Schlüssel-Tests: Er erkennt Schlüssel, die als Literal im Client-Code stehen, und Präfixe von Vorlagen-Schlüsseln, nicht jeden einzelnen Wert eines Vorlagen-Schlüssels (z. B. jeden `mcp.reason.*`, den der Server senden kann); dafür prüfen die Komponententests die angezeigten Texte. Literale in einem Schlüssel-Namensraum, die keine Schlüssel sind (`mcp.json`, `skills.sh`, `codemode.mode` …), stehen in einer Ausnahmeliste. Fehlermeldungen des Servers bleiben wie in Pi Web Englisch.
+
+## Phase 11: Release
+
+### T11.1 Sicherheits-Review
+- **T11.1/1** · offen · **Zur Entscheidung:** S10 ist nicht zuzuordnen. REVIEW.md liegt nicht im Repository; PLAN §4 fasst S9–S13 mit vier Regeln zusammen, die Code-Kommentare nennen S9 (Schlüssel mit Rotation), S11 (kurze Fehler), S12 (Push) und S13 (Umgebung). S10 ist deshalb nicht geprüft. Bitte den Inhalt von S10 nennen.
+- **T11.1/2** · offen · S4: Bilder von fremden Servern lädt die Seite gar nicht (CSP `img-src 'self' data: blob:`), auch nicht auf Klick. Der Plan sah „Remote-Bilder nur auf Klick“ vor; ein Laden auf Klick gibt es nicht.
+- **T11.1/3** · offen · **W3, zur Entscheidung:** Der Code-Node führt JavaScript weiter in einem Worker-Thread des Servers mit `vm`-Kontext aus, nicht in einem eigenen Prozess. Der `vm`-Kontext ist keine Sicherheitsgrenze: Über den Konstruktor einer Host-Funktion erreicht Code `fs` mit den Rechten des Server-Nutzers (Test in `code-actions.test.mjs`). Umgesetzt ist die zweite Möglichkeit aus PLAN §4, die Kennzeichnung: Beide Felder sagen jetzt wie bei Python „JavaScript runs with the files and network of the Pi2Web user“. Code kommt nur vom Admin. Alternative: ein Kindprozess mit Node's Berechtigungsmodell (kein Lesen des Zustandsordners).
+- **T11.1/4** · offen · `pi2web-runner pair` und `start` verweigern den Start als root, außer mit `P2W_RUNNER_ALLOW_ROOT=1` (wie die Installationsskripte). Bisher lief der Runner auch als root, und die Wartungsskripte überspringen ihre eigene root-Prüfung, wenn der Runner sie startet.
+- **T11.1/5** · offen · **Zur Entscheidung:** `npm audit` meldet 5 niedrige Befunde, alle aus KaTeX vor 0.18.2 (über `rehype-katex`, `remark-math`, `mermaid`; GHSA-238p-pmpm-9mq7: eine schon bestehende Prototype Pollution kann `trust` umgehen). Pi2Web lässt `trust` aus. Die Behebung braucht Major-Versionen (KaTeX 0.19, Mermaid 12.4); vorgeschlagen nach der Umstellung.
+- **T11.1/6** · offen · Die „Rate-Limits pro Gerät“ (threat-model-remote §5.4) sind Obergrenzen für Gleichzeitiges (Sessions, wartende Anfragen, 8 Modellaufrufe), dazu Verbindungen pro Adresse und ein Handshake-Timeout vor der Geräteprüfung. Ein Limit pro Zeiteinheit gibt es nicht.
+- **T11.1/7** · offen · Die Einladung (mit dem Einmal-Code) steht als Argument von `pi2web-runner pair` und `install-runner.sh` in der Prozessliste des PCs, solange die Kopplung läuft (höchstens 10 Minuten). Wer sie dort liest und zuerst koppelt, verbraucht die Einladung; der Admin sieht Name, Adresse und einen Prüfcode, der nicht zu dem auf dem Bildschirm des PCs passt, und der echte Runner meldet einen Fehler.
 
 ## Phase 12: Remote-Runner
 

@@ -25,6 +25,9 @@ for item in _input.all():
     item["json"]["my_new_field"] = 1
 return _input.all()`;
 
+// W3: the worker's `vm` context keeps code apart from the engine's objects, but is no security
+// boundary; like Python, the code has the files and network of the server's user.
+const JS_HINT = "JavaScript runs with the files and network of the Pi2Web user";
 const SNAPSHOT_LIMIT_BYTES = 16 * 1024 * 1024;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -88,8 +91,8 @@ export const codeNode: NodeType = {
       { name: "Run once for all items", value: "runOnceForAllItems" },
       { name: "Run once for each item", value: "runOnceForEachItem" },
     ] },
-    { name: "jsCode", displayName: "JavaScript", type: "code", default: JS_EXAMPLE, noDataExpression: true, typeOptions: { editor: "javaScript", rows: 14 }, displayOptions: { show: { language: ["javaScript"], mode: ["runOnceForAllItems"] } } },
-    { name: "jsCodeEach", displayName: "JavaScript", type: "code", default: JS_EACH_EXAMPLE, noDataExpression: true, typeOptions: { editor: "javaScript", rows: 14 }, displayOptions: { show: { language: ["javaScript"], mode: ["runOnceForEachItem"] } } },
+    { name: "jsCode", displayName: "JavaScript", type: "code", default: JS_EXAMPLE, noDataExpression: true, typeOptions: { editor: "javaScript", rows: 14 }, displayOptions: { show: { language: ["javaScript"], mode: ["runOnceForAllItems"] } }, hint: JS_HINT },
+    { name: "jsCodeEach", displayName: "JavaScript", type: "code", default: JS_EACH_EXAMPLE, noDataExpression: true, typeOptions: { editor: "javaScript", rows: 14 }, displayOptions: { show: { language: ["javaScript"], mode: ["runOnceForEachItem"] } }, hint: JS_HINT },
     { name: "pythonCode", displayName: "Python", type: "code", default: PY_EXAMPLE, noDataExpression: true, typeOptions: { editor: "python", rows: 14 }, displayOptions: { show: { language: ["python"] } }, hint: "Python runs with the files and network of the Pi2Web user" },
     { name: "timeoutMs", displayName: "Timeout (ms)", type: "number", default: 30_000, noDataExpression: true, typeOptions: { minValue: 100, maxValue: 600_000 } },
   ],

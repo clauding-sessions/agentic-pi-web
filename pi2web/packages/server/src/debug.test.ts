@@ -73,7 +73,12 @@ test("the snapshot has the panel's shape with no session, an unknown one and a l
 
   const proc = await processes.open({ cwd: "/tmp", sessionId: "s1" });
   await proc.client.request({ type: "hold" });
-  const live = (await (await call("/api/agent/debug?session=s1")).json()) as any;
+  // The fake pi answers `hold` and then sends agent_start: under load the event comes a moment later.
+  let live: any;
+  for (const end = Date.now() + 5_000; Date.now() < end; await new Promise((r) => setTimeout(r, 20))) {
+    live = await (await call("/api/agent/debug?session=s1")).json();
+    if (live.session.wrapper?.lastEvent) break;
+  }
   assertPanelShape(live);
   const wrapper = live.session.wrapper;
   assert.equal(wrapper.state, "alive");

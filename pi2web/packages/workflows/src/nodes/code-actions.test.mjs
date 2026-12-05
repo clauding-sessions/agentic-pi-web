@@ -223,3 +223,18 @@ test("Pi Session reads stats and the transcript, renames and pins a session thro
   out = await runNode("pi.session", { operation: "getStats", sessionId: "missing" });
   assert.equal(out.run.error.code, "not_found");
 });
+
+test("W3: both languages say the code runs with the files and network of the server's user", async () => {
+  const { codeNode } = await import("./code.ts");
+  for (const name of ["jsCode", "jsCodeEach", "pythonCode"]) {
+    const property = codeNode.properties.find((entry) => entry.name === name);
+    assert.match(property?.hint ?? "", /files and network of the Pi2Web user/, name);
+  }
+  // The `vm` context is no boundary: a host function's constructor reaches the worker's realm.
+  const { runJavaScript } = await import("../code/js-runner.ts");
+  const out = await runJavaScript({
+    code: "const p = console.log.constructor('return process')();\nreturn [{ json: { fs: typeof p.getBuiltinModule('fs').readFileSync, env: Object.keys(p.env).length } }];",
+    mode: "runOnceForAllItems", items: [{ json: {} }], context: { outputs: {} }, allowModules: [],
+  }, 5000, new AbortController().signal);
+  assert.deepEqual(out.result, [{ json: { fs: "function", env: 0 } }]);
+});

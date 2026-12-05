@@ -2,14 +2,16 @@
 // local settings, the service files, the control answers and the local socket.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, chmodSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { TLSSocket } from "node:tls";
+import { fileURLToPath } from "node:url";
 import type { ControlRequest } from "@pi2web/remote-protocol";
 import { Workspace } from "./workspace.ts";
 import { RunnerIdentity } from "@pi2web/remote-tls";
-import { piEnv } from "./cli.ts";
+import { piEnv, rootProblem } from "./cli.ts";
 import { refuseCommand } from "./commands.ts";
 import { ControlAnswers, type ControlHost } from "./control.ts";
 import { checkFolder } from "./folders.ts";
@@ -72,6 +74,19 @@ test("local settings: sandbox and approvals on, maintenance off from the start; 
 
 test("pi gets the runner's environment without its own variables", () => {
   assert.deepEqual(piEnv({ PATH: "/bin", P2W_RUNNER_DIR: "/x", PI_WEB_X: "1", ANTHROPIC_API_KEY: "k" }), { PATH: "/bin", ANTHROPIC_API_KEY: "k" });
+});
+
+test("pair and start refuse root unless the user opts in (orders would run as root)", () => {
+  assert.match(rootProblem({}, 0) ?? "", /not as root.*P2W_RUNNER_ALLOW_ROOT=1/);
+  assert.equal(rootProblem({ P2W_RUNNER_ALLOW_ROOT: "1" }, 0), undefined);
+  assert.equal(rootProblem({ P2W_RUNNER_ALLOW_ROOT: "yes" }, 0) !== undefined, true);
+  assert.equal(rootProblem({}, 1000), undefined);
+  const cli = fileURLToPath(new URL("./cli.ts", import.meta.url));
+  const asRoot = spawnSync(process.execPath, [cli, "start"], { env: { PATH: process.env.PATH, P2W_RUNNER_DIR: "/nonexistent/p2w-runner" }, encoding: "utf8" });
+  if (process.getuid?.() === 0) {
+    assert.equal(asRoot.status, 1);
+    assert.match(asRoot.stderr, /not as root/);
+  }
 });
 
 test("the service files hold this machine's paths, quoted for their format", () => {

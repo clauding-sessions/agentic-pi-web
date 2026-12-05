@@ -117,3 +117,11 @@ test("pairing through the routes, the control channel, and revocation", async (t
   }
   assert.equal(existsSync(join(state, "remote", "ca.key")), true);
 });
+
+test("a file path the routes refuse (an encoded slash) answers 403, not an internal error, before the local routes", async (t) => {
+  const { call } = setup(t);
+  const response = await call("/api/files/tmp%2f..%2fetc?type=list");
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "Access denied" });
+  assert.equal((await call("/api/files/tmp%2fx?type=mkdir", {})).status, 403);
+});

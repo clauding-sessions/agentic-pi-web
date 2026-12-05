@@ -954,10 +954,31 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
 
 ## Phase 11: Release
 
-- [ ] **T11.1 ⛳ Sicherheits-Review von `pi2web/`**
+- [x] **T11.1 ⛳ Sicherheits-Review von `pi2web/`**
   - **Umfang:** alle Punkte S1–S13 und W1–W4 aus REVIEW.md abhaken, Umgehungsversuche live wiederholen, `npm audit`. Dazu Remote (Phase 12) nach `pi2web/docs/threat-model-remote.md`.
   - **Ergebnis:** `pi2web/docs/threat-model.md`.
   - ⛳ Dem Nutzer berichten.
+  - **Ergebnis:** Review abgeschlossen; S1–S9, S11–S13, W1, W2 erfüllt, W3 gekennzeichnet, W4 und S10 offen zur Entscheidung.
+    - `pi2web/docs/threat-model.md`: je Befund Regel, Umsetzung, Nachweis, Status; Restrisiken. REVIEW.md liegt nicht im Repo, die Zuordnung folgt PLAN §4 und den Code-Kommentaren.
+    - Live gegen das ganze Programm (`node src/main.ts` im eigenen Prozess, über TCP), in `npm run test:slow`:
+      - `e2e/security.test.ts`: kein Start ohne sichere Anmeldung oder mit lesbarem Zustandsordner; Token-Standard; Anmeldung über seltsame Pfade, falsche Cookies, falsches Basic, Drosselung; Host, CSRF, Content-Type; CSP der Seite und der API, HTML/SVG-Auslieferung; Dateien außerhalb, über Links, `..`, kodierte Schrägstriche; Git-Repo mit `core.fsmonitor`, Filter und `diff.external`; kurze Fehler; Push-Endpunkte; öffentlicher Listener; Cookie-Attribute und `rotate-secrets`; pi im Kindprozess ohne Server-Geheimnisse;
+      - `e2e/security-remote.test.ts`: Remote-Adressen, Kopplungs-Listener (nur mit Einladung, fünf falsche Codes, Einmaligkeit, Prüfcode), TLS-Handshake (ohne Zertifikat, fremde CA, abgelaufen, unbekanntes Gerät, Listener-Zertifikat, TLS 1.2, gesperrt), Rahmen eines gekoppelten Geräts (zu groß, fremde Version, fremdes Feld), Audit, Dateirechte, keine Geheimnisse in der Ausgabe;
+      - gemeinsame Helfer in `e2e/security/support.ts`.
+    - `threat-model-remote.md` §8: alle Punkte abgehakt, mit Nachweis.
+    - Gefunden und behoben:
+      - Mit dem Remote-Modul ergab `GET /api/files/<dir>%2f..%2f<x>` 500 statt 403 (`modules/remote/src/workspace-routes.ts`, Test in `remote.test.ts`);
+      - W3: Der `vm`-Kontext des JavaScript-Code-Nodes ist keine Grenze (Test zeigt den Weg zu `fs`); beide JavaScript-Felder tragen jetzt den Hinweis wie Python (`nodes/code.ts`, Test in `code-actions.test.mjs`);
+      - der Runner lief auch als root, seine Wartungsskripte überspringen dann ihre root-Prüfung: `pair` und `start` verweigern root ohne `P2W_RUNNER_ALLOW_ROOT=1` (`packages/runner/src/cli.ts`, Test in `runner.test.ts`);
+      - S8 ohne Test: `tools/exact-versions.test.ts` prüft exakte Versionen in jeder `package.json`;
+      - `npm audit`: `typescript-eslint` 8.74.0 und `minimatch` 11.0.10 (dev), die hohen und mittleren Befunde sind weg; übrig 5 niedrige aus KaTeX (T11.1/5);
+      - nebenbei: `packages/server/src/debug.test.ts` las den Zustand, bevor das `agent_start` des Fake-pi ankam (unter Last rot); der Test wartet jetzt darauf.
+    - Sicherheitsentscheidungen: PLAN §8 E53.
+    - Ergebnisse:
+      - `npm test` in `pi2web/` mit 1 244 Tests (1 242 bestanden, 2 übersprungen, 0 fehlgeschlagen);
+      - `test:slow` grün (20 bestanden, davon 4 neu; der Remote-E2E-Test lief mit);
+      - Web-Tests grün (1 956);
+      - Typecheck, Lint und LOC-Budget grün. Die Wurzel ist unverändert (nur `docs/rewrite`).
+    - **Abweichungen, offen zur Bestätigung:** T11.1/1–7 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md). Zur Entscheidung: S10 (Inhalt fehlt), W3 (eigener Prozess statt Kennzeichnung?), KaTeX-Major-Update.
 
 - [ ] **T11.2 Doku und Paketierung**
   - **Doku:** README mit Positionierung und Vergleich, Installation, Konfiguration, Docker (fail closed), Bedrohungsmodell.
