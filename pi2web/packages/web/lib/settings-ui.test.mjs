@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { itemsToSwitch, projectTrustReloadKey } from "./settings-ui-helpers.ts";
+import { itemsToSwitch, projectTrustReloadKey } from "./settings-ui.ts";
 
 const rows = [
   { name: "on", on: true, pinned: false },

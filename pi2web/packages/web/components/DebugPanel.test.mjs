@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readSources } from "../test-support/sources.mjs";
 import test from "node:test";
 import { createJiti } from "jiti";
 
@@ -20,8 +21,7 @@ const shellSource = await readFile(new URL("./AppShell.tsx", import.meta.url), "
 const sidebarSource = await readFile(new URL("./SessionSidebar.tsx", import.meta.url), "utf8");
 const panelCss = await readFile(new URL("../app/debug-panel.css", import.meta.url), "utf8");
 // The panel's sources: its component, its parts in debug/ and its stylesheet.
-const panelParts = ["./DebugPanel.tsx", "./debug/DebugMarks.tsx", "./debug/PageColumn.tsx", "./debug/ServerColumn.tsx", "./debug/SessionDetail.tsx"];
-const panelSource = `${(await Promise.all(panelParts.map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n")}\n${panelCss}`;
+const panelSource = `${await readSources(import.meta.url, "./DebugPanel.tsx", "./debug/")}\n${panelCss}`;
 
 const h = React.createElement;
 const SECOND = 1000;

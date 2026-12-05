@@ -6,7 +6,8 @@ import type {
   McpSignInFlowInfo,
   McpSignInPhase,
 } from "@/lib/api-types";
-import { mcpTestBlock, mcpWriteBlock, type McpTestBlock } from "./mcp-config-helpers";
+import { mcpTestBlock, type McpTestBlock } from "./test-runs";
+import { mcpWriteBlock } from "./switches";
 import type { McpActionFailure } from "@/lib/api/mcp";
 import type { McpSignInRequestResult } from "@/lib/api/mcp-sign-in";
 

@@ -41,7 +41,7 @@ import {
   type ModelCostDraft,
   type ModelCostKey,
   type ModelOrderChange,
-} from "./models-config-helpers";
+} from "@/lib/models-config";
 import {
   ConfigButton,
   ConfigDetail,
@@ -70,7 +70,7 @@ import {
   useEnabledModels,
   type EnabledModelsController,
 } from "./EnabledModelsSection";
-import { providerBadgeLabel } from "./enabled-models-helpers";
+import { providerBadgeLabel } from "@/lib/enabled-models-view";
 import { OAuthPastePanel } from "./OAuthPastePanel";
 import { ProviderIcon } from "./ProviderIcon";
 import { ProviderUsageSummary } from "./ProviderUsageSummary";

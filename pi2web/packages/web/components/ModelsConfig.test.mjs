@@ -29,7 +29,7 @@ const {
   toggleModelSelection,
   trackAddedModels,
   updateHeaderRow,
-} = await jiti.import("./models-config-helpers.ts");
+} = await jiti.import("@/lib/models-config.ts");
 
 test("disabling the developer role writes an explicit false override", () => {
   assert.deepEqual(

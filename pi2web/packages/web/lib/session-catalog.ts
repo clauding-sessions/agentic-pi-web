@@ -1,4 +1,4 @@
-import type { SessionInfo } from "@/lib/types";
+import type { SessionInfo } from "./types";
 
 /**
  * Overlay a catalogue row onto the session already on screen.

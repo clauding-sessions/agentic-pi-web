@@ -35,7 +35,7 @@ import {
   ConfigSwitch,
 } from "./SettingsUi";
 import { ModelSelector } from "./ModelSelector";
-import { projectTrustReloadKey } from "./settings-ui-helpers";
+import { projectTrustReloadKey } from "@/lib/settings-ui";
 import { readModelChoices } from "@/lib/api/models";
 import { deleteProfile, readProfiles, readSubagentSettings, saveProfile, setBuiltInSubagent, setMaxConcurrentSubagents, setProfileEnabled } from "@/lib/api/subagents";
 import { errorMessage } from "@/lib/errors";

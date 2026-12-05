@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test, { mock } from "node:test";
 import { createJiti } from "jiti";
+import { readSources } from "../test-support/sources.mjs";
 
 const jiti = createJiti(import.meta.url, {
   jsx: { runtime: "automatic" },
@@ -10,11 +11,20 @@ const jiti = createJiti(import.meta.url, {
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
-const { McpConfig, McpConfigView } = await jiti.import("./McpConfig.tsx");
+const { McpConfig, McpConfigView } = { ...(await jiti.import("./McpConfig.tsx")), ...(await jiti.import("./mcp/McpConfigView.tsx")) };
 const { ConfigSidebarGroupSwitch } = await jiti.import("./SettingsUi.tsx");
 const { enLocale } = await jiti.import("@/lib/i18n/messages/en.ts");
-const source = await readFile(new URL("./McpConfig.tsx", import.meta.url), "utf8");
-const helperSource = await readFile(new URL("./mcp-config-helpers.ts", import.meta.url), "utf8");
+// The panel's sources: the component, its parts in mcp/ (the add pane and the Sign-in row have tests of their own),
+// its hooks and its view state.
+const source = await readSources(
+  import.meta.url,
+  "./McpConfig.tsx",
+  "./mcp/McpConfigView.tsx", "./mcp/McpConfigNotices.tsx", "./mcp/McpServerList.tsx", "./mcp/McpServerDetail.tsx", "./mcp/McpServerStatus.tsx", "./mcp/McpCodemodeDetail.tsx",
+  "../hooks/mcp-settings/",
+  "../lib/mcp-settings/view-state.ts",
+  "../lib/mcp-settings/messages.ts",
+);
+const helperSource = (await Promise.all(["rows", "groups", "codemode", "switches", "test-runs"].map((name) => readFile(new URL(`../lib/mcp-settings/${name}.ts`, import.meta.url), "utf8")))).join("\n");
 const displaySource = await readFile(new URL("../lib/mcp-server-display.ts", import.meta.url), "utf8");
 // Project trust and MCP types moved to the shared package; read them with the rest.
 const apiTypesSource = (await Promise.all(["../lib/api-types.ts", "../../shared/src/mcp-api-types.ts", "../../shared/src/mcp-api-responses.ts"]
@@ -1072,7 +1082,7 @@ function testView(serverOverrides = {}, props = {}) {
   });
 }
 
-const { mcpServerKey } = await jiti.import("./mcp-config-helpers.ts");
+const { mcpServerKey } = await jiti.import("@/lib/mcp-settings/rows.ts");
 
 test("an untested server offers Test in its header, beside Remove", () => {
   const html = testView();

@@ -4,6 +4,8 @@ import test from "node:test";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
+// The add pane's pure parts, lib/mcp-settings/add-*.ts.
+const ADD_PARTS = ["./add-draft.ts", "./add-notes.ts", "./add-fields.ts", "./add-preview.ts", "./add-target.ts"];
 const {
   EMPTY_MCP_ADD_DRAFT,
   MCP_ADD_EXAMPLES,
@@ -24,12 +26,12 @@ const {
   mcpImportNoteText,
   mcpImportProblemKey,
   mcpSuggestedVariableName,
-} = await jiti.import("./mcp-add-helpers.ts");
+} = Object.assign({}, ...(await Promise.all(ADD_PARTS.map((path) => jiti.import(path)))));
 const { MCP_IMPORT_NOTE_CODES, parseMcpImport, fillMcpImportFields } = await jiti.import("@/lib/mcp-import.ts");
 const { translateMessage } = await jiti.import("@/lib/i18n/format.ts");
 const { getLocalePlugin, getSupportedLocales } = await jiti.import("@/lib/i18n/registry.ts");
-const helperSource = await readFile(new URL("./mcp-add-helpers.ts", import.meta.url), "utf8");
-const paneSource = await readFile(new URL("./McpAddServer.tsx", import.meta.url), "utf8");
+const helperSource = (await Promise.all(ADD_PARTS.map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n");
+const paneSource = await readFile(new URL("../../components/mcp/McpAddServer.tsx", import.meta.url), "utf8");
 
 const messages = Object.fromEntries(getSupportedLocales().map((id) => [id, getLocalePlugin(id).messages]));
 const translator = (locale) => (key, params) => translateMessage(locale, key, messages, params);
@@ -154,7 +156,7 @@ test("every importer note has words in every locale, each variant included, with
 });
 
 test("every invalid-config problem the importer's validator names has its words", async () => {
-  const validator = await readFile(new URL("../../shared/src/mcp-import-validate.ts", import.meta.url), "utf8");
+  const validator = await readFile(new URL("../../../shared/src/mcp-import-validate.ts", import.meta.url), "utf8");
   const problems = new Set([...validator.matchAll(/problem: "([a-z-]+)"/g)].map((match) => match[1]));
   assert.ok(problems.size > 5, "the validator's problems were read");
   for (const problem of problems) assert.ok(MCP_IMPORT_PROBLEM_KEYS.includes(`mcp.importProblem.${problem}`), problem);

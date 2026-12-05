@@ -1,4 +1,4 @@
-import type { SessionInfo } from "@/lib/types";
+import type { SessionInfo } from "./types";
 
 export interface SideTab {
   sessionId: string;

@@ -4,7 +4,6 @@ import type {
   PluginPackageInfo,
   PluginStandaloneExtensionInfo,
   PluginUpdateResult,
-  PluginsBulkResponse,
   PluginsResponse,
   ProjectTrustStatus,
 } from "@/lib/api-types";
@@ -45,7 +44,7 @@ import {
   ConfigSwitch,
   ConfigTrustNotice,
 } from "./SettingsUi";
-import { itemsToSwitch, projectTrustReloadKey, scopeLabel } from "./settings-ui-helpers";
+import { itemsToSwitch, projectTrustReloadKey, scopeLabel } from "@/lib/settings-ui";
 import type { Translate } from "@/lib/i18n/types";
 import { changePlugins, changePluginsMany, checkPluginUpdates, readPlugins } from "@/lib/api/plugins";
 import { errorMessage } from "@/lib/errors";

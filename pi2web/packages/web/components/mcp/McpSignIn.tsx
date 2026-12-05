@@ -3,9 +3,9 @@ import type { McpServerInfo, McpSignInFlowInfo } from "@/lib/api-types";
 import { useI18n } from "@/hooks/useI18n";
 import { revealHiddenCharacters } from "@/lib/mcp-server-display";
 import { focusIfLost } from "@/lib/stacked-dialog";
-import { OAuthPastePanel } from "./OAuthPastePanel";
-import { ConfigButton, ConfigDetailGridRow } from "./SettingsUi";
-import type { McpTestBlock } from "./mcp-config-helpers";
+import { OAuthPastePanel } from "@/components/OAuthPastePanel";
+import { ConfigButton, ConfigDetailGridRow } from "@/components/SettingsUi";
+import type { McpTestBlock } from "@/lib/mcp-settings/test-runs";
 import type { McpActionFailure } from "@/lib/api/mcp";
 import {
   MCP_SIGN_IN_BLOCK_KEYS,
@@ -17,7 +17,7 @@ import {
   mcpSignInOutcomeTone,
   mcpSignInShared,
   type McpSignInRun,
-} from "./mcp-sign-in-helpers";
+} from "@/lib/mcp-settings/sign-in";
 import type { Translate } from "@/lib/i18n/types";
 
 /**

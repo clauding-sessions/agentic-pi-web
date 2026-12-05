@@ -16,7 +16,7 @@ const handlers = stripTypeScriptTypes(source.slice(start, end));
 
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
 const { sideChatHit } = await jiti.import("../lib/session-search-hit.ts");
-const { appendSideTab, restoreSideTabs, sideTabsKey } = await jiti.import("./side-tab-state.ts");
+const { appendSideTab, restoreSideTabs, sideTabsKey } = await jiti.import("@/lib/side-tab-state.ts");
 
 const sessions = [
   { id: "main-a", name: "Deploy notes" },

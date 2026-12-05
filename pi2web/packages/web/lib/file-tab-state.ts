@@ -1,6 +1,6 @@
-import type { FileLineRange } from "@/lib/file-links";
-import type { FileViewerState } from "@/lib/file-viewer-state";
-import type { Tab } from "./TabBar";
+import type { FileLineRange } from "./file-links";
+import type { FileViewerState } from "./file-viewer-state";
+import type { Tab } from "@/components/TabBar";
 
 export interface FileWorkspaceState {
   tabs: Tab[];

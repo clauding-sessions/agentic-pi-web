@@ -1,11 +1,9 @@
 import { useState, useEffect, useCallback, useLayoutEffect, useRef } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type {
-  SkillContentResponse,
   SkillInfo as Skill,
   SkillInstallScope,
   SkillSearchResult,
-  SkillsResponse,
   SkillToggleResult,
   SkillUpdateResult,
   ProjectTrustStatus,
@@ -43,7 +41,7 @@ import {
   ConfigSwitch,
   ConfigTrustNotice,
 } from "./SettingsUi";
-import { itemsToSwitch, projectTrustReloadKey } from "./settings-ui-helpers";
+import { itemsToSwitch, projectTrustReloadKey } from "@/lib/settings-ui";
 import { MarkdownBody } from "./MarkdownBody";
 import type { Translate } from "@/lib/i18n/types";
 import { checkSkillUpdates, installSkill, readSkillContent, readSkills, searchSkills, setSkillModelInvocation, setSkillsModelInvocation, updateSkill } from "@/lib/api/skills";

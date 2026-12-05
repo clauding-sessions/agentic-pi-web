@@ -92,7 +92,7 @@ const {
   mcpTestSummaryKey,
   mcpWithTestResults,
   postMcpTest,
-} = { ...(await jiti.import("./mcp-config-helpers.ts")), ...(await jiti.import("@/lib/api/mcp.ts")), ...(await jiti.import("@/lib/api/mcp-codemode.ts")) };
+} = Object.assign({}, ...(await Promise.all(["./rows.ts", "./groups.ts", "./codemode.ts", "./switches.ts", "./test-runs.ts", "@/lib/api/mcp.ts", "@/lib/api/mcp-codemode.ts"].map((path) => jiti.import(path)))));
 const { enLocale } = await jiti.import("@/lib/i18n/messages/en.ts");
 
 const messages = enLocale.messages;

@@ -1,8 +1,7 @@
-import { useContext } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { formatShortRelativeTime } from "@/lib/i18n/format";
 import { isPlainActivation, sessionDeepLink } from "@/lib/session-links";
-import { OpenSessionContext } from "./open-session-context";
+import { useOpenSession } from "@/hooks/useOpenSession";
 import { EXPANDABLE_DETAILS_STYLE, EXPANDABLE_TITLE_STYLE, ExpandableBlock } from "./ExpandableBlock";
 import type { SessionReferenceView } from "@/lib/session-reference-block";
 
@@ -16,7 +15,7 @@ import type { SessionReferenceView } from "@/lib/session-reference-block";
  *  whole conversation. */
 export function SessionReferenceBlock({ reference }: { reference: SessionReferenceView }) {
   const { t, locale } = useI18n();
-  const openSession = useContext(OpenSessionContext);
+  const openSession = useOpenSession();
   const title = reference.title.trim() || reference.id.slice(0, 8);
   const countLabel = reference.messages === null
     ? ""

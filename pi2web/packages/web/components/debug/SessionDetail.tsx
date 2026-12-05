@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { DebugSessionDetail, DebugSessionSummary } from "@/lib/debug-types";
 import type { SubagentSessionStatus } from "@/lib/types";
 import { StatusIcon } from "@/components/AgentSessionPanel";
-import { MCP_SESSION_STATE_KEYS } from "@/components/mcp-config-helpers";
+import { MCP_SESSION_STATE_KEYS } from "@/lib/mcp-settings/groups";
 import { sessionRowTitle } from "@/components/SessionTree";
 import { SpinnerIcon } from "@/components/SidebarIcons";
 import {

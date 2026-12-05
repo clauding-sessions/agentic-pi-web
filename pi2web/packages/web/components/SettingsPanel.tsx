@@ -14,7 +14,6 @@ import {
 } from "@/hooks/useChatAppearance";
 import { useEnterSendMode, setEnterSendMode } from "@/hooks/useEnterSendMode";
 import { useFilesPlacement, setFilesPlacement } from "@/hooks/useFilesPlacement";
-import { sendAgentCommand } from "@/lib/api/agent";
 import { clearStoredDrafts } from "@/lib/draft-store";
 import { readNotices, readQueueModes, readToolSettings, saveToolSettings, setNoticeShown, setQueueMode, type QueueMode, type QueueModes } from "@/lib/api/general-settings";
 import { readWebAuth, signOut } from "@/lib/api/web-auth";

@@ -26,13 +26,13 @@ const {
   mcpSignOutBlock,
   pasteMcpSignIn,
   postMcpSignIn,
-} = { ...(await jiti.import("./mcp-sign-in-helpers.ts")), ...(await jiti.import("@/lib/api/mcp-sign-in.ts")) };
-const { MCP_SIGN_IN_SUMMARY_KEYS, MCP_TEST_SUMMARY_KEYS, mcpTestSummaryKey } = await jiti.import("./mcp-config-helpers.ts");
+} = { ...(await jiti.import("./sign-in.ts")), ...(await jiti.import("@/lib/api/mcp-sign-in.ts")) };
+const { MCP_SIGN_IN_SUMMARY_KEYS, MCP_TEST_SUMMARY_KEYS, mcpTestSummaryKey } = await jiti.import("./test-runs.ts");
 const { enLocale } = await jiti.import("@/lib/i18n/messages/en.ts");
 const messages = enLocale.messages;
-const source = await readFile(new URL("./mcp-sign-in-helpers.ts", import.meta.url), "utf8");
+const source = await readFile(new URL("./sign-in.ts", import.meta.url), "utf8");
 // Project trust and MCP types moved to the shared package; read them with the rest.
-const apiTypesSource = (await Promise.all(["../lib/api-types.ts", "../../shared/src/mcp-api-types.ts", "../../shared/src/mcp-api-responses.ts"]
+const apiTypesSource = (await Promise.all(["../api-types.ts", "../../../shared/src/mcp-api-types.ts", "../../../shared/src/mcp-api-responses.ts"]
   .map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n");
 
 const flow = (phase, extra = {}) => ({ flowId: "f1", scope: "global", name: "docs", configKey: "k", phase, expiresInMs: 60_000, ...extra });

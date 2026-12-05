@@ -1,5 +1,5 @@
-import type { ProjectTrustStatus } from "@/lib/api-types";
-import type { Translate } from "@/lib/i18n/types";
+import type { ProjectTrustStatus } from "./api-types";
+import type { Translate } from "./i18n/types";
 
 /**
  * The rows a group switch would change: those not already in the requested

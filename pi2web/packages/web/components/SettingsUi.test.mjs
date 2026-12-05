@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { readSources } from "../test-support/sources.mjs";
 
 const configSources = await Promise.all(
-  ["SkillsConfig", "AgentsConfig", "PluginsConfig", "McpConfig"].map(async (name) => [
+  ["SkillsConfig", "AgentsConfig", "PluginsConfig"].map(async (name) => [
     name,
     await readFile(new URL(`./${name}.tsx`, import.meta.url), "utf8"),
   ]),
 );
+// The MCP panel and its parts in mcp/, but not its add pane, which is checked as a pane of its own.
+configSources.push(["McpConfig", await readSources(import.meta.url, "./McpConfig.tsx", "./mcp/McpConfigView.tsx", "./mcp/McpConfigNotices.tsx", "./mcp/McpServerList.tsx", "./mcp/McpServerDetail.tsx", "./mcp/McpServerStatus.tsx", "./mcp/McpCodemodeDetail.tsx", "./mcp/McpSignIn.tsx")]);
 
 test("every add pane chooses its scope in one place: the save target under its title", async () => {
   const sources = Object.fromEntries(configSources);
@@ -15,7 +18,7 @@ test("every add pane chooses its scope in one place: the save target under its t
     SkillsConfig: sources.SkillsConfig.match(/function AddSkillPanel[\s\S]*?\n\}\n/)?.[0] ?? "",
     PluginsConfig: sources.PluginsConfig.match(/function AddPluginPanel[\s\S]*?\n\}\n/)?.[0] ?? "",
     AgentsConfig: sources.AgentsConfig,
-    McpAddServer: await readFile(new URL("./McpAddServer.tsx", import.meta.url), "utf8"),
+    McpAddServer: await readFile(new URL("./mcp/McpAddServer.tsx", import.meta.url), "utf8"),
   };
   for (const [name, source] of Object.entries(panes)) {
     assert.ok(source, name);

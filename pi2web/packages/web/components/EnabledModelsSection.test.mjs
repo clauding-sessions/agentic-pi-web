@@ -9,7 +9,7 @@ const {
   filterEnabledModels,
   isLastEnabledModel,
   providerBadgeLabel,
-} = await jiti.import("./enabled-models-helpers.ts");
+} = await jiti.import("@/lib/enabled-models-view.ts");
 
 const entry = (id, enabled, extra = {}) => ({
   id,
