@@ -12,7 +12,6 @@
   "packages/web/components/FileViewer.tsx": 2315,
   "packages/web/components/MermaidBlock.tsx": 493,
   "packages/web/components/MessageView.tsx": 2441,
-  "packages/web/components/ModelsConfig.tsx": 2640,
   "packages/web/components/ModelSelector.tsx": 446,
   "packages/web/components/PluginsConfig.tsx": 1034,
   "packages/web/components/ProjectTrustDialog.tsx": 440,

@@ -7,7 +7,7 @@ import {
   filterEnabledModels,
   findProviderView,
   isLastEnabledModel,
-} from "@/lib/enabled-models-view";
+} from "@/lib/models-settings/enabled-models-view";
 import { ConfigButton, ConfigSwitch } from "./SettingsUi";
 import { ModelContextWindow, type ModelContextSettings } from "./ModelContextWindow";
 import { changeEnabledModels, readEnabledModels, refreshModelCatalog } from "@/lib/api/models";
