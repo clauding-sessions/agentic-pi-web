@@ -11,7 +11,8 @@ import { TabBar, type Tab } from "./TabBar";
 import { movePanelTab, orderPanelTabs } from "@/lib/panel-tab-order";
 import { dropDeletedFileTabs, openFileTab, retargetFileTabId, retargetFileTabs, saveFileViewerState, saveParkedFileViewerState, switchFileWorkspace, type ParkedFileWorkspace } from "@/lib/file-tab-state";
 import { SettingsPanel, SettingsSectionIcon } from "./SettingsPanel";
-import { ProjectTrustDialog, type ProjectTrustFailure } from "./ProjectTrustDialog";
+import { ProjectTrustDialog } from "./ProjectTrustDialog";
+import { useProjectTrust } from "@/hooks/useProjectTrust";
 import { BranchNavigator, hasSessionBranches } from "./BranchNavigator";
 import { SystemPromptPanel } from "./SystemPromptPanel";
 import { ToolDefinitionsPanel } from "./ToolDefinitionsPanel";
@@ -68,8 +69,6 @@ import {
   SIDEBAR_MIN_WIDTH,
 } from "@/lib/panel-layout";
 import type { BlockingExtensionUiRequest, SessionInfo, SessionTreeNode } from "@/lib/types";
-import type { ProjectTrustStatus } from "@/lib/api-types";
-import { readProjectTrust, trustProject } from "@/lib/api/project-trust";
 import { listSessions } from "@/lib/api/sessions";
 import { validateCwd } from "@/lib/api/folders";
 import type { ChatInputHandle } from "./ChatInput";
@@ -259,10 +258,6 @@ export function AppShell() {
   // The plain Settings button opens a phone's Settings on its list of sections; shortcuts open theirs.
   const [settingsOpenAtHome, setSettingsOpenAtHome] = useState(false);
   const [modelsRefreshKey, setModelsRefreshKey] = useState(0);
-  const [projectTrust, setProjectTrust] = useState<ProjectTrustStatus | null>(null);
-  const [projectTrustDialogOpen, setProjectTrustDialogOpen] = useState(false);
-  const [projectTrustBusy, setProjectTrustBusy] = useState(false);
-  const [projectTrustError, setProjectTrustError] = useState<ProjectTrustFailure | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(() => !initialNavigation.sidebarCollapsed);
   const desktopSidebarOpenRef = useRef(!initialNavigation.sidebarCollapsed);
   const [rightPanelOpen, setRightPanelOpen] = useState(false);
@@ -1525,58 +1520,20 @@ export function AppShell() {
     if (!showChat) setActiveTopPanel((panel) => panel === "debug" ? null : panel);
   }, [showChat]);
 
-  useEffect(() => {
-    setProjectTrust(null);
-    setProjectTrustDialogOpen(false);
-    setProjectTrustError(null);
-    if (!projectTrustCwd) return;
-
-    const controller = new AbortController();
-    // The answer also lists the project's MCP servers (`mcpFile`, `mcpServers`), unused here: the
-    // trust dialog fetches the listing again when it opens, since the file can change in between.
-    readProjectTrust(projectTrustCwd, controller.signal)
-      .then(setProjectTrust)
-      .catch((error) => {
-        if (error instanceof DOMException && error.name === "AbortError") return;
-        console.error("Failed to load project trust:", error);
-      });
-    return () => controller.abort();
-  }, [projectTrustCwd]);
-
-  const handleTrustProject = useCallback(async () => {
-    if (!projectTrustCwd || projectTrustBusy) return;
-    setProjectTrustBusy(true);
-    setProjectTrustError(null);
-    try {
-      const result = await trustProject(projectTrustCwd);
-      if (!result.ok) {
-        // The dialog translates the reason; the English error is only its diagnostic.
-        setProjectTrustError(result.error);
-        return;
-      }
-      setProjectTrust(result.status);
-      setProjectTrustDialogOpen(false);
-      setModelsRefreshKey((key) => key + 1);
-      setSessionKey((key) => key + 1);
-    } catch (error) {
-      setProjectTrustError({ error: errorMessage(error) });
-    } finally {
-      setProjectTrustBusy(false);
-    }
-  }, [projectTrustBusy, projectTrustCwd]);
-
-  // The restricted-mode banner and Settings › MCP's trust notice open the same dialog.
-  const openProjectTrustDialog = useCallback(() => {
-    setProjectTrustError(null);
-    setProjectTrustDialogOpen(true);
-  }, []);
-
-  // Settings › MCP added a project server: `.pi/mcp.json` alone makes a folder require trust, and a
-  // fresh folder was trusted in the same step. Every mounted section reloads in place on the new
-  // status (projectTrustReloadKey); nothing was rebuilt, so the chat needs no new session key.
-  const handleProjectTrustChanged = useCallback((cwd: string, status: ProjectTrustStatus) => {
-    if (cwd === projectTrustCwd) setProjectTrust(status);
-  }, [projectTrustCwd]);
+  const {
+    projectTrust,
+    setProjectTrust,
+    projectTrustDialogOpen,
+    projectTrustBusy,
+    projectTrustError,
+    handleTrustProject,
+    openProjectTrustDialog,
+    closeProjectTrustDialog,
+    handleProjectTrustChanged,
+  } = useProjectTrust(projectTrustCwd, () => {
+    setModelsRefreshKey((key) => key + 1);
+    setSessionKey((key) => key + 1);
+  });
 
   const activeFileTab = fileTabs.find((tab) => tab.id === activeFileTabId) ?? null;
   // Subagent work tabs: like files, only the active one is mounted.
@@ -3014,9 +2971,7 @@ export function AppShell() {
         cwd={projectTrustCwd}
         busy={projectTrustBusy}
         error={projectTrustError}
-        onCancel={() => {
-          if (!projectTrustBusy) setProjectTrustDialogOpen(false);
-        }}
+        onCancel={closeProjectTrustDialog}
         onConfirm={() => void handleTrustProject()}
         onStatus={setProjectTrust}
       />
