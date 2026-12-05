@@ -11,7 +11,7 @@ const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { McpAddServer } = await jiti.import("./McpAddServer.tsx");
 const { McpConfigView } = await jiti.import("./McpConfigView.tsx");
-const { EMPTY_MCP_ADD_DRAFT } = { ...(await jiti.import("@/lib/mcp-settings/add-target.ts")), ...(await jiti.import("@/lib/mcp-settings/add-draft.ts")) };
+const { EMPTY_MCP_ADD_DRAFT } = await jiti.import("@/lib/mcp-settings/add-draft.ts");
 
 const h = React.createElement;
 const noop = () => {};

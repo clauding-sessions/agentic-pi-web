@@ -2,51 +2,40 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createJiti } from "jiti";
 
-const jiti = createJiti(import.meta.url);
+const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
+const { GROUP_VISIBLE_LIMIT, PINNED_MORE_KEY, PINNED_VISIBLE_LIMIT, SHOW_MORE_STEP, SIDEBAR_ROW_HEIGHTS } = await jiti.import("./types.ts");
 const {
-  GROUP_VISIBLE_LIMIT,
-  PINNED_MORE_KEY,
-  PINNED_VISIBLE_LIMIT,
-  SHOW_MORE_STEP,
-  SIDEBAR_ROW_HEIGHTS,
-  adjacentProjectMove,
-  archivedFamilyIds,
-  buildArchiveRows,
-  buildSessionTree,
   effectiveGroupExpansion,
-  familiesToArchive,
-  familiesToDelete,
   familyIds,
   forgetKeptOpenGroups,
-  forgetShownMoreOfFolded,
-  getRowOffsets,
-  getVisibleRowIndices,
-  groupBlocks,
-  groupDropAt,
   isFamilyArchived,
   isFamilyPinned,
   isGroupExpanded,
   keepOutgoingGroupOpen,
-  locateSessionRow,
-  nextProjectKeysToRecord,
-  recentSectionOf,
-  startOfLocalDay,
+  projectNameOf,
+} = await jiti.import("./families.ts");
+const { forgetShownMoreOfFolded, showLessFamilies, showMoreFamilies, shownMoreFor } = await jiti.import("./show-more.ts");
+const { buildSessionTree, nextProjectKeysToRecord, recentSectionOf, startOfLocalDay } = await jiti.import("./build.ts");
+const { archivedFamilyIds, buildArchiveRows, familiesToArchive, familiesToDelete } = await jiti.import("./archive.ts");
+const {
   REVEAL_EXPIRY_MS,
   REVEAL_MAX_MISSES,
+  adjacentProjectMove,
+  getRowOffsets,
+  getVisibleRowIndices,
+  groupBlocks,
+  groupDropAt,
+  locateSessionRow,
   revealScrollTop,
   revealStep,
-  showLessFamilies,
-  showMoreFamilies,
-  shownMoreFor,
-  projectNameOf,
-} = await jiti.import("./session-tree.ts");
-const { autoScrollDelta, ghostTopFor } = await jiti.import("./group-drag-geometry.ts");
-const { listSessionFamilies } = await jiti.import("./session-family.ts");
+} = await jiti.import("./layout.ts");
+const { autoScrollDelta, ghostTopFor } = await jiti.import("../group-drag-geometry.ts");
+const { listSessionFamilies } = await jiti.import("../session-family.ts");
 const {
   MAX_PROJECT_ORDER_KEYS,
   MAX_SESSION_UI_IDS_PER_REQUEST,
   applySessionUiStateRequest,
-} = await jiti.import("./session-ui-state-shared.ts");
+} = await jiti.import("../session-ui-state-shared.ts");
 
 const DAY = 86_400_000;
 const BASE = Date.parse("2026-10-01T00:00:00.000Z");

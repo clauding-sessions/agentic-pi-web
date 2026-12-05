@@ -14,7 +14,8 @@
  * group's "Delete all sessions", with `fetch` passed in.
  */
 
-import { projectNameOf, type SidebarFamilyStatus, type SidebarProject, type SidebarRow } from "./session-tree";
+import { projectNameOf } from "./session-tree/families";
+import type { SidebarFamilyStatus, SidebarProject, SidebarRow } from "./session-tree/types";
 import type { SessionUiStateRequest } from "./session-ui-state-shared";
 import { errorMessage } from "./errors";
 

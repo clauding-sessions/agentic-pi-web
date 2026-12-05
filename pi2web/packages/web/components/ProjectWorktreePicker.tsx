@@ -9,7 +9,7 @@ import {
   type ProjectWorktreeContext,
   type WorktreeChoice,
 } from "@/lib/new-session-context";
-import { projectNameOf } from "@/lib/session-tree";
+import { projectNameOf } from "@/lib/session-tree/families";
 import { ActivitySummary } from "./SessionTreeBadges";
 import { SidebarMenu, type SidebarMenuAnchor, type SidebarMenuItem } from "./SidebarMenu";
 import { BranchIcon, ChevronIcon, FolderIcon, FolderPlusIcon, PlusIcon, TrashIcon } from "./SidebarIcons";

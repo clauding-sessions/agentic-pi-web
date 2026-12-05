@@ -18,7 +18,8 @@ const {
   LONG_PRESS_SLOP_PX,
   useGroupDrag,
 } = await jiti.import("./useGroupDrag.ts");
-const { buildSessionTree, getRowOffsets } = await jiti.import("@/lib/session-tree.ts");
+const { buildSessionTree } = await jiti.import("@/lib/session-tree/build.ts");
+const { getRowOffsets } = await jiti.import("@/lib/session-tree/layout.ts");
 const source = await readFile(new URL("./useGroupDrag.ts", import.meta.url), "utf8");
 
 function emitter(extra = {}) {

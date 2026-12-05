@@ -11,7 +11,8 @@ const jiti = createJiti(import.meta.url, {
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
-const { McpConfig, McpConfigView } = { ...(await jiti.import("./McpConfig.tsx")), ...(await jiti.import("./mcp/McpConfigView.tsx")) };
+const { McpConfig } = await jiti.import("./McpConfig.tsx");
+const { McpConfigView } = await jiti.import("./mcp/McpConfigView.tsx");
 const { ConfigSidebarGroupSwitch } = await jiti.import("./SettingsUi.tsx");
 const { enLocale } = await jiti.import("@/lib/i18n/messages/en.ts");
 // The panel's sources: the component, its parts in mcp/ (the add pane and the Sign-in row have tests of their own),

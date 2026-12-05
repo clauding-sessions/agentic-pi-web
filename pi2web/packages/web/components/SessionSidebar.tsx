@@ -6,32 +6,26 @@ import { dispatchSessionRowContextMenu } from "@/lib/session-row-context-menu";
 import { newSessionDeepLink, sessionDeepLink } from "@/lib/session-links";
 import { getProjectActivity, getRecentProjects } from "@/lib/project-groups";
 import { workspaceKeyOf } from "@/lib/workspace-memory";
+import { adjacentProjectMove, locateSessionRow } from "@/lib/session-tree/layout";
+import { archivedFamilyIds, buildArchiveRows, familiesToArchive, familiesToDelete } from "@/lib/session-tree/archive";
+import { buildSessionTree, nextProjectKeysToRecord, startOfLocalDay } from "@/lib/session-tree/build";
+import { forgetShownMoreOfFolded, showLessFamilies, showMoreFamilies } from "@/lib/session-tree/show-more";
 import {
-  adjacentProjectMove,
-  archivedFamilyIds,
-  buildArchiveRows,
-  buildSessionTree,
   effectiveGroupExpansion,
-  familiesToArchive,
-  familiesToDelete,
   familyIds,
   forgetKeptOpenGroups,
-  forgetShownMoreOfFolded,
   isFamilyArchived,
   isGroupExpanded,
   keepOutgoingGroupOpen,
-  locateSessionRow,
-  nextProjectKeysToRecord,
+} from "@/lib/session-tree/families";
+import {
   PINNED_MORE_KEY,
-  showLessFamilies,
-  showMoreFamilies,
-  startOfLocalDay,
   type RecentListInput,
   type RecentSection,
   type SidebarListMode,
   type SidebarProject,
   type SidebarRow,
-} from "@/lib/session-tree";
+} from "@/lib/session-tree/types";
 import {
   forgetRetiredSidebarKeys,
   loadArchiveCollapsed,

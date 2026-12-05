@@ -8,7 +8,7 @@ import type {
   DebugTrackedEventSource,
   DebugTrackedEventSourceKind,
 } from "@/lib/debug-types";
-import { projectNameOf } from "@/lib/session-tree";
+import { projectNameOf } from "@/lib/session-tree/families";
 import type { Translate } from "@/lib/i18n/types";
 import {
   clampMs,

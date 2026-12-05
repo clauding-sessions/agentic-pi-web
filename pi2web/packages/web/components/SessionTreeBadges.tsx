@@ -1,7 +1,7 @@
 // Small parts of the sidebar's group headers (components/SessionTree.tsx): a
 // folded group's activity counts, also a project's badge in the project menus,
 // and a remote PC's name before its folder's name (T12.4).
-import type { SidebarProject } from "@/lib/session-tree";
+import type { SidebarProject } from "@/lib/session-tree/types";
 import { SpinnerIcon } from "./SidebarIcons";
 
 /** A remote PC's name before its folder's group name (T12.4), dimmed while the PC is out of reach. */

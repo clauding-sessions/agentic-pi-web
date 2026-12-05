@@ -16,8 +16,8 @@
   "packages/web/components/PluginsConfig.tsx": 1034,
   "packages/web/components/ProjectTrustDialog.tsx": 440,
   "packages/web/components/ProjectWorktreePicker.tsx": 599,
-  "packages/web/components/SessionSidebar.tsx": 3537,
-  "packages/web/components/SessionTree.tsx": 1208,
+  "packages/web/components/SessionSidebar.tsx": 3531,
+  "packages/web/components/SessionTree.tsx": 1204,
   "packages/web/components/SettingsPanel.tsx": 859,
   "packages/web/components/SettingsUi.tsx": 878,
   "packages/web/components/SidebarMenu.tsx": 841,
@@ -26,8 +26,7 @@
   "packages/web/components/workflows/ndv/NodeDetailsView.tsx": 602,
   "packages/web/components/workflows/parameters/ParameterForm.tsx": 437,
   "packages/web/hooks/useAgentSession.ts": 3510,
-  "packages/web/hooks/useGroupDrag.ts": 519,
+  "packages/web/hooks/useGroupDrag.ts": 513,
   "packages/web/lib/markdown.ts": 904,
-  "packages/web/lib/session-tree.ts": 1119,
   "packages/web/lib/types.ts": 411
 }

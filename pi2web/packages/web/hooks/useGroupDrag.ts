@@ -10,14 +10,8 @@ import {
   type RefObject,
 } from "react";
 import { autoScrollDelta, ghostTopFor } from "@/lib/group-drag-geometry";
-import {
-  groupBlocks,
-  groupDropAt,
-  type GroupBlock,
-  type GroupDrop,
-  type SidebarLayout,
-  type SidebarRow,
-} from "@/lib/session-tree";
+import { type GroupBlock, groupBlocks, type GroupDrop, groupDropAt } from "@/lib/session-tree/layout";
+import type { SidebarLayout, SidebarRow } from "@/lib/session-tree/types";
 import type { ProjectMovePosition } from "@/lib/session-ui-state-shared";
 
 /**

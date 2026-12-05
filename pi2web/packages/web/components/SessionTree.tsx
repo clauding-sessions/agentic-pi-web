@@ -17,18 +17,14 @@ import {
 import type { SessionFamily } from "@/lib/session-family";
 import { splitForkSuffix } from "@/lib/session-fork-name";
 import { MAX_PROJECT_NAME_LENGTH, type ProjectMovePosition } from "@/lib/session-ui-state-shared";
+import { getRowOffsets, getVisibleRowIndices, type RevealMisses, revealScrollTop, revealStep } from "@/lib/session-tree/layout";
 import {
   PINNED_MORE_KEY,
-  getRowOffsets,
-  getVisibleRowIndices,
-  revealScrollTop,
-  revealStep,
   type RecentSection,
-  type RevealMisses,
   type SidebarLayout,
   type SidebarProject,
   type SidebarRow,
-} from "@/lib/session-tree";
+} from "@/lib/session-tree/types";
 import type { SessionInfo } from "@/lib/types";
 import { isPlainActivation, sessionDeepLink } from "@/lib/session-links";
 import { SESSION_DRAG_MIME, sessionDragData } from "@/lib/session-drag";
