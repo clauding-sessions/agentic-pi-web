@@ -4,7 +4,8 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import type { ExecutionRepository } from "../db/executions.ts";
-import type { ExecutionManager, StartExecutionInput } from "../engine/manager.ts";
+import type { ExecutionManager } from "../engine/manager.ts";
+import type { StartExecutionInput } from "../engine/execution-types.ts";
 import { WorkflowError } from "../errors.ts";
 import type { WorkflowFile } from "../types.ts";
 import type { WorkflowRunMetadata } from "./meta.ts";

@@ -7,8 +7,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, watch, writeFileSync, type
 import type { DatabaseSync } from "node:sqlite";
 import { dirname } from "node:path";
 import { WorkflowError } from "../errors.ts";
-import type { StartExecutionInput } from "../engine/manager.ts";
-import type { RunResult } from "../engine/runner.ts";
+import type { StartExecutionInput } from "../engine/execution-types.ts";
+import type { RunResult } from "../engine/run-types.ts";
 import type { EmitOptions, NodeLogger, TriggerContext, TriggerHandle, WebhookImplementation } from "../node-types.ts";
 import { getByPath, matchesDisplayOptions, withDefaults } from "../parameters.ts";
 import { isTriggerType, type NodeTypeRegistry, type RegisteredNodeType } from "../registry.ts";

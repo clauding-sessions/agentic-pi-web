@@ -9,7 +9,8 @@ import { cancelEvaluation, EvaluationRepository, startEvaluation } from "./evalu
 import { registerEvaluationDatasets } from "./nodes/evaluation.ts";
 import { CredentialRepository } from "./credentials/store.ts";
 import { publishExecutionEvent } from "./engine/events.ts";
-import { ExecutionManager, type StartExecutionInput } from "./engine/manager.ts";
+import { ExecutionManager } from "./engine/manager.ts";
+import type { StartExecutionInput } from "./engine/execution-types.ts";
 import { ExecutionRepository } from "./db/executions.ts";
 import { MigrationError, openWorkflowDb } from "./db/index.ts";
 import { allowedEnvironment, SettingsRepository } from "./db/settings.ts";

@@ -3,7 +3,7 @@
 // Checks in spec order: method → IP list → body size → rate limit → auth → dedupe → queue.
 
 import { secretStrings } from "../credentials/store.ts";
-import type { RunResult } from "../engine/runner.ts";
+import type { RunResult } from "../engine/run-types.ts";
 import type { WebhookContext, WebhookRequestData, WebhookResponse } from "../node-types.ts";
 import { getByPath, withDefaults } from "../parameters.ts";
 import type { WorkflowService } from "../service.ts";

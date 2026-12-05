@@ -4,7 +4,7 @@
 
 import { buildGraph, compareByPosition } from "../graph.ts";
 import type { Item, NodeRun, NodeRunSource, RunData, WorkflowFile, WorkflowNode } from "../types.ts";
-import type { StackEntry } from "./runner.ts";
+import type { StackEntry } from "./run-types.ts";
 
 export interface ContinueState {
   runData: RunData;

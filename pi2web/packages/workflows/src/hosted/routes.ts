@@ -3,8 +3,8 @@
 // password like /webhook; each checks the node's own auth, rate limits and sizes.
 
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { hashResumeToken } from "../engine/manager.ts";
-import type { RunResult } from "../engine/runner.ts";
+import { hashResumeToken } from "../engine/resume-token.ts";
+import type { RunResult } from "../engine/run-types.ts";
 import { subscribeExecutionEvents } from "../engine/events.ts";
 import type { HostedFormPage, WebhookResponse } from "../node-types.ts";
 import { withDefaults } from "../parameters.ts";

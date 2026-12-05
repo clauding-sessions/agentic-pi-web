@@ -6,7 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { WorkflowError } from "./errors.ts";
 import { newId } from "./ids.ts";
 import { EVALUATION_NODE_TYPE, EVALUATION_TRIGGER_TYPE, rowItem } from "./nodes/evaluation.ts";
-import type { RunResult } from "./engine/runner.ts";
+import type { RunResult } from "./engine/run-types.ts";
 import type { WorkflowFile } from "./types.ts";
 
 export const MAX_DATASET_ROWS = 500;

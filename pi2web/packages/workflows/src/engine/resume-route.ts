@@ -5,7 +5,7 @@
 import { timingSafeEqual } from "node:crypto";
 import type { WorkflowService } from "../service.ts";
 import { webhookSyncTimeoutMs } from "../triggers/webhook-router.ts";
-import { hashResumeToken } from "./manager.ts";
+import { hashResumeToken } from "./resume-token.ts";
 
 const MAX_BODY_BYTES = 16 * 1024 * 1024;
 const RATE_PER_MINUTE = 60;

@@ -2,8 +2,9 @@
 // requeued and auto-resumed executions.
 
 import type { ExecutionRepository } from "./db/executions.ts";
-import type { ExecutionManager, StartExecutionInput } from "./engine/manager.ts";
-import type { RunResult, StackEntry, WaitingEntry } from "./engine/runner.ts";
+import type { ExecutionManager } from "./engine/manager.ts";
+import type { StartExecutionInput } from "./engine/execution-types.ts";
+import type { RunResult, StackEntry, WaitingEntry } from "./engine/run-types.ts";
 import type { WorkflowHost } from "./host.ts";
 import { effectiveSettings } from "./schema.ts";
 import type { WorkflowStore } from "./store.ts";
