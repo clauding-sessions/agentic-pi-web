@@ -4,6 +4,8 @@
 // that message, with the title model of the settings or else the session's own.
 // The title is set through the session's pi, and never over a name already
 // there: once the user renames it, theirs holds. Failures only log.
+// A session on a remote PC (T12.4) gets none: the one-off run would need the
+// PC's folder and model here (T12.8/1); a delegated one is named after its task.
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
@@ -108,7 +110,7 @@ export function autoTitle(ctx: ServerContext, catalog: SessionCatalog, settings:
   };
 
   ctx.processes.onStart((proc) => {
-    if (!proc.created) return;
+    if (!proc.created || proc.remote) return;
     const off = proc.client.onEvent((event) => {
       if (event.type !== "message_end" || !isRecord(event.message) || event.message.role !== "user") return;
       off();

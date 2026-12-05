@@ -247,7 +247,12 @@ root. No protocol message is involved.
 4. `pi2web-runner wireguard setup <line>` writes the PC's `p2w0.conf` with
    its own private key (keepalive 25 s), and, if the runner is paired, puts
    the orchestrator's tunnel address first among the addresses it tries.
-   Unpaired, the PC pairs over the tunnel.
+   Unpaired, the PC pairs over the tunnel; the address that answered the
+   pairing is tried first from then on, the LAN one after it (T12.8).
+5. The orchestrator's `p2w0.conf` names every peer. While its tunnel runs, a
+   peer added or removed takes effect once the file is downloaded again and
+   applied (`wg syncconf p2w0 <(wg-quick strip ./p2w0.conf)`, shown in
+   Settings › Remote).
 
 Every value written into a wg-quick file is checked to its exact shape
 first, so none can add a line or section (`PostUp`). The remote and pairing

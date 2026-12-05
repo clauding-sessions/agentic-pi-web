@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { Fixture } from "./fixture.test-support.ts";
-import { decodeInvitation } from "./invitation.ts";
+import { decodeInvitation, encodeInvitation } from "./invitation.ts";
 import { pairRunner } from "./runner-pair.ts";
 
 // 127.0.0.2 is a local address on Linux only.
@@ -52,6 +52,22 @@ test("the invitation and the pairing name every bound address; a runner connects
   assert.deepEqual(connected.address, { host: "127.0.0.2", port });
   connected.socket.destroy();
   assert.equal(fixture.runner().addAddress({ host: "127.0.0.2", port }), false, "not paired");
+});
+
+test("a runner that pairs through the further address tries it first afterwards", { skip }, async () => {
+  const created = await fixture.remote.createInvitation();
+  // The first address does not answer from here (the orchestrator's LAN, seen from outside).
+  const invitation = decodeInvitation(created.text);
+  const text = encodeInvitation({ ...invitation, addresses: [{ host: "127.0.0.1", port: 9 }, invitation.addresses[1]!] });
+  const runner = fixture.runner();
+  const paired = pairRunner(runner, { invitation: text, name: "Tunnel box", software: "0.1.0", onVerification: () => undefined });
+  await fixture.waitFor(() => fixture.remote.invitations.list().find((e) => e.id === created.id && e.state === "claimed"));
+  assert.equal(fixture.remote.confirmPairing(created.id).ok, true);
+  const port = fixture.remote.address!.port;
+  assert.deepEqual((await paired).addresses, [
+    { host: "127.0.0.2", port },
+    { host: "127.0.0.1", port },
+  ]);
 });
 
 test("the further addresses change while the listener runs: the main address and its connections stay", { skip }, async () => {

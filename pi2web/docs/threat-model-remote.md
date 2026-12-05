@@ -263,6 +263,9 @@ listeners also bind the tunnel address; mTLS stays on inside the tunnel.
       in `src/remote-models.integration.test.ts`); usage per device.
 - [ ] WireGuard: the PC's private key never leaves the PC; no wg-quick value
       can add a line; the listener binds only the tunnel address extra.
+      Across real networks (`e2e/remote.test.ts`, T12.8): the PC reaches the
+      orchestrator's TCP ports only through the tunnel, and its key is in no
+      file of the orchestrator.
 - [ ] Key files `0600`, folders `0700`; nothing secret in arguments or logs.
 - [ ] Audit on both sides: pairing, sessions, prompts, tool calls,
       disconnects, maintenance orders.

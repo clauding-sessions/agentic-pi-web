@@ -52,7 +52,13 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T12.0 | 5 | 2 |  |
 | T12.1 | 6 |  | 1 |
 | T12.2 | 10 |  |  |
-| **Summe** | **141** | **10** | **10** |
+| T12.3 | 10 |  | 1 |
+| T12.4 | 13 |  |  |
+| T12.5 | 10 |  |  |
+| T12.6 | 12 |  |  |
+| T12.7 | 12 |  |  |
+| T12.8 | 7 |  |  |
+| **Summe** | **207** | **12** | **13** |
 
 ---
 
@@ -324,7 +330,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T12.3/8** · offen · Anfragen des Orchestrators warten ohne Zeitlimit, solange das Gerät getrennt ist, und gehen nach dem Wiederverbinden mit derselben ID erneut hinaus (PLAN §7.9). Höchstens 256 warten; danach scheitert die älteste. Die automatische Erneuerung des Gerätezertifikats (T12.2/7) gehört dagegen zu einer Verbindung, weil ihr Nachweis an diese gebunden ist: Bricht die Verbindung ab, endet sie, und die nächste Verbindung beginnt neu. Stoppt der Orchestrator, scheitern alle wartenden Anfragen.
 - **T12.3/9** · offen · Der Befehl hat mehr als die genannten fünf Unterbefehle: `resume` (Gegenstück zu `pause`), `folders [add|remove]`, `service systemd|launchd` (gibt die ausgefüllte Vorlage aus) und `help`. `pair` verlangt mindestens einen `--folder`. Die Vorlagen sind Dienste des Nutzers (systemd `--user`, launchd LaunchAgent), keine Systemdienste. Windows wird noch nicht unterstützt (lokale Steuerung über einen Unix-Socket, Dienstvorlagen nur für Linux und macOS).
 - **T12.3/10** · offen · Höchstens 8 gleichzeitige Läufe pro Remote-PC (`maxSessions` in `settings.json`), darüber `busy`. Ein Dialog beim Start einer Session (`session_start`) lässt den Start scheitern wie lokal (E7). Danach warten Dialoge ohne Zeitlimit, auch über einen Verbindungsabbruch.
-- **T12.3/11** · offen · Der Schalter „Wartung aus der Ferne“ (F2) steht in `settings.json` (ab Werk aus) und hat noch keine Wirkung; Befehl und Methoden dazu kommen mit T12.7.
+- **T12.3/11** · erledigt (T12.7) · Der Schalter „Wartung aus der Ferne“ (F2) stand in `settings.json` (ab Werk aus) und hatte bis T12.7 keine Wirkung; seitdem siehe T12.7/11.
 
 ### T12.4 Remote im Orchestrator-UI
 - **T12.4/1** · offen · Namensräume für Remote-Daten: Session-ID `remote.<Gerät>.<Session>` und Ordner `/@remote/<Gerät>/<Pfad>` (in `@pi2web/shared/remote-ids`), statt `<Gerät>:<Session>` aus dem Bedrohungsmodell. Beide passen durch die vorhandenen Schemas für IDs und Pfade, und keine lokale Session und kein lokaler Pfad kann so aussehen. Die Routen des Remote-Moduls stehen vorn und reichen lokale IDs und Pfade unverändert weiter.
@@ -380,3 +386,12 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T12.7/10** · offen · Die Skripte laufen nicht als root (Abbruch), außer vom Runner selbst (`--from-runner`) oder mit `P2W_RUNNER_ALLOW_ROOT=1` (für Container und Tests).
 - **T12.7/11** · offen · Der Schalter „Wartung aus der Ferne“ wird nur mit `pi2web-runner maintenance on|off` gesetzt; der laufende Runner erfährt es über den lokalen Socket (neuer lokaler Befehl `settings`) und meldet den Status neu. `folders add|remove` melden sich jetzt ebenso. Damit ist T12.3/11 erledigt.
 - **T12.7/12** · offen · Die Karte eines PCs zeigt die Versionen von Runner und pi gegen die des Orchestrators. Sie ersetzen die bisherige Zeile „Versionen“; die Plattform steht neben der Version des Runners. Ist der PC nicht auf dem Stand, bietet die Karte „Aktualisieren“ (Wartung an, installierte Kopie) oder das passende Skript zum Herunterladen.
+
+### T12.8 E2E Remote
+- **T12.8/1** · offen · Remote-Sessions bekommen keinen automatischen Titel. Der E2E-Test fand den Fehler: Der Orchestrator startete den einmaligen Titel-Lauf mit einem lokalen pi im Ordner des PCs (`/@remote/…`), den es hier nicht gibt, und mit dem Modell des PCs. Jede Remote-Session schrieb deshalb „pi could not be started“ ins Log. Delegierte Sessions heißen weiter nach ihrer Aufgabe, alle lassen sich umbenennen. Den Titel mit einem Modell des Orchestrators zu erzeugen, hätte für einen PC mit eigenen Logins dessen Text an einen anderen Anbieter geschickt; das bleibt zur Entscheidung offen.
+- **T12.8/2** · offen · Beim Koppeln steht die Adresse, über die der PC den Orchestrator erreicht hat, danach an erster Stelle. Erweitert T12.6/12 auf einen PC, der erst den Tunnel einrichtet und dann koppelt: vorher stand dort die LAN-Adresse zuerst, und jeder Verbindungsaufbau wartete bis zu 10 s auf sie. Im LAN ändert sich nichts, dort antwortet die erste Adresse.
+- **T12.8/3** · offen · Settings › Remote › WireGuard bietet `p2w0.conf` auch bei laufendem Tunnel zum Herunterladen an, mit dem Befehl zum Übernehmen (`wg syncconf p2w0 <(wg-quick strip ./p2w0.conf)`). Vorher verschwand der Download, sobald der Tunnel lief; ein zweiter PC bekam dann keinen Tunnel, weil die Datei des Orchestrators jeden PC nennen muss. Texte in 4 Sprachen.
+- **T12.8/4** · offen · Umgebung des E2E-Tests: Docker mit zwei privilegierten Ubuntu-24.04-Containern. Node.js und pi kommen schreibgeschützt vom Testrechner, der Orchestrator hat zusätzlich das Repo; auf den PC kommt der Runner nur über `install-runner.sh`. WireGuard läuft im Userspace (`wireguard-go`), weil der Kernel einer CI- oder Cloud-Maschine das Modul oft nicht hat. Das Image wird mit dem Netz des Rechners gebaut (apt). Ohne Docker oder pi wird der Test übersprungen.
+- **T12.8/5** · offen · Abbruch im E2E-Test: Dem PC wird das Netz genommen (`docker network disconnect`, im WireGuard-Fall das Netz unter dem Tunnel). Der unterbrochene Lauf nutzt das eigene Modell des PCs, ein zweites Mock-Modell auf dem PC. Mit den Modellen des Orchestrators könnte der Lauf während der Trennung nicht weiterlaufen (T12.6: „Connection lost“); die prüft der Test getrennt davon bei bestehender Verbindung.
+- **T12.8/6** · offen · Nach dem Wiederverbinden kann die Markierung „getrennt, läuft weiter“ noch 1–2 s stehen bleiben: Der Kanal der Session ist schon zurück, der Kontrollkanal noch nicht, denn jeder verbindet sich mit eigenem Backoff neu. Ergebnisse kommen in der Zeit schon an. Bleibt so; der Test wartet, bis die Markierung verschwindet.
+- **T12.8/7** · offen · Der Orchestrator im E2E-Test beendet untätige Sessions nach 15 s (`P2W_IDLE_TIMEOUT_MS`), nicht nach 10 Minuten. Sonst müsste das Update (abgelehnt, solange Sessions laufen, T12.7/7) so lange warten.

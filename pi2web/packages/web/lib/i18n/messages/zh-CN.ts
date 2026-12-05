@@ -171,6 +171,7 @@ export const zhCNLocale: LocalePlugin = {
     "remote.wgEndpoint": "PC 访问的端点（主机:端口）",
     "remote.wgListening": "在隧道中监听 {address}",
     "remote.wgStart": "用此文件在本机启动隧道：",
+    "remote.wgApply": "添加或移除 PC 后，重新下载此文件并应用：",
     "remote.wgDownload": "下载 p2w0.conf",
     "remote.wgPublicKey": "公钥",
     "remote.wgPeerName": "PC 名称",

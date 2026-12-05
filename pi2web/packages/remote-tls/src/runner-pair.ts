@@ -37,9 +37,11 @@ export async function pairRunner(identity: RunnerIdentity, options: PairOptions)
   const keys = generateKeyPair();
 
   let connection: Awaited<ReturnType<typeof connectPinned>> | undefined;
+  let reached = "";
   for (const address of invitation.addresses) {
     try {
       connection = await connectPinned({ address, pins: [invitation.pin] });
+      reached = address.host;
       break;
     } catch (error) {
       if (error instanceof PinMismatchError) {
@@ -80,8 +82,11 @@ export async function pairRunner(identity: RunnerIdentity, options: PairOptions)
         continue;
       }
       if (message.type !== "paired" || !shown) throw new PairingError("protocol_error", "Unexpected pairing reply.");
+      // The host that answered here is tried first from now on: a PC that paired through the tunnel (T12.6)
+      // does not wait for the orchestrator's LAN address, out of its reach, on every connect (T12.8/2).
+      const addresses = [...message.addresses.filter((a) => a.host === reached), ...message.addresses.filter((a) => a.host !== reached)];
       return identity.savePairing(
-        { deviceId: message.deviceId, name: options.name, addresses: message.addresses, pins: [invitation.pin] },
+        { deviceId: message.deviceId, name: options.name, addresses, pins: [invitation.pin] },
         keys.privateKey,
         message.certificate,
       );

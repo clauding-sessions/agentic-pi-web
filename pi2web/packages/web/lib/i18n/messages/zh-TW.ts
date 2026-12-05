@@ -171,6 +171,7 @@ export const zhTWLocale: LocalePlugin = {
     "remote.wgEndpoint": "PC 存取的端點（主機:連接埠）",
     "remote.wgListening": "在隧道中監聽 {address}",
     "remote.wgStart": "用此檔案在本機啟動隧道：",
+    "remote.wgApply": "新增或移除 PC 後，重新下載此檔案並套用：",
     "remote.wgDownload": "下載 p2w0.conf",
     "remote.wgPublicKey": "公鑰",
     "remote.wgPeerName": "PC 名稱",

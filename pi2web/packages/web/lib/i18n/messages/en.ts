@@ -171,6 +171,7 @@ export const enLocale: LocalePlugin = {
     "remote.wgEndpoint": "Endpoint the PCs reach (host:port)",
     "remote.wgListening": "Listening on {address} in the tunnel",
     "remote.wgStart": "Start the tunnel on this machine with its file:",
+    "remote.wgApply": "After adding or removing a PC, download the file again and apply it:",
     "remote.wgDownload": "Download p2w0.conf",
     "remote.wgPublicKey": "Public key",
     "remote.wgPeerName": "PC name",

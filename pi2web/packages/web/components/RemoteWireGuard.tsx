@@ -2,7 +2,8 @@
 
 // Settings › Remote › WireGuard (T12.6): the tunnel for PCs outside the LAN.
 // The orchestrator's key is made here on first use; its file is a download
-// for `wg-quick up`. A PC's public key (made on the PC) becomes a peer; its
+// for `wg-quick up`, and again, with every PC in it, for `wg syncconf` while
+// the tunnel runs (T12.8/7). A PC's public key (made on the PC) becomes a peer; its
 // setup command carries public values only.
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
@@ -68,6 +69,7 @@ export function RemoteWireGuard({
       await copy(command);
     });
   const startCommand = "sudo wg-quick up ./p2w0.conf";
+  const applyCommand = "sudo bash -c 'wg syncconf p2w0 <(wg-quick strip ./p2w0.conf)'";
 
   return (
     <section className="settings-general-section">
@@ -84,17 +86,15 @@ export function RemoteWireGuard({
 
       {view.enabled && view.address && (
         <>
-          {view.listening ? (
-            <p className="settings-general-description">{t("remote.wgListening", { address: view.address })}</p>
-          ) : (
-            <div className="remote-card">
-              <span>{t("remote.wgStart")}</span>
-              <code className="remote-command">{startCommand}</code>
-              <div className="permissions-actions">
-                <a className="config-button config-button-secondary config-button-small" href={WIREGUARD_CONFIG_URL} download="p2w0.conf">{t("remote.wgDownload")}</a>
-              </div>
+          {view.listening && <p className="settings-general-description">{t("remote.wgListening", { address: view.address })}</p>}
+          {/* The file names every PC: after one is added or removed, the running tunnel takes it in again. */}
+          <div className="remote-card">
+            <span>{t(view.listening ? "remote.wgApply" : "remote.wgStart")}</span>
+            <code className="remote-command">{view.listening ? applyCommand : startCommand}</code>
+            <div className="permissions-actions">
+              <a className="config-button config-button-secondary config-button-small" href={WIREGUARD_CONFIG_URL} download="p2w0.conf">{t("remote.wgDownload")}</a>
             </div>
-          )}
+          </div>
           {view.publicKey && (
             <dl className="remote-facts">
               <dt>{t("remote.wgPublicKey")}</dt>

@@ -924,9 +924,33 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
       - Typecheck, Lint und LOC-Budget grün. Die Wurzel ist unverändert (nur `docs/rewrite`).
     - **Abweichungen, offen zur Bestätigung:** T12.7/1–12 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
-- [ ] **T12.8 ⛳ E2E Remote**
+- [x] **T12.8 ⛳ E2E Remote**
   - **Umfang:** Orchestrator und Runner in zwei Containern in getrennten Netzen (einmal LAN, einmal über WireGuard); Kopplung, Session, Delegation, Abbruch und Wiederverbinden, Update.
   - ⛳ Dem Nutzer berichten. Das Sicherheits-Review von Remote folgt in T11.1.
+  - **Ergebnis:** Beide Szenarien laufen durch.
+    - `e2e/remote.test.ts` (in `npm run test:slow`; ohne Docker oder pi übersprungen) mit `e2e/remote/`:
+      - `Dockerfile`: Ubuntu 24.04 mit bwrap, iproute2, wireguard-tools und wireguard-go; Node.js und pi kommen vom Testrechner, der Orchestrator hat dazu das Repo, der PC bekommt den Runner nur über `install-runner.sh`;
+      - `orchestrator.ts`: das ganze Pi2Web (`src/main.ts`) mit Passwort auf `0.0.0.0` und einem Mock-Modell mit geheimem Schlüssel;
+      - `pc-llm.ts`: der eigene Login des PCs, ein zweites Mock-Modell auf dem PC;
+      - `docker.ts`, `replies.ts`.
+    - Ablauf, je einmal im LAN (ein Netz) und über WireGuard (zwei Netze; nur der UDP-Port des Orchestrators ist am Gateway des PC-Netzes weitergeleitet, seine TCP-Ports erreicht der PC nicht):
+      - Kopplung: Ein älterer Runner kommt über `install-runner.sh`, im LAN in einem Schritt mit der Einladung. Über WireGuard wird er erst installiert; dann folgen Schlüssel, Peer, `p2w0.conf` des Orchestrators (mit dem Befehl der Seite übernommen), `wireguard setup` und `wg-quick up`, danach `pair` durch den Tunnel. Prüfcode auf beiden Seiten gleich, Absenderadresse im LAN die des PCs, sonst die im Tunnel. Der Runner läuft unter einer Dienstschleife als normaler Nutzer.
+      - Session auf dem PC über die API des Orchestrators: Die Shell läuft in der Sandbox des PCs; sie schreibt im Ordner, und ihr Schreiben ins Home landet nicht auf der Platte. Die Session steht in der Liste mit dem Namen des PCs.
+      - Delegation mit `remote_task`: Mitten im Lauf verliert der PC sein Netz. Der Lauf endet auf dem PC, der Orchestrator markiert die Session als getrennt, die delegierende Session wartet. Nach dem Wiederverbinden kommt die ganze Antwort, und die Markierung verschwindet.
+      - Modelle des Orchestrators: Eine neue Session auf dem PC antwortet mit dem Modell des Orchestrators. Dessen Schlüssel steht in keiner Datei des PCs, der private WireGuard-Schlüssel des PCs in keiner des Orchestrators.
+      - Update: Abgelehnt, solange die Wartung aus ist. Nach `maintenance on` aktualisiert sich der Runner, startet neu (Exit 75) und meldet die Version des Orchestrators.
+    - Gefunden und behoben:
+      - Remote-Sessions bekamen beim ersten Prompt einen Titel-Lauf mit lokalem pi im Ordner des PCs, der scheiterte (`modules/sessions/src/title.ts`, Test `title.test.ts`);
+      - nach der Kopplung durch den Tunnel stand die unerreichbare LAN-Adresse zuerst (`packages/remote-tls/src/runner-pair.ts`, Test in `extra-hosts.test.ts`);
+      - bei laufendem Tunnel verschwand der Download von `p2w0.conf`; ein weiterer PC bekam so keinen Tunnel (`RemoteWireGuard.tsx`, Befehl `wg syncconf`, 4 Sprachen).
+    - Beschreibung: `pi2web/docs/remote-protocol.md` (WireGuard, Schritte 4 und 5), `threat-model-remote.md` (Prüfliste).
+    - Ergebnisse:
+      - `e2e/remote.test.ts`: beide grün, viermal hintereinander (LAN rund 70 s, WireGuard rund 2 min), danach keine Container oder Netze übrig;
+      - `npm test` in `pi2web/` mit 1 240 Tests (1 238 bestanden, 2 übersprungen, 0 fehlgeschlagen);
+      - `test:slow` grün (16 bestanden, davon 2 neu);
+      - Web-Tests grün (1 956);
+      - Typecheck, Lint und LOC-Budget grün. Die Wurzel ist unverändert (nur `docs/rewrite`).
+    - **Abweichungen, offen zur Bestätigung:** T12.8/1–7 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
 ## Phase 11: Release
 

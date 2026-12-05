@@ -171,6 +171,7 @@ export const deLocale: LocalePlugin = {
     "remote.wgEndpoint": "Endpunkt für die PCs (Host:Port)",
     "remote.wgListening": "Lauscht im Tunnel auf {address}",
     "remote.wgStart": "Den Tunnel auf diesem Rechner mit seiner Datei starten:",
+    "remote.wgApply": "Nach einem neuen oder entfernten PC die Datei erneut laden und übernehmen:",
     "remote.wgDownload": "p2w0.conf herunterladen",
     "remote.wgPublicKey": "Öffentlicher Schlüssel",
     "remote.wgPeerName": "Name des PCs",
