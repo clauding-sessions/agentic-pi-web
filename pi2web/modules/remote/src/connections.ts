@@ -25,6 +25,8 @@ export interface ConnectionsOptions {
   renew?(deviceId: string, socket: TLSSocket, publicKey: string, proof: string): string;
   timing?: Partial<LinkTiming>;
   log?: { warn(message: string): void };
+  /** A model channel (1.3): the model proxy welcomes or refuses it and follows the call; `track`/`untrack` keep its link closable. */
+  onModelChannel?(device: DeviceRecord, framed: FramedSocket, minor: number, track: (link: Link<{ type: string }>) => void, untrack: (link: Link<{ type: string }>) => void): void;
   /** A session channel opened for a run this orchestrator did not know (it restarted). */
   onUnknownRun?(deviceId: string, sessionId: string): void;
 }
@@ -104,6 +106,10 @@ export class RemoteConnections {
     const channel = read.hello.channel;
     if (channel.kind === "control") return this.openControl(device, framed, read.minor);
     if (channel.kind === "transfer") return framed.finish({ type: "refuse", reason: "unknown_transfer", message: "No such transfer on this orchestrator." });
+    if (channel.kind === "model") {
+      if (!this.options.onModelChannel) return framed.finish({ type: "refuse", reason: "not_allowed", message: "This orchestrator offers no models." });
+      return this.options.onModelChannel(device, framed, read.minor, (link) => this.track(link), (link) => this.links.delete(link));
+    }
 
     const { sessions } = this.entry(device.id);
     if (!sessions.has(channel.sessionId) && sessions.size >= LIMITS.sessions) {

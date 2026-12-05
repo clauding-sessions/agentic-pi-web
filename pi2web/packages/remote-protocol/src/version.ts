@@ -7,7 +7,8 @@ import { z } from "zod";
 
 // 1.1 (T12.2): device.key, device.certificate, listener.pins.
 // 1.2 (T12.4): sessions.list, session.read, files.list, files.text, files.bytes, git.status, git.diff; the status's rights.
-export const PROTOCOL_VERSION = { major: 1, minor: 2 } as const;
+// 1.3 (T12.6): the model channel, `models` in session.start (model.ts).
+export const PROTOCOL_VERSION = { major: 1, minor: 3 } as const;
 
 export const ProtocolVersionSchema = z.strictObject({
   major: z.number().int().min(0).max(65535),

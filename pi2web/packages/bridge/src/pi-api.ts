@@ -13,6 +13,8 @@ export interface SessionManagerView {
   getSessionDir(): string;
   /** Every entry of the session, in file order. */
   getEntries(): readonly unknown[];
+  /** The entries from the root to the current leaf. */
+  getBranch(): readonly unknown[];
 }
 
 /** A tool as pi lists it (`getAllTools`). */
@@ -44,7 +46,41 @@ export interface ProviderAuthResult {
   auth: { apiKey?: string; headers?: Record<string, string | null>; baseUrl?: string };
 }
 
+/** pi-ai's model, as far as the bridge reads it. */
+export interface ModelView {
+  id: string;
+  name: string;
+  api: string;
+  provider: string;
+  reasoning: boolean;
+  thinkingLevelMap?: Record<string, string | null>;
+  input: readonly string[];
+  cost: { input: number; output: number; cacheRead: number; cacheWrite: number };
+  contextWindow: number;
+  maxTokens: number;
+}
+
+/** pi-ai's AssistantMessageEventStream: async-iterable events, and the final message. */
+export interface AssistantStreamView extends AsyncIterable<Record<string, unknown> & { type: string }> {
+  result(): Promise<unknown>;
+}
+
+/** pi-ai's StreamFunction, as a provider registers it (`context` is pi-ai's normalized TranscriptContext). */
+export type StreamSimpleView = (model: ModelView, context: { messages: unknown[] }, options?: Record<string, unknown> & { signal?: AbortSignal }) => AssistantStreamView;
+
+/** pi's ProviderConfigInput (legacy form), as far as the bridge sets it. */
+export interface ProviderConfigView {
+  api: string;
+  apiKey: string;
+  baseUrl: string;
+  models: (Omit<ModelView, "provider"> & { api: string })[];
+  streamSimple: StreamSimpleView;
+}
+
 export interface ModelRegistryView {
+  find(provider: string, modelId: string): ModelView | undefined;
+  /** Streams through the configured provider with its credential, resolved inside pi. */
+  streamSimple(model: ModelView, context: { messages: unknown[] }, options?: Record<string, unknown> & { signal?: AbortSignal }): AssistantStreamView;
   getAll(): readonly { provider: string }[];
   getModelsOfType(type: string): readonly { provider: string }[];
   getRegisteredProviderIds(): readonly string[];
@@ -81,6 +117,8 @@ export interface ExtensionContext {
   signal: AbortSignal | undefined;
   sessionManager: SessionManagerView;
   modelRegistry: ModelRegistryView;
+  /** The session's model; pi's placeholder ("unknown") when it found none. */
+  model: ModelView | undefined;
   getSystemPrompt(): string;
 }
 
@@ -116,7 +154,12 @@ export interface ExtensionApi {
     options?: { triggerTurn?: boolean; deliverAs?: "steer" | "followUp" | "nextTurn" },
   ): unknown;
   registerTool(tool: ToolDefinitionView): void;
+  /** Registers or replaces a provider; after the initial load it takes effect at once. */
+  registerProvider(name: string, config: ProviderConfigView): void;
   setSessionName(name: string): void;
+  /** Rejects when the provider has no credential. */
+  setModel(model: ModelView): Promise<boolean>;
+  setThinkingLevel(level: string): void;
   getActiveTools(): string[];
   getAllTools(): ToolInfoView[];
   /** Unknown and hidden tools are ignored. */

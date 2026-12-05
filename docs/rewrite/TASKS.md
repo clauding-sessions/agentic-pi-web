@@ -852,9 +852,50 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
       - Typecheck, Lint und LOC-Budget grün. Die Wurzel ist unverändert (nur `docs/rewrite`).
     - **Abweichungen, offen zur Bestätigung:** T12.5/1–10 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
-- [ ] **T12.6 Modelle und Netz**
+- [x] **T12.6 Modelle und Netz**
   - **Umfang:** LLM-Zugangsdaten pro Gerät wählbar (eigene Logins oder Modell-Proxy des Orchestrators, Kosten pro Gerät); WireGuard-Schlüssel und -Konfiguration pro Gerät erzeugen.
   - **Abnahme:** Ein Runner ohne eigene `auth.json` arbeitet über den Modell-Proxy; der Schlüssel erscheint nie auf dem Remote-PC.
+  - **Ergebnis:** Abnahme erfüllt.
+    - Protokoll 1.3 (`packages/remote-protocol/src/model.ts`): Kanal `model` (eine Verbindung pro Anfrage, `call`/`cancel` → `event`/`refused`), Angebot `models` in `session.start`, Ablehnung `not_allowed`; Optionen und Angebot als strikte Listen ohne Schlüssel, Header oder URL.
+    - Bridge:
+      - auf dem PC registriert `model-proxy.ts` die angebotenen Provider unter ihren IDs, baut die Antwort aus den Events nach und stellt beim Fortsetzen das Modell der Session wieder her;
+      - im Kontrollprozess des Orchestrators lässt `model-source.ts` die Anfrage über pi laufen (`model.context`, `model.stream`, `model.abort`, Events `model.event`).
+    - Runner `packages/runner/src/model-calls.ts`: Transkript in Stücken, ein Kanal pro Anfrage, höchstens 8 gleichzeitig, Warten auf die Verbindung, Stopp, „Connection lost“ bei Abbruch.
+    - Orchestrator:
+      - `modules/remote/src/model-settings.ts`: Wahl pro Gerät (`models.json`, ab Werk eigene Logins) und Nutzung pro Gerät und Monat (`model-usage.json`);
+      - `model-proxy.ts`: Angebot aus `get_available_models`, Standardmodell; nimmt den Kanal an oder lehnt ihn ab, zählt die Kosten;
+      - Route `PUT /api/remote/devices/:id/models`, Audit `device.models`.
+    - WireGuard:
+      - `packages/remote-tls/src/wireguard.ts`: X25519-Schlüssel im WireGuard-Format, wg-quick-Dateien mit streng geprüften Werten, Einrichtungszeile `p2w-wg:`;
+      - Orchestrator `modules/remote/src/wireguard.ts` und `wireguard-routes.ts`: eigener Schlüssel, Peers, Datei `p2w0.conf` zum Herunterladen;
+      - Listener binden die Tunneladresse zusätzlich und versuchen es alle 30 s erneut; Umschalten ohne Neustart des Listeners;
+      - Runner `pi2web-runner wireguard key|setup`.
+    - Web: Settings › Remote mit Modellwahl, Kosten dieses Monats und Tunneladresse pro PC, Abschnitt WireGuard (`RemoteWireGuard.tsx`), Texte in 4 Sprachen.
+    - Beschreibung:
+      - `pi2web/docs/remote-protocol.md` (1.3, Abschnitte „The orchestrator's models“ und „WireGuard“);
+      - `threat-model-remote.md` (R11, neue R26 und R27, §5.5, Prüfliste);
+      - `api-contract.md`, README;
+      - PLAN §8 E51.
+    - Tests:
+      - `src/remote-models.integration.test.ts` (Abnahme, echtes pi auf beiden Seiten):
+        - Der PC hat weder Modelle noch Logins; das Mock-Modell nimmt nur den geheimen Schlüssel des Orchestrators an;
+        - eine neue und eine fortgesetzte Session antworten über den Orchestrator;
+        - die Kosten zählen für das Gerät;
+        - der Schlüssel steht in keiner Datei des PCs;
+        - zurück auf eigene Logins wird die nächste Anfrage abgelehnt.
+      - Unit-Tests:
+        - `messages.test.ts`;
+        - `packages/bridge/src/model-proxy.test.ts`;
+        - `packages/runner/src/model-calls.test.ts` und `wireguard.test.ts`;
+        - `modules/remote/src/model-proxy.test.ts` und `wireguard.test.ts`;
+        - `packages/remote-tls/src/wireguard.test.ts` (Testvektor aus RFC 7748, Injektion in wg-quick) und `extra-hosts.test.ts`.
+      - Browser: `src/remote.e2e.test.ts` (Modellwahl und WireGuard in Settings › Remote).
+    - Ergebnisse:
+      - `npm test` in `pi2web/` mit 1 226 Tests (1 218 bestanden, 8 übersprungen, 0 fehlgeschlagen; im ersten Lauf scheiterte einmal `packages/server/src/debug.test.ts` unter Last, einzeln und im zweiten Lauf grün, ohne Bezug zu T12.6);
+      - `test:slow` grün (14 bestanden);
+      - Web-Tests grün (1 955);
+      - Typecheck, Lint und LOC-Budget grün. Die Wurzel ist unverändert (nur `docs/rewrite`).
+    - **Abweichungen, offen zur Bestätigung:** T12.6/1–12 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
 - [ ] **T12.7 pi und Runner pflegen**
   - **Umfang:** `pi install`/`update`/`remove`/`list` über den Kontrollkanal; Bash-Skripte (`install-runner.sh`, `update-pi.sh`, `update-runner.sh`) mit fester Version und SHA-256, zum Herunterladen und vom Runner selbst ausführbar; Runner-Update mit Rückfall auf die alte Version.

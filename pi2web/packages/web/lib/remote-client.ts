@@ -1,7 +1,9 @@
-// Settings › Remote (T12.2, T12.4): orchestrator mode, invitations and the
-// paired PCs, read from and written to /api/remote. Folders and rights of a
+// Settings › Remote (T12.2, T12.4, T12.6): orchestrator mode, invitations,
+// the paired PCs (their LLM credentials and cost) and WireGuard, read from
+// and written to /api/remote. Folders and rights of a
 // PC are set on that PC only (PLAN E48); here they are shown.
 import { readJsonOrThrow } from "./fetch-json";
+import { formatCostShort } from "./session-stats-format";
 
 export interface RemoteSettings {
   enabled: boolean;
@@ -30,6 +32,17 @@ export interface RemoteRunner {
   sessions: number;
 }
 
+export type ModelMode = "own" | "orchestrator";
+
+export interface MonthUsage {
+  requests: number;
+  input: number;
+  output: number;
+  cacheRead: number;
+  cacheWrite: number;
+  cost: number;
+}
+
 export interface RemoteDevice {
   id: string;
   name: string;
@@ -40,6 +53,39 @@ export interface RemoteDevice {
   certificateExpires: string | null;
   online: boolean;
   runner: RemoteRunner | null;
+  /** Whose LLM credentials its sessions use (T12.6). */
+  models: ModelMode;
+  /** What the orchestrator's models cost for it: this month and in all. */
+  usage: { month: MonthUsage; total: MonthUsage };
+}
+
+export interface WireGuardPeer {
+  id: string;
+  name: string;
+  publicKey: string;
+  address: string;
+  deviceId: string | null;
+  createdAt: string;
+}
+
+export interface WireGuardView {
+  enabled: boolean;
+  network: string;
+  listenPort: number;
+  endpoint: string;
+  /** The orchestrator's tunnel address while WireGuard is on. */
+  address: string | null;
+  publicKey: string | null;
+  /** The remote listener is bound to the tunnel address too (the tunnel is up). */
+  listening: boolean;
+  peers: WireGuardPeer[];
+}
+
+export interface WireGuardSettings {
+  enabled: boolean;
+  network: string;
+  listenPort: number;
+  endpoint: string;
 }
 
 export interface RemoteView {
@@ -51,6 +97,7 @@ export interface RemoteView {
   addresses: string[];
   devices: RemoteDevice[];
   invitations: RemoteInvitation[];
+  wireguard: WireGuardView;
 }
 
 export interface CreatedInvitation {
@@ -76,6 +123,23 @@ export const createInvitation = () => send<CreatedInvitation>("/api/remote/invit
 export const revokeInvitation = (id: string) => send<unknown>(`/api/remote/invitations/${encodeURIComponent(id)}`, "DELETE");
 export const confirmInvitation = (id: string) => send<{ deviceId: string }>(`/api/remote/invitations/${encodeURIComponent(id)}/confirm`, "POST", {});
 export const rejectInvitation = (id: string) => send<unknown>(`/api/remote/invitations/${encodeURIComponent(id)}/reject`, "POST", {});
+export const setDeviceModels = (id: string, mode: ModelMode) => send<RemoteView>(`/api/remote/devices/${encodeURIComponent(id)}/models`, "PUT", { mode });
+export const saveWireGuard = (settings: WireGuardSettings) => send<RemoteView>("/api/remote/wireguard", "PUT", settings);
+export const addWireGuardPeer = (name: string, publicKey: string) => send<{ peer: WireGuardPeer; line: string }>("/api/remote/wireguard/peers", "POST", { name, publicKey });
+export const removeWireGuardPeer = (id: string) => send<unknown>(`/api/remote/wireguard/peers/${encodeURIComponent(id)}`, "DELETE");
+export const wireGuardSetupLine = (id: string) => send<{ line: string }>(`/api/remote/wireguard/peers/${encodeURIComponent(id)}/setup`, "GET");
+/** This machine's wg-quick file (it holds the orchestrator's WireGuard private key). */
+export const WIREGUARD_CONFIG_URL = "/api/remote/wireguard/config";
+
+/** The runner command that sets up a PC's side of the tunnel. */
+export const wireGuardSetupCommand = (line: string) => `pi2web-runner wireguard setup ${line}`;
+
+/** "$1.20 · 12 requests" for the orchestrator's models this month; null when it used none. */
+export function usageSummary(usage: MonthUsage, requests: (count: number) => string): string | null {
+  if (usage.requests === 0) return null;
+  return `${formatCostShort(usage.cost) ?? "$0.00"} · ${requests(usage.requests)}`;
+}
+
 export const revokeDevice = (id: string) => send<unknown>(`/api/remote/devices/${encodeURIComponent(id)}/revoke`, "POST", {});
 
 /** Invitations still in play: waiting for a PC, or a PC waiting for confirmation (first). */

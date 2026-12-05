@@ -73,6 +73,34 @@ after(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
+test("Settings › Remote: a PC's models and the WireGuard tunnel", { skip, timeout: 120_000 }, async () => {
+  const { page, errors } = await ui.openComposer();
+  await page.locator("button[aria-label='Settings']").first().click();
+  await page.locator('[role="dialog"][aria-label="Settings"] button:has-text("Remote")').first().click();
+  const card = page.locator('.remote-card[aria-label="Build box"]');
+  const models = card.locator('select[aria-label="Models"]');
+  await models.waitFor();
+  assert.equal(await models.inputValue(), "own");
+  await models.selectOption("orchestrator");
+  await until(async () => (await json(ui.api("/api/remote"))).devices.find((d: { id: string; models: string }) => d.id === deviceId)?.models === "orchestrator", "the PC on the orchestrator's models");
+
+  await page.locator('input[aria-label="Endpoint the PCs reach (host:port)"]').fill("home.example.net:51820");
+  await page.locator('[role="switch"][aria-label="WireGuard"]').click();
+  await page.locator(".remote-wireguard button:has-text('Save')").click();
+  await page.locator("text=Download p2w0.conf").waitFor();
+  const publicKey = (await json(ui.api("/api/remote"))).wireguard.publicKey as string;
+  await page.locator(`code:has-text("${publicKey}")`).waitFor();
+  await page.locator('input[aria-label="PC name"]').fill("Far box");
+  await page.locator('input[aria-label^="The PC\'s public key"]').fill(publicKey.replace(/^./, publicKey[0] === "A" ? "B" : "A"));
+  await page.locator(".remote-peer-add button:has-text('Add')").click();
+  await page.locator('.remote-card[aria-label="Far box"] code:has-text("pi2web-runner wireguard setup p2w-wg:")').waitFor();
+  assert.deepEqual(errors, []);
+
+  // Back to the start for the next test.
+  await ui.api(`/api/remote/devices/${deviceId}/models`, { body: { mode: "own" }, method: "PUT" });
+  await ui.api("/api/remote/wireguard", { body: { enabled: false, network: "10.77.0.0/24", listenPort: 51820, endpoint: "home.example.net:51820" }, method: "PUT" });
+});
+
 test("a remote PC's session in the real UI: reply, extension dialogs, the PC in the sidebar, disconnected", { skip, timeout: 120_000 }, async () => {
   const cwd = `/@remote/${deviceId}${pcProject}`;
   const { page, errors } = await ui.openComposer(undefined, cwd);

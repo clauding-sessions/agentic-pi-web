@@ -16,3 +16,4 @@ export * from "./runner-connect.ts";
 export * from "./runner-identity.ts";
 export * from "./runner-pair.ts";
 export * from "./stream.ts";
+export * from "./wireguard.ts";

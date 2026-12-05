@@ -18,6 +18,8 @@ export interface ListenSettings {
   host: string;
   port: number;
   pairingPort: number;
+  /** Further addresses on the same ports, bound when they can be (the WireGuard address, T12.6). */
+  extraHosts?: string[];
 }
 
 export class RemoteError extends Error {
@@ -32,7 +34,7 @@ export class OrchestratorRemote {
   readonly listener: RemoteListener;
   private readonly pairing: PairingListener;
   private settings: ListenSettings | undefined;
-  private pairingAddress: ListenerAddress | undefined;
+  private pairingAddresses: ListenerAddress[] = [];
   private pairingSync: Promise<void> = Promise.resolve();
   private readonly unsubscribe: () => void;
 
@@ -46,7 +48,7 @@ export class OrchestratorRemote {
       devices: this.devices,
       invitations: this.invitations,
       audit: this.audit,
-      listenerAddresses: () => (this.listener.address ? [this.listener.address] : []),
+      listenerAddresses: () => this.listener.addresses,
     });
     this.unsubscribe = this.invitations.onChange(() => void this.syncPairing());
   }
@@ -63,10 +65,54 @@ export class OrchestratorRemote {
     const check = checkListenAddress(settings.host);
     if (!check.ok) throw new RemoteError(check.message);
     if (settings.port !== 0 && settings.port === settings.pairingPort) throw new RemoteError("The pairing port must differ from the remote port.");
+    const extra = (settings.extraHosts ?? []).filter((host) => host !== settings.host);
+    for (const host of extra) {
+      const check = checkListenAddress(host);
+      if (!check.ok) throw new RemoteError(check.message);
+    }
     const address = await this.listener.start(settings.host, settings.port);
     this.settings = settings;
     this.audit.record("listener.started", { host: address.host, port: address.port });
+    await this.bindExtraHosts();
     return address;
+  }
+
+  /** Extra addresses (the WireGuard address) the listener could not bind yet: their tunnel is not up. */
+  get missingHosts(): string[] {
+    const bound = new Set(this.listener.addresses.map((a) => a.host));
+    return (this.settings?.extraHosts ?? []).filter((host) => host !== this.settings?.host && !bound.has(host));
+  }
+
+  /**
+   * Changes the extra addresses while the listener runs (WireGuard turned on or off): the main address and
+   * its connections stay; a removed address stops, a new one is bound where it can be.
+   */
+  async setExtraHosts(hosts: string[]): Promise<void> {
+    const settings = this.settings;
+    if (!settings) return;
+    for (const host of hosts) {
+      const check = checkListenAddress(host);
+      if (!check.ok) throw new RemoteError(check.message);
+    }
+    this.settings = { ...settings, extraHosts: hosts };
+    for (const address of this.listener.addresses.slice(1)) {
+      if (hosts.includes(address.host)) continue;
+      await this.listener.unbind(address.host);
+      this.audit.record("listener.unbound", { host: address.host });
+    }
+    await this.bindExtraHosts();
+  }
+
+  /** Binds the extra addresses that are not bound yet; a tunnel that came up later is picked up here. */
+  async bindExtraHosts(): Promise<void> {
+    for (const host of this.missingHosts) {
+      try {
+        await this.listener.bind(host);
+        this.audit.record("listener.bound", { host, port: this.listener.address?.port ?? null });
+      } catch {
+        // Not up yet: missingHosts names it, and the next try may succeed.
+      }
+    }
   }
 
   async stop(): Promise<void> {
@@ -75,7 +121,7 @@ export class OrchestratorRemote {
     for (const invitation of this.invitations.list()) this.invitations.revoke(invitation.id);
     await this.pairingSync;
     await this.pairing.close();
-    this.pairingAddress = undefined;
+    this.pairingAddresses = [];
     await this.listener.stop();
     this.audit.record("listener.stopped");
   }
@@ -86,13 +132,13 @@ export class OrchestratorRemote {
       const settings = this.settings;
       if (settings && this.invitations.hasOpen() && !this.pairing.listening) {
         try {
-          this.pairingAddress = await this.pairing.start(settings.host, settings.pairingPort);
+          this.pairingAddresses = await this.pairing.start([settings.host, ...this.listener.addresses.slice(1).map((a) => a.host)], settings.pairingPort);
         } catch (error) {
           this.audit.record("pairing.listener_failed", { code: (error as NodeJS.ErrnoException).code ?? null });
         }
       } else if (!this.invitations.hasOpen() && this.pairing.listening) {
         await this.pairing.stop();
-        this.pairingAddress = undefined;
+        this.pairingAddresses = [];
       }
     });
     return this.pairingSync;
@@ -103,15 +149,15 @@ export class OrchestratorRemote {
     if (!this.settings) throw new RemoteError("Turn on orchestrator mode first.");
     const created = this.invitations.create(ttlMs);
     await this.syncPairing();
-    const pairingAddress = this.pairingAddress;
-    if (!pairingAddress) {
+    const addresses = this.pairingAddresses;
+    if (addresses.length === 0) {
       this.invitations.revoke(created.id);
       throw new RemoteError(`The pairing port ${this.settings.pairingPort} cannot be used; choose another.`);
     }
     const expiresAt = created.expiresAt.toISOString();
     const [pin = ""] = this.pki.listenerPins();
     this.audit.record("invitation.created", { invitation: created.id, expiresAt });
-    return { id: created.id, expiresAt, text: encodeInvitation({ v: 1, addresses: [pairingAddress], pin, code: created.code, expiresAt }) };
+    return { id: created.id, expiresAt, text: encodeInvitation({ v: 1, addresses, pin, code: created.code, expiresAt }) };
   }
 
   revokeInvitation(id: string): boolean {
@@ -161,7 +207,7 @@ export class OrchestratorRemote {
     this.listener.reloadCredentials();
     if (this.pairing.listening) {
       await this.pairing.stop();
-      this.pairingAddress = undefined;
+      this.pairingAddresses = [];
       await this.syncPairing();
     }
     this.audit.record("listener.rotation_completed");

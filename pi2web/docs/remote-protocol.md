@@ -1,22 +1,23 @@
 # Remote protocol
 
 The messages between a Pi2Web orchestrator and `pi2web-runner` (PLAN §7),
-version **1.2**. Code and tests: `packages/remote-protocol` (only `zod`).
+version **1.3**. Code and tests: `packages/remote-protocol` (only `zod`).
 Security reasoning: `threat-model-remote.md`. Certificates, the listeners
 and the runner's identity: `packages/remote-tls` (T12.2); the runner itself:
 `packages/runner`, command `pi2web-runner` (T12.3; see "The runner" below).
 
 Transport (Q1, decided 2026-12-04): plain TLS 1.3 with mTLS and the framing
 below, no WebSocket. Maintenance orders (Q2: only with the device's "remote
-maintenance" switch, off by default) and WireGuard keys (Q3: made on the
-remote PC) have no messages yet; they come with T12.6/T12.7 as a minor
-version.
+maintenance" switch, off by default) have no messages yet; they come with
+T12.7 as a minor version. WireGuard keys (Q3: made on the remote PC) need no
+message: see "WireGuard" below.
 
 | Version | Adds |
 | --- | --- |
 | 1.0 (T12.1) | handshake, control, session and transfer channels |
 | 1.1 (T12.2) | `device.key`, `device.certificate`, `listener.pins` |
 | 1.2 (T12.4) | the UI's reads (`sessions.list`, `session.read`, `files.*`, `git.*`), `rights` in the status |
+| 1.3 (T12.6) | the `model` channel, `models` in `session.start`, refusal reason `not_allowed` |
 
 ## Connections and framing
 
@@ -27,6 +28,7 @@ One TLS connection per channel, each with its own mTLS handshake:
 | `control` | one per device | requests, responses, the runner's status | 1 MiB |
 | `session` | one per open session | pi's RPC records, unchanged | 64 MiB |
 | `transfer` | one per file upload or download | chunks of ≤ 1 MiB (base64) | 2 MiB |
+| `model` | one per model request, opened by the runner | the request, then the response's events | 64 MiB |
 
 A frame is a 4-byte big-endian length and that many bytes of UTF-8 JSON
 (`frame.ts`). Before the welcome the limit is 16 KiB. The decoder refuses a
@@ -49,8 +51,8 @@ orchestrator → { type: "welcome", kind, minor, received? } | { type: "refuse",
 - The orchestrator speaks first, after it has checked the device
   certificate against its device list: in TLS 1.3 the runner's handshake ends
   before that check.
-- `channel`: `{ kind: "control" }`, `{ kind: "session", sessionId, received }`
-  or `{ kind: "transfer", transferId }`.
+- `channel`: `{ kind: "control" }`, `{ kind: "session", sessionId, received }`,
+  `{ kind: "transfer", transferId }` or (1.3) `{ kind: "model", callId }`.
 - **Version:** each side reads the peer's `protocol` before the rest of the
   hello. Another major version is refused with `reason: "version"`, the side
   to update in `update`, and a message such as
@@ -59,8 +61,9 @@ orchestrator → { type: "welcome", kind, minor, received? } | { type: "refuse",
   instead of its welcome. There is no fallback.
 - **Minor versions** only add. The welcome's `minor` is the lower of both;
   neither side sends a message, field or method the negotiated minor lacks.
-- Other refusals: `busy` (the channel is already open), `unknown_session`,
-  `unknown_transfer`, `protocol_error`.
+- Other refusals: `busy` (the channel is already open, or too many),
+  `unknown_session`, `unknown_transfer`, `protocol_error`, `not_allowed`
+  (1.3: a model channel of a device that uses its own logins).
 
 ## Messages on every channel
 
@@ -173,6 +176,82 @@ afterwards.
   stop after its reconnect, and the call is answered at once.
 - **Audit:** `task.delegated` and `task.ended` with the session ids, never
   the task's text.
+
+## The orchestrator's models (T12.6)
+
+Per device, Settings › Remote chooses whose LLM credentials its sessions
+use: its **own logins** (from the start) or **this orchestrator's models**.
+The orchestrator's keys never leave it (PLAN §7.6).
+
+- **Offer.** In the orchestrator mode, `session.start` carries `models`
+  (only on a 1.3 connection; an older runner gets a 409 asking to update it):
+  the orchestrator's available models (providers with a working login),
+  grouped by provider, with what pi needs to list and size them: id, name,
+  reasoning and its level map, inputs, prices, context window, output limit.
+  Never a key, header, base URL or api. At most 100 providers and 1000
+  models. A new session starts with the orchestrator's default model if it is
+  offered, else the first.
+- **On the PC** the bridge registers each offered provider under its own id
+  with a stream function of its own (api `pi2web-orchestrator`, a placeholder
+  key), so the model ids read the same as on the orchestrator. A resumed
+  session's model, which pi could not restore before the providers existed,
+  is restored after they are registered.
+- **A request** goes from pi through the bridge to the runner (the
+  transcript in pieces of 512 Ki characters, at most 64 Mi), which opens a
+  `model` channel and sends one `call`:
+
+  ```
+  runner       → { type: "call", provider, modelId, options, context: { messages } }
+  runner       → { type: "cancel" }                     (Stop)
+  orchestrator → { type: "event", event }               (pi-ai's stream events without `partial`)
+  orchestrator → { type: "refused", message }           (no such model, no working login, own logins)
+  ```
+
+  `options` are provider-neutral only: `temperature`, `maxTokens`,
+  `reasoning`, `cacheRetention`, `sessionId`, `thinkingBudgets`,
+  `toolChoice`; a key, header, URL or environment is refused by the schema.
+  The last event is `done` or `error` with the final message; the bridge on
+  the PC rebuilds pi's partial message from the events.
+- **On the orchestrator** the request runs in the control process's pi
+  (bridge `model.context`, `model.stream`, `model.abort`, events
+  `model.event`): pi resolves the credential there. The model must be in the
+  current offer. The final message's usage is recorded for the device per
+  month (`model-usage.json`); Settings › Remote shows this month's cost.
+- **Limits:** 8 calls per device at once (more wait on the runner); the call
+  must arrive within 10 s of the welcome.
+- **Connection loss:** a call is not resumed. The PC's pi gets an error
+  starting with "Connection lost", which it retries like a provider's
+  network error. Without a connection a call waits for the next one.
+
+## WireGuard (T12.6)
+
+For PCs outside the LAN (PLAN §7.5). Pi2Web makes keys and wg-quick files;
+the system's WireGuard builds the tunnel (`wg-quick up`), so nothing runs as
+root. No protocol message is involved.
+
+1. Settings › Remote › WireGuard: tunnel network (private IPv4, /16 to /29,
+   default `10.77.0.0/24`), UDP port, and the endpoint the PCs reach. The
+   orchestrator's X25519 key is made on first use and stays in
+   `wireguard.json` (0600); the page shows its public key and offers this
+   machine's file `p2w0.conf` (with that private key) as a download. The
+   orchestrator's tunnel address is the network's first host.
+2. On the PC, `pi2web-runner wireguard key` makes the PC's key (in the
+   runner's folder, 0600) and prints its public key.
+3. That public key becomes a peer in Settings › Remote with the next free
+   address. Its setup line `p2w-wg:…` (base64url JSON: the orchestrator's
+   public key, endpoint, the PC's and the orchestrator's tunnel addresses,
+   the remote port) holds no secret.
+4. `pi2web-runner wireguard setup <line>` writes the PC's `p2w0.conf` with
+   its own private key (keepalive 25 s), and, if the runner is paired, puts
+   the orchestrator's tunnel address first among the addresses it tries.
+   Unpaired, the PC pairs over the tunnel.
+
+Every value written into a wg-quick file is checked to its exact shape
+first, so none can add a line or section (`PostUp`). The remote and pairing
+listeners bind the tunnel address too, on the same ports; while the tunnel
+is down it is tried again every 30 s, and turning WireGuard on or off binds
+or releases only that address. A peer is tied to the device that connects
+from its address.
 
 ## Session channel
 

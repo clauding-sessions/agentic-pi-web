@@ -12,7 +12,7 @@ import { z } from "zod";
 import { MessageTextSchema, ReceivedSchema, SessionIdSchema, SoftwareSchema, TokenIdSchema } from "./common.ts";
 import { ProtocolVersionSchema } from "./version.ts";
 
-export const CHANNEL_KINDS = ["control", "session", "transfer"] as const;
+export const CHANNEL_KINDS = ["control", "session", "transfer", "model"] as const;
 export type ChannelKind = (typeof CHANNEL_KINDS)[number];
 
 export const OrchestratorHelloSchema = z.strictObject({
@@ -29,6 +29,8 @@ export const ChannelOpenSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("session"), sessionId: SessionIdSchema, received: ReceivedSchema }),
   // A transfer the control channel announced (T12.4).
   z.strictObject({ kind: z.literal("transfer"), transferId: TokenIdSchema }),
+  // 1.3: one call of the orchestrator's models (model.ts), opened by the runner when its pi asks.
+  z.strictObject({ kind: z.literal("model"), callId: TokenIdSchema }),
 ]);
 
 export const RunnerHelloSchema = z.strictObject({
@@ -52,6 +54,7 @@ export const WelcomeSchema = z.discriminatedUnion("kind", [
     received: ReceivedSchema,
   }),
   z.strictObject({ type: z.literal("welcome"), kind: z.literal("transfer"), minor: z.number().int().min(0).max(65535) }),
+  z.strictObject({ type: z.literal("welcome"), kind: z.literal("model"), minor: z.number().int().min(0).max(65535) }),
 ]);
 
 export const REFUSE_REASONS = [
@@ -61,6 +64,8 @@ export const REFUSE_REASONS = [
   "unknown_session",
   "unknown_transfer",
   "protocol_error",
+  // 1.3: a model channel of a device that uses its own logins, or too many calls at once.
+  "not_allowed",
 ] as const;
 
 /** Either side, instead of its hello or welcome; the connection closes after it. */

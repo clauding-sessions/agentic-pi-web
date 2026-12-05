@@ -24,6 +24,8 @@ export interface MockLlmOptions {
   delayMs?: number;
   /** An HTTP error status to answer the request with instead, e.g. 503 to make pi retry. */
   fail?: (request: unknown) => number | undefined;
+  /** The only key accepted (`Authorization: Bearer …`); other requests get 401 and are not counted. */
+  apiKey?: string;
 }
 
 export async function startMockLlm(options: MockLlmOptions = {}): Promise<MockLlm> {
@@ -32,6 +34,11 @@ export async function startMockLlm(options: MockLlmOptions = {}): Promise<MockLl
   let callCount = 0;
   const server = createServer((req, res) => {
     void readJson(req).then(async (body) => {
+      if (options.apiKey !== undefined && req.headers.authorization !== `Bearer ${options.apiKey}`) {
+        res.writeHead(401, { "content-type": "application/json" });
+        res.end(JSON.stringify({ error: { message: "Invalid API key", type: "invalid_request_error" } }));
+        return;
+      }
       requests.push(body);
       const status = options.fail?.(body);
       if (status) {
@@ -78,14 +85,14 @@ export async function startMockLlm(options: MockLlmOptions = {}): Promise<MockLl
 }
 
 /** Writes an agent dir whose only model is the mock; pass it as `--agent-dir`. */
-export function writeMockAgentDir(dir: string, baseUrl: string): void {
+export function writeMockAgentDir(dir: string, baseUrl: string, apiKey = "mock-key"): void {
   mkdirSync(dir, { recursive: true });
   const models = {
     providers: {
       mock: {
         baseUrl,
         api: "openai-completions",
-        apiKey: "mock-key",
+        apiKey,
         // Prices per million tokens, high enough that a test reply costs a visible amount.
         models: [
           { id: "mock-1", input: ["text", "image"], contextWindow: 100_000, maxTokens: 1_000, cost: { input: 1000, output: 2000, cacheRead: 0, cacheWrite: 0 } },

@@ -13,6 +13,7 @@ import { LocalControl, askRunner } from "./local.ts";
 import { Runner } from "./runner.ts";
 import { renderService } from "./service.ts";
 import { readSettings, runnerDir, updateSettings } from "./settings.ts";
+import { WireGuardSetupError, wireguardPublicKey, wireguardSetup } from "./wireguard.ts";
 
 const USAGE = `Usage: pi2web-runner <command>
 
@@ -29,6 +30,9 @@ const USAGE = `Usage: pi2web-runner <command>
                  The allowed folders.
   service <systemd|launchd>
                  Print a service definition for this machine.
+  wireguard key  This PC's WireGuard public key (the private key is made here and stays).
+  wireguard setup <line>
+                 Write this PC's wg-quick file from the setup line in Settings › Remote.
 
 The runner's folder: $P2W_RUNNER_DIR, else ${runnerDir()}`;
 
@@ -105,6 +109,19 @@ async function start(dir: string): Promise<void> {
   process.once("SIGINT", stop);
 }
 
+function wireguard(dir: string, args: string[]): void {
+  const [action, line, ...extra] = args;
+  if (action === "key" && line === undefined) {
+    const { publicKey, created } = wireguardPublicKey(dir);
+    say(`${publicKey}\n${created ? "A new WireGuard key was made on this PC. " : ""}Enter this public key in Settings › Remote › WireGuard; the private key stays here.`);
+    return;
+  }
+  if (action !== "setup" || !line || extra.length > 0) throw new UsageError("wireguard takes key, or setup with one line.");
+  const result = wireguardSetup(dir, line);
+  say(`Wrote ${result.file} (this PC is ${result.address} in the tunnel).\nStart the tunnel with the system's WireGuard:\n  sudo wg-quick up ${result.file}`);
+  say(result.paired ? "The runner reaches the orchestrator through the tunnel from its next connection." : "Then pair over the tunnel with an invitation from Settings › Remote.");
+}
+
 function printStatus(status: unknown): void {
   const s = status as ReturnType<Runner["localStatus"]>;
   say(`Connection: ${s.connection}${s.problem ? ` (${s.problem})` : ""}`);
@@ -157,6 +174,8 @@ async function main(argv: string[]): Promise<void> {
       process.stdout.write(renderService(kind, { node: process.execPath, cli: fileURLToPath(import.meta.url), dir, path: process.env.PATH ?? "/usr/bin:/bin" }));
       return;
     }
+    case "wireguard":
+      return wireguard(dir, rest);
     default:
       if (command !== undefined && command !== "help" && command !== "--help") throw new UsageError(`Unknown command ${command}.`);
       say(USAGE);
@@ -175,7 +194,7 @@ function invokedDirectly(): boolean {
 if (invokedDirectly()) {
   main(process.argv.slice(2)).catch((error: unknown) => {
     if (error instanceof UsageError) console.error(`${error.message}\n\n${USAGE}`);
-    else if (error instanceof PairingError || error instanceof Error) console.error(error.message);
+    else if (error instanceof PairingError || error instanceof WireGuardSetupError || error instanceof Error) console.error(error.message);
     else console.error("pi2web-runner failed.");
     process.exitCode = 1;
   });

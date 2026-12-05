@@ -14,9 +14,11 @@ import { setupSide } from "./side.ts";
 import { appendSubagentEntries, deliverSubagentReport, registerSubagentTools } from "./subagents.ts";
 import { registerWorkflowTools } from "./workflow-tools.ts";
 import { registerRemoteTools } from "./remote-tools.ts";
+import { registerModelProxy } from "./model-proxy.ts";
+import { ModelSource } from "./model-source.ts";
 import { takeBridgeConfig, type BridgeConfig } from "./config.ts";
 import type { ExtensionApi, ExtensionContext, SessionStartEvent } from "./pi-api.ts";
-import { BRIDGE_COMMAND, BRIDGE_PROTOCOL, HANDSHAKE_TIMEOUT_MS, TO_BRIDGE, TO_SERVER, type BridgeSession } from "./protocol.ts";
+import { BRIDGE_COMMAND, BRIDGE_PROTOCOL, HANDSHAKE_TIMEOUT_MS, MODEL_EVENT, TO_BRIDGE, TO_SERVER, type BridgeSession } from "./protocol.ts";
 
 export default function bridge(pi: ExtensionApi): void {
   const config = takeBridgeConfig();
@@ -64,6 +66,12 @@ export default function bridge(pi: ExtensionApi): void {
       channel.handle(TO_BRIDGE.sandboxGet, () => sandbox.current());
       channel.handle(TO_BRIDGE.sandboxSet, (params) => sandbox.set(params));
       channel.handle(TO_BRIDGE.sandboxRefresh, () => sandbox.refresh());
+      // A remote PC's model requests, run with this pi's credentials (the server asks the control process only).
+      const models = new ModelSource(() => ctx.modelRegistry, (id, event) => channel.notify(MODEL_EVENT, { id, event }));
+      channel.handle(TO_BRIDGE.modelContext, (params) => models.context(params));
+      channel.handle(TO_BRIDGE.modelStream, (params) => models.stream(params));
+      channel.handle(TO_BRIDGE.modelAbort, (params) => models.abort(params));
+      channel.onClose(() => models.close());
     });
     // Ready before pi reads its first command: a sandboxed session never runs a command outside.
     // After connecting: the granted folders come from the server.
@@ -73,6 +81,8 @@ export default function bridge(pi: ExtensionApi): void {
       await registerSubagentTools(pi, peer);
       await registerWorkflowTools(pi, peer);
       await registerRemoteTools(pi, peer);
+      // On a remote PC that uses the orchestrator's models: before the runner sets the session's model.
+      await registerModelProxy(pi, peer, ctx);
     }
   });
 

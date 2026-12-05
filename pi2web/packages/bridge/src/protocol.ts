@@ -99,7 +99,34 @@ export const TO_BRIDGE = {
   sandboxSet: "sandbox.set",
   /** → SandboxStatus: the granted folders changed; a sandbox that is on is set up again with them. */
   sandboxRefresh: "sandbox.refresh",
+  /** `{ id, part }` → `{}`: the next piece of a model request's transcript (JSON text of its messages), before `model.stream`. */
+  modelContext: "model.context",
+  /** ModelStreamRequest → `{}`: one request of a remote PC through pi's model registry; its events follow as MODEL_EVENT. */
+  modelStream: "model.stream",
+  /** `{ id }` → `{}`: the remote PC stopped the request. */
+  modelAbort: "model.abort",
 } as const;
+
+/**
+ * The events of one model request (T12.6), either way: `{ id, event }` with
+ * pi-ai's stream event without `partial` (model-events.ts). From the control
+ * process to the server; from a runner to its pi. The last is `done` or `error`.
+ */
+export const MODEL_EVENT = "model.event";
+
+/** A model request, between the bridge and its server, after its transcript went as `model.context`. */
+export interface ModelStreamRequest {
+  id: string;
+  provider: string;
+  modelId: string;
+  /** Provider-neutral options only (model-events.ts pickOptions). */
+  options: Record<string, unknown>;
+}
+
+/** A piece of a transcript's JSON text: well under MAX_FRAME_BYTES even when every character needs escaping. */
+export const MODEL_CONTEXT_PART_CHARS = 512 * 1024;
+/** The longest transcript a model request carries, in characters of its JSON text. */
+export const MAX_MODEL_CONTEXT_CHARS = 64 * 1024 * 1024;
 
 /** A background subagent's report for its parent (pi's sendMessage). */
 export interface SubagentReport {
@@ -193,6 +220,14 @@ export const TO_SERVER = {
   remoteCall: "remote.call",
   /** `{ toolCallId }` → `{}`: the call was stopped; the remote run is stopped (after the PC's reconnect, if it is away). */
   remoteCancel: "remote.cancel",
+  /** → `{ providers }` (remote-protocol's ModelOffer): the orchestrator's models a runner's pi registers (T12.6); none elsewhere. */
+  modelOffer: "model.offer",
+  /** `{ id, part }` → `{}`: the next piece of a model request's transcript. */
+  modelContext: "model.context",
+  /** ModelStreamRequest → `{}`: send the request; its events come back as MODEL_EVENT. */
+  modelCall: "model.call",
+  /** `{ id }` → `{}`: pi stopped the request. */
+  modelCancel: "model.cancel",
 } as const;
 
 /** `enabled: false` registers no `remote_task`; `description` names the paired PCs and their folders. */

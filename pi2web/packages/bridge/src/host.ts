@@ -49,6 +49,7 @@ export class BridgeLink {
   private disposed = false;
   private readonly listeners = new Set<(connected: boolean) => void>();
   private readonly handlers = new Map<string, Handler>();
+  private readonly eventListeners = new Set<(name: string, data: unknown) => void>();
 
   constructor(args: readonly string[], env: Record<string, string>, keyFile: string, forget: () => void) {
     this.args = args;
@@ -79,6 +80,17 @@ export class BridgeLink {
   handle(method: string, handler: Handler): void {
     this.handlers.set(method, handler);
     this.peer?.handle(method, handler);
+  }
+
+  /** Sends an event to the bridge; false when none is connected or it could not be sent. */
+  notify(name: string, data?: unknown): boolean {
+    return this.peer?.alive === true && this.peer.notify(name, data);
+  }
+
+  /** The bridge's events, on this connection and any later one. Their data is untrusted input. */
+  onEvent(listener: (name: string, data: unknown) => void): () => void {
+    this.eventListeners.add(listener);
+    return () => this.eventListeners.delete(listener);
   }
 
   /** Called with true when a bridge connects, false when it goes away. */
@@ -120,6 +132,9 @@ export class BridgeLink {
     // Handlers before the welcome opens the channel, as on the bridge's side.
     peer.handle(TO_SERVER.ping, () => ({ pong: true }));
     for (const [method, handler] of this.handlers) peer.handle(method, handler);
+    peer.onEvent((name, data) => {
+      for (const listener of [...this.eventListeners]) listener(name, data);
+    });
     welcome();
     this.peer = peer;
     this.current = session;

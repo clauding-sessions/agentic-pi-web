@@ -133,6 +133,16 @@ export class RunnerIdentity {
     this.audit.record("listener.pins", { pins: pins.join(",") });
   }
 
+  /** Another address of the orchestrator, tried first from now on (its WireGuard address, T12.6); false when not paired. */
+  addAddress(address: ListenerAddress): boolean {
+    const pairing = this.pairing;
+    if (!pairing) return false;
+    const others = pairing.addresses.filter((a) => a.host !== address.host || a.port !== address.port);
+    writeJsonFile(this.file("state"), { ...pairing, addresses: [address, ...others].slice(0, 8) });
+    this.audit.record("address.added", { address: `${address.host}:${address.port}` });
+    return true;
+  }
+
   /** Forgets the orchestrator: key, certificate and state go; the audit log stays. */
   unpair(): boolean {
     const pairing = this.pairing;

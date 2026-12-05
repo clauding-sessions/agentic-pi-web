@@ -135,8 +135,9 @@ export class Peer {
     });
   }
 
-  notify(name: string, data?: unknown): void {
-    if (this.isOpen) this.send(data === undefined ? { t: "evt", n: name } : { t: "evt", n: name, d: data });
+  /** False when the event could not be sent (not open, closed, too large). */
+  notify(name: string, data?: unknown): boolean {
+    return this.isOpen && this.send(data === undefined ? { t: "evt", n: name } : { t: "evt", n: name, d: data });
   }
 
   /** Writes one frame; false when it could not be sent (closed, too large). */

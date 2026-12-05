@@ -8,6 +8,7 @@
 import { RpcClient } from "@pi2web/pi-rpc";
 import { ProcessError, type ProcessManager, type RemoteOpenTarget, type RemoteOpened, type RemoteSessionHost, type RemoteSessionInfo, type RemoteSessionRow } from "@pi2web/server";
 import { isRemotePath, isRemoteSessionId, parseRemotePath, parseRemoteSessionId, remotePath, remoteSessionId } from "@pi2web/shared/remote-ids";
+import type { ModelOffer } from "@pi2web/remote-protocol";
 import type { RemoteConnections } from "./connections.ts";
 import { RemoteRequestError } from "./device-control.ts";
 import type { RemoteReads } from "./remote-reads.ts";
@@ -29,7 +30,11 @@ export interface SessionHostDeps {
   reads: RemoteReads;
   /** The paired, not revoked device's name. */
   deviceName(deviceId: string): string | undefined;
+  /** The orchestrator's models when the device uses them (T12.6), else undefined. */
+  models?(deviceId: string): Promise<{ offer: ModelOffer; defaultModel: { provider: string; modelId: string } | undefined } | undefined>;
 }
+
+type StartParams = { cwd: string; sessionId?: string; toolNames?: string[]; models?: ModelOffer; provider?: string; modelId?: string };
 
 export class RemoteSessions implements RemoteSessionHost {
   private readonly deps: SessionHostDeps;
@@ -98,9 +103,10 @@ export class RemoteSessions implements RemoteSessionHost {
     return name;
   }
 
-  private async start(deviceId: string, name: string, params: { cwd: string; sessionId?: string; toolNames?: string[] }): Promise<RemoteOpened> {
+  private async start(deviceId: string, name: string, asked: StartParams): Promise<RemoteOpened> {
     const control = this.deps.connections.control(deviceId);
     if (!control.online) throw new ProcessError(`${name} is not connected.`, 503);
+    const params = await this.withModels(deviceId, name, asked);
     let started: { sessionId: string } | undefined;
     for (let attempt = 0; !started; attempt++) {
       try {
@@ -117,6 +123,17 @@ export class RemoteSessions implements RemoteSessionHost {
       }
     }
     return this.opened(deviceId, name, started.sessionId, params.cwd, this.deps.connections.session(deviceId, started.sessionId));
+  }
+
+  /** A device on the orchestrator's models gets the offer, and a new session the default model. */
+  private async withModels(deviceId: string, name: string, params: StartParams): Promise<StartParams> {
+    const models = await this.deps.models?.(deviceId).catch(() => {
+      throw new ProcessError("The orchestrator's models cannot be listed right now.", 503);
+    });
+    if (!models) return params;
+    if (this.deps.connections.control(deviceId).minor < 3) throw new ProcessError(`Update the runner on ${name}: this version cannot use the orchestrator's models.`, 409);
+    if (models.offer.providers.length === 0) throw new ProcessError(`The orchestrator has no model with a working login for ${name}.`, 409);
+    return { ...params, models: models.offer, ...(!params.sessionId && models.defaultModel ? models.defaultModel : {}) };
   }
 
   private opened(deviceId: string, deviceName: string, sessionId: string, cwd: string, stream: RemoteSessionStream): RemoteOpened {

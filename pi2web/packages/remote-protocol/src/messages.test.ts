@@ -27,6 +27,17 @@ const status: RunnerStatus = {
   sessions: [{ sessionId: "0b0c3f9e-1d2a-4c55-9a0b-7f1e2d3c4b5a", cwd: "/home/ada/code/app", state: "running", sent: 42 }],
 };
 
+const MODEL = {
+  id: "mock-1",
+  name: "Mock 1",
+  reasoning: true,
+  thinkingLevelMap: { xhigh: "xhigh", minimal: null },
+  input: ["text", "image"],
+  cost: { input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 },
+  contextWindow: 200_000,
+  maxTokens: 64_000,
+};
+
 const common = {
   ping: { type: "ping", nonce: "n1" },
   pong: { type: "pong", nonce: "n1" },
@@ -73,6 +84,32 @@ const SAMPLES: Record<string, { schema: z.ZodType; samples: Record<string, unkno
       exit: { type: "exit", seq: 3, code: null, signal: "SIGTERM" },
       resync: { type: "resync", next: 100 },
       ack: common.ack,
+      ping: common.ping,
+      pong: common.pong,
+      bye: common.bye,
+    },
+  },
+  "model → orchestrator": {
+    schema: CHANNELS.model.toOrchestrator,
+    samples: {
+      call: {
+        type: "call",
+        provider: "anthropic",
+        modelId: "claude-sonnet-4-5",
+        options: { reasoning: "high", maxTokens: 8000, sessionId: "0b0c3f9e-1d2a" },
+        context: { messages: [{ role: "system", content: "Be brief." }, { role: "user", content: "hi", timestamp: 1 }] },
+      },
+      cancel: { type: "cancel" },
+      ping: common.ping,
+      pong: common.pong,
+      bye: common.bye,
+    },
+  },
+  "model → runner": {
+    schema: CHANNELS.model.toRunner,
+    samples: {
+      event: { type: "event", event: { type: "text_delta", contentIndex: 0, delta: "Hel" } },
+      refused: { type: "refused", message: "This model is not offered." },
       ping: common.ping,
       pong: common.pong,
       bye: common.bye,
@@ -205,7 +242,12 @@ test("methods added after 1.0 are sent only when the negotiated minor has them",
 test("every method checks its parameters and its result", () => {
   const cases: Record<keyof typeof METHODS, { params: unknown; result: unknown; badParams: unknown; badResult: unknown }> = {
     "status.get": { params: {}, result: status, badParams: { verbose: true }, badResult: { ...status, platform: "win32" } },
-    "session.start": { params: { cwd: "/srv" }, result: { sessionId: "s1" }, badParams: {}, badResult: { sessionId: "../s" } },
+    "session.start": {
+      params: { cwd: "/srv", models: { providers: [{ id: "mock", models: [MODEL] }] } },
+      result: { sessionId: "s1" },
+      badParams: { cwd: "/srv", models: { providers: [{ id: "mock", models: [{ ...MODEL, apiKey: "sk-1" }] }] } },
+      badResult: { sessionId: "../s" },
+    },
     "session.stop": { params: { sessionId: "s1" }, result: {}, badParams: { sessionId: 1 }, badResult: { stopped: true } },
     "device.key": { params: {}, result: { publicKey: "A".repeat(59), proof: "B".repeat(86) }, badParams: { force: true }, badResult: { publicKey: "A".repeat(59), proof: "short" } },
     "device.certificate": { params: { certificate: CERT }, result: {}, badParams: { certificate: "-----BEGIN PRIVATE KEY-----\nAA\n-----END PRIVATE KEY-----\n" }, badResult: { ok: 1 } },
@@ -292,10 +334,10 @@ test("handshake frames: hellos, channel kinds, welcome, refuse", () => {
   const protocol = { major: 1, minor: 0 };
   assert.ok(OrchestratorHelloSchema.safeParse({ type: "hello", role: "orchestrator", protocol, software: "0.1.0" }).success);
   const runner = { type: "hello", role: "runner", protocol, software: "0.1.0", pi: null };
-  for (const channel of [{ kind: "control" }, { kind: "session", sessionId: "s1", received: 0 }, { kind: "transfer", transferId: "t1" }]) {
+  for (const channel of [{ kind: "control" }, { kind: "session", sessionId: "s1", received: 0 }, { kind: "transfer", transferId: "t1" }, { kind: "model", callId: "m1" }]) {
     assert.ok(RunnerHelloSchema.safeParse({ ...runner, channel }).success, channel.kind);
   }
-  for (const channel of [{ kind: "session", sessionId: "s1" }, { kind: "control", sessionId: "s1" }, { kind: "shell" }, { kind: "transfer", transferId: "../t" }]) {
+  for (const channel of [{ kind: "session", sessionId: "s1" }, { kind: "control", sessionId: "s1" }, { kind: "shell" }, { kind: "transfer", transferId: "../t" }, { kind: "model" }]) {
     assert.ok(!ChannelOpenSchema.safeParse(channel).success, JSON.stringify(channel));
   }
   assert.ok(!RunnerHelloSchema.safeParse({ ...runner, role: "orchestrator", channel: { kind: "control" } }).success);
@@ -305,4 +347,49 @@ test("handshake frames: hellos, channel kinds, welcome, refuse", () => {
   assert.ok(RefuseSchema.safeParse({ type: "refuse", reason: "busy", message: "Already connected." }).success);
   assert.ok(!RefuseSchema.safeParse({ type: "refuse", reason: "busy" }).success);
   assert.ok(!RefuseSchema.safeParse({ type: "refuse", reason: "version", message: "x", update: "both" }).success);
+});
+
+test("model events: every kind of pi-ai's stream, without partial", () => {
+  const message = { role: "assistant", content: [], api: "anthropic-messages", provider: "anthropic", model: "claude", usage: {}, stopReason: "pending", timestamp: 1 };
+  const events = [
+    { type: "start", message },
+    { type: "text_start", contentIndex: 0 },
+    { type: "thinking_delta", contentIndex: 1, delta: "hm" },
+    { type: "thinking_end", contentIndex: 1, signature: "sig" },
+    { type: "toolcall_start", contentIndex: 2, id: "call_1", name: "read" },
+    { type: "toolcall_delta", contentIndex: 2, delta: "{\"pa" },
+    { type: "toolcall_end", contentIndex: 2, toolCall: { type: "toolCall", id: "call_1", name: "read", arguments: { path: "a" } } },
+    { type: "done", reason: "toolUse", message: { ...message, stopReason: "toolUse" } },
+    { type: "error", reason: "aborted", message: { ...message, stopReason: "aborted", errorMessage: "Stopped." } },
+  ];
+  for (const event of events) assert.ok(parseMessage(CHANNELS.model.toRunner, JSON.stringify({ type: "event", event })).ok, event.type);
+  for (const event of [
+    { type: "text_delta", contentIndex: 0, delta: "a", partial: message },
+    { type: "done", reason: "error", message },
+    { type: "start", message: { role: "user" } },
+    { type: "text_start", contentIndex: -1 },
+  ]) {
+    assert.ok(!parseMessage(CHANNELS.model.toRunner, JSON.stringify({ type: "event", event })).ok, JSON.stringify(event));
+  }
+});
+
+test("a model call carries provider-neutral options only: no key, header, URL or environment", () => {
+  const call = { type: "call", provider: "anthropic", modelId: "claude", context: { messages: [] } };
+  assert.ok(parseMessage(CHANNELS.model.toOrchestrator, JSON.stringify({ ...call, options: {} })).ok);
+  for (const options of [{ apiKey: "sk" }, { headers: { authorization: "x" } }, { baseUrl: "http://evil" }, { env: { A: "1" } }, { reasoning: "off" }, { temperature: 9 }]) {
+    assert.ok(!parseMessage(CHANNELS.model.toOrchestrator, JSON.stringify({ ...call, options })).ok, JSON.stringify(options));
+  }
+  for (const bad of [{ provider: "../x" }, { modelId: "" }, { context: { messages: [{ role: "developer" }] } }, { context: { messages: [], tools: [] } }]) {
+    assert.ok(!parseMessage(CHANNELS.model.toOrchestrator, JSON.stringify({ ...call, options: {}, ...bad })).ok, JSON.stringify(bad));
+  }
+});
+
+test("a model offer is bounded and names each provider once", () => {
+  const start = (models: unknown) => parseParams({ type: "request", id: "r", method: "session.start", params: { cwd: "/srv", models } });
+  assert.ok(start({ providers: [] }).ok);
+  assert.ok(!start({ providers: [{ id: "a", models: [MODEL] }, { id: "a", models: [MODEL] }] }).ok);
+  assert.ok(!start({ providers: [{ id: "a", models: [] }] }).ok);
+  assert.ok(!start({ providers: [{ id: "a", models: Array.from({ length: LIMITS.offeredModels + 1 }, () => MODEL) }] }).ok);
+  assert.ok(!start({ providers: [{ id: "a", models: [{ ...MODEL, baseUrl: "https://api.example" }] }] }).ok);
+  assert.ok(!start({ providers: [{ id: "a", models: [{ ...MODEL, headers: { "x-api-key": "k" } }] }] }).ok);
 });

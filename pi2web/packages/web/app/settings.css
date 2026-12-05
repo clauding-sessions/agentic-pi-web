@@ -3053,6 +3053,27 @@ select.mcp-add-input {
   margin-top: 10px;
 }
 
+.sandbox-row.remote-wireguard {
+  grid-template-columns: minmax(0, 1fr) 130px 90px auto;
+  margin-top: 10px;
+}
+
+.sandbox-row.remote-peer-add {
+  grid-template-columns: 160px minmax(0, 1fr) auto;
+  margin-top: 10px;
+}
+
+.remote-select {
+  max-width: 100%;
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.remote-wireguard input[aria-invalid="true"],
 .remote-listener input[aria-invalid="true"] {
   border-color: #dc2626;
 }
@@ -3138,8 +3159,13 @@ select.mcp-add-input {
 }
 
 @media (max-width: 640px) {
-  .sandbox-row.remote-listener {
+  .sandbox-row.remote-listener,
+  .sandbox-row.remote-wireguard {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  }
+
+  .sandbox-row.remote-peer-add {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .remote-facts {

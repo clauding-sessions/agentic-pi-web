@@ -190,7 +190,13 @@ never to `0.0.0.0`, `::` or a public address. It is separate from the admin UI
 and the public workflow listener, speaks no HTTP and reads no cookies.
 WireGuard keys of a remote PC are created on that PC (X25519 in `node:crypto`);
 only public keys are exchanged (decided 2026-12-04, Q3; PLAN §7.5 first had
-the orchestrator create the keys for both sides).
+the orchestrator create the keys for both sides). Implemented in T12.6: the
+orchestrator's WireGuard private key stays in `wireguard.json` (0600) and
+leaves only in its own `p2w0.conf` download (behind the web password,
+`no-store`, audited); the PC's setup line carries public values only; every
+value in a wg-quick file is checked to its exact shape (no `PostUp` or
+second section through a name, endpoint or address). With WireGuard on, the
+listeners also bind the tunnel address; mTLS stays on inside the tunnel.
 
 ## 6. Threats
 
@@ -208,7 +214,9 @@ the orchestrator create the keys for both sides).
 | R10 | A3 | Inject instructions into a delegating session through a `remote_task` result | The result is tool output, like any fetched content (T12.5) | Prompt injection is not solved in general |
 | R24 | — | Injected instructions in a delegating session send tasks to a PC (a chain to a device with full rights) | `remote_task` only in this machine's own sessions, never in subagents, side chats or workflow agents; the PC's sandbox and approvals apply to the task; a permission rule for `remote_task` makes each delegation ask; audit `task.delegated` (T12.5) | The default rules allow `remote_task` |
 | R25 | — | Public or outside workflow data runs tasks on a PC | The Remote agent node does not run behind public data unless it is set to Run (an error at validation, a refusal at run time; no read-only fallback, the PC decides its tools); outside data from file and session triggers is flagged; refused on an instance without a password like a writing agent (T12.5) | Nodes set to Run |
-| R11 | A3 | Spend the orchestrator's model budget through the model proxy | Per-device switch, cost per device, limits, revocation; keys never leave the orchestrator | Spending up to the limit |
+| R11 | A3 | Spend the orchestrator's model budget through the model proxy | Per-device switch (own logins from the start; the model channel is refused with `not_allowed` otherwise), only offered models, 8 calls per device at once, cost per device and month in Settings › Remote, revocation; the request runs in the orchestrator's pi, so keys, headers and base URLs never leave it; the call's options are a strict list without key, header, URL or environment (T12.6) | Spending without a budget cap (no limit per month yet) |
+| R26 | A3 | Read the orchestrator's provider keys through the offer or a response | The offer is built field by field (ids, names, prices, limits); events are checked by schema and carry the model's output only; usage and errors come from pi-ai (T12.6) | A provider's error text that quotes a key would reach the PC |
+| R27 | A2 | Use a WireGuard setup line or peer entry to change the orchestrator's tunnel | A peer needs the web password; the setup line holds public values only; wg-quick values checked to their exact shape; the orchestrator's file is downloaded only by the admin (T12.6) | Whoever runs `wg-quick up` with the file trusts its content |
 | R12 | A4 | Run anything on every runner | By design. Sandbox and tool approvals on by default per device; allowed folders; local `pause`/`unpair`; local audit log | Devices with full rights are fully exposed; see R13 |
 | R13 | A4 | Bypass the sandbox through maintenance: `pi install` of any npm package (extensions run in pi, outside the sandbox, T8.1) and update scripts the runner executes itself | Q2, decided 2026-12-04: a separate per-device switch "remote maintenance", off by default and independent of full rights; while off the runner refuses every maintenance order except `pi list`, and the orchestrator shows the script and command for the user of the remote PC | Devices with the switch on: code execution as the runner user, sandbox or not |
 | R14 | A5 | Read the device key, the bridge key or the model proxy token and act as the device | Sandbox on by default hides the home and pi's folders; the bridge key is deleted after reading (as local) | With full rights the agent can do what the device can: forge results, spend its model budget |
@@ -248,6 +256,11 @@ the orchestrator create the keys for both sides).
 - [ ] Allowed folders enforced on the runner, changeable only locally.
 - [ ] `remote_task` only in this machine's own sessions; the Remote agent
       node refused behind public data unless set to Run.
+- [ ] Model proxy: a device on its own logins gets `not_allowed`; no key,
+      header or URL in the offer, the options or a PC file (acceptance test
+      in `src/remote-models.integration.test.ts`); usage per device.
+- [ ] WireGuard: the PC's private key never leaves the PC; no wg-quick value
+      can add a line; the listener binds only the tunnel address extra.
 - [ ] Key files `0600`, folders `0700`; nothing secret in arguments or logs.
 - [ ] Audit on both sides: pairing, sessions, prompts, tool calls,
       disconnects, maintenance orders.

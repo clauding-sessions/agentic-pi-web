@@ -5,6 +5,10 @@ import type { ModelRegistryView, ProviderView } from "./pi-api.ts";
 
 function registry(providers: ProviderView[], auth: Record<string, { apiKey?: string; headers?: Record<string, string>; baseUrl?: string } | undefined> = {}): ModelRegistryView {
   return {
+    find: () => undefined,
+    streamSimple: () => {
+      throw new Error("not used");
+    },
     getAll: () => [{ provider: "openai" }, { provider: "openai" }, { provider: "deepseek" }],
     getModelsOfType: (type) => (type === "classifier" ? [{ provider: "typesafe" }] : []),
     getRegisteredProviderIds: () => ["local"],

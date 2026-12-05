@@ -15,6 +15,7 @@ import { ControlAnswers, RequestError } from "./control.ts";
 import { Workspace } from "./workspace.ts";
 import { RunnerGate } from "./gate.ts";
 import { RunnerSession, SessionStartError } from "./session.ts";
+import { ModelCalls } from "./model-calls.ts";
 import { readSettings, updateSettings, type RunnerSettings } from "./settings.ts";
 
 export interface RunnerLog {
@@ -56,6 +57,8 @@ export class Runner {
   private statusTimer: NodeJS.Timeout | undefined;
   private looping: Promise<void> | undefined;
   private lastProblem: string | undefined;
+  private readonly connectedListeners = new Set<() => void>();
+  private readonly modelCalls: ModelCalls;
   connection: ConnectionState = "connecting";
 
   constructor(options: RunnerOptions) {
@@ -73,6 +76,30 @@ export class Runner {
       liveSessionCount: () => [...this.sessions.values()].filter((s) => s.pi.alive).length,
       startSession: (spec) => this.startSession(spec),
       stopSession: (id) => this.stopSession(id),
+    });
+    this.modelCalls = new ModelCalls({
+      open: (callId) => openChannel(this.identity, { kind: "model", callId }, this.software()),
+      connected: (signal) => this.whenConnected(signal),
+      ...(options.timing ? { timing: options.timing } : {}),
+    });
+  }
+
+  /** Resolves while or as soon as the control channel is up; rejects when `signal` aborts. */
+  private whenConnected(signal: AbortSignal): Promise<void> {
+    if (signal.aborted) return Promise.reject(new Error("aborted"));
+    if (this.control?.link.open) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const done = () => {
+        this.connectedListeners.delete(done);
+        signal.removeEventListener("abort", stop);
+        resolve();
+      };
+      const stop = () => {
+        this.connectedListeners.delete(done);
+        reject(new Error("aborted"));
+      };
+      this.connectedListeners.add(done);
+      signal.addEventListener("abort", stop, { once: true });
     });
   }
 
@@ -195,6 +222,7 @@ export class Runner {
     this.identity.audit.record("connection.opened");
     link.send({ type: "status", status: this.status(opened.welcome.minor) });
     for (const session of this.sessions.values()) void this.openSession(session);
+    for (const listener of [...this.connectedListeners]) listener();
     return whenClosed;
   }
 
@@ -246,11 +274,13 @@ export class Runner {
       audit: this.identity.audit,
       sandbox: settings.sandbox,
       hidden: [this.options.dir],
+      ...(spec.params.models ? { models: spec.params.models } : {}),
+      modelCalls: this.modelCalls,
       onChange: () => this.statusChanged(),
       onDone: () => this.sessionDone(session),
     });
     this.sessions.set(spec.id, session);
-    const { cwd: _cwd, sessionId: _id, ...choice } = spec.params;
+    const { cwd: _cwd, sessionId: _id, models: _models, ...choice } = spec.params;
     try {
       await session.start(choice);
     } catch (error) {
@@ -258,7 +288,7 @@ export class Runner {
       this.identity.audit.record("session.failed", { sessionId: spec.id });
       throw new RequestError("failed", error instanceof SessionStartError ? error.message : "pi could not start the session.");
     }
-    this.identity.audit.record("session.started", { sessionId: spec.id, cwd: spec.cwd, resumed: spec.sessionArgs[0] === "--session", sandbox: settings.sandbox, approvals: settings.approvals });
+    this.identity.audit.record("session.started", { sessionId: spec.id, cwd: spec.cwd, resumed: spec.sessionArgs[0] === "--session", sandbox: settings.sandbox, approvals: settings.approvals, models: spec.params.models ? "orchestrator" : "own" });
     this.statusChanged();
     void this.openSession(session);
   }
@@ -325,6 +355,7 @@ export class Runner {
     this.connection = "stopped";
     this.wake();
     clearTimeout(this.statusTimer);
+    this.modelCalls.close();
     await Promise.all([...this.sessions.values()].map((s) => s.stop()));
     await this.looping;
     await this.bridges?.close();

@@ -51,7 +51,7 @@ function parseJson(text: string): unknown {
 
 export class PairingListener {
   private readonly options: PairingListenerOptions;
-  private server: Server | undefined;
+  private servers: Server[] = [];
   private readonly sockets = new Set<TLSSocket>();
 
   constructor(options: PairingListenerOptions) {
@@ -59,11 +59,43 @@ export class PairingListener {
   }
 
   get listening(): boolean {
-    return this.server?.listening ?? false;
+    return this.servers[0]?.listening ?? false;
   }
 
-  async start(host: string, port: number): Promise<{ host: string; port: number }> {
-    if (this.server) throw new Error("The pairing listener already runs.");
+  /**
+   * Listens on the first host (rejects when it cannot) and on the others where it can (a WireGuard address
+   * whose tunnel is down is left out); all on one port. Resolves with the addresses it listens on.
+   */
+  async start(hosts: readonly string[], port: number): Promise<{ host: string; port: number }[]> {
+    if (this.servers.length > 0) throw new Error("The pairing listener already runs.");
+    const [first, ...others] = hosts;
+    if (!first) throw new Error("The pairing listener needs an address.");
+    const primary = this.createServer();
+    this.servers = [primary];
+    let address: { host: string; port: number };
+    try {
+      address = await listenTls(primary, first, port);
+    } catch (error) {
+      this.servers = [];
+      throw error;
+    }
+    const addresses = [address];
+    for (const host of others) {
+      const server = this.createServer();
+      const extra = await listenTls(server, host, address.port).catch(() => undefined);
+      if (!extra) continue;
+      // Stopped meanwhile: this one goes too.
+      if (this.servers[0] !== primary) {
+        await closeTls(server);
+        return addresses;
+      }
+      this.servers.push(server);
+      addresses.push(extra);
+    }
+    return addresses;
+  }
+
+  private createServer(): Server {
     const { key, cert } = this.options.pki.tlsCredentials();
     const server = createServer({ ...TLS_BASE, key, cert, requestCert: false });
     limitConnections(server, this.options.maxPerAddress ?? 4);
@@ -73,22 +105,16 @@ export class PairingListener {
       void this.handle(socket).catch(() => socket.destroy());
     });
     server.on("tlsClientError", () => undefined);
-    this.server = server;
-    try {
-      return await listenTls(server, host, port);
-    } catch (error) {
-      this.server = undefined;
-      throw error;
-    }
+    return server;
   }
 
   /** Stops accepting. A pairing that waits for the admin keeps its connection unless `all`. */
   async stop(all = false): Promise<void> {
-    const server = this.server;
-    this.server = undefined;
-    if (!server) return;
+    const servers = this.servers;
+    this.servers = [];
+    if (servers.length === 0) return;
     if (all) for (const socket of this.sockets) socket.destroy();
-    const closed = closeTls(server);
+    const closed = Promise.all(servers.map((server) => closeTls(server)));
     if (all || this.sockets.size === 0) await closed;
   }
 

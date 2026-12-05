@@ -116,7 +116,20 @@ A PC's sessions then show in the sidebar under its name and are led like local o
 picker offers its allowed folders, and the file tree and Git read them (read only). A session
 whose PC is out of reach is marked and goes on there. A session can hand a task to a PC with the
 tool `remote_task`, a workflow with the node "Remote agent"; both wait for the answer, also across
-a disconnect. The protocol: `docs/remote-protocol.md`.
+a disconnect.
+
+Per PC, Settings › Remote chooses its LLM credentials: its own logins, or this orchestrator's
+models, whose requests run in the orchestrator's pi (the keys stay there) and whose cost is shown
+per PC and month. For a PC outside the LAN, Settings › Remote › WireGuard makes the orchestrator's
+key and `p2w0.conf`; the system's WireGuard builds the tunnel:
+
+```bash
+pi2web-runner wireguard key            # on the PC: its public key for Settings › Remote
+pi2web-runner wireguard setup p2w-wg:… # the PC's p2w0.conf from the peer's setup line
+sudo wg-quick up ~/.config/pi2web-runner/p2w0.conf
+```
+
+The protocol: `docs/remote-protocol.md`.
 
 ## License
 

@@ -4,14 +4,15 @@
 // is down (PLAN §7.9); what it writes waits in the stream and goes out after
 // the reconnect. The session ends when pi exits and the orchestrator has
 // acknowledged the `exit` frame.
-import { ENV_SANDBOX, TO_BRIDGE, TO_SERVER, type SandboxGrants } from "@pi2web/bridge";
+import { ENV_SANDBOX, MODEL_EVENT, TO_BRIDGE, TO_SERVER, type SandboxGrants } from "@pi2web/bridge";
 import type { BridgeHost, BridgeLink } from "@pi2web/bridge/host";
 import { DIALOG_METHODS } from "@pi2web/pi-rpc";
-import type { Dropped, Exit, RpcMessage, RunnerStatus } from "@pi2web/remote-protocol";
+import type { Dropped, Exit, ModelOffer, RpcMessage, RunnerStatus } from "@pi2web/remote-protocol";
 import { ReliableStream, type AuditLog, type Link } from "@pi2web/remote-tls";
 import { z } from "zod";
 import { ACTING_COMMANDS, refuseCommand } from "./commands.ts";
 import type { RunnerGate } from "./gate.ts";
+import type { ModelCalls } from "./model-calls.ts";
 import { PiProcess, type PiOutput, type PiRecord } from "./pi-process.ts";
 
 type SessionState = RunnerStatus["sessions"][number]["state"];
@@ -31,6 +32,9 @@ export interface SessionOptions {
   sandbox: boolean;
   /** Folders hidden inside the sandbox: the runner's own (keys, audit). */
   hidden: string[];
+  /** The orchestrator's models, when the device uses them (T12.6); the session's pi registers them. */
+  models?: ModelOffer;
+  modelCalls: ModelCalls;
   onChange(): void;
   /** pi exited and the orchestrator has everything. */
   onDone(): void;
@@ -65,6 +69,12 @@ export class RunnerSession {
     this.bridge?.handle(TO_SERVER.permissionCheck, (params) => options.gate.check(me, params));
     this.bridge?.handle(TO_SERVER.permissionSettled, (params) => options.gate.settled(me, params));
     this.bridge?.handle(TO_SERVER.sandboxFolders, (): SandboxGrants => ({ folders: [], hidden: options.hidden }));
+    const bridge = this.bridge;
+    const calls = options.modelCalls.session({ event: (id, event) => bridge?.notify(MODEL_EVENT, { id, event }) ?? false });
+    this.bridge?.handle(TO_SERVER.modelOffer, () => options.models ?? { providers: [] });
+    this.bridge?.handle(TO_SERVER.modelContext, calls.context);
+    this.bridge?.handle(TO_SERVER.modelCall, calls.call);
+    this.bridge?.handle(TO_SERVER.modelCancel, calls.cancel);
     this.pi = new PiProcess({
       command: options.piPath,
       args: [...(this.bridge?.args ?? []), ...options.sessionArgs],

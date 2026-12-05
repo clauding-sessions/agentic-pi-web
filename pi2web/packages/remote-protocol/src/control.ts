@@ -13,6 +13,7 @@ import { MessageTextSchema, ReceivedSchema, RemotePathSchema, SessionIdSchema, S
 import { LIMITS } from "./limits.ts";
 import { CertificatePemSchema, KeyPinSchema, PublicKeySchema, SignatureSchema } from "./pairing.ts";
 import { WORKSPACE_METHODS } from "./workspace.ts";
+import { ModelOfferSchema } from "./model.ts";
 
 const ModelFields = {
   provider: z.string().min(1).max(200).optional(),
@@ -28,6 +29,8 @@ export const SessionStartParamsSchema = z.strictObject({
   ...ModelFields,
   /** The composer's tool preset; `[]` is Chat only. */
   toolNames: z.array(z.string().regex(/^[\w.:-]+$/).max(LIMITS.idChars)).max(LIMITS.toolNames).optional(),
+  /** 1.3: the device uses the orchestrator's models; sent only on a connection that negotiated 1.3. */
+  models: ModelOfferSchema.optional(),
 });
 
 export const SESSION_STATES = ["starting", "idle", "running", "awaiting_input", "exited"] as const;

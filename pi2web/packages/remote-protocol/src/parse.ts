@@ -18,12 +18,14 @@ import {
 import { LIMITS } from "./limits.ts";
 import { SessionToOrchestratorSchema, SessionToRunnerSchema } from "./session.ts";
 import { TransferMessageSchema } from "./transfer.ts";
+import { ModelToOrchestratorSchema, ModelToRunnerSchema } from "./model.ts";
 import { ProtocolVersionSchema, checkPeerVersion, otherRole, type Role } from "./version.ts";
 
 export const CHANNELS = {
   control: { toRunner: ControlToRunnerSchema, toOrchestrator: ControlToOrchestratorSchema, maxFrameBytes: LIMITS.controlFrameBytes },
   session: { toRunner: SessionToRunnerSchema, toOrchestrator: SessionToOrchestratorSchema, maxFrameBytes: LIMITS.sessionFrameBytes },
   transfer: { toRunner: TransferMessageSchema, toOrchestrator: TransferMessageSchema, maxFrameBytes: LIMITS.transferFrameBytes },
+  model: { toRunner: ModelToRunnerSchema, toOrchestrator: ModelToOrchestratorSchema, maxFrameBytes: LIMITS.modelFrameBytes },
 } as const satisfies Record<ChannelKind, { toRunner: z.ZodType; toOrchestrator: z.ZodType; maxFrameBytes: number }>;
 
 export type Parsed<T> = { ok: true; message: T } | { ok: false; message: string };

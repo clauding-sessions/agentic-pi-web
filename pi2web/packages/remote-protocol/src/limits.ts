@@ -31,6 +31,15 @@ export const LIMITS = {
   listEntries: 5000,
   /** Sessions in the PC's list (1.2). */
   sessionList: 500,
+  /** One model call (1.3): its request carries the whole transcript, as a session frame may. */
+  modelFrameBytes: 64 * MiB,
+  /** Messages in one model request's transcript. */
+  transcriptMessages: 100_000,
+  /** Models and providers the orchestrator offers a PC (1.3). */
+  offeredModels: 1000,
+  offeredProviders: 100,
+  /** Model calls of one device at a time. */
+  modelCalls: 8,
   /** Bytes a sender keeps for replay after a reconnect (per stream, in memory). */
   replayBytes: 64 * MiB,
 } as const;

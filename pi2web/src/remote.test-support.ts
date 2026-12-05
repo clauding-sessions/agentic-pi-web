@@ -81,14 +81,23 @@ export interface RemotePcApp {
 
 export async function remotePcApp(
   t: TestContext,
-  options: { llm?: MockLlmOptions; settings?: Partial<RunnerSettings>; beforeRunner?(app: { project: string; pcAgent: string }): void } = {},
+  options: {
+    llm?: MockLlmOptions;
+    settings?: Partial<RunnerSettings>;
+    /** The orchestrator's key for the mock model (default "mock-key"). */
+    orchestratorKey?: string;
+    /** The PC's pi has no models or logins of its own. */
+    pcWithoutModels?: boolean;
+    beforeRunner?(app: { project: string; pcAgent: string }): void;
+  } = {},
 ): Promise<RemotePcApp> {
   const root = mkdtempSync(join(tmpdir(), "p2w-remote-app-"));
   const llm = await startMockLlm(options.llm);
   const home = join(root, "home");
-  writeMockAgentDir(join(home, "agent"), llm.baseUrl);
+  writeMockAgentDir(join(home, "agent"), llm.baseUrl, options.orchestratorKey);
   const pcAgent = join(root, "pc", "agent");
-  writeMockAgentDir(pcAgent, llm.baseUrl);
+  if (options.pcWithoutModels) mkdirSync(pcAgent, { recursive: true });
+  else writeMockAgentDir(pcAgent, llm.baseUrl);
   const project = join(root, "pc", "project");
   mkdirSync(project);
   options.beforeRunner?.({ project, pcAgent });

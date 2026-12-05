@@ -4,7 +4,9 @@
 // (with the verification code to compare before a PC is paired), and the
 // paired PCs with their versions, allowed folders and rights. Folders and
 // rights are set on the PC itself (PLAN E48); here they are shown, and a PC
-// can be revoked. The view is read again every few seconds while open.
+// can be revoked. Per PC: its LLM credentials (its own logins or this
+// orchestrator's models) and what the orchestrator's models cost for it
+// (T12.6); WireGuard has a section of its own (RemoteWireGuard). The view is read again every few seconds while open.
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { copyText } from "@/lib/clipboard";
@@ -21,12 +23,16 @@ import {
   revokeDevice,
   revokeInvitation,
   saveRemoteSettings,
+  setDeviceModels,
   sortedDevices,
+  usageSummary,
   verificationGroups,
   type CreatedInvitation,
+  type ModelMode,
   type RemoteDevice,
   type RemoteView,
 } from "@/lib/remote-client";
+import { RemoteWireGuard } from "./RemoteWireGuard";
 import { ConfigButton, ConfigSwitch } from "./SettingsUi";
 
 const POLL_MS = 3_000;
@@ -170,21 +176,45 @@ export function RemoteConfig() {
         <section className="settings-general-section">
           <h3 className="settings-general-heading">{t("remote.devices")}</h3>
           {sortedDevices(view.devices).map((device) => (
-            <DeviceCard key={device.id} device={device} busy={busy} onRevoke={() => window.confirm(t("remote.revokeConfirm", { name: device.name })) && void act(() => revokeDevice(device.id))} />
+            <DeviceCard
+              key={device.id}
+              device={device}
+              tunnel={view.wireguard.enabled ? (view.wireguard.peers.find((peer) => peer.deviceId === device.id)?.address ?? null) : null}
+              busy={busy}
+              onModels={(mode) => void act(() => setDeviceModels(device.id, mode))}
+              onRevoke={() => window.confirm(t("remote.revokeConfirm", { name: device.name })) && void act(() => revokeDevice(device.id))}
+            />
           ))}
         </section>
+      )}
+
+      {view && (view.listening || view.wireguard.enabled) && (
+        <RemoteWireGuard view={view.wireguard} devices={view.devices} busy={busy} act={act} copy={copyText} />
       )}
     </div>
   );
 }
 
-function DeviceCard({ device, busy, onRevoke }: { device: RemoteDevice; busy: boolean; onRevoke: () => void }) {
+function DeviceCard({
+  device,
+  tunnel,
+  busy,
+  onModels,
+  onRevoke,
+}: {
+  device: RemoteDevice;
+  tunnel: string | null;
+  busy: boolean;
+  onModels: (mode: ModelMode) => void;
+  onRevoke: () => void;
+}) {
   const { t, locale } = useI18n();
   const revoked = device.state === "revoked";
   const runner = device.runner;
   const days = daysLeft(device.certificateExpires);
   const state = revoked ? t("remote.revoked") : device.online ? t("remote.online") : t("remote.offline");
   const yesNo = (on: boolean) => (on ? t("remote.on") : t("remote.off"));
+  const cost = usageSummary(device.usage.month, (count) => t("remote.requests", { count }));
   return (
     <div className={`remote-card${revoked ? " is-revoked" : ""}`} role="group" aria-label={device.name}>
       <div className="remote-card-title">
@@ -209,6 +239,25 @@ function DeviceCard({ device, busy, onRevoke }: { device: RemoteDevice; busy: bo
               )}
               <dt>{t("remote.sessions")}</dt>
               <dd>{runner.sessions}</dd>
+            </>
+          )}
+          <dt>{t("remote.models")}</dt>
+          <dd>
+            <select className="remote-select" aria-label={t("remote.models")} value={device.models} disabled={busy} onChange={(e) => onModels(e.target.value as ModelMode)}>
+              <option value="own">{t("remote.modelsOwn")}</option>
+              <option value="orchestrator">{t("remote.modelsOrchestrator")}</option>
+            </select>
+          </dd>
+          {cost && (
+            <>
+              <dt>{t("remote.cost")}</dt>
+              <dd>{cost}</dd>
+            </>
+          )}
+          {tunnel && (
+            <>
+              <dt>{t("remote.tunnel")}</dt>
+              <dd><code>{tunnel}</code></dd>
             </>
           )}
           {!device.online && device.lastSeenAt && (

@@ -3,7 +3,7 @@ import test from "node:test";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
-const { daysLeft, liveInvitations, parsePort, sortedDevices, verificationGroups } = await jiti.import("./remote-client.ts");
+const { daysLeft, liveInvitations, parsePort, sortedDevices, usageSummary, verificationGroups, wireGuardSetupCommand } = await jiti.import("./remote-client.ts");
 
 test("live invitations: a PC waiting for confirmation first, then open ones, newest first; settled ones are left out", () => {
   const at = (minute) => `2026-12-05T10:${String(minute).padStart(2, "0")}:00.000Z`;
@@ -34,4 +34,17 @@ test("verification code in two groups; certificate days; ports", () => {
   assert.equal(parsePort("0"), 0);
   assert.equal(parsePort(" 47100 "), 47100);
   for (const bad of ["", "-1", "65536", "1e3", "80a"]) assert.equal(parsePort(bad), null, bad);
+});
+
+test("the orchestrator's models this month: cost and requests, nothing when unused", () => {
+  const usage = (requests, cost) => ({ requests, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost });
+  const requests = (count) => `${count} requests`;
+  assert.equal(usageSummary(usage(0, 0), requests), null);
+  assert.equal(usageSummary(usage(3, 1.234), requests), "$1.23 · 3 requests");
+  assert.equal(usageSummary(usage(1, 0.001), requests), "<$0.01 · 1 requests");
+  assert.equal(usageSummary(usage(2, 0), requests), "$0.00 · 2 requests");
+});
+
+test("the PC's WireGuard setup command", () => {
+  assert.equal(wireGuardSetupCommand("p2w-wg:abc"), "pi2web-runner wireguard setup p2w-wg:abc");
 });
