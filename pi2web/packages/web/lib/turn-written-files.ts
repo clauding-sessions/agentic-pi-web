@@ -92,7 +92,7 @@ function readApplyPatchPaths(input: Record<string, unknown> | undefined, result:
  */
 export function extractTurnWrittenFiles(
   content: AssistantContentBlock[],
-  toolResults: Map<string, ToolResultMessage> | undefined,
+  toolResults: ReadonlyMap<string, ToolResultMessage> | undefined,
   cwd?: string,
 ): WrittenFile[] {
   const seen = new Set<string>();

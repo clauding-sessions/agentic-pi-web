@@ -200,6 +200,6 @@ test("rows added later are observed, and removed ones forgotten", () => {
 test("the rows' container makes its rows flow-root without outranking their own display", () => {
   const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
   assert.match(css, /@layer components \{\s*:where\(\.transcript-rows\) > :where\(\*\) \{\s*display: flow-root;/);
-  const chat = readFileSync(new URL("../components/ChatWindow.tsx", import.meta.url), "utf8");
-  assert.match(chat, /ref=\{attachTranscriptRows\} className="transcript-rows"/);
+  const transcript = readFileSync(new URL("../components/chat-window/Transcript.tsx", import.meta.url), "utf8");
+  assert.match(transcript, /ref=\{attachRows\} className="transcript-rows"/);
 });

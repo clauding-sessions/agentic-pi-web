@@ -201,7 +201,7 @@ test("shows deferred thinking previews without loading the full content", () => 
 });
 
 test("keys a streaming reply by its request identity across reconnects", () => {
-  const source = ts.createSourceFile("ChatWindow.tsx", readFileSync(new URL("./ChatWindow.tsx", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = ts.createSourceFile("StreamingReply.tsx", readFileSync(new URL("./chat-window/StreamingReply.tsx", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const keys = [];
   (function visit(node) {
     if ((ts.isJsxSelfClosingElement(node) || ts.isJsxOpeningElement(node)) && node.tagName.getText(source) === "MessageView") {

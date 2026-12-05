@@ -35,8 +35,8 @@ test("keeps the floating notices above the composer, scrolling when they do not 
   // starts. Anchored to the whole chat column, a stack of tall notices ran over
   // the composer on a phone and took its taps.
   const transcriptBox = source.indexOf('<div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">');
-  const shelf = source.indexOf("<NoticeShelf notices={notices} floating");
-  const composer = source.indexOf("{chatInputElement}");
+  const shelf = source.indexOf("<NoticeShelf notices={agent.notices} floating");
+  const composer = source.indexOf("<SessionComposer");
   assert.ok(transcriptBox !== -1 && shelf > transcriptBox && shelf < composer);
   const wrapper = source.slice(source.lastIndexOf("<div", shelf), shelf);
   assert.match(wrapper, /position: "absolute",\s*top: 12,\s*bottom: 12,/);

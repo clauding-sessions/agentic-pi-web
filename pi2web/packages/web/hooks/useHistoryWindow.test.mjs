@@ -6,7 +6,7 @@ import ts from "typescript";
 
 const { captureScrollDistance, getNextVisibleCount } = await import("../lib/chat-lazy-load.ts");
 
-const source = ts.createSourceFile("ChatWindow.tsx", await readFile(new URL("./ChatWindow.tsx", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const source = ts.createSourceFile("useHistoryWindow.ts", await readFile(new URL("./useHistoryWindow.ts", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const nodes = [];
 function visit(node) { nodes.push(node); ts.forEachChild(node, visit); }
 visit(source);

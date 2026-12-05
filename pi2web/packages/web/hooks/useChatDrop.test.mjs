@@ -10,10 +10,10 @@ const uploadClient = await jiti.import("../lib/file-upload.ts");
 const { formatImageBytes } = await jiti.import("@pi2web/shared/model-image-limits");
 const { errorMessage } = await jiti.import("../lib/errors.ts");
 
-const sourceText = readFileSync(new URL("./ChatWindow.tsx", import.meta.url), "utf8");
-const source = ts.createSourceFile("ChatWindow.tsx", sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+const sourceText = readFileSync(new URL("./useChatDrop.ts", import.meta.url), "utf8");
+const source = ts.createSourceFile("useChatDrop.ts", sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 
-/** Runs one of ChatWindow's useCallback bodies against the given scope. */
+/** Runs one of useChatDrop's useCallback bodies against the given scope. */
 function chatWindowCallback(name, context) {
   function findCallback(node) {
     if (ts.isVariableDeclaration(node) && node.name.getText(source) === name) {
@@ -30,12 +30,11 @@ const photo = new File(["x"], "photo.png", { type: "image/png" });
 const report = new File(["x"], "report.pdf", { type: "application/pdf" });
 const log = new File(["x"], "server.log", { type: "" });
 
-/** Runs ChatWindow's real drop path, as the composer's attach button or a drop does. */
+/** Runs the chat's real drop path, as the composer's attach button or a drop does. */
 async function drop(items, { cwd = "/project", response } = {}) {
   const calls = { images: [], uploads: [], mentions: [], notices: [], refreshed: 0 };
   const scope = {
-    session: null,
-    newSessionCwd: cwd,
+    cwd,
     chatInputRef: {
       current: {
         addImages: (images) => calls.images.push(...images),

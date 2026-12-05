@@ -2,7 +2,13 @@ import { useState, useCallback, useRef, useEffect, useLayoutEffect, useMemo, use
 import { stripAnsi } from "@pi2web/shared/ansi";
 import type { AgentMessage, SessionInfo, SessionTreeNode, ToolResultMessage, UserMessage } from "@/lib/types";
 import type { BlockingExtensionUiRequest, ExtensionStatusItem, ExtensionUiRequest, ExtensionWidgetItem } from "@/lib/extension-ui-types";
-import { isBlockingExtensionUiRequest } from "@/lib/extension-ui-queue";
+import {
+  enqueueExtensionUiRequest,
+  isBlockingExtensionUiRequest,
+  removeExtensionUiRequest,
+  retainExtensionUiRequests,
+  upsertExtensionUiRequest,
+} from "@/lib/extension-ui-queue";
 import { normalizeToolCalls } from "@pi2web/shared/normalize";
 import { createNoticeId, noticeReducer, type NoticeType } from "@/lib/notice-queue";
 import { useSessionSandbox } from "@/hooks/useSessionSandbox";
@@ -40,7 +46,13 @@ import { HIDDEN_PAGE_GRACE_MS } from "@/hooks/usePageHidden";
 import type { DebugClientLease, DebugClientSession, DebugEventConnectionSnapshot, DebugStreamCloseReason } from "@/lib/debug-types";
 import { pageId, peekPageId, trackEventSource } from "@/lib/page-debug";
 import type { TranslationParams } from "@/lib/i18n/types";
-import { AGENT_EVENT_HEARTBEAT_MS, isNestedToolExecutionEvent, isSystemMessageEvent, toolResultFromExecutionEnd } from "@/lib/agent-event-wire";
+import {
+  AGENT_EVENT_HEARTBEAT_MS,
+  type ClientAssistantMessageEvent,
+  isNestedToolExecutionEvent,
+  isSystemMessageEvent,
+  toolResultFromExecutionEnd,
+} from "@/lib/agent-event-wire";
 import { runStatePhase, type AgentPhase } from "@/lib/chat-phase-label";
 import { getToolExecutionProgress } from "@/lib/tool-execution-progress";
 import { CODEMODE_TOOL_NAME, getCodemodeProgress } from "@/lib/codemode-view";
@@ -52,19 +64,13 @@ import type { SettingsSection } from "@/lib/settings-navigation";
 import { withTranscriptNotices, type TranscriptNotice } from "@pi2web/shared/transcript-notices";
 import { applyToolClockEvent, endedToolClocks, NO_TOOL_CLOCKS, withoutToolClock, type ToolClocks } from "@/lib/tool-clock";
 import {
-  enqueueExtensionUiRequest,
-  removeExtensionUiRequest,
-  retainExtensionUiRequests,
-  upsertExtensionUiRequest,
-} from "@/lib/extension-ui-queue";
-import {
   CHAT_SCROLL_REATTACH_TOLERANCE,
   CHAT_SCROLL_TAIL_TOLERANCE,
   getLiveFollowAttached,
   shouldShowScrollToLatest,
 } from "@/lib/chat-lazy-load";
 import { createStreamingStore } from "@/lib/streaming-message";
-import type { ClientAssistantMessageEvent } from "@/lib/agent-event-wire";
+import type { AgentEndInfo, BuiltinSlashCommandResult, CompactResultInfo, ConcreteThinkingLevel, NewSessionChoices, PendingBash, QueuedMessages, SlashCommandInfo, ThinkingLevelOption } from "@/lib/agent-session-types";
 
 interface AgentEvent {
   type: string;
@@ -78,11 +84,6 @@ interface CompactCommandResult {
 
 interface LastAssistantTextResponse {
   text?: string;
-}
-
-export interface QueuedMessages {
-  steering: string[];
-  followUp: string[];
 }
 
 /** The messages without that one (by identity, its last occurrence); the same array when it is absent. */
@@ -103,55 +104,6 @@ function normalizeQueuedMessages(q?: { steering?: string[]; followUp?: string[] 
 
 type ExtensionUiDialogRequest = Extract<ExtensionUiRequest, { method: "select" | "confirm" | "input" | "editor" }>;
 type ExtensionUiCustomRequest = Extract<ExtensionUiRequest, { method: "custom" }>;
-
-export interface CompactResultInfo {
-  reason: "manual" | "threshold" | "overflow" | "auto" | string;
-  tokensBefore: number;
-  estimatedTokensAfter: number;
-}
-
-export interface SlashCommandInfo {
-  name: string;
-  description?: string;
-  source: "extension" | "prompt" | "skill";
-  sourceInfo?: {
-    path: string;
-    source: string;
-    scope: "user" | "project" | "temporary";
-    origin: "package" | "top-level";
-    baseDir?: string;
-  };
-}
-
-export type BuiltinSlashCommandResult =
-  | { handled: false }
-  | { handled: true; message?: string; error?: string; action?: "openSessionStats" | "openSettings" | "compact" | "openSideChat" };
-
-/**
- * A `!` command on its way into the transcript: running, or finished during a run, whose
- * result pi holds until the run ends (`recordBashResult`) and writes before `agent_settled`.
- * The first session read after the run's end has it, and the card goes then.
- */
-export interface PendingBash {
-  command: string;
-  excludeFromContext: boolean;
-  /** When it started, the card's identity (its expanded state is per card). */
-  startedAt: number;
-  /** What the command printed so far, the tail of the wrapper's `bash_output` snapshots; the result replaces it. */
-  liveOutput?: string;
-  result?: { output: string; exitCode?: number; cancelled?: boolean; truncated?: boolean; fullOutputPath?: string };
-}
-
-/** How a run ended, for the completion sound and notifications. */
-export interface AgentEndInfo {
-  /** The run was stopped (Esc, Stop, another client's abort), not finished: nothing to announce. */
-  aborted: boolean;
-  /**
-   * Subagents of this session are still at work and will report back with a run of their own:
-   * the task is not done yet, so nothing to announce either (#1434).
-   */
-  subagentsActive?: boolean;
-}
 
 export interface UseAgentSessionOptions {
   session: SessionInfo | null;
@@ -191,20 +143,6 @@ export interface UseAgentSessionOptions {
   onNewSessionChoicesChange?: (choices: NewSessionChoices) => void;
   /** The page's translator, for the notices the hook writes itself. */
   t: (key: string, params?: TranslationParams) => string;
-}
-
-export type ThinkingLevelOption = "auto" | "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";
-type ConcreteThinkingLevel = Exclude<ThinkingLevelOption, "auto">;
-
-/**
- * What a fresh composer was told to use instead of the automatic choice. The
- * bar above it moves the composer to another folder by remounting it; these
- * go along with the draft. (The tool preset needs no carrying: a pick is the
- * browser's preference, which every fresh composer starts from.)
- */
-export interface NewSessionChoices {
-  model: { provider: string; modelId: string } | null;
-  thinkingLevel: ConcreteThinkingLevel | null;
 }
 
 function asConcreteThinkingLevel(value?: string | null): ConcreteThinkingLevel | null {
@@ -1479,7 +1417,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
   const notifyPromptStage = useCallback((runId: number, aborted = false, subagentsActive = false) => {
     if (notifiedPromptRunIdRef.current === runId) return false;
     notifiedPromptRunIdRef.current = runId;
-    onAgentEnd?.({ aborted, ...(subagentsActive ? { subagentsActive } : {}) });
+    onAgentEnd?.({ sessionId: sessionIdRef.current, aborted, ...(subagentsActive ? { subagentsActive } : {}) });
     return true;
   }, [onAgentEnd]);
 
@@ -1569,7 +1507,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     if (promptWasPending) {
       notifyPromptStage(runId);
     } else if (agentWasActive && wasRunning) {
-      onAgentEnd?.({ aborted: false });
+      onAgentEnd?.({ sessionId: sessionIdRef.current, aborted: false });
     }
     if (sid) scheduleEventStreamClose(sid);
   }, [loadSession, notifyPromptStage, onAgentEnd, scheduleEventStreamClose, settleUiStage, settleUnconfirmedSend]);
@@ -1863,7 +1801,7 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
           scheduleEventStreamClose(sid);
         }
         if (wasRunning) {
-          onAgentEnd?.({ aborted: event.aborted === true, ...(event.subagentsActive === true ? { subagentsActive: true } : {}) });
+          onAgentEnd?.({ sessionId: sessionIdRef.current, aborted: event.aborted === true, ...(event.subagentsActive === true ? { subagentsActive: true } : {}) });
         }
         break;
       }
@@ -2381,7 +2319,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     if (sid) void loadSession(sid, false, false, { force: true });
   }, [agentRunning, heldBashResult, loadSession]);
 
-
   /** Recall's and Stop's queued texts, and the images of prompts parked behind a compaction, back in the composer. */
   const restoreRecalledPrompts = useCallback((recalled: RecalledPrompts | null | undefined) => {
     const text = [...(recalled?.steering ?? []), ...(recalled?.followUp ?? [])].join("\n\n");
@@ -2676,7 +2613,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     }
     reloadModelsQuietly();
   }, [addNotice, displayModel, handleModelChange, reloadModelsQuietly, saveDefaultPreferences]);
-
 
   /**
    * Fork this session into a side chat and open its tab: `/side` and the selected-text
@@ -3489,3 +3425,6 @@ export function useAgentSession(opts: UseAgentSessionOptions) {
     handleAgentEventRef,
   };
 }
+
+/** What a chat view takes from its session: its state and its actions. */
+export type AgentSessionController = ReturnType<typeof useAgentSession>;

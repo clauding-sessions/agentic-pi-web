@@ -1,5 +1,5 @@
 import React, { memo, useRef, useState, useCallback, useEffect, useLayoutEffect, useImperativeHandle, forwardRef, type KeyboardEvent } from "react";
-import type { BuiltinSlashCommandResult, CompactResultInfo, QueuedMessages, SlashCommandInfo } from "@/hooks/useAgentSession";
+import type { BuiltinSlashCommandResult, CompactResultInfo, QueuedMessages, SlashCommandInfo } from "@/lib/agent-session-types";
 import { readFileIndex, searchFileIndex } from "@/lib/api/file-index";
 import { listSessions } from "@/lib/api/sessions";
 import { readSkills } from "@/lib/api/skills";
