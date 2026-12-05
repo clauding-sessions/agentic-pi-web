@@ -1,7 +1,7 @@
 // The model list and the default model: GET /api/models, PUT /api/models/default.
 import type { EnabledModelsView } from "../enabled-models";
 import type { ModelsData } from "../models-cache";
-import { ApiError, ensureOk, errorText, jsonRequest, readAnswer, readJsonOrThrow, readOkJson } from "./http";
+import { ensureOk, jsonRequest, readAnswer, readJsonOrThrow, readOkJson } from "./http";
 
 export type ModelEntry = { id: string; name: string; provider: string; providerName: string };
 export type SelectedModel = { provider: string; modelId: string };
@@ -28,13 +28,8 @@ const modelsUrl = (cwd: string, all: boolean) => {
 };
 
 /** A refusal says the route's reason, or that the list did not load. */
-async function readModelsAnswer(res: Response): Promise<ModelsResponse> {
-  try {
-    return await readOkJson<ModelsResponse>(res);
-  } catch (error) {
-    if (error instanceof ApiError && !errorText(error.body)) throw new ApiError(error.status, `Failed to load models (HTTP ${error.status})`, error.body);
-    throw error;
-  }
+function readModelsAnswer(res: Response): Promise<ModelsResponse> {
+  return readOkJson<ModelsResponse>(res, "Failed to load models");
 }
 
 /** The models of the folder's scope (`cwd` empty: the global one). */

@@ -12,27 +12,29 @@ import { copyText } from "@/lib/clipboard";
 import { errorMessage } from "@/lib/errors";
 import { formatRelativeTime } from "@/lib/i18n/format";
 import {
-  confirmInvitation,
-  createInvitation,
   daysLeft,
-  fetchRemote,
   installCommand,
   liveInvitations,
   parsePort,
+  sortedDevices,
+  usageSummary,
+  verificationGroups,
+  type ModelMode,
+  type RemoteDevice,
+  type RemoteView,
+} from "@/lib/remote";
+import {
+  confirmInvitation,
+  createInvitation,
+  readRemote,
   rejectInvitation,
   revokeDevice,
   revokeInvitation,
   saveRemoteSettings,
   SCRIPT_URL,
   setDeviceModels,
-  sortedDevices,
-  usageSummary,
-  verificationGroups,
   type CreatedInvitation,
-  type ModelMode,
-  type RemoteDevice,
-  type RemoteView,
-} from "@/lib/remote-client";
+} from "@/lib/api/remote";
 import { RemoteMaintenance } from "./RemoteMaintenance";
 import { RemoteWireGuard } from "./RemoteWireGuard";
 import { ConfigButton, ConfigSwitch } from "./SettingsUi";
@@ -63,7 +65,7 @@ export function RemoteConfig() {
   const [copied, setCopied] = useState(false);
 
   const load = useCallback(async (signal?: AbortSignal) => {
-    const next = await fetchRemote(signal);
+    const next = await readRemote(signal);
     setView(next);
     setDraft((current) => current ?? draftOf(next));
     return next;

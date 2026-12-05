@@ -1,9 +1,7 @@
-// The session sandbox in the browser (T8.1): Settings › Sandbox's file
-// (GET/PUT /api/sandbox/settings), a session's choice (get_sandbox and
-// set_sandbox, the session detail's `sandbox`), and the rules the page shows:
+// The session sandbox in the browser (T8.1): Settings › Sandbox's file and a
+// session's choice as the page holds them, and the rules the page shows:
 // which project choice a new session starts from, and which granted folders
-// deserve a warning.
-import { readJsonOrThrow } from "./api/http";
+// deserve a warning. The requests are in lib/api/sandbox.ts.
 
 /** A session's choice. */
 export interface SandboxChoice {
@@ -44,19 +42,6 @@ export interface SandboxSettingsResponse {
 }
 
 export const SANDBOX_OFF: SandboxStatus = { enabled: false, network: true, state: "off" };
-
-export async function fetchSandboxSettings(signal?: AbortSignal): Promise<SandboxSettingsResponse> {
-  return readJsonOrThrow<SandboxSettingsResponse>(await fetch("/api/sandbox/settings", { cache: "no-store", signal }));
-}
-
-export async function saveSandboxSettings(settings: SandboxSettings): Promise<SandboxSettingsResponse> {
-  const response = await fetch("/api/sandbox/settings", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ settings }),
-  });
-  return readJsonOrThrow<SandboxSettingsResponse>(response);
-}
 
 const trimSlash = (path: string) => (path.length > 1 ? path.replace(/\/+$/, "") : path);
 

@@ -76,6 +76,7 @@ import {
   type DebugVerdict,
 } from "./debug-panel-state";
 import type { Translate } from "@/lib/i18n/types";
+import { requestDebugSnapshot } from "@/lib/api/debug";
 
 /**
  * The top bar's Debug panel: how this page talks to the server (its event stream, its lease, the
@@ -172,7 +173,7 @@ export function DebugPanel({ readerRef, selectedSessionId, sessions, onClose }: 
   useEffect(() => {
     disposedRef.current = false;
     const poller = createDebugPoller({
-      fetch: (url, init) => fetch(url, init),
+      request: requestDebugSnapshot,
       sessionId: () => debugTargetSessionId(readClientSession(readerRef.current).client, selectedRef.current),
       isVisible: () => document.visibilityState === "visible",
       onReading: (reading) => {
@@ -908,7 +909,6 @@ function LeaseRows({ page, ctx }: { page: DebugPageReading; ctx: Ctx }) {
 }
 
 // ── C2. Server: totals in the head ──
-
 
 function ServerHead({ reply, ctx }: { reply: DebugSnapshotResponse | null; ctx: Ctx }) {
   const { t, clock } = ctx;

@@ -291,3 +291,15 @@ export function subscribeExecutions(filter: { executionId?: string; workflowId?:
   };
   return () => source.close();
 }
+
+/** Where a run's stored file is read; `download` asks for it as an attachment. */
+export function executionBinaryUrl(binaryId: string, download: boolean): string {
+  const execution = binaryId.split(".")[0];
+  return `/api/workflows/executions/${encodeURIComponent(execution)}/binary/${encodeURIComponent(binaryId)}${download ? "?download=1" : ""}`;
+}
+
+/** The first `bytes` of a stored text file, for a preview; empty when it cannot be read. */
+export async function readExecutionBinaryStart(binaryId: string, bytes: number): Promise<string> {
+  const response = await fetch(executionBinaryUrl(binaryId, false), { headers: { Range: `bytes=0-${bytes}` } });
+  return response.ok ? response.text() : "";
+}

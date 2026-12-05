@@ -2,24 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { formatUpdatedTime } from "@/lib/i18n/format";
 import { isProviderUsageId } from "@/lib/provider-usage-ids";
-
-type UsageBucket = {
-  id: string;
-  label: string;
-  groupLabel?: string;
-  used?: number;
-  remaining?: number;
-  limit?: number;
-  unit: "percent" | "currency" | "count";
-  currency?: string;
-  windowMinutes?: number;
-  resetsAt?: number;
-  period?: string;
-};
-
-type UsageMetric = { id: string; label: string; value: number | string; unit?: string; currency?: string };
-type UsageReport = { capturedAt: number; buckets: UsageBucket[]; metrics: UsageMetric[]; notes?: string[] };
-type UsageResponse = { providerId: string; status: "ready" | "auth-unavailable" | "query-failed"; report?: UsageReport; message?: string };
+import { queryProviderUsage, type UsageBucket, type UsageMetric, type UsageResponse } from "@/lib/api/provider-usage";
 
 const STORAGE_PREFIX = "pi-web:provider-usage:";
 
@@ -61,13 +44,7 @@ function ProviderUsageContent({ providerId, enabled }: { providerId: string; ena
     setQuerying(true);
     setError(null);
     try {
-      const response = await fetch("/api/provider-usage/query", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ providerId }),
-      });
-      const result = await response.json() as UsageResponse & { error?: string };
-      if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
+      const result = await queryProviderUsage(providerId);
       if (result.status === "ready") {
         setSnapshot(result);
         try { localStorage.setItem(`${STORAGE_PREFIX}${providerId}`, JSON.stringify(result)); } catch {}

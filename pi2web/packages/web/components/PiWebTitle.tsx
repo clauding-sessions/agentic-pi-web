@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { APP_VERSION, usePiVersion } from "@/lib/versions";
+import { APP_VERSION } from "@/lib/versions";
+import { usePiVersion } from "@/hooks/usePiVersion";
 
 /**
  * The sidebar's brand with the files below the sessions (its toolbar row,

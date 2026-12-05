@@ -3,7 +3,7 @@ import test from "node:test";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
-const { daysLeft, liveInvitations, parsePort, sortedDevices, usageSummary, verificationGroups, wireGuardSetupCommand } = await jiti.import("./remote-client.ts");
+const { daysLeft, liveInvitations, parsePort, sortedDevices, usageSummary, verificationGroups, wireGuardSetupCommand } = await jiti.import("./remote.ts");
 
 test("live invitations: a PC waiting for confirmation first, then open ones, newest first; settled ones are left out", () => {
   const at = (minute) => `2026-12-05T10:${String(minute).padStart(2, "0")}:00.000Z`;
@@ -50,7 +50,7 @@ test("the PC's WireGuard setup command", () => {
 });
 
 test("maintenance: what is behind this orchestrator, and whether the PC takes orders and updates itself", async () => {
-  const { maintenanceState, installCommand } = await jiti.import("./remote-client.ts");
+  const { maintenanceState, installCommand } = await jiti.import("./remote.ts");
   const runner = (software, pi, maintenance, install) => ({ software, pi, rights: { sandbox: true, approvals: true, maintenance }, install });
   const offer = { runner: "0.1.0+aaaaaaaa", pi: "1.7.0" };
   const installed = { installed: true, service: true, failedUpdate: null };

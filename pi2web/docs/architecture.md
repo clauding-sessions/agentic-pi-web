@@ -89,11 +89,13 @@ registers every module and wires what modules share.
 | --- | --- | --- |
 | View | `components/` | Renders and keeps UI state (open, hovered, draft). Calls hooks, or a service for a single user action; never `fetch`. |
 | Controller | `hooks/` | A page's state and its flow: loads through services, reacts to events. |
-| Service | `lib/api/` | The only place that calls `fetch` or opens an `EventSource` for `/api`. One file per API area, typed answers, errors as `Error` with the route's message. |
+| Service | `lib/api/` | The only place that asks the server: `fetch`, `EventSource`, `XMLHttpRequest` (uploads with progress), `sendBeacon`. One file per API area, typed answers, errors as `ApiError` with the route's message. |
 | Model | `lib/` (rest) | Pure functions and types: parsing, formatting, state reducers. No React, no `fetch`. |
 
 The workflow editor (`components/workflows`, `lib/workflows`) follows the same
-split; its service is `lib/workflows/client/api.ts`.
+split; its service is `lib/workflows/client/api.ts`. The service worker
+(`public/sw.js`) is no page code: it is the browser's proxy and fetches by
+definition.
 
 ## Naming
 

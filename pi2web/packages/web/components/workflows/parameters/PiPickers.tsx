@@ -6,6 +6,7 @@ import { useContext, useEffect, useState } from "react";
 import { DirectoryPicker } from "@/components/DirectoryPicker";
 import { ModelSelector, type ModelSelectorOption } from "@/components/ModelSelector";
 import { useI18n } from "@/hooks/useI18n";
+import { readModels, type ModelsResponse } from "@/lib/api/models";
 import { OptionsCwdContext } from "./dynamic-options";
 import { WfIcon } from "../icons";
 
@@ -15,9 +16,9 @@ function loadModelOptions(cwd: string): Promise<ModelSelectorOption[]> {
   let pending = modelCache.get(cwd);
   if (!pending) {
     // A folder Pi Web may not use (403) still gets the global list; the node reports the folder.
-    pending = fetch(`/api/models${cwd ? `?cwd=${encodeURIComponent(cwd)}` : ""}`)
-      .then((response) => (response.ok ? response.json() : cwd ? fetch("/api/models").then((global) => (global.ok ? global.json() : {})) : {}))
-      .then((body: { modelList?: { id: string; name: string; provider: string; providerName?: string }[] }) => (body.modelList ?? []).map((model) => ({
+    pending = readModels(cwd)
+      .catch((): Promise<ModelsResponse> => (cwd ? readModels("") : Promise.resolve({ models: {} })))
+      .then((body) => (body.modelList ?? []).map((model) => ({
         provider: model.provider,
         ...(model.providerName ? { providerName: model.providerName } : {}),
         modelId: model.id,

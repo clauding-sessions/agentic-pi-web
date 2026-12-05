@@ -625,22 +625,21 @@ test("parents that point at each other end the walk, and each session keeps one 
 
 function fakeFetch() {
   const calls = [];
-  const fetch = (url, init) => new Promise((resolve, reject) => {
+  const request = (sessionId, signal) => new Promise((resolve, reject) => {
     const call = {
-      url,
-      init,
+      sessionId,
       aborted: false,
       respond(body, { ok = true, status = 200 } = {}) {
         resolve({ ok, status, json: async () => body });
       },
     };
-    init.signal.addEventListener("abort", () => {
+    signal.addEventListener("abort", () => {
       call.aborted = true;
       reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
     });
     calls.push(call);
   });
-  return { fetch, calls };
+  return { request, calls };
 }
 
 function fakeTimers() {
@@ -671,7 +670,7 @@ function setup({ sessionId = "s1", visible = true } = {}) {
   const target = { sessionId, visible };
   let clock = 100;
   const poller = state.createDebugPoller({
-    fetch: net.fetch,
+    request: net.request,
     sessionId: () => target.sessionId,
     isVisible: () => target.visible,
     onReading: (reading) => readings.push(reading),
@@ -692,8 +691,7 @@ test("the poll asks once at a time, only while visible, and reports the round tr
   poller.poll();
   poller.poll();
   assert.equal(net.calls.length, 1, "one request in flight");
-  assert.equal(net.calls[0].url, "/api/agent/debug?session=s1");
-  assert.equal(net.calls[0].init.cache, "no-store");
+  assert.equal(net.calls[0].sessionId, "s1");
   assert.equal(poller.inFlightSince(), 100);
   assert.equal(timers.pending.size, 1);
 
@@ -752,7 +750,7 @@ test("a session change aborts the request under way and drops answers about the 
   poller.sync();
   assert.equal(net.calls.length, 2);
   assert.equal(net.calls[0].aborted, true);
-  assert.equal(net.calls[1].url, "/api/agent/debug?session=s2");
+  assert.equal(net.calls[1].sessionId, "s2");
   poller.sync();
   assert.equal(net.calls.length, 2, "the new session is already asked about");
 
@@ -762,7 +760,7 @@ test("a session change aborts the request under way and drops answers about the 
   await flush();
   assert.equal(readings.length, 0);
   poller.sync();
-  assert.equal(net.calls[2].url, "/api/agent/debug?session=s3");
+  assert.equal(net.calls[2].sessionId, "s3");
   net.calls[2].respond(snapshot());
   await flush();
   assert.equal(readings.length, 1);
@@ -770,7 +768,7 @@ test("a session change aborts the request under way and drops answers about the 
 
   target.sessionId = null;
   poller.sync();
-  assert.equal(net.calls[3].url, "/api/agent/debug", "no session: the global part only");
+  assert.equal(net.calls[3].sessionId, null, "no session: the global part only");
   poller.dispose();
 });
 
@@ -779,7 +777,7 @@ test("an answer that lands after the panel closed reaches nothing", async () => 
   const body = new Promise((resolve) => { release = resolve; });
   const readings = [];
   const poller = state.createDebugPoller({
-    fetch: async () => ({ ok: true, status: 200, json: () => body }),
+    request: async () => ({ ok: true, status: 200, json: () => body }),
     sessionId: () => "s1",
     isVisible: () => true,
     onReading: (reading) => readings.push(reading),
@@ -874,4 +872,20 @@ test("every key chosen at run time is translated", () => {
     for (const key of Object.values(map)) assert.equal(typeof messages[key], "string", key);
   }
   assert.match(messages["debug.poll.http"], /\{status\}/);
+});
+
+test("a poll asks GET /api/agent/debug, about the session or the global part, never from a cache", async () => {
+  const { debugSnapshotUrl, requestDebugSnapshot } = await jiti.import("@/lib/api/debug.ts");
+  assert.equal(debugSnapshotUrl("s 1"), "/api/agent/debug?session=s%201");
+  assert.equal(debugSnapshotUrl(null), "/api/agent/debug");
+  const original = globalThis.fetch;
+  const seen = [];
+  globalThis.fetch = async (url, init) => { seen.push({ url, init }); return { ok: true }; };
+  try {
+    const signal = new AbortController().signal;
+    await requestDebugSnapshot("s1", signal);
+    assert.deepEqual(seen, [{ url: "/api/agent/debug?session=s1", init: { cache: "no-store", signal } }]);
+  } finally {
+    globalThis.fetch = original;
+  }
 });

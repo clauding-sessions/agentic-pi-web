@@ -52,11 +52,21 @@ test("a module file lives in a layer folder, index.ts or test-support.ts", () =>
   assert.deepEqual(checkModuleFile("modules/m/src/utils/helpers.ts", ""), { "module-layout": 1 });
 });
 
-test("web components and hooks leave fetch to lib/api", () => {
-  const text = 'await fetch("/api/x");\nconst s = new EventSource("/api/y");\nprefetch(a); api.fetch(b);';
-  assert.deepEqual(checkWebFile("packages/web/components/A.tsx", text), { "web-fetch": 2 });
-  assert.deepEqual(checkWebFile("packages/web/hooks/useA.ts", text), { "web-fetch": 2 });
+test("web code leaves every request to the API layer", () => {
+  const text = [
+    'await fetch("/api/x");',
+    'const s = new EventSource("/api/y");',
+    "const x = new XMLHttpRequest(); navigator.sendBeacon(u); window.fetch(u);",
+    "prefetch(a); api.fetch(b); options.fetch(c);",
+    "// fetch(d) in a comment /* new EventSource(e) */",
+    'const text = "// not a comment"; fetch(f);',
+  ].join("\n");
+  for (const file of ["packages/web/components/A.tsx", "packages/web/hooks/useA.ts", "packages/web/lib/model.ts", "packages/web/app/pages/P.tsx"]) {
+    assert.deepEqual(checkWebFile(file, text), { "web-fetch": 6 }, file);
+  }
   assert.deepEqual(checkWebFile("packages/web/lib/api/a.ts", text), {});
+  assert.deepEqual(checkWebFile("packages/web/lib/workflows/client/api.ts", text), {});
+  assert.deepEqual(checkWebFile("packages/web/build/script.ts", text), {});
 });
 
 test("a baseline entry allows its count, never more, and shrinks to what is left", () => {

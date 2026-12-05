@@ -5,17 +5,8 @@
 // setup command carries public values only.
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import {
-  WIREGUARD_CONFIG_URL,
-  addWireGuardPeer,
-  parsePort,
-  removeWireGuardPeer,
-  saveWireGuard,
-  wireGuardSetupCommand,
-  wireGuardSetupLine,
-  type RemoteDevice,
-  type WireGuardView,
-} from "@/lib/remote-client";
+import { parsePort, wireGuardSetupCommand, type RemoteDevice, type WireGuardView } from "@/lib/remote";
+import { WIREGUARD_CONFIG_URL, addWireGuardPeer, removeWireGuardPeer, saveWireGuard, wireGuardSetupLine } from "@/lib/api/remote";
 import { ConfigButton, ConfigSwitch } from "./SettingsUi";
 
 interface Draft {

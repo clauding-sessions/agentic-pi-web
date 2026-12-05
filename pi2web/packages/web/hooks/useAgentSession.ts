@@ -13,7 +13,6 @@ import type {
 } from "@/lib/types";
 import { isBlockingExtensionUiRequest } from "@/lib/browser-notifications";
 import { normalizeToolCalls } from "@/lib/normalize";
-import type { SandboxChoice } from "@/lib/sandbox-client";
 import { createNoticeId, noticeReducer, type NoticeType } from "@/lib/notice-queue";
 import { useSessionSandbox } from "@/hooks/useSessionSandbox";
 import { AgentCommandError, EXTENSION_REPORTED_CODE, isPromptRejectedError, openAgentEvents, readAgentState, readAgentStatus, renewSessionLease, sendAgentCommand, startNewSession, type AgentStateResponse } from "@/lib/api/agent";
@@ -33,7 +32,7 @@ import { clearDraft, getDraft, holdStoredDraft, parkedNewSessionDraftKey, rekeyD
 import { getPreferredToolPreset, setPreferredToolPreset } from "@/lib/tool-preset-preference";
 import { CONFIGURED_TOOL_PRESET, getPresetFromToolNames, getPresetFromTools, getToolNamesForPreset, type ToolEntry, type ToolPreset } from "@/lib/tool-presets";
 import type { SessionStatsInfo } from "@/lib/pi-types";
-import { mergeSessionStats, type SessionFileStats } from "@/lib/session-stats";
+import { mergeSessionStats } from "@/lib/session-stats";
 import { formatSessionSummary } from "@/lib/session-stats-format";
 import { userMessageKey } from "@/lib/prompt-recovery";
 import { carryMessageKeys, messageRenderKeys, withLiveUserEntryId, type DeliveredUserMessage } from "@/lib/message-keys";

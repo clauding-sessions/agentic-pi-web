@@ -7,15 +7,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sendAgentCommand } from "@/lib/api/agent";
 import { errorMessage } from "@/lib/errors";
-import {
-  fetchSandboxSettings,
-  projectSandbox,
-  saveSandboxSettings,
-  SANDBOX_OFF,
-  withProjectSandbox,
-  type SandboxChoice,
-  type SandboxStatus,
-} from "@/lib/sandbox-client";
+import { projectSandbox, SANDBOX_OFF, withProjectSandbox, type SandboxChoice, type SandboxStatus } from "@/lib/sandbox";
+import { readSandboxSettings, saveSandboxSettings } from "@/lib/api/sandbox";
 
 interface Options {
   isNew: boolean;
@@ -56,7 +49,7 @@ export function useSessionSandbox({ isNew, cwd, sessionIdRef }: Options) {
     setProjectChoice(null);
     if (!cwd) return;
     const controller = new AbortController();
-    fetchSandboxSettings(controller.signal)
+    readSandboxSettings(controller.signal)
       .then((body) => {
         const choice = projectSandbox(body.settings, cwd);
         setProjectChoice(choice);
@@ -122,7 +115,7 @@ export function useSessionSandbox({ isNew, cwd, sessionIdRef }: Options) {
     if (!cwd) return;
     setError(null);
     try {
-      const { settings } = await fetchSandboxSettings();
+      const { settings } = await readSandboxSettings();
       const saved = await saveSandboxSettings(withProjectSandbox(settings, cwd, choice));
       setProjectChoice(projectSandbox(saved.settings, cwd));
     } catch (cause) {

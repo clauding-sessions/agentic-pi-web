@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import type { OptionValue } from "@/lib/workflows/node-types";
 import type { Params } from "@/lib/workflows/types";
 import { workflowApi } from "@/lib/workflows/client/api";
+import { readModels } from "@/lib/api/models";
 
 const cache = new Map<string, Promise<OptionValue[]>>();
 
@@ -18,10 +19,7 @@ export function invalidateDynamicOptions(method?: string): void {
 }
 
 async function loadModels(cwd: string | undefined): Promise<OptionValue[]> {
-  const search = cwd ? `?cwd=${encodeURIComponent(cwd)}` : "";
-  const response = await fetch(`/api/models${search}`);
-  if (!response.ok) return [];
-  const body = await response.json() as { modelList?: { id: string; name: string; provider: string; providerName?: string }[] };
+  const body = await readModels(cwd ?? "");
   return (body.modelList ?? []).map((model) => ({
     name: model.name,
     value: `${model.provider}/${model.id}`,

@@ -3,6 +3,7 @@ import { ChatWindow } from "./ChatWindow";
 import type { ChatInputHandle } from "./ChatInput";
 import { useI18n } from "@/hooks/useI18n";
 import type { SessionInfo } from "@/lib/types";
+import { readSession } from "@/lib/api/sessions";
 
 type ChatProps = ComponentProps<typeof ChatWindow>;
 
@@ -31,13 +32,12 @@ export function SessionChatPanel({ sessionId, running, ...chatProps }: Props) {
     let retry: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
       try {
-        const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, { signal: controller.signal, cache: "no-store" });
-        if (res.status === 404) {
+        const data = await readSession(sessionId, undefined, controller.signal);
+        if (!data) {
           setState("missing");
           if (running) retry = setTimeout(() => void load(), RETRY_MS);
           return;
         }
-        const data = await res.json() as { info?: SessionInfo };
         if (data.info) setInfo(data.info);
         else setState("error");
       } catch (error) {

@@ -69,6 +69,21 @@ export function isPromptRejectedError(error: unknown): error is AgentCommandErro
  * prompt, and it is nearly all of the reply (context files, skills, tool notes: hundreds of KB
  * in a large project), fetched again after every model call (#1302).
  */
+/** Where a user-run bash command's whole output is read; `&download=1` streams it as a file. */
+export function bashOutputUrl(sessionId: string, path: string): string {
+  return `/api/agent/${seg(sessionId)}/bash-output?${new URLSearchParams({ path })}`;
+}
+
+/**
+ * A user-run bash command's whole output, kept in a file when the transcript
+ * holds only its tail. 413: too large to show inline; the download streams it.
+ */
+export async function readBashOutput(sessionId: string, path: string): Promise<{ ok: true; output: string } | { ok: false; status: number }> {
+  const response = await fetch(bashOutputUrl(sessionId, path));
+  const data = await response.json().catch(() => null) as { success?: boolean; data?: { output?: string } } | null;
+  return data?.success ? { ok: true, output: data.data?.output ?? "" } : { ok: false, status: response.status };
+}
+
 export function agentStatusUrl(sessionId: string): string {
   return `/api/agent/${encodeURIComponent(sessionId)}?systemPrompt=0`;
 }

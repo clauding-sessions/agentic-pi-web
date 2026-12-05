@@ -14,7 +14,6 @@ import { getFinalAnswerViews, keepWrittenFiles, type FinalAnswerViews } from "@/
 import { formatTurnDuration, getTurnDurationMs } from "@/lib/turn-duration";
 import { collectDroppedItems, dropMentionText, MAX_UPLOAD_TOTAL_BYTES, splitDroppedItems, summarizeNames, uploadTotalBytes, type DroppedItem } from "@/lib/file-upload";
 import { uploadFiles } from "@/lib/api/files";
-import { checkAppUpdate, foundAppUpdate } from "@/lib/api/app-update";
 import { formatImageBytes } from "@/lib/model-image-limits";
 import type { SessionReferenceTarget } from "@/lib/session-reference-target";
 import { MessageView } from "./MessageView";
@@ -37,7 +36,6 @@ import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
 import { useSkipOffscreenRows } from "@/hooks/useSkipOffscreenRows";
 import type { SessionStatsInfo } from "@/lib/pi-types";
 import type { DebugClientSession } from "@/lib/debug-types";
-import type { AppUpdateResponse } from "@/lib/api-types";
 import type { ToolEntry } from "@/lib/tool-presets";
 import type { SettingsSection } from "@/lib/settings-navigation";
 import { getTranscriptNotices, summarizeCacheMisses, type CacheMissSummary } from "@/lib/transcript-notices";
@@ -54,7 +52,7 @@ import {
   VISIBLE_PAGE_SIZE,
 } from "@/lib/chat-lazy-load";
 import { errorMessage } from "@/lib/errors";
-import { APP_VERSION, usePiVersion } from "@/lib/versions";
+import { NewSessionVersions } from "./NewSessionVersions";
 
 interface Props {
   session: SessionInfo | null;
@@ -111,47 +109,6 @@ interface Props {
 }
 const CHAT_MINIMAP_WIDTH = 36;
 const CHAT_COLUMN_PADDING = 16;
-
-function NewSessionUpdateLink({
-  label,
-}: {
-  label: (version: string) => string;
-}) {
-  const [update, setUpdate] = useState<AppUpdateResponse | null>(foundAppUpdate);
-
-  useEffect(() => {
-    if (foundAppUpdate()) return;
-    let cancelled = false;
-    void checkAppUpdate().then((result) => {
-      if (!cancelled && result) setUpdate(result);
-    });
-    return () => { cancelled = true; };
-  }, []);
-
-  if (!update) return null;
-  const accessibleLabel = label(update.latestVersion);
-
-  // In the versions line, after the version in use: "→ v<latest> ↗".
-  return (
-    <>
-      <span className="new-session-meta-arrow" aria-hidden="true">→</span>
-      <a
-        className="new-session-update"
-        href={update.releaseUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        title={accessibleLabel}
-        aria-label={accessibleLabel}
-      >
-        v{update.latestVersion}
-        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M7 17 17 7" />
-          <path d="M7 7h10v10" />
-        </svg>
-      </a>
-    </>
-  );
-}
 
 function getUserInputText(message: AgentMessage): string | null {
   if (message.role !== "user") return null;
@@ -224,7 +181,6 @@ function ProcessDetailsGroup({ messageCount, toolCallCount, durationMs, cost, ca
 }
 
 export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initialScrollPosition, onScrollPositionChange, sessionRunning, newSessionCwd, newSessionDraftKey, newSessionContextBar, initialNewSessionChoices, onNewSessionChoicesChange, onAgentEnd, onSessionEnded, onToolEnd, onAttentionNeeded, onSessionCreated, onSessionForked, panel = false, onSideSession, modelsRefreshKey, chatInputRef, onBranchDataChange, onSystemPromptChange, onSystemToolsChange, onSystemInfoLoaderChange, onDebugSnapshotReaderChange, onSessionStatsChange, onSessionStatsPanelOpen, onOpenSettings, onContextUsageChange, onOpenFile, onFilesUploaded, onOpenSubagent, quoteSelectionEnabled = false, initialPrompt, onInitialPromptConsumed, soundEnabled = true, onSoundToggle, playDoneSound = () => {}, unlockAudio, holdAudio }: Props) {
-  const piVersion = usePiVersion();
   const { t } = useI18n();
   const isMobile = useIsMobile();
   const completionNotificationsEnabled = !isHiddenRelation(session?.relation);
@@ -1361,12 +1317,7 @@ export function ChatWindow({ session, searchTarget, onSearchTargetHandled, initi
                 <img src="/icons/apple-touch-icon.png" width={40} height={40} alt="" fetchPriority="high" className="new-session-logo" />
                 <div className="new-session-brand-text">
                   <span className="new-session-brand-name">Pi2Web</span>
-                  <span className="new-session-meta">
-                    <span>web v{APP_VERSION}</span>
-                    <NewSessionUpdateLink label={(version) => t("appUpdate.releaseNotes", { version })} />
-                    <span aria-hidden="true">·</span>
-                    <span className="new-session-meta-pi">pi v{piVersion ?? "…"}</span>
-                  </span>
+                  <NewSessionVersions />
                 </div>
               </div>
               {newSessionContextBar}

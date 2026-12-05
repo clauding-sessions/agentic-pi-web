@@ -2,15 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   applySessionUiStateRequest,
   emptySessionUiState,
-  normalizeSessionUiState,
   snapshotSessionUiFlags,
   type SessionUiFlagsSnapshot,
   type SessionUiState,
   type SessionUiStateRequest,
 } from "@/lib/session-ui-state-shared";
 import { errorMessage } from "@/lib/errors";
+import { changeSessionUiState, readSessionUiState } from "@/lib/api/session-ui-state";
 
-const SESSION_UI_STATE_URL = "/api/sessions/ui-state";
 
 export interface SessionUiStateApi {
   state: SessionUiState;
@@ -38,26 +37,6 @@ interface PendingWrite {
   request: SessionUiStateRequest;
   /** The time the user acted, so a replay keeps the same pinnedAt/archivedAt. */
   now: number;
-}
-
-async function responseError(response: Response): Promise<string> {
-  try {
-    const data: unknown = await response.json();
-    if (data && typeof data === "object" && typeof (data as { error?: unknown }).error === "string") {
-      return (data as { error: string }).error;
-    }
-  } catch {
-    // Not JSON: fall back to the status.
-  }
-  return `HTTP ${response.status}`;
-}
-
-async function readState(response: Response): Promise<SessionUiState> {
-  if (!response.ok) throw new Error(await responseError(response));
-  const data: unknown = await response.json();
-  const state = data && typeof data === "object" ? normalizeSessionUiState((data as { state?: unknown }).state) : null;
-  if (!state) throw new Error("Invalid session UI state response");
-  return state;
 }
 
 /**
@@ -96,8 +75,7 @@ export function useSessionUiState(): SessionUiStateApi {
     const loadId = ++loadIdRef.current;
     refreshInFlightRef.current = loadId;
     try {
-      const response = await fetch(SESSION_UI_STATE_URL, { cache: "no-store" });
-      const next = await readState(response);
+      const next = await readSessionUiState();
       if (loadId !== loadIdRef.current) return;
       serverStateRef.current = next;
       publish();
@@ -132,13 +110,7 @@ export function useSessionUiState(): SessionUiStateApi {
     const run = async (): Promise<boolean> => {
       let ok = false;
       try {
-        const response = await fetch(SESSION_UI_STATE_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(request),
-          cache: "no-store",
-        });
-        const next = await readState(response);
+        const next = await changeSessionUiState(request);
         // Any GET started before this response may predate the write.
         loadIdRef.current++;
         serverStateRef.current = next;

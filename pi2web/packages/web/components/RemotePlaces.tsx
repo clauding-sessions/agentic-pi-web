@@ -4,7 +4,7 @@
 // while orchestrator mode has no connected PC.
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { fetchRemote } from "@/lib/remote-client";
+import { readRemote } from "@/lib/api/remote";
 import { isRemotePath, remotePath } from "@pi2web/shared/remote-ids";
 
 export function RemotePlaces({ currentPath, onNavigate }: { currentPath: string; onNavigate: (path?: string) => void }) {
@@ -13,7 +13,7 @@ export function RemotePlaces({ currentPath, onNavigate }: { currentPath: string;
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchRemote(controller.signal)
+    readRemote(controller.signal)
       .then((view) => setDevices(view.devices.filter((d) => d.state === "active" && d.online).map(({ id, name }) => ({ id, name }))))
       .catch(() => undefined);
     return () => controller.abort();

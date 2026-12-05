@@ -7,15 +7,14 @@ import { useI18n } from "@/hooks/useI18n";
 import { errorMessage } from "@/lib/errors";
 import {
   cleanedSandboxSettings,
-  fetchSandboxSettings,
   folderWarning,
-  saveSandboxSettings,
   type FolderAccess,
   type GrantedFolder,
   type ProjectSandbox,
   type SandboxSettings,
   type SandboxSettingsResponse,
-} from "@/lib/sandbox-client";
+} from "@/lib/sandbox";
+import { readSandboxSettings, saveSandboxSettings } from "@/lib/api/sandbox";
 import { ConfigButton, ConfigSwitch } from "./SettingsUi";
 
 const ACCESS: readonly FolderAccess[] = ["read", "write"];
@@ -29,7 +28,7 @@ export function SandboxConfig({ cwd }: { cwd: string | null }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetchSandboxSettings(controller.signal)
+    readSandboxSettings(controller.signal)
       .then((body) => {
         setLoaded(body);
         setDraft(body.settings);

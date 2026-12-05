@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { HttpProxySettingsResponse } from "@/lib/api-types";
-import { readJsonOrThrow } from "@/lib/api/http";
+import { readHttpProxy, saveHttpProxy } from "@/lib/api/general-settings";
 import { ConfigButton, ConfigDetailActions, ConfigSwitch } from "./SettingsUi";
 
 const ERROR_KEYS = {
@@ -29,9 +29,8 @@ export function HttpProxyForm({ label }: { label: string }) {
 
   useEffect(() => {
     let cancelled = false;
-    void fetch("/api/http-proxy")
-      .then(async (response) => {
-        const data = await readJsonOrThrow<HttpProxySettingsResponse>(response);
+    void readHttpProxy()
+      .then((data) => {
         if (!cancelled) setSettings(data);
       })
       .catch(() => {
@@ -49,22 +48,17 @@ export function HttpProxyForm({ label }: { label: string }) {
     setError(null);
     setSaving(true);
     try {
-      const response = await fetch("/api/http-proxy", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(update),
-      });
-      if (!response.ok) {
-        const { reason } = await response.json().catch(() => ({}));
-        if (reason === "proxy-required" || reason === "invalid-proxy") {
-          setError(reason);
+      const result = await saveHttpProxy(update);
+      if (!result.ok) {
+        if (result.reason === "proxy-required" || result.reason === "invalid-proxy") {
+          setError(result.reason);
           inputRef.current?.focus();
         } else {
           setError("save");
         }
         return;
       }
-      setSettings(await readJsonOrThrow<HttpProxySettingsResponse>(response));
+      setSettings(result.settings);
       setDraft(null);
       setOpened(false);
     } catch {

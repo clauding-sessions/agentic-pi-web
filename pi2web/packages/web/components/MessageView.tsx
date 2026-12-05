@@ -48,6 +48,8 @@ import type {
 } from "@/lib/types";
 import { isRecord } from "@/lib/is-record";
 import { errorMessage } from "@/lib/errors";
+import { readThinking } from "@/lib/api/sessions";
+import { bashOutputUrl, readBashOutput } from "@/lib/api/agent";
 
 // CJK chars ~1 token each (GLM/DeepSeek/GPT-o200k); other chars ~4 chars/token.
 const CJK_PATTERN = /[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{2fa1f}\uac00-\ud7af]/u;
@@ -184,14 +186,7 @@ function loadThinkingContent(sessionId: string, entryId: string, blockIndex: num
     return cached;
   }
 
-  const request = fetch(
-    `/api/sessions/${encodeURIComponent(sessionId)}/entries/${encodeURIComponent(entryId)}/thinking?blockIndex=${blockIndex}`,
-  ).then(async (response) => {
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const data = await response.json() as { thinking?: unknown };
-    if (typeof data.thinking !== "string") throw new Error("Invalid thinking response");
-    return data.thinking;
-  }).catch((error) => {
+  const request = readThinking(sessionId, entryId, blockIndex).catch((error: unknown) => {
     thinkingContentCache.delete(key);
     throw error;
   });
@@ -2348,24 +2343,23 @@ function BashExecutionView({ message, sessionId }: { message: BashExecutionMessa
 
   const isPending = !message.output && message.exitCode === undefined && !message.cancelled;
   const isError = message.cancelled || (message.exitCode !== undefined && message.exitCode !== 0);
-  const fullOutputUrl = sessionId && message.fullOutputPath
-    ? `/api/agent/${encodeURIComponent(sessionId)}/bash-output?path=${encodeURIComponent(message.fullOutputPath)}`
-    : null;
+  const fullOutputPath = sessionId ? message.fullOutputPath : undefined;
+  // The same file through a link: `&download=1` streams it.
+  const fullOutputUrl = sessionId && fullOutputPath ? bashOutputUrl(sessionId, fullOutputPath) : null;
   const fullShown = fullOutput !== null;
   const displayOutput = fullOutput ?? message.output;
 
   async function loadFullOutput() {
-    if (!fullOutputUrl) return;
+    if (!sessionId || !fullOutputPath) return;
     setLoadingFull(true);
     setFullError(null);
     try {
-      const res = await fetch(fullOutputUrl);
-      const d = await res.json().catch(() => null) as { success?: boolean; data?: { output?: string } } | null;
-      if (d?.success) {
-        setFullOutput(d.data?.output ?? "");
+      const result = await readBashOutput(sessionId, fullOutputPath);
+      if (result.ok) {
+        setFullOutput(result.output);
       } else {
         // 413: past the inline limit, the download still streams it.
-        setFullError(t(res.status === 413 ? "chat.fullOutputTooLarge" : "chat.fullOutputUnavailable"));
+        setFullError(t(result.status === 413 ? "chat.fullOutputTooLarge" : "chat.fullOutputUnavailable"));
       }
     } catch {
       setFullError(t("chat.fullOutputUnavailable"));

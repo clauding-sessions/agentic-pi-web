@@ -373,7 +373,8 @@ interface ResponseLike {
 }
 
 export interface DebugPollerOptions {
-  fetch(url: string, init: { cache: "no-store"; signal: AbortSignal }): Promise<ResponseLike>;
+  /** Asks the server about `sessionId` (lib/api/debug.ts in the panel). */
+  request(sessionId: string | null, signal: AbortSignal): Promise<ResponseLike>;
   /** The session to ask about now. */
   sessionId(): string | null;
   isVisible(): boolean;
@@ -392,10 +393,6 @@ export interface DebugPoller {
   inFlightSince(): number | null;
   /** Aborts the request under way; nothing is reported afterwards. */
   dispose(): void;
-}
-
-function debugSnapshotUrl(sessionId: string | null): string {
-  return sessionId ? `/api/agent/debug?session=${encodeURIComponent(sessionId)}` : "/api/agent/debug";
 }
 
 /**
@@ -427,7 +424,7 @@ export function createDebugPoller(options: DebugPollerOptions): DebugPoller {
     let reply: DebugSnapshotResponse | null = null;
     let failure: Omit<DebugPollFailure, "at"> | null = null;
     try {
-      const response = await options.fetch(debugSnapshotUrl(sessionId), { cache: "no-store", signal: controller.signal });
+      const response = await options.request(sessionId, controller.signal);
       if (!response.ok) {
         failure = { kind: "http", status: response.status };
       } else {

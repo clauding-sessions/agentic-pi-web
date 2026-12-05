@@ -5,31 +5,10 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { errorMessage } from "@/lib/errors";
-import { readJsonOrThrow } from "@/lib/api/http";
+import { readToolPermissions, saveToolPermissions, type PermissionAction, type PermissionRule, type PermissionSettings, type PermissionsResponse } from "@/lib/api/tool-permissions";
 import { ConfigButton, ConfigSwitch } from "./SettingsUi";
 
-type Action = "allow" | "ask" | "deny";
-
-interface Rule {
-  tool: string;
-  pattern?: string;
-  action: Action;
-}
-
-interface PermissionSettings {
-  version: 1;
-  enabled: boolean;
-  defaultAction: "allow" | "ask";
-  rules: Rule[];
-}
-
-interface PermissionsResponse {
-  settings: PermissionSettings;
-  defaults: PermissionSettings;
-  unreadable?: boolean;
-}
-
-const ACTIONS: readonly Action[] = ["allow", "ask", "deny"];
+const ACTIONS: readonly PermissionAction[] = ["allow", "ask", "deny"];
 const PATTERN_TOOLS = new Set(["bash", "read", "write", "edit", "ls", "grep", "find"]);
 
 /** What the server gets: trimmed fields, no empty pattern. */
@@ -49,8 +28,7 @@ export function PermissionsConfig() {
 
   useEffect(() => {
     let live = true;
-    fetch("/api/tool-permissions", { cache: "no-store" })
-      .then((response) => readJsonOrThrow<PermissionsResponse>(response))
+    readToolPermissions()
       .then((body) => {
         if (!live) return;
         setLoaded(body);
@@ -67,12 +45,7 @@ export function PermissionsConfig() {
     setSaving(true);
     setError(null);
     try {
-      const response = await fetch("/api/tool-permissions", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ settings: cleaned(draft) }),
-      });
-      const body = await readJsonOrThrow<PermissionsResponse>(response);
+      const body = await saveToolPermissions(cleaned(draft));
       setLoaded(body);
       setDraft(body.settings);
     } catch (cause) {
@@ -83,7 +56,7 @@ export function PermissionsConfig() {
   };
 
   const update = (next: Partial<PermissionSettings>) => setDraft((current) => (current ? { ...current, ...next } : current));
-  const updateRule = (index: number, next: Partial<Rule>) => draft && update({ rules: draft.rules.map((rule, i) => (i === index ? { ...rule, ...next } : rule)) });
+  const updateRule = (index: number, next: Partial<PermissionRule>) => draft && update({ rules: draft.rules.map((rule, i) => (i === index ? { ...rule, ...next } : rule)) });
   const dirty = draft !== null && loaded !== null && JSON.stringify(cleaned(draft)) !== JSON.stringify(loaded.settings);
 
   return (
@@ -130,7 +103,7 @@ export function PermissionsConfig() {
                 disabled={!PATTERN_TOOLS.has(rule.tool.trim())}
                 onChange={(event) => updateRule(index, { pattern: event.target.value })}
               />
-              <select className="permissions-rule-action" value={rule.action} aria-label={t("permissions.action")} onChange={(event) => updateRule(index, { action: event.target.value as Action })}>
+              <select className="permissions-rule-action" value={rule.action} aria-label={t("permissions.action")} onChange={(event) => updateRule(index, { action: event.target.value as PermissionAction })}>
                 {ACTIONS.map((action) => <option key={action} value={action}>{t(`permissions.action.${action}`)}</option>)}
               </select>
               <ConfigButton size="small" variant="ghost" aria-label={t("permissions.remove")} title={t("permissions.remove")} onClick={() => update({ rules: draft.rules.filter((_, i) => i !== index) })}>×</ConfigButton>

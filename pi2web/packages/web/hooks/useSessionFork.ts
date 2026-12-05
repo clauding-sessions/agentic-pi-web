@@ -4,6 +4,7 @@ import { rekeyDraft, setDraft, type ChatDraft } from "@/lib/draft-store";
 import { forkFailureMessage } from "@/lib/sidebar-actions";
 import type { TranslationParams } from "@/lib/i18n/types";
 import type { SessionInfo } from "@/lib/types";
+import { forkSession } from "@/lib/api/sessions";
 
 interface ForkOptions {
   sessionIdRef: RefObject<string | null>;
@@ -55,14 +56,9 @@ export function useSessionFork({ sessionIdRef, bashRunningRef, chatInputRef, add
     const sid = sessionIdRef.current;
     if (!sid) return translate("sidebar.forkNotFound");
     try {
-      const res = await fetch(`/api/sessions/${encodeURIComponent(sid)}/fork`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cwd }),
-      });
-      const data = await res.json().catch(() => ({})) as { sessionId?: string; session?: SessionInfo; code?: string; error?: string };
-      if (!res.ok || !data.sessionId || !data.session) {
-        const { key, params } = forkFailureMessage(data.code, data.error ?? `HTTP ${res.status}`);
+      const { ok, status, data } = await forkSession(sid, { cwd });
+      if (!ok || !data.sessionId || !data.session) {
+        const { key, params } = forkFailureMessage(data.code, data.error ?? `HTTP ${status}`);
         return translate(key, params);
       }
       const input = chatInputRef?.current;

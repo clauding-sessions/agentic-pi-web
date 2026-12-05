@@ -6,6 +6,7 @@ import { sideChatHit } from "@/lib/session-search-hit";
 import type { SessionInfo } from "@/lib/types";
 import { workspaceKeyOf } from "@/lib/workspace-memory";
 import type { SessionSearchResponse } from "@/lib/session-search";
+import { searchSessions } from "@/lib/api/sessions";
 
 export function SessionSearch({ open, query, children, selectedSessionId, onSelectSession, onSelectSideChat, sessions, archivedSessionIds, projectNames }: {
   open: boolean;
@@ -44,9 +45,7 @@ export function SessionSearch({ open, query, children, selectedSessionId, onSele
     setState({ query: search });
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/sessions/search?${new URLSearchParams({ q: search })}`, { signal: controller.signal });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json() as SessionSearchResponse;
+        const data = await searchSessions(search, controller.signal);
         if (!controller.signal.aborted) setState({ query: search, response: data });
       } catch {
         if (!controller.signal.aborted) setState({ query: search, failed: true });

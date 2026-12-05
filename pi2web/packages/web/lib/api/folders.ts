@@ -1,7 +1,7 @@
 // Folders on the server's machine: the home folder, choosing a working folder
 // (validate, the dated default, browse), Git worktrees, and the OS file manager.
 import type { WorktreeChoice } from "../new-session-context";
-import { jsonRequest, readAnswer, seg } from "./http";
+import { jsonRequest, readAnswer, readJsonOrThrow, seg } from "./http";
 
 let homeRequest: Promise<string | undefined> | null = null;
 
@@ -81,4 +81,31 @@ export async function readFileManager(): Promise<FileManagerAvailability | null>
 export async function openInFileManager(request: { cwd: string } | { reveal: string }): Promise<string | null> {
   const answer = await readAnswer<object>(await fetch("/api/open-in-explorer", jsonRequest("POST", request)));
   return answer.ok ? null : answer.data.error ?? `HTTP ${answer.status}`;
+}
+
+/** One folder (or drive) in the folder picker. */
+export interface DirectoryChoice {
+  name: string;
+  path: string;
+}
+
+/** A folder's subfolders for the picker; with no folder, the server's starting point and its drives. */
+export interface DirectoryListing {
+  path?: string;
+  parentPath?: string | null;
+  directories?: DirectoryChoice[];
+  drives?: DirectoryChoice[];
+  error?: string;
+}
+
+export async function browseDirectories(directory?: string): Promise<DirectoryListing> {
+  return readJsonOrThrow<DirectoryListing>(await fetch(`/api/cwd/browse${directory ? `?path=${encodeURIComponent(directory)}` : ""}`));
+}
+
+/** Creates `name` in `parentPath`; answers the new folder's path. */
+export async function createChildDirectory(parentPath: string, name: string): Promise<string> {
+  const response = await fetch("/api/cwd/browse", jsonRequest("POST", { path: parentPath, name }));
+  const data = await readJsonOrThrow<{ path?: string }>(response);
+  if (!data.path) throw new Error(`HTTP ${response.status}`);
+  return data.path;
 }

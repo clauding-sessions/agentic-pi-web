@@ -3,7 +3,7 @@ import test from "node:test";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
-const { cleanedSandboxSettings, folderWarning, projectSandbox, withProjectSandbox } = await jiti.import("./sandbox-client.ts");
+const { cleanedSandboxSettings, folderWarning, projectSandbox, withProjectSandbox } = await jiti.import("./sandbox.ts");
 
 const settings = {
   version: 1,

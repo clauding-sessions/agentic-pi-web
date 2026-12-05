@@ -1,28 +1,9 @@
 import { type CSSProperties, type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useI18n } from "@/hooks/useI18n";
-import { readJsonOrThrow } from "@/lib/api/http";
+import { browseDirectories, createChildDirectory, type DirectoryChoice } from "@/lib/api/folders";
 import { errorMessage } from "@/lib/errors";
 import { RemotePlaces } from "./RemotePlaces";
-
-interface DirectoryEntry {
-  name: string;
-  path: string;
-}
-
-interface BrowseResponse {
-  path?: string;
-  parentPath?: string | null;
-  directories?: DirectoryEntry[];
-  drives?: DirectoryEntry[];
-  error?: string;
-}
-
-interface CreateDirectoryResponse {
-  success?: boolean;
-  path?: string;
-  error?: string;
-}
 
 const panelSurfaceStyle: CSSProperties = {
   overflow: "hidden",
@@ -65,21 +46,6 @@ const secondaryActionStyle: CSSProperties = {
   color: "var(--text-muted)",
 };
 
-async function loadDirectories(directory?: string): Promise<BrowseResponse> {
-  return readJsonOrThrow<BrowseResponse>(await fetch(`/api/cwd/browse${directory ? `?path=${encodeURIComponent(directory)}` : ""}`));
-}
-
-async function createDirectory(parentPath: string, name: string): Promise<string> {
-  const response = await fetch("/api/cwd/browse", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ path: parentPath, name }),
-  });
-  const data = await readJsonOrThrow<CreateDirectoryResponse>(response);
-  if (!data.path) throw new Error(`HTTP ${response.status}`);
-  return data.path;
-}
-
 function FolderIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" aria-hidden="true">
@@ -116,8 +82,8 @@ export function DirectoryPicker({ onCancel, onSelect, initialPath, busy = false,
   const [currentPath, setCurrentPath] = useState("");
   const [parentDirectory, setParentDirectory] = useState<string | null>(null);
   const [pathInput, setPathInput] = useState(initialPath ?? "");
-  const [directories, setDirectories] = useState<DirectoryEntry[]>([]);
-  const [drives, setDrives] = useState<DirectoryEntry[] | null>(null);
+  const [directories, setDirectories] = useState<DirectoryChoice[]>([]);
+  const [drives, setDrives] = useState<DirectoryChoice[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [createOpen, setCreateOpen] = useState(false);
@@ -134,7 +100,7 @@ export function DirectoryPicker({ onCancel, onSelect, initialPath, busy = false,
     setLoading(true);
     setLoadError(null);
     try {
-      const data = await loadDirectories(directory);
+      const data = await browseDirectories(directory);
       const nextPath = data.path ?? directory ?? "/";
       setCurrentPath(nextPath);
       setParentDirectory(data.parentPath ?? null);
@@ -189,7 +155,7 @@ export function DirectoryPicker({ onCancel, onSelect, initialPath, busy = false,
     setCreating(true);
     setCreateError(null);
     try {
-      const createdPath = await createDirectory(currentPath, name);
+      const createdPath = await createChildDirectory(currentPath, name);
       setCreateOpen(false);
       setDirectoryName("");
       await navigateTo(createdPath);

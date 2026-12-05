@@ -18,7 +18,7 @@ export type Rule =
   | "upward-import"
   /** A module importing another module. */
   | "cross-module"
-  /** A web component or hook calling `fetch` or opening an `EventSource`. */
+  /** Web code outside the API layer making a request (`fetch`, `EventSource`, `XMLHttpRequest`, `sendBeacon`). */
   | "web-fetch";
 
 export type Counts = Partial<Record<Rule, number>>;
@@ -109,11 +109,41 @@ export function checkModuleFile(file: string, text: string): Counts {
   return counts;
 }
 
+/** The web app's folders whose code runs in the browser; the API layer is the only one that asks the server. */
+const WEB_SOURCE_DIRS = ["components", "hooks", "lib", "app"];
+const WEB_API = (file: string) => file.startsWith(`packages${sep}web${sep}lib${sep}api${sep}`)
+  || file === ["packages", "web", "lib", "workflows", "client", "api.ts"].join(sep);
+const WEB_REQUEST = /(?<![\w.])(?:(?:window|globalThis|self)\.)?fetch\(|\bnew\s+(?:EventSource|XMLHttpRequest)\b|\bnavigator\.sendBeacon\(/g;
+
+/** `text` without its comments, so a comment that names `fetch(` counts for nothing. Strings stay. */
+export function withoutComments(text: string): string {
+  let out = "";
+  let quote: string | null = null;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i];
+    if (quote) {
+      out += char;
+      if (char === "\\") out += text[++i] ?? "";
+      else if (char === quote) quote = null;
+    } else if (char === "/" && text[i + 1] === "/") {
+      while (i < text.length && text[i] !== "\n") i++;
+      out += "\n";
+    } else if (char === "/" && text[i + 1] === "*") {
+      const end = text.indexOf("*/", i + 2);
+      i = end === -1 ? text.length : end + 1;
+    } else {
+      if (char === '"' || char === "'" || char === "`") quote = char;
+      out += char;
+    }
+  }
+  return out;
+}
+
 export function checkWebFile(file: string, text: string): Counts {
   const counts: Counts = {};
   const parts = file.split(sep);
-  if (parts[0] !== "packages" || parts[1] !== "web" || (parts[2] !== "components" && parts[2] !== "hooks")) return counts;
-  const calls = (text.match(/(?<![\w.])fetch\(|new EventSource\(/g) ?? []).length;
+  if (parts[0] !== "packages" || parts[1] !== "web" || !WEB_SOURCE_DIRS.includes(parts[2] ?? "") || WEB_API(file)) return counts;
+  const calls = (withoutComments(text).match(WEB_REQUEST) ?? []).length;
   if (calls > 0) add(counts, "web-fetch", calls);
   return counts;
 }
@@ -122,8 +152,7 @@ export function checkWebFile(file: string, text: string): Counts {
 export function measure(root: string): Baseline {
   const files = [
     ...sourceFiles(join(root, "modules"), /\.ts$/),
-    ...sourceFiles(join(root, "packages/web/components"), /\.tsx?$/),
-    ...sourceFiles(join(root, "packages/web/hooks"), /\.tsx?$/),
+    ...WEB_SOURCE_DIRS.flatMap((dir) => sourceFiles(join(root, "packages/web", dir), /\.tsx?$/)),
   ];
   const result: Baseline = {};
   for (const path of files) {

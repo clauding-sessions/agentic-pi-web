@@ -5,7 +5,8 @@
 import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { errorMessage } from "@/lib/errors";
-import { SCRIPT_URL, maintenanceState, runPiCommand, updateDevice, type MaintenanceOutput, type PiCommand, type RemoteRunner, type RemoteView } from "@/lib/remote-client";
+import { maintenanceState, type RemoteRunner, type RemoteView } from "@/lib/remote";
+import { SCRIPT_URL, runPiCommand, updateDevice, type MaintenanceOutput, type PiCommand } from "@/lib/api/remote";
 import { ConfigButton } from "./SettingsUi";
 
 function Download({ name }: { name: "update-runner.sh" | "update-pi.sh" }) {

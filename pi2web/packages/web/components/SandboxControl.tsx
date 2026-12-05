@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { SandboxControlState } from "@/hooks/useSessionSandbox";
-import type { SandboxChoice } from "@/lib/sandbox-client";
+import type { SandboxChoice } from "@/lib/sandbox";
 
 interface Props extends SandboxControlState {
   disabled: boolean;

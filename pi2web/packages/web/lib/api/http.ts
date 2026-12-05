@@ -44,11 +44,16 @@ export async function readJsonOrThrow<T>(response: Pick<Response, "ok" | "status
   return data as T;
 }
 
+/** `<failure> (HTTP <status>)`, or `HTTP <status>` without `failure`. */
+function failureText(status: number, failure: string | undefined): string {
+  return failure ? `${failure} (HTTP ${status})` : `HTTP ${status}`;
+}
+
 /**
  * The JSON answer of an OK response; a refusal becomes an `ApiError` with the
  * route's body. Unlike `readJsonOrThrow`, an OK answer is taken as it is, even
- * when it carries an `error` field. A refusal without an `error` reads
- * `<failure> (HTTP <status>)`, or `HTTP <status>` without `failure`.
+ * when it carries an `error` field. A refusal without an `error`, or an
+ * answer that is not JSON, reads as `failureText`.
  */
 export async function readOkJson<T>(response: Response, failure?: string): Promise<T> {
   if (!response.ok) {
@@ -56,14 +61,13 @@ export async function readOkJson<T>(response: Response, failure?: string): Promi
       if (cause instanceof DOMException && cause.name === "AbortError") throw cause;
       return null;
     });
-    const status = `HTTP ${response.status}`;
-    throw new ApiError(response.status, errorText(body) ?? (failure ? `${failure} (${status})` : status), body);
+    throw new ApiError(response.status, errorText(body) ?? failureText(response.status, failure), body);
   }
   try {
     return await response.json() as T;
   } catch (cause) {
     if (!(cause instanceof SyntaxError)) throw cause;
-    throw new ApiError(response.status, `HTTP ${response.status}`, null);
+    throw new ApiError(response.status, failureText(response.status, failure), null);
   }
 }
 

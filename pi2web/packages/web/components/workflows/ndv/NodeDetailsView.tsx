@@ -17,7 +17,7 @@ import { ParameterForm } from "../parameters/ParameterForm";
 import { CodeEditorContext } from "../parameters/CodeEditor";
 import { codeErrorLine } from "@/lib/workflows/client/expression-highlight";
 import { ExpressionEnvironmentContext, type ExpressionEnvironment } from "../parameters/ExpressionInput";
-import { workflowApi, type AgentCatalogEntry, type CredentialListItem } from "@/lib/workflows/client/api";
+import { executionBinaryUrl, readExecutionBinaryStart, workflowApi, type AgentCatalogEntry, type CredentialListItem } from "@/lib/workflows/client/api";
 import { schemaOf } from "@/lib/workflows/client/data-view";
 import { DataModeSwitch, ItemHoverContext, ItemsView, type DataMode } from "./DataPanel";
 import type { HoveredItem } from "@/lib/workflows/client/data-view";
@@ -414,8 +414,7 @@ function BinaryList({ items }: { items: readonly Item[] }) {
   const { t } = useI18n();
   const href = (ref: BinaryRef, download: boolean) => {
     if (ref.data !== undefined && !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(ref.id)) return `data:${ref.mimeType};base64,${ref.data}`;
-    const execution = ref.id.split(".")[0];
-    return `/api/workflows/executions/${encodeURIComponent(execution)}/binary/${encodeURIComponent(ref.id)}${download ? "?download=1" : ""}`;
+    return executionBinaryUrl(ref.id, download);
   };
   return (
     <div className="wf-binaries">
@@ -458,14 +457,13 @@ function BinaryPreview({ ref_: ref, url }: { ref_: BinaryRef; url: string }) {
       }
       return;
     }
-    void fetch(url, { headers: { Range: `bytes=0-${TEXT_PREVIEW_CHARS * 4}` } })
-      .then((response) => (response.ok ? response.text() : ""))
+    void readExecutionBinaryStart(ref.id, TEXT_PREVIEW_CHARS * 4)
       .then((body) => live && setText(body.slice(0, TEXT_PREVIEW_CHARS)))
       .catch(() => undefined);
     return () => {
       live = false;
     };
-  }, [isText, ref.data, url]);
+  }, [isText, ref.data, ref.id]);
   if (IMAGE_PREVIEW.test(ref.mimeType)) {
     // eslint-disable-next-line @next/next/no-img-element -- run data, not a static asset
     return <img className="wf-binary-preview" src={url} alt={ref.fileName ?? ""} loading="lazy" />;

@@ -3,22 +3,22 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { ModelsData } from "@/lib/models-cache";
-
-type ModelRef = { provider: string; modelId: string };
+import { readTitleModel, saveTitleModel, type TitleModel } from "@/lib/api/general-settings";
+import { readModels } from "@/lib/api/models";
 
 export function TitleModelSetting() {
   const { t } = useI18n();
   const [models, setModels] = useState<ModelsData["modelList"]>([]);
-  const [current, setCurrent] = useState<ModelRef | null | undefined>(undefined);
+  const [current, setCurrent] = useState<TitleModel | null | undefined>(undefined);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void Promise.all([fetch("/api/sessions/title-settings").then((r) => r.json() as Promise<{ model: ModelRef | null }>), fetch("/api/models").then((r) => r.json() as Promise<ModelsData>)])
-      .then(([settings, data]) => {
+    void Promise.all([readTitleModel(), readModels("")])
+      .then(([model, data]) => {
         if (cancelled) return;
-        setCurrent(settings.model ?? null);
+        setCurrent(model);
         setModels(data.modelList ?? []);
       })
       .catch(() => !cancelled && setError(t("settings.titleModelLoadFailed")));
@@ -31,8 +31,7 @@ export function TitleModelSetting() {
     setSaving(true);
     setError(null);
     try {
-      const response = await fetch("/api/sessions/title-settings", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model }) });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      await saveTitleModel(model);
       setCurrent(model);
     } catch {
       setError(t("settings.titleModelSaveFailed"));

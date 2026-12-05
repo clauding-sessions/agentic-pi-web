@@ -1,8 +1,8 @@
 // Settings › Remote (T12.2, T12.4, T12.6, T12.7): orchestrator mode, invitations,
-// the paired PCs (their LLM credentials and cost, pi and runner updates) and WireGuard, read from
-// and written to /api/remote. Folders and rights of a
-// PC are set on that PC only (PLAN E48); here they are shown.
-import { readJsonOrThrow } from "./api/http";
+// the paired PCs (their LLM credentials and cost, pi and runner updates) and
+// WireGuard, as /api/remote answers them (lib/api/remote.ts), and what the page
+// derives from them. Folders and rights of a PC are set on that PC only
+// (PLAN E48); here they are shown.
 import { formatCostShort } from "./session-stats-format";
 
 export interface RemoteSettings {
@@ -104,21 +104,6 @@ export interface RemoteView {
   maintenance: { runner: string | null; pi: string | null };
 }
 
-export type PiCommand = "list" | "install" | "remove" | "update";
-
-export interface MaintenanceOutput {
-  exitCode: number;
-  output: string;
-  truncated: boolean;
-  restart?: boolean;
-  version?: string;
-}
-
-export const SCRIPT_URL = (name: "install-runner.sh" | "update-runner.sh" | "update-pi.sh") => `/api/remote/scripts/${name}`;
-export const runPiCommand = (id: string, command: PiCommand, source?: string) =>
-  send<MaintenanceOutput>(`/api/remote/devices/${encodeURIComponent(id)}/pi`, "POST", source ? { command, source } : { command });
-export const updateDevice = (id: string, target: "runner" | "pi") => send<MaintenanceOutput>(`/api/remote/devices/${encodeURIComponent(id)}/update`, "POST", { target });
-
 /** What differs from what this orchestrator offers: the runner, pi; and whether the PC can update itself. */
 export function maintenanceState(runner: RemoteRunner, offer: RemoteView["maintenance"]) {
   const remote = runner.rights?.maintenance === true && runner.install !== null;
@@ -133,37 +118,6 @@ export function maintenanceState(runner: RemoteRunner, offer: RemoteView["mainte
 /** The command that installs the runner on a new PC and pairs it. */
 export const installCommand = (invitation: string) => `sh install-runner.sh ${invitation} --folder <folder>`;
 
-export interface CreatedInvitation {
-  id: string;
-  invitation: string;
-  expiresAt: string;
-}
-
-const send = async <T>(url: string, method: string, body?: unknown): Promise<T> =>
-  readJsonOrThrow<T>(
-    await fetch(url, {
-      method,
-      ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-    }),
-  );
-
-export async function fetchRemote(signal?: AbortSignal): Promise<RemoteView> {
-  return readJsonOrThrow<RemoteView>(await fetch("/api/remote", { cache: "no-store", signal }));
-}
-
-export const saveRemoteSettings = (settings: RemoteSettings) => send<RemoteView>("/api/remote/settings", "PUT", settings);
-export const createInvitation = () => send<CreatedInvitation>("/api/remote/invitations", "POST", {});
-export const revokeInvitation = (id: string) => send<unknown>(`/api/remote/invitations/${encodeURIComponent(id)}`, "DELETE");
-export const confirmInvitation = (id: string) => send<{ deviceId: string }>(`/api/remote/invitations/${encodeURIComponent(id)}/confirm`, "POST", {});
-export const rejectInvitation = (id: string) => send<unknown>(`/api/remote/invitations/${encodeURIComponent(id)}/reject`, "POST", {});
-export const setDeviceModels = (id: string, mode: ModelMode) => send<RemoteView>(`/api/remote/devices/${encodeURIComponent(id)}/models`, "PUT", { mode });
-export const saveWireGuard = (settings: WireGuardSettings) => send<RemoteView>("/api/remote/wireguard", "PUT", settings);
-export const addWireGuardPeer = (name: string, publicKey: string) => send<{ peer: WireGuardPeer; line: string }>("/api/remote/wireguard/peers", "POST", { name, publicKey });
-export const removeWireGuardPeer = (id: string) => send<unknown>(`/api/remote/wireguard/peers/${encodeURIComponent(id)}`, "DELETE");
-export const wireGuardSetupLine = (id: string) => send<{ line: string }>(`/api/remote/wireguard/peers/${encodeURIComponent(id)}/setup`, "GET");
-/** This machine's wg-quick file (it holds the orchestrator's WireGuard private key). */
-export const WIREGUARD_CONFIG_URL = "/api/remote/wireguard/config";
-
 /** The runner command that sets up a PC's side of the tunnel. */
 export const wireGuardSetupCommand = (line: string) => `pi2web-runner wireguard setup ${line}`;
 
@@ -172,8 +126,6 @@ export function usageSummary(usage: MonthUsage, requests: (count: number) => str
   if (usage.requests === 0) return null;
   return `${formatCostShort(usage.cost) ?? "$0.00"} · ${requests(usage.requests)}`;
 }
-
-export const revokeDevice = (id: string) => send<unknown>(`/api/remote/devices/${encodeURIComponent(id)}/revoke`, "POST", {});
 
 /** Invitations still in play: waiting for a PC, or a PC waiting for confirmation (first). */
 export function liveInvitations(invitations: readonly RemoteInvitation[]): RemoteInvitation[] {

@@ -565,7 +565,7 @@ Neue Session starten und schreiben:
     - Einstellungen › Sandbox: Projekte mit Sandbox- und Netz-Schalter, „Dieses Projekt hinzufügen“; freigegebene Ordner mit Zugriff (Lesen / Lesen und schreiben) und Projekt (leer = alle); Hinweis, wenn bwrap fehlt oder die Datei unlesbar ist. Warnungen bei heiklen Freigaben: Home (oder darüber) lesbar, Home oder Startdateien (`~/.config`, `~/.local`) schreibbar, Dienst-Sockets (`/run`, Docker), Systemordner schreibbar.
     - Server: Datei `sandbox.json` mit `folders` und `projects`; `GET /api/sandbox/settings` nennt zusätzlich `home` und `available` (ob bwrap bzw. `sandbox-exec` vorhanden ist).
     - **Abweichungen, offen zur Bestätigung:** (10) Ordner werden eingetippt, nicht ausgewählt. (11) Die Projekt-Vorgabe wendet der Browser an, nicht der Server: ein anderer Client, der `/api/agent/new` ohne `sandbox` ruft, startet ohne Sandbox.
-    - Abnahme: `src/sandbox.e2e.test.ts` (echte UI, echtes pi und bwrap: Projekt in den Einstellungen eingeschaltet, neue Session startet sandboxed, `~/.ssh` unerreichbar, im Composer ausgeschaltet, dann lesbar), `packages/web/lib/sandbox-client.test.mjs`, `modules/sandbox/src/sandbox.test.ts`.
+    - Abnahme: `src/sandbox.e2e.test.ts` (echte UI, echtes pi und bwrap: Projekt in den Einstellungen eingeschaltet, neue Session startet sandboxed, `~/.ssh` unerreichbar, im Composer ausgeschaltet, dann lesbar), `packages/web/lib/sandbox.test.mjs`, `modules/sandbox/src/sandbox.test.ts`.
 
 - [x] **T8.2 ⛳ Zwischenstand**
   - **Prüfen:** Funktionsvergleich mit Pi Web anhand der Tabelle in PLAN.md §6 und einem Durchlauf aller E2E-Tests.
@@ -812,7 +812,7 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
         - Composer im Ordner des PCs, gestreamte Antwort;
         - vier Dialoge der UI-Extension;
         - PC-Name in der Sidebar, getrennte Session markiert.
-      - Unit-Tests: `transport.test.ts`, `remote-ids.test.ts`, `workspace.test.ts` (Runner), `remote-client.test.mjs`, `session-tree.test.mjs` (Gruppe des PCs, getrennt).
+      - Unit-Tests: `transport.test.ts`, `remote-ids.test.ts`, `workspace.test.ts` (Runner), `remote.test.mjs`, `session-tree.test.mjs` (Gruppe des PCs, getrennt).
     - Ergebnisse:
       - `npm test` in `pi2web/` mit 1 177 Tests (1 169 bestanden, 8 übersprungen, 0 fehlgeschlagen);
       - `test:slow` grün (14 bestanden);
@@ -915,7 +915,7 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
       - `src/remote-maintenance.integration.test.ts` (Abnahme, echtes pi): Skripte mit passender SHA-256 herunterladen; ein älterer Runner, per `install-runner.sh` installiert und gekoppelt, läuft unter einer Dienst-Attrappe; bei ausgeschalteter Wartung 409; nach `maintenance on` aktualisiert er sich, startet neu und meldet die neue Version; ein zweiter Auftrag ändert nichts.
       - `modules/remote/src/maintenance.integration.test.ts`: Schalter aus (nur `list`), falsche SHA-256 und falsche Version führen nichts aus, eine benutzte Transfer-ID wird abgelehnt, Runner-Update nur als installierte Kopie.
       - `packages/runner/src/scripts.test.ts`: tar, gleiches Archiv für gleichen Inhalt, ein verändertes Zeichen im Skript wird abgelehnt, Bereitstellen und Bestätigen, Rückfall nach einem kaputten Start, `update-pi.sh` mit falscher und richtiger Prüfsumme.
-      - Unit-Tests: `messages.test.ts`, `modules/remote/src/maintenance.test.ts`, `runner.test.ts`, `lib/remote-client.test.mjs`.
+      - Unit-Tests: `messages.test.ts`, `modules/remote/src/maintenance.test.ts`, `runner.test.ts`, `lib/remote.test.mjs`.
       - Browser: `src/remote.e2e.test.ts` (Versionen und Skript auf der Karte).
     - Ergebnisse:
       - `npm test` in `pi2web/` mit 1 238 Tests (1 228 bestanden, 8 übersprungen, 2 fehlgeschlagen: `packages/server/src/debug.test.ts`, wie schon in T12.6 nur unter Last, und das Browser-E2E zum `#`-Zitat mit Zeitüberschreitung; beide einzeln grün, ohne Bezug zu T12.7);
