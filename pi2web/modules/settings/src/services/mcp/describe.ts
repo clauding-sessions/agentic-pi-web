@@ -10,7 +10,7 @@
 import type { FileScope } from "@pi2web/files";
 import type { McpConfigFieldRef, McpConfigFileInfo, McpScope, McpServerInfo, McpTransportKind } from "@pi2web/shared/mcp-api-types";
 import { findWebPasswordField, resolvedConfigValues } from "@pi2web/shared/mcp-config-values";
-import { maskArgs, maskCommand, maskUrl } from "@pi2web/shared/mcp-secrets";
+import { maskArgs, maskCommand, maskUrl } from "@pi2web/shared/mcp-secret-mask";
 import type { McpServerConfig } from "@pi2web/shared/mcp-types";
 import { isRecord } from "@pi2web/shared/is-record";
 import { authStateOf, mcpConfigKey, parseMcpConfigText, readGlobalMcpFile, readMcpAuthState, readProjectMcpFile, type McpAuthState } from "./files.ts";

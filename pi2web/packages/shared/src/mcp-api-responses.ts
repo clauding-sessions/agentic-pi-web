@@ -1,6 +1,6 @@
 // Settings › MCP's answers and refusals, and the trust dialog's listing, for
 // the browser and the server (moved from the web app's lib/api-types.ts).
-import type { McpImportNote } from "./mcp-import-core.ts";
+import type { McpImportNote } from "./mcp-import-types.ts";
 import type { CodemodeInlineBudgetSetting, CodemodeModeSetting, FreshFolderTrustBreadth, McpCodemodePreference, McpConfigFileInfo, McpScope, McpServerInfo, McpTestResult, McpTrustFolderInfo, ProjectTrustStatus } from "./mcp-api-types.ts";
 
 /**

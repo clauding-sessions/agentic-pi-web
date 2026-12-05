@@ -1,5 +1,7 @@
-import { type McpImportFormat, type McpImportNote, nameFromUrl, ServerDraft, setLiteralUrl } from "./mcp-import-core.ts";
-import { type EntryOutcome, mapServerEntry, readInputs, siblingMcpUrl, sseRefusal } from "./mcp-import-json.ts";
+import { nameFromUrl } from "./mcp-import-names.ts";
+import { ServerDraft, setLiteralUrl } from "./mcp-import-draft.ts";
+import type { McpImportFormat, McpImportNote } from "./mcp-import-types.ts";
+import { type EntryOutcome, mapServerEntry, readInputs, siblingMcpUrl, sseRefusal } from "./mcp-import-entry.ts";
 import { parseJsonc } from "./jsonc.ts";
 import { isRecord } from "./is-record.ts";
 import { safeDecode } from "./safe-decode.ts";

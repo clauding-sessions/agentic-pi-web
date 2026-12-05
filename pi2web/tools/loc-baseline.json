@@ -1,9 +1,4 @@
 {
-  "packages/shared/src/mcp-import-cli.ts": 769,
-  "packages/shared/src/mcp-import-core.ts": 1226,
-  "packages/shared/src/mcp-import-json.ts": 650,
-  "packages/shared/src/mcp-import.ts": 467,
-  "packages/shared/src/mcp-secrets.ts": 514,
   "packages/web/components/AgentsConfig.tsx": 694,
   "packages/web/components/AgentSessionPanel.tsx": 606,
   "packages/web/components/AppShell.tsx": 3026,

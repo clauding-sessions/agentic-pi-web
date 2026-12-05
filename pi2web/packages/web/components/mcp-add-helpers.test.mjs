@@ -154,9 +154,9 @@ test("every importer note has words in every locale, each variant included, with
 });
 
 test("every invalid-config problem the importer's validator names has its words", async () => {
-  const core = await readFile(new URL("../lib/mcp-import-core.ts", import.meta.url), "utf8");
-  const validator = core.slice(core.indexOf("export function validationProblem"));
+  const validator = await readFile(new URL("../../shared/src/mcp-import-validate.ts", import.meta.url), "utf8");
   const problems = new Set([...validator.matchAll(/problem: "([a-z-]+)"/g)].map((match) => match[1]));
+  assert.ok(problems.size > 5, "the validator's problems were read");
   for (const problem of problems) assert.ok(MCP_IMPORT_PROBLEM_KEYS.includes(`mcp.importProblem.${problem}`), problem);
   assert.equal(mcpImportProblemKey({ problem: "tool-exposure", tool: "x" }), "mcp.importProblem.tool-exposure.tool");
   assert.equal(mcpImportProblemKey({ problem: "args", index: 0 }), "mcp.importProblem.args.index");

@@ -15,7 +15,11 @@ const {
   maskCommand,
   maskUrl,
   urlSecretParts,
-} = await jiti.import("./mcp-secrets.ts");
+} = {
+  ...(await jiti.import("@pi2web/shared/mcp-secrets")),
+  ...(await jiti.import("@pi2web/shared/mcp-secret-mask")),
+  ...(await jiti.import("@pi2web/shared/mcp-literal-secrets")),
+};
 
 const M = SECRET_MASK;
 

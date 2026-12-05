@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { createJiti } from "jiti";
 
@@ -28,7 +28,7 @@ const {
   UNION_GRAMMAR,
   validationProblem,
 } = await jiti.import("./mcp-import.ts");
-const { literalSecretFields } = await jiti.import("./mcp-secrets.ts");
+const { literalSecretFields } = await jiti.import("@pi2web/shared/mcp-literal-secrets");
 
 function importAll(text, options) {
   const result = parseMcpImport(text, options);
@@ -1082,7 +1082,7 @@ test("finds literal secrets but not references to them", () => {
   assert.deepEqual(findLiteralSecrets({ url: "https://x.example/mcp", headers: { Authorization: "Bearer $$literal" } }), ["headers.Authorization"]);
 });
 
-test("literal secrets follow the shared rules of lib/mcp-secrets.ts", () => {
+test("literal secrets follow the shared rules of mcp-literal-secrets.ts", () => {
   const secretPaths = (text) => {
     const server = importOne(text);
     return { notes: server.notes.filter((entry) => entry.code === "literal-secret").map((entry) => entry.params.field), filled: fillMcpImportFields(server, {}).secretPaths };
@@ -1204,8 +1204,9 @@ test("never throws: every prefix of every sample paste parses to a result", () =
 test("every note the importer writes has a code with a severity, and every code is written somewhere", () => {
   assert.ok(MCP_IMPORT_NOTE_CODES.length > 0);
   for (const code of MCP_IMPORT_NOTE_CODES) assert.match(MCP_IMPORT_NOTE_SEVERITY[code], /^(?:error|warning|info)$/);
-  const sources = ["mcp-import.ts", "mcp-import-core.ts", "mcp-import-json.ts", "mcp-import-cli.ts", "mcp-import-links.ts"]
-    .map((file) => readFileSync(new URL(`../../shared/src/${file}`, import.meta.url), "utf8"))
+  const sharedSrc = new URL("../../shared/src/", import.meta.url);
+  const sources = readdirSync(sharedSrc).filter((file) => /^mcp-import.*\.ts$/.test(file))
+    .map((file) => readFileSync(new URL(file, sharedSrc), "utf8"))
     .join("\n")
     .replace(/export const MCP_IMPORT_NOTE_SEVERITY = \{[\s\S]*?\n\} as const;/, "");
   const missing = MCP_IMPORT_NOTE_CODES.filter((code) => !sources.includes(`"${code}"`));
