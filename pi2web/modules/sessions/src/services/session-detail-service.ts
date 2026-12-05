@@ -1,10 +1,13 @@
-// One session: its first history page with its tree, info and totals
-// (`GET /api/sessions/:id`), older pages (`/context`), and the bodies a page
-// left out (a thinking block, a tool result's image). Read from pi's file,
-// plus what pi holds and has not written while it runs the session (live.ts).
+// One session: its first history page with its tree, info and totals, older
+// pages, and the bodies a page left out (a thinking block, a tool result's
+// image). Read from pi's file, plus what pi holds and has not written while it
+// runs the session (live.ts).
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
+import { latestToolSelection } from "@pi2web/bridge/tool-selection";
 import { readNoticeSettings, TrustStore, type NoticeFlags } from "@pi2web/pi-config";
+import { latestSandboxSetting } from "@pi2web/sandbox/setting";
+import { ServiceError, type ServerContext } from "@pi2web/server";
 import {
   attachTranscriptNotices,
   buildSessionContext,
@@ -22,24 +25,30 @@ import {
   type SessionCatalog,
   type SessionEntry,
 } from "@pi2web/session-files";
-import { fail, readQuery, type App, type ServerContext } from "@pi2web/server";
-import { latestToolSelection } from "@pi2web/bridge/tool-selection";
-import { latestSandboxSetting } from "@pi2web/sandbox/setting";
-import { readLiveSession, type LiveSession } from "./live.ts";
 import { isRemotePath } from "@pi2web/shared/remote-ids";
-import { BlockQuery, ContextQuery, DetailQuery, EntryIdSchema, SessionIdSchema } from "./schemas.ts";
+import { readLiveSession, type LiveSession } from "./live.ts";
+
+export interface DetailOptions {
+  force: boolean;
+  tail?: number | undefined;
+  tree?: "summary" | "full" | undefined;
+  deferThinking: boolean;
+  deferMedia: boolean;
+}
+
+export interface ContextOptions {
+  leafId?: string | undefined;
+  before?: string | undefined;
+  tail?: number | undefined;
+  deferThinking: boolean;
+  deferMedia: boolean;
+}
 
 const DEFAULT_TAIL = 50;
 const MAX_TAIL = 1000;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
-
-function parseId(id: string): string {
-  const parsed = SessionIdSchema.safeParse(id);
-  if (!parsed.success) fail(400, "Invalid session id");
-  return parsed.data;
-}
 
 /**
  * A freshness token for the page's view cache: the file's fingerprint, the
@@ -62,25 +71,28 @@ async function noticeSettings(ctx: ServerContext, cwd: unknown): Promise<NoticeF
   return readNoticeSettings(ctx.config.piAgentDir, folder, trusted);
 }
 
-export function detailRoutes(app: App, ctx: ServerContext, catalog: SessionCatalog): void {
-  const load = async (id: string): Promise<LiveSession> => {
-    const session = await readLiveSession(ctx, id);
-    if (!session) fail(404, "Session not found");
-    return session;
-  };
+export class SessionDetailService {
+  readonly #ctx: ServerContext;
+  readonly #catalog: SessionCatalog;
 
-  app.get("/api/sessions/:id", async (c) => {
-    const id = parseId(c.req.param("id"));
-    const query = readQuery(c, DetailQuery);
-    if (query.force === "1") catalog.invalidate();
-    const session = await load(id);
+  constructor(ctx: ServerContext, catalog: SessionCatalog) {
+    this.#ctx = ctx;
+    this.#catalog = catalog;
+  }
+
+  /** The session's first history page, its tree, its row in the list and its totals. */
+  async detail(id: string, options: DetailOptions) {
+    const ctx = this.#ctx;
+    const catalog = this.#catalog;
+    if (options.force) catalog.invalidate();
+    const session = await this.#load(id);
     const { entries, leafId, header, name } = session.contents;
     const fullTree = projectTree(buildTree(entries));
-    const tail = Math.min(query.tail ?? DEFAULT_TAIL, MAX_TAIL);
+    const tail = Math.min(options.tail ?? DEFAULT_TAIL, MAX_TAIL);
     const notices = await noticeSettings(ctx, header.cwd);
     const context = attachTranscriptNotices(buildSessionContext(entries, leafId, {
-      deferThinking: query.deferThinking !== undefined,
-      deferToolResultImages: query.deferMedia !== undefined,
+      deferThinking: options.deferThinking,
+      deferToolResultImages: options.deferMedia,
       tail,
       sessionId: id,
     }), sessionTranscriptNotices(entries, notices, leafId));
@@ -103,13 +115,13 @@ export function detailRoutes(app: App, ctx: ServerContext, catalog: SessionCatal
           transient: false,
         }
       : null;
-    return c.json({
+    return {
       sessionId: id,
       filePath: session.path,
       info,
       leafId,
-      tree: query.tree === "summary" ? toSummaryTree(fullTree) : fullTree,
-      ...(query.tree === "summary" ? { treeFormat: "summary" as const } : {}),
+      tree: options.tree === "summary" ? toSummaryTree(fullTree) : fullTree,
+      ...(options.tree === "summary" ? { treeFormat: "summary" as const } : {}),
       snapshotRevision: await revision(session, notices),
       context,
       stats,
@@ -119,78 +131,65 @@ export function detailRoutes(app: App, ctx: ServerContext, catalog: SessionCatal
       // The session's sandbox choice when it is on (T8.1); whether it starts is the bridge's to say.
       // A remote PC's sandbox is the PC's to set (PLAN E48): on when it requires one, with the network.
       ...(remoteSandbox(ctx, id) ?? (sandbox.enabled ? { sandbox } : {})),
-    });
-  });
+    };
+  }
 
-  app.get("/api/sessions/:id/context", async (c) => {
-    const id = parseId(c.req.param("id"));
-    const query = readQuery(c, ContextQuery);
-    const { entries, leafId, header } = (await load(id)).contents;
+  /** A page of a branch's history: up to `tail` entries ending at its leaf, or above `before`. */
+  async contextPage(id: string, options: ContextOptions) {
+    const { entries, leafId, header } = (await this.#load(id)).contents;
     // Without a leaf, pi's own; the answer names it.
-    const branchLeafId = query.leafId ?? leafId;
-    const tail = Math.min(query.tail ?? DEFAULT_TAIL, MAX_TAIL);
-    const notices = sessionTranscriptNotices(entries, await noticeSettings(ctx, header.cwd), branchLeafId);
-    const context = attachTranscriptNotices(buildSessionContext(entries, query.before ?? branchLeafId, {
-      deferThinking: query.deferThinking !== undefined,
-      deferToolResultImages: query.deferMedia !== undefined,
+    const branchLeafId = options.leafId ?? leafId;
+    const tail = Math.min(options.tail ?? DEFAULT_TAIL, MAX_TAIL);
+    const notices = sessionTranscriptNotices(entries, await noticeSettings(this.#ctx, header.cwd), branchLeafId);
+    const context = attachTranscriptNotices(buildSessionContext(entries, options.before ?? branchLeafId, {
+      deferThinking: options.deferThinking,
+      deferToolResultImages: options.deferMedia,
       tail,
       // `before` is the oldest entry already shown: the page is its ancestors only.
-      excludeLeaf: query.before !== undefined,
+      excludeLeaf: options.before !== undefined,
       sessionId: id,
     }), notices);
-    return c.json({ context, tail, before: query.before ?? null, leafId: branchLeafId });
-  });
+    return { context, tail, before: options.before ?? null, leafId: branchLeafId };
+  }
+
+  /** A thinking block the page deferred. */
+  async thinking(id: string, entryId: string, blockIndex: number): Promise<string> {
+    const entry = await this.#entry(id, entryId);
+    if (!entry || entry.type !== "message" || entry.message?.role !== "assistant") throw new ServiceError("not_found", "Assistant message not found");
+    const content = entry.message.content;
+    const block: unknown = Array.isArray(content) ? content[blockIndex] : undefined;
+    if (!isRecord(block) || block.type !== "thinking" || typeof block.thinking !== "string") throw new ServiceError("not_found", "Thinking block not found");
+    return block.thinking;
+  }
+
+  /** A tool result's image the page deferred: raster types only (an SVG could carry script), bounded in size. */
+  async toolResultImage(id: string, entryId: string, blockIndex: number): Promise<{ mime: string; bytes: Uint8Array<ArrayBuffer> }> {
+    const entry = await this.#entry(id, entryId);
+    if (!entry || entry.type !== "message" || entry.message?.role !== "toolResult") throw new ServiceError("not_found", "Tool result not found");
+    const content = entry.message.content;
+    const image = base64Image(Array.isArray(content) ? content[blockIndex] : undefined);
+    if (!image) throw new ServiceError("not_found", "Tool result image not found");
+    if (!TOOL_RESULT_IMAGE_MIMES.has(image.mime)) throw new ServiceError("unsupported", "Unsupported image type");
+    const bytes = decodeBounded(image.data);
+    if (!bytes) throw new ServiceError("too_large", "Invalid or oversized image data");
+    return { mime: image.mime, bytes };
+  }
+
+  async #load(id: string): Promise<LiveSession> {
+    const session = await readLiveSession(this.#ctx, id);
+    if (!session) throw new ServiceError("not_found", "Session not found");
+    return session;
+  }
 
   /** One entry, from the file without reading a large one whole, else from pi while it runs the session. */
-  const entryOf = async (id: string, entryId: string): Promise<SessionEntry | undefined> => {
-    const session = await readLiveSession(ctx, id);
-    if (!session) fail(404, "Session not found");
+  async #entry(id: string, entryId: string): Promise<SessionEntry | undefined> {
+    const session = await this.#load(id);
     if (session.path) {
       const entry = await readSessionEntry(session.path, entryId);
       if (entry || !session.live) return entry;
     }
     return session.contents.entries.find((e) => e.id === entryId);
-  };
-
-  const params = (c: { req: { param(name: string): string } }) => {
-    const entryId = EntryIdSchema.safeParse(c.req.param("entryId"));
-    if (!entryId.success) fail(400, "Invalid entry id");
-    return { id: parseId(c.req.param("id")), entryId: entryId.data };
-  };
-
-  app.get("/api/sessions/:id/entries/:entryId/thinking", async (c) => {
-    const { id, entryId } = params(c);
-    const { blockIndex } = readQuery(c, BlockQuery);
-    const entry = await entryOf(id, entryId);
-    if (!entry || entry.type !== "message" || entry.message?.role !== "assistant") fail(404, "Assistant message not found");
-    const content = entry.message.content;
-    const block: unknown = Array.isArray(content) ? content[blockIndex] : undefined;
-    if (!isRecord(block) || block.type !== "thinking" || typeof block.thinking !== "string") fail(404, "Thinking block not found");
-    return c.json({ thinking: block.thinking });
-  });
-
-  app.get("/api/sessions/:id/entries/:entryId/tool-result-image", async (c) => {
-    const { id, entryId } = params(c);
-    const { blockIndex } = readQuery(c, BlockQuery);
-    const entry = await entryOf(id, entryId);
-    if (!entry || entry.type !== "message" || entry.message?.role !== "toolResult") fail(404, "Tool result not found");
-    const content = entry.message.content;
-    const image = base64Image(Array.isArray(content) ? content[blockIndex] : undefined);
-    if (!image) fail(404, "Tool result image not found");
-    // Only raster types: an SVG could carry script.
-    if (!TOOL_RESULT_IMAGE_MIMES.has(image.mime)) fail(415, "Unsupported image type");
-    const bytes = decodeBounded(image.data);
-    if (!bytes) fail(413, "Invalid or oversized image data");
-    return new Response(bytes, {
-      headers: {
-        "Content-Type": image.mime,
-        "Content-Length": String(bytes.byteLength),
-        "X-Content-Type-Options": "nosniff",
-        // pi only appends: an entry's block names these bytes for good.
-        "Cache-Control": "private, max-age=31536000, immutable",
-      },
-    });
-  });
+  }
 }
 
 function base64Image(block: unknown): { data: string; mime: string } | undefined {

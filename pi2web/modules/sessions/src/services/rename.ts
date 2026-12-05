@@ -4,7 +4,7 @@
 // between; a remote PC's session is resumed on its PC for that (T12.4).
 import { existsSync } from "node:fs";
 import { findSessionFile, readSessionCached, sessionsDir } from "@pi2web/session-files";
-import { fail, type ServerContext, type SessionProcess } from "@pi2web/server";
+import { ServiceError, type ServerContext, type SessionProcess } from "@pi2web/server";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -48,6 +48,6 @@ async function openLocal(ctx: ServerContext, id: string, automatic: boolean): Pr
   if (!file) return undefined;
   if (automatic && (await readSessionCached(file.path)).name) return "named";
   // pi refuses to open a session whose folder is gone (it offers a fork elsewhere instead).
-  if (!file.cwd || !existsSync(file.cwd)) fail(409, "The session's folder no longer exists, so pi cannot open it to rename it");
+  if (!file.cwd || !existsSync(file.cwd)) throw new ServiceError("conflict", "The session's folder no longer exists, so pi cannot open it to rename it");
   return ctx.processes.open({ sessionFile: file.path, cwd: file.cwd, sessionId: id });
 }

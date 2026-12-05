@@ -9,8 +9,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fakePiTestApp } from "@pi2web/server/testing";
 import type { SessionInfo } from "@pi2web/session-files";
-import { forkName } from "./fork.ts";
-import { sessionsModule } from "./index.ts";
+import { forkName } from "../services/session-fork.ts";
+import { sessionsModule } from "../index.ts";
 
 type T = { after(fn: () => unknown): void };
 const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();

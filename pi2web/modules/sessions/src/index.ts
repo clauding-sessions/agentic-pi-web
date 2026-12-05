@@ -1,12 +1,19 @@
-import { compress } from "hono/compress";
 import type { P2wModule } from "@pi2web/server";
-import { detailRoutes } from "./detail-routes.ts";
-import { exportRoutes } from "./export.ts";
-import { forkRoutes } from "./fork.ts";
-import { manageRoutes } from "./manage-routes.ts";
-import { listRoutes } from "./routes.ts";
-import { sessionState } from "./shared-state.ts";
-import { autoTitle, titleRoutes, TitleSettingsStore } from "./title.ts";
+import { compressSessionJson } from "./controllers/compression.ts";
+import { detailRoutes } from "./controllers/detail-routes.ts";
+import { exportRoutes } from "./controllers/export-routes.ts";
+import { forkRoutes } from "./controllers/fork-routes.ts";
+import { listRoutes } from "./controllers/list-routes.ts";
+import { manageRoutes } from "./controllers/manage-routes.ts";
+import { titleRoutes } from "./controllers/title-routes.ts";
+import { TitleSettingsStore } from "./models/title-settings-store.ts";
+import { autoTitle } from "./services/auto-title.ts";
+import { SessionDetailService } from "./services/session-detail-service.ts";
+import { SessionExportService } from "./services/session-export.ts";
+import { SessionForkService } from "./services/session-fork.ts";
+import { SessionListService } from "./services/session-list-service.ts";
+import { SessionManageService } from "./services/session-manage-service.ts";
+import { sessionState } from "./services/shared-state.ts";
 
 export const sessionsModule: P2wModule = {
   name: "sessions",
@@ -17,21 +24,17 @@ export const sessionsModule: P2wModule = {
     const { catalog, store } = sessionState(ctx);
     const titles = new TitleSettingsStore(ctx.config.stateDir);
     autoTitle(ctx, catalog, titles);
-    // A long list or history is megabytes of JSON; Pi Web had Next compress it.
-    // JSON only: images are compressed already, and the SSE stream is not here.
-    const json = compress({ contentTypeFilter: /^application\/json/ });
-    app.use("/api/sessions", json);
-    app.use("/api/sessions/*", json);
+    compressSessionJson(app);
     // The list's own paths (search) before `/api/sessions/:id`.
-    listRoutes(app, ctx, catalog, store);
+    listRoutes(app, new SessionListService(ctx, catalog, store));
     // Before the detail routes: `/api/sessions/ui-state` would otherwise read as a session id.
-    manageRoutes(app, ctx, catalog, store);
+    manageRoutes(app, new SessionManageService(ctx, catalog, store));
     titleRoutes(app, titles);
-    forkRoutes(app, ctx, catalog);
-    exportRoutes(app, ctx);
-    detailRoutes(app, ctx, catalog);
+    forkRoutes(app, new SessionForkService(ctx, catalog));
+    exportRoutes(app, new SessionExportService(ctx));
+    detailRoutes(app, new SessionDetailService(ctx, catalog));
   },
 };
 
 // The workflow engine's handover (Pi Session node, pruning, CLI sessions): module-workflows gets it from src/modules.ts.
-export { sessionOperations, type SessionOperations } from "./workflow-host.ts";
+export { sessionOperations, type SessionOperations } from "./services/workflow-host.ts";

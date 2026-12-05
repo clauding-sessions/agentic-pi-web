@@ -214,7 +214,7 @@ Not taken over:
 
 | Pi Web | Pi2Web |
 | --- | --- |
-| `app/api/sessions/export-route.test.mjs` | `modules/sessions/src/export.test.ts` (a private temporary folder per request, removed afterwards; the policy header, refusals, a link at the output) |
+| `app/api/sessions/export-route.test.mjs` | `modules/sessions/src/controllers/export-routes.test.ts` (a private temporary folder per request, removed afterwards; the policy header, refusals, a link at the output) |
 | `lib/content-disposition.test.mjs` | `packages/server/src/http.test.ts` (moved from T5.1: the export is its first user) |
 | (new) | `src/export.integration.test.ts`: pi's exporter at rest, running and with the folder gone |
 | (new) | `src/export.e2e.test.ts`: Full history in the real UI; a script in the export has no cookie, storage or API |
@@ -223,9 +223,9 @@ Not taken over:
 
 | Pi Web | Pi2Web |
 | --- | --- |
-| `lib/session-fork.test.mjs`: naming | `packages/shared/src/session-fork-name.test.ts` (shortening, suffixes, the source's title); `packages/web/lib/session-fork-name.test.mjs` (the title equals the sidebar row's); `modules/sessions/src/fork.test.ts` (`forkName`: no title, blank title, a fork's suffix) |
-| `lib/session-fork.test.mjs`: the copy, refusals, Fork into another folder | `src/fork.integration.test.ts` against the real pi (pi makes every copy now); `modules/sessions/src/fork.test.ts` (refusals and their codes on the fake pi) |
-| `app/api/sessions/fork-route.test.mjs` | `modules/sessions/src/fork.test.ts`, `src/fork.integration.test.ts` (the copy's row, its origin, a source left as it was, `{ cwd }`) |
+| `lib/session-fork.test.mjs`: naming | `packages/shared/src/session-fork-name.test.ts` (shortening, suffixes, the source's title); `packages/web/lib/session-fork-name.test.mjs` (the title equals the sidebar row's); `modules/sessions/src/controllers/fork-routes.test.ts` (`forkName`: no title, blank title, a fork's suffix) |
+| `lib/session-fork.test.mjs`: the copy, refusals, Fork into another folder | `src/fork.integration.test.ts` against the real pi (pi makes every copy now); `modules/sessions/src/controllers/fork-routes.test.ts` (refusals and their codes on the fake pi) |
+| `app/api/sessions/fork-route.test.mjs` | `modules/sessions/src/controllers/fork-routes.test.ts`, `src/fork.integration.test.ts` (the copy's row, its origin, a source left as it was, `{ cwd }`) |
 | `lib/rpc-manager.test.mjs`: fork, clone, `session_before_fork` | `modules/chat/src/services/fork.test.ts` (the process follows pi, pages reconnect, refusals) and `src/fork.integration.test.ts` (fork, clone, a handler that cancels) |
 | `hooks/fork-draft.test.mjs` | unchanged, reading `hooks/useSessionFork.ts` |
 | (new) | `src/fork.e2e.test.ts`: Fork, Fork from a message and /clone in the real UI |
@@ -238,14 +238,14 @@ Not taken over:
 
 | Pi Web | Pi2Web |
 | --- | --- |
-| `lib/session-ui-state-shared.test.mjs` | `modules/sessions/src/ui-state.test.mjs` (the shared rules from `@pi2web/shared/ui-state*`; the parse cases against the Zod schema) |
-| `lib/session-ui-state.test.mjs` | `modules/sessions/src/ui-state-store.test.mjs` (the file now lives in Pi2Web's state directory; the lock is a lock file) |
+| `lib/session-ui-state-shared.test.mjs` | `modules/sessions/src/models/ui-state.test.mjs` (the shared rules from `@pi2web/shared/ui-state*`; the parse cases against the Zod schema) |
+| `lib/session-ui-state.test.mjs` | `modules/sessions/src/models/ui-state-store.test.mjs` (the file now lives in Pi2Web's state directory; the lock is a lock file) |
 | `app/api/sessions/ui-state/route.test.mjs` | `manage-routes.test.ts` (round trip, revision in the running poll, refusals, no room for a name) |
 | `app/api/sessions/delete-route.test.mjs` | `manage-routes.test.ts` (subagents with their parent, running families kept, re-pointing to the nearest ancestor or none, refusals) |
 | `app/api/sessions/runtime-route.test.mjs`: the deletion cases | `manage-routes.test.ts` (an unsaved session's pi stopped, subagent descendants, pins forgotten) |
 | `app/api/sessions/rename-route.test.mjs` | `src/sessions.integration.test.ts` against the real pi (running and idle, a gone folder); the wrapper races are gone with the wrapper |
 | `app/api/sessions/stats-route.test.mjs` | `manage-routes.test.ts` (totals, model and thinking, unknown ids, refusals) |
-| `lib/session-title.test.mjs` | `modules/sessions/src/title-text.test.ts` (answer cleanup, input, pi's events); `src/sessions.integration.test.ts` (a new session named with the chosen model, the user's name holds). The transcript and thinking-level cases are gone: the title reads the first message only, and pi clamps the level |
+| `lib/session-title.test.mjs` | `modules/sessions/src/services/title-text.test.ts` (answer cleanup, input, pi's events); `src/sessions.integration.test.ts` (a new session named with the chosen model, the user's name holds). The transcript and thinking-level cases are gone: the title reads the first message only, and pi clamps the level |
 | (new) | `src/sidebar.e2e.test.ts`: the sidebar in the real UI |
 
 Moved: `app/api/sessions/export-route.test.mjs` to T4.4,
@@ -348,7 +348,7 @@ Moved to T7.3: `lib/subagent-skills.test.mjs`, `lib/subagent-skills.integration.
 | `app/api/tools/settings/route.test.mjs`, `lib/codemode-settings.test.mjs` | `general.test.ts` (built-in tools as minimal edits, Code mode, `codemode.mode`, `codemode.inlineBudget`, one change per request) |
 | `lib/powershell-settings.test.mjs` | `general.test.ts` for the built-in tools; the PowerShell switch is gone (Linux and macOS only) |
 | `app/api/subagents/settings/route.test.mjs`, `lib/subagent-settings.test.mjs` | `general.test.ts` (the switch and the limit, 0600, other keys kept); the per-profile switch moves to T7.3 |
-| `lib/transcript-notices.test.mjs` | `packages/session-files/src/notices.test.ts` (cache misses and their cause, compaction, cache warming, summary costs, dropped reasoning, the live tracker), `modules/sessions/src/routes.test.ts` (history pages carry them, the switch changes the snapshot) |
+| `lib/transcript-notices.test.mjs` | `packages/session-files/src/notices.test.ts` (cache misses and their cause, compaction, cache warming, summary costs, dropped reasoning, the live tracker), `modules/sessions/src/controllers/list-routes.test.ts` (history pages carry them, the switch changes the snapshot) |
 | `lib/chat-only.test.mjs`, `lib/codemode-workers.test.mjs`, `lib/subagent-codemode-scope.integration.test.mjs` | Moved to T7.4 (tool presets, Chat only; see there) and T7.3 (subagents): they need the bridge |
 
 ### T7.2 (done)
@@ -375,7 +375,7 @@ Subagents:
 | `lib/subagent-extension.test.mjs`, `lib/subagent-extension.integration.test.mjs` | `packages/bridge/src/subagents.test.ts` (three `model-only` tools, the request per call, cancel on abort, entries limited to the subagent types), `src/subagents.integration.test.ts` (no `Agent` with the switch off, the description lists the profiles). The legacy extension removal is dropped (TASKS T7.3) |
 | `lib/subagent-runtime.test.mjs`, `lib/subagent-runtime.integration.test.mjs`, `lib/subagent-wait.test.mjs`, `lib/subagent-parent-completion.integration.test.mjs` | `src/subagents.integration.test.ts` against the real pi: foreground result, entries `queued`, `running`, `completed`, a background report that starts the parent's turn, collecting with `get_subagent_result`, another session's child not found, Stop reaching the child, a reopened child keeping its limits; `modules/subagents/src/run-text.test.ts` (outcome from `stopReason`, the texts). Turn limits, worktrees and Code mode are not ported |
 | `lib/subagent-queue.test.mjs` | `src/subagents.integration.test.ts` (`maxConcurrent` 1: the second waits queued, never both running) |
-| `lib/rpc-manager-subagent-idle.integration.test.mjs` | `modules/sessions/src/routes.test.ts` (a child left `running` without a run reads `interrupted`), the lease's `subagentsActive` |
+| `lib/rpc-manager-subagent-idle.integration.test.mjs` | `modules/sessions/src/controllers/list-routes.test.ts` (a child left `running` without a run reads `interrupted`), the lease's `subagentsActive` |
 | `lib/subagent-model.test.mjs` | pi's `--model` resolves `provider/id` and bare ids itself; the order call, profile, parent is in `tool-setup.ts` |
 | `lib/subagent-project-trust.integration.test.mjs` | A child is a session of its folder and runs on its trust decision (T5.4 tests); project profiles only in trusted folders (`profiles.test.ts`) |
 | `src/subagents.e2e.test.ts` | New: the child's work opens in the side panel from the parent's tool card |
@@ -449,7 +449,7 @@ New: `packages/workflows/src/agent/public-input.test.mjs` (W2: which nodes are p
 - `workflow-plugins/{email,github,http,telegram}/test/*.test.mjs` (9 tests) run from `pi2web/workflow-plugins/`; the plugins' `../../../packages/workflow-sdk/src/index.ts` import resolves to the SDK in `pi2web/packages/workflow-sdk`. Unchanged apart from a removed unused assignment (telegram) that lint reported.
 - `packages/workflow-sdk/` is the SDK from the old tree, renamed `@pi2web/workflow-sdk`; `test/compat.ts` checks against `packages/workflows` (its old counterpart was Pi Web's `lib/workflows`). Its `examples/hello-plugin/test` runs in the glob.
 - `lib/workflows/plugins/bundled.integration.test.mjs` → `modules/workflows/src/bundled-plugins.test.ts` (P7): the same assertions on the engine built with the bundled plugins from `plugin-discovery.ts`.
-- New: `modules/workflows/src/oauth2-routes.test.ts` (sign-in against a local token endpoint, PKCE, one-time state, the stored token decrypted from the database), `plugin-discovery.test.ts`, `session-actions.test.ts`, `modules/sessions/src/session-markdown.test.ts`, `modules/sessions/src/workflow-host.test.ts` (a real Pi session file: stats, transcript, rename, pin, delete).
+- New: `modules/workflows/src/oauth2-routes.test.ts` (sign-in against a local token endpoint, PKCE, one-time state, the stored token decrypted from the database), `plugin-discovery.test.ts`, `session-actions.test.ts`, `modules/sessions/src/services/session-markdown.test.ts`, `modules/sessions/src/services/workflow-host.test.ts` (a real Pi session file: stats, transcript, rename, pin, delete).
 - `packages/pi-rpc/src/testing/fake-pi.ts` answers `set_session_name`, which the rename path needs.
 
 ### T9.6 (workflow UI and E2E, done)

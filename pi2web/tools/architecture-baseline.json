@@ -57,67 +57,6 @@
     "module-layout": 1,
     "http-outside-controller": 2
   },
-  "modules/sessions/src/delete.ts": {
-    "module-layout": 1
-  },
-  "modules/sessions/src/detail-routes.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 1
-  },
-  "modules/sessions/src/export.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 1
-  },
-  "modules/sessions/src/fork.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 3
-  },
-  "modules/sessions/src/index.ts": {
-    "http-outside-controller": 1
-  },
-  "modules/sessions/src/live.ts": {
-    "module-layout": 1
-  },
-  "modules/sessions/src/manage-routes.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 1
-  },
-  "modules/sessions/src/rename.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 1
-  },
-  "modules/sessions/src/routes.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 1
-  },
-  "modules/sessions/src/schemas.ts": {
-    "module-layout": 1
-  },
-  "modules/sessions/src/session-markdown.ts": {
-    "module-layout": 1
-  },
-  "modules/sessions/src/shared-state.ts": {
-    "module-layout": 1
-  },
-  "modules/sessions/src/side.ts": {
-    "module-layout": 1
-  },
-  "modules/sessions/src/title-text.ts": {
-    "module-layout": 1
-  },
-  "modules/sessions/src/title.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 1
-  },
-  "modules/sessions/src/ui-state-schema.ts": {
-    "module-layout": 1
-  },
-  "modules/sessions/src/ui-state-store.ts": {
-    "module-layout": 1
-  },
-  "modules/sessions/src/workflow-host.ts": {
-    "module-layout": 1
-  },
   "modules/settings/src/app-update.ts": {
     "module-layout": 1
   },

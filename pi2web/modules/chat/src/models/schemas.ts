@@ -8,7 +8,7 @@ export const ToolNamesSchema = z.array(z.string().regex(/^[a-z]{1,32}$/)).max(16
  * switch the process to the copy, so the route follows them (fork.ts);
  * new_session and switch_session are not sent; export_html, which writes a
  * file wherever it is told, is not either: the export route runs
- * `pi --export` (modules/sessions/src/export.ts).
+ * `pi --export` (modules/sessions/src/controllers/export-routes.ts).
  */
 export const FORWARDED_COMMANDS = [
   "prompt",

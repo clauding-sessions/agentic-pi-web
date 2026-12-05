@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ServerContext, SessionProcess } from "@pi2web/server";
 import type { SessionCatalog } from "@pi2web/session-files";
-import { autoTitle, TitleSettingsStore } from "./title.ts";
+import { TitleSettingsStore } from "../models/title-settings-store.ts";
+import { autoTitle } from "./auto-title.ts";
 
 type Listener = (event: { type: string; message?: unknown }) => void;
 

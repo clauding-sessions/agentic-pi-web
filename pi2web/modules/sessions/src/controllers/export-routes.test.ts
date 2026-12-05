@@ -9,8 +9,8 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fakeExportHtml, fakePiTestApp } from "@pi2web/server/testing";
 import type { ExportPiHtml } from "@pi2web/server";
-import { EXPORT_CSP } from "./export.ts";
-import { sessionsModule } from "./index.ts";
+import { EXPORT_CSP } from "../services/session-export.ts";
+import { sessionsModule } from "../index.ts";
 
 type T = { after(fn: () => unknown): void };
 const ID = "11111111-1111-4111-8111-111111111111";

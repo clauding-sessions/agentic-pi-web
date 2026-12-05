@@ -5,14 +5,13 @@
 // sandboxed document (S3, PLAN §8 E17): its scripts run, but in an opaque
 // origin with no cookies, storage or same-origin requests, and nothing may
 // frame it. Beyond the task's header, it may load nothing from the network.
-import { mkdtemp, open, rm } from "node:fs/promises";
+import { mkdtemp, open, rm, type FileHandle } from "node:fs/promises";
 import { constants } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
+import { ServiceError, type ServerContext } from "@pi2web/server";
 import { findSessionFile, sessionsDir } from "@pi2web/session-files";
-import { contentDisposition, fail, readQuery, type App, type ServerContext } from "@pi2web/server";
-import { ExportQuery, SessionIdSchema } from "./schemas.ts";
 
 /**
  * The export's own policy. `sandbox allow-scripts allow-popups` and
@@ -39,30 +38,37 @@ const MAX_CONCURRENT = 4;
 /** pi's export of a session pi2web can list stays far below this; a larger file is not sent. */
 const MAX_EXPORT_BYTES = 1024 * 1024 * 1024;
 
-export function exportRoutes(app: App, ctx: ServerContext): void {
-  let active = 0;
+export interface SessionExport {
+  /** The file name the browser saves it under. */
+  name: string;
+  size: number;
+  body: ReadableStream<Uint8Array>;
+}
 
-  app.get("/api/sessions/:id/export", async (c) => {
-    const parsedId = SessionIdSchema.safeParse(c.req.param("id"));
-    if (!parsedId.success) fail(400, "Invalid session id");
-    const id = parsedId.data;
-    const { inline } = readQuery(c, ExportQuery);
+export class SessionExportService {
+  readonly #ctx: ServerContext;
+  #active = 0;
+
+  constructor(ctx: ServerContext) {
+    this.#ctx = ctx;
+  }
+
+  /** pi's HTML export of the session, as a stream that closes its file when read. */
+  async export(id: string): Promise<SessionExport> {
+    const ctx = this.#ctx;
     // The path comes from pi's session directory by the checked header, never from the client.
     const file = await findSessionFile(await sessionsDir(ctx.config), id);
     if (!file) {
       // pi writes a session with its first reply.
-      if (ctx.processes.get(id)) fail(409, "Nothing to export yet: the session has not been saved");
-      fail(404, "Session not found");
+      if (ctx.processes.get(id)) throw new ServiceError("conflict", "Nothing to export yet: the session has not been saved");
+      throw new ServiceError("not_found", "Session not found");
     }
-    if (active >= MAX_CONCURRENT) {
-      c.header("Retry-After", "5");
-      fail(503, "Too many exports at once. Try again in a moment.");
-    }
+    if (this.#active >= MAX_CONCURRENT) throw new ServiceError("unavailable", "Too many exports at once. Try again in a moment.");
 
-    active++;
+    this.#active++;
     // Per request and private (0700): no other local user can read or swap the output.
     const dir = await mkdtemp(join(tmpdir(), "pi2web-export-"));
-    let handle;
+    let handle: FileHandle | undefined;
     try {
       const output = join(dir, "session.html");
       try {
@@ -70,29 +76,27 @@ export function exportRoutes(app: App, ctx: ServerContext): void {
         await ctx.processes.exportHtml(file.path, output, { cwd: dir, timeoutMs: EXPORT_TIMEOUT_MS });
       } catch (error) {
         ctx.log.warn(`Export of session ${id} failed: ${error instanceof Error ? error.message : "unknown error"}.`);
-        fail(500, "pi could not export the session");
+        throw exportFailed();
       }
-      handle = await open(output, constants.O_RDONLY | constants.O_NOFOLLOW).catch(() => fail(500, "pi could not export the session"));
+      handle = await open(output, constants.O_RDONLY | constants.O_NOFOLLOW).catch(() => {
+        throw exportFailed();
+      });
       const info = await handle.stat();
-      if (!info.isFile()) fail(500, "pi could not export the session");
-      if (info.size > MAX_EXPORT_BYTES) fail(413, "The export is too large to send");
+      if (!info.isFile()) throw exportFailed();
+      if (info.size > MAX_EXPORT_BYTES) throw new ServiceError("too_large", "The export is too large to send");
       // The open handle keeps the file readable after its folder is gone.
       await rm(dir, { recursive: true, force: true });
-      const name = `pi-session-${basename(file.path, ".jsonl")}.html`;
-      const stream = Readable.toWeb(handle.createReadStream()) as ReadableStream<Uint8Array>;
+      const body = Readable.toWeb(handle.createReadStream()) as ReadableStream<Uint8Array>;
       handle = undefined;
-      return c.body(stream, 200, {
-        "Content-Type": "text/html; charset=utf-8",
-        "Content-Length": String(info.size),
-        "Content-Disposition": contentDisposition(inline === "1" ? "inline" : "attachment", name, "session.html"),
-        "Content-Security-Policy": EXPORT_CSP,
-        "X-Frame-Options": "DENY",
-        "Cache-Control": "no-store",
-      });
+      return { name: `pi-session-${basename(file.path, ".jsonl")}.html`, size: info.size, body };
     } finally {
-      active--;
+      this.#active--;
       await handle?.close();
       await rm(dir, { recursive: true, force: true });
     }
-  });
+  }
+}
+
+function exportFailed(): ServiceError {
+  return new ServiceError("failed", "pi could not export the session");
 }

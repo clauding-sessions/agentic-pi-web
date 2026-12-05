@@ -3,7 +3,7 @@
 // (docs/architecture.md: only controllers speak HTTP).
 
 /** `failed`: a known failure whose message is safe to show (a program that would not start). */
-export type ServiceErrorKind = "invalid" | "forbidden" | "not_found" | "conflict" | "too_large" | "unavailable" | "failed";
+export type ServiceErrorKind = "invalid" | "forbidden" | "not_found" | "conflict" | "too_large" | "unsupported" | "unavailable" | "failed";
 
 export class ServiceError extends Error {
   override name = "ServiceError";
@@ -17,7 +17,7 @@ export class ServiceError extends Error {
   }
 }
 
-type Status = 400 | 403 | 404 | 409 | 413 | 500 | 503;
+type Status = 400 | 403 | 404 | 409 | 413 | 415 | 500 | 503;
 
 const STATUS: Record<ServiceErrorKind, Status> = {
   invalid: 400,
@@ -25,6 +25,7 @@ const STATUS: Record<ServiceErrorKind, Status> = {
   not_found: 404,
   conflict: 409,
   too_large: 413,
+  unsupported: 415,
   unavailable: 503,
   failed: 500,
 };

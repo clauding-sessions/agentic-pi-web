@@ -51,12 +51,15 @@ Rules:
   `requireJsonBody`, `contentDisposition`) are imported in `controllers/` and
   nowhere else in a module.
 - **Controllers stay thin.** No `node:fs` and no `node:child_process`: what
-  needs the disk or a process is a service or a store.
+  needs the disk or a process is a service or a store. A controller may read
+  or write a store directly when that is all a route does; as soon as a rule
+  or a second step is involved, the work belongs in a service.
 - **Services report errors without HTTP.** They throw `ServiceError`
   (`@pi2web/server`) with a kind (`invalid`, `forbidden`, `not_found`,
-  `conflict`, `too_large`, `unavailable`); the server's error handler turns the
-  kind into a status code. Errors of the packages (`FileError`, `ProcessError`,
-  `WorktreeError`) carry a status and are mapped the same way.
+  `conflict`, `too_large`, `unsupported`, `unavailable`, `failed`); the
+  server's error handler turns the kind into a status code. Errors of the
+  packages (`FileError`, `WorktreeError`) carry a status; the controller turns
+  them into the answer.
 - **Modules are independent.** A module imports `packages/*`, never another
   module. Where one needs another's data, `src/modules.ts` hands it over.
 - **Downward only.** `models/` imports no service or controller; `services/`

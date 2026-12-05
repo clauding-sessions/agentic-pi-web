@@ -11,7 +11,7 @@ import { lstat, open, readdir, rename, stat, unlink, writeFile } from "node:fs/p
 import { dirname, join, relative, isAbsolute, resolve } from "node:path";
 import { SUBAGENT_META_TYPE, findSessionFile, readSessionHeader, sessionsDir, type SessionCatalog } from "@pi2web/session-files";
 import type { ServerContext } from "@pi2web/server";
-import type { UiStateStore } from "./ui-state-store.ts";
+import type { UiStateStore } from "../models/ui-state-store.ts";
 
 /** Most ids one POST /api/sessions/delete takes; the sidebar sends a bigger project in parts. */
 export const MAX_SESSION_DELETE_IDS = 500;
