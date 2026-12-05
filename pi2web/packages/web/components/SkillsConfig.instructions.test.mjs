@@ -6,7 +6,7 @@ const jiti = createJiti(import.meta.url, {
   jsx: { runtime: "automatic" },
   tsconfigPaths: true,
 });
-const { resolveSkillLink, skillInstructionsBody } = await jiti.import("./SkillsConfig.tsx");
+const { resolveSkillLink, skillInstructionsBody } = await jiti.import("../lib/skills.ts");
 
 test("skill instructions omit frontmatter and preserve the Markdown body", () => {
   assert.equal(

@@ -17,7 +17,7 @@ configSources.push(["McpConfig", await readSources(import.meta.url, "./McpConfig
 test("every add pane chooses its scope in one place: the save target under its title", async () => {
   const sources = Object.fromEntries(configSources);
   const panes = {
-    SkillsConfig: sources.SkillsConfig.match(/function AddSkillPanel[\s\S]*?\n\}\n/)?.[0] ?? "",
+    SkillsConfig: await readFile(new URL("./skills/AddSkillPanel.tsx", import.meta.url), "utf8"),
     PluginsConfig: await readFile(new URL("./plugins/AddPluginPanel.tsx", import.meta.url), "utf8"),
     AgentsConfig: sources.AgentsConfig,
     McpAddServer: await readFile(new URL("./mcp/McpAddServer.tsx", import.meta.url), "utf8"),
