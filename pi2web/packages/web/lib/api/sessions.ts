@@ -1,7 +1,7 @@
 // Sessions: the list and search, GET /api/sessions/[id] with its live state,
 // pages of its context and a thinking block's text, and rename, delete, fork.
 import type { SandboxChoice } from "../sandbox";
-import type { SessionFileStats } from "../session-stats";
+import { MAX_SESSION_STATS_IDS, type SessionFileStats, type SessionUsageSummary } from "../session-stats";
 import type { SessionSearchResponse } from "../session-search";
 import type { AgentMessage, SessionInfo, SessionTreeNode } from "../types";
 import type { AgentStateResponse } from "./agent";
@@ -103,4 +103,22 @@ export async function readThinking(sessionId: string, entryId: string, blockInde
   const data = await readOkJson<{ thinking?: unknown }>(response);
   if (typeof data.thinking !== "string") throw new Error("Invalid thinking response");
   return data.thinking;
+}
+
+/**
+ * Every id's usage, read in batches the stats route accepts (#1728): a family
+ * past MAX_SESSION_STATS_IDS sent in one request got a 400 and every row lost
+ * its numbers. Batches go one after another; null when any of them fails, so
+ * rows keep their last numbers rather than half the family dropping out.
+ */
+export async function readSessionUsage(ids: readonly string[], signal?: AbortSignal): Promise<Record<string, SessionUsageSummary> | null> {
+  const stats: Record<string, SessionUsageSummary> = {};
+  for (let start = 0; start < ids.length; start += MAX_SESSION_STATS_IDS) {
+    const res = await fetch("/api/sessions/stats", jsonRequest("POST", { ids: ids.slice(start, start + MAX_SESSION_STATS_IDS) }, { signal, cache: "no-store" }));
+    if (!res.ok) return null;
+    const data = await res.json() as { stats?: Record<string, SessionUsageSummary> };
+    if (!data.stats) return null;
+    Object.assign(stats, data.stats);
+  }
+  return stats;
 }

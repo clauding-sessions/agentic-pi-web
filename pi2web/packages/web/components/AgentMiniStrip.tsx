@@ -3,7 +3,8 @@ import { useHorizontalStrip } from "@/hooks/useHorizontalStrip";
 import { useI18n } from "@/hooks/useI18n";
 import { sideChatTitle } from "@/lib/session-family";
 import type { SessionInfo } from "@/lib/types";
-import { AgentKindIcon, StatusIcon, subagentTitle } from "./AgentSessionPanel";
+import { AgentKindIcon, StatusIcon } from "./agent-switcher/AgentIcons";
+import { subagentTitle } from "@/lib/agent-switcher";
 import { LockToggle } from "./LockToggle";
 
 interface Props {
