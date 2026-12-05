@@ -104,13 +104,6 @@
     "module-layout": 1,
     "http-outside-controller": 2
   },
-  "modules/git/src/routes.ts": {
-    "module-layout": 1,
-    "http-outside-controller": 1
-  },
-  "modules/git/src/schemas.ts": {
-    "module-layout": 1
-  },
   "modules/notify/src/endpoints.ts": {
     "module-layout": 1
   },

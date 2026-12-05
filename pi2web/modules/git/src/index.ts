@@ -1,7 +1,8 @@
 import type { P2wModule } from "@pi2web/server";
 import { localFileScope } from "@pi2web/files";
 import { SessionCatalog } from "@pi2web/session-files";
-import { gitRoutes } from "./routes.ts";
+import { gitRoutes } from "./controllers/git-routes.ts";
+import { GitService } from "./services/git-service.ts";
 
 export const gitModule: P2wModule = {
   name: "git",
@@ -12,6 +13,6 @@ export const gitModule: P2wModule = {
       sessions: () => catalog.list({ allowStale: true }),
       runningCwds: () => ctx.processes.sessions().map((p) => p.cwd),
     });
-    gitRoutes(app, ctx, scope);
+    gitRoutes(app, new GitService(scope, ctx.config.stateDir), ctx.log);
   },
 };

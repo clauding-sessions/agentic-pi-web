@@ -174,11 +174,11 @@ Not taken over:
 | `lib/git-changes.test.mjs` | `packages/git/src/status.test.mjs`, unchanged but for the import; its fsmonitor case (the hook ran with a cleaned environment) is replaced: no hook runs now (`run.test.ts`) |
 | `lib/git-literal-paths.test.mjs` | `packages/git/src/literal-paths.test.mjs` |
 | `lib/file-tree-visibility.test.mjs` | `packages/git/src/visibility.test.mjs` (`gitHiddenReasons`), unchanged but for the import |
-| `app/api/git/diff/route.test.mjs` | `modules/git/src/diff-routes.test.mjs`, the same cases on the Hono routes; the Windows junction case is a POSIX link here, which git takes for a file of its own (no diff) |
+| `app/api/git/diff/route.test.mjs` | `modules/git/src/controllers/diff-routes.test.mjs`, the same cases on the Hono routes; the Windows junction case is a POSIX link here, which git takes for a file of its own (no diff) |
 | `lib/worktree.test.mjs`: worktree operations | `packages/git/src/worktree.test.ts` (list, New worktree, refusals #1431, removal, bare clones #1049, submodules) |
 | `app/api/files/list-route.test.mjs`, `app/api/file-index/route.test.mjs`: the Git half | `modules/files/src/read-routes.test.ts` (a tracked `build/`, an ignored `dist/`, a merge conflict listed once) |
 | (new) | `packages/git/src/run.test.ts`: the acceptance. A repository whose config names fsmonitor, hooks, filters, a diff driver, textconv and an external diff goes through every git function; nothing runs. Also: the environment, the user's own filters kept |
-| (new) | `modules/git/src/routes.test.ts`: status, worktrees in the page's shapes, refusals |
+| (new) | `modules/git/src/controllers/git-routes.test.ts`: status, worktrees in the page's shapes, refusals |
 
 Not taken over:
 - `lib/worktree.test.mjs`: `resolveProject` and its cache (killed git, shared runs, cached answers). Pi2Web groups projects from git's files without running git (`packages/session-files/src/project.ts`, T4.1).

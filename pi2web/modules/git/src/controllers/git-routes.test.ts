@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { ChosenFolders } from "@pi2web/files";
 import { fakePiTestApp } from "@pi2web/server/testing";
-import { gitModule } from "./index.ts";
+import { gitModule } from "../index.ts";
 
 type T = { after(fn: () => unknown): void };
 const IDENTITY = ["-c", "user.name=P2W Test", "-c", "user.email=p2w@example.invalid", "-c", "commit.gpgsign=false"];

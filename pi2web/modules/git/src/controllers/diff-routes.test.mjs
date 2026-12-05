@@ -8,7 +8,7 @@ import path from "node:path";
 import test from "node:test";
 import { ChosenFolders } from "@pi2web/files";
 import { fakePiTestApp } from "@pi2web/server/testing";
-import { gitModule } from "./index.ts";
+import { gitModule } from "../index.ts";
 
 const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "p2w-git-diff-route-")));
 const stateDir = path.join(base, "state");
