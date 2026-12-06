@@ -1,9 +1,14 @@
+// What the app asks of the session sidebar (components/SessionSidebar.tsx):
+// how a pick opens a session, and the handle the bar above a fresh composer
+// moves it through.
 import type { NewSessionTarget, ProjectChoice } from "@/lib/new-session-context";
+
 /** How a pick in the sidebar opens a session. */
 export interface SelectSessionOptions {
   /** Leave a phone's drawer open: the sidebar has more to show (a fork's revealed row and its toast). */
   keepSidebarOpen?: boolean;
 }
+
 /**
  * How the bar above a fresh composer (components/NewSessionContextBar.tsx)
  * moves it: the sidebar keeps the cwd and the project identity, so every
@@ -28,4 +33,3 @@ export interface SessionSidebarControl {
    *  its parent's tab, as a search hit opens it); false when it is not listed. */
   openSession(sessionId: string): boolean;
 }
-

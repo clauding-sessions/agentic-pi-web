@@ -5,7 +5,7 @@ import { usePiVersion } from "@/hooks/usePiVersion";
 
 /**
  * The sidebar's brand with the files below the sessions (its toolbar row,
- * components/SessionSidebar.tsx; the tabs layout has its tabs there), with
+ * components/session-sidebar/SidebarHeader.tsx; the tabs layout has its tabs there), with
  * the old sidebar's easter egg: a click scrambles "Pi Web" into the versions
  * (pi-web's, a "p", pi's) in the accent; they scramble back after
  * VERSION_SHOWN_MS, or at once on a second click.

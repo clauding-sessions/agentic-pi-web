@@ -26,7 +26,8 @@ const dropdownSource = await readFile(new URL("./app-shell/TopPanelDropdown.tsx"
 const layoutSource = await readFile(new URL("../hooks/app-shell/useShellLayout.ts", import.meta.url), "utf8");
 const navigationSource = await readFile(new URL("../hooks/app-shell/useWorkspaceNavigation.ts", import.meta.url), "utf8");
 const lifecycleSource = await readFile(new URL("../hooks/app-shell/useSessionLifecycle.ts", import.meta.url), "utf8");
-const sidebarSource = await readFile(new URL("./SessionSidebar.tsx", import.meta.url), "utf8");
+// The sidebar's session list and its running poll (hooks/session-sidebar/useSessionList.ts).
+const sidebarSource = await readFile(new URL("../hooks/session-sidebar/useSessionList.ts", import.meta.url), "utf8");
 const panelCss = await readFile(new URL("../app/debug-panel.css", import.meta.url), "utf8");
 // The panel's sources: its component, its parts in debug/ and its stylesheet.
 const panelSource = `${await readSources(import.meta.url, "./DebugPanel.tsx", "./debug/")}\n${panelCss}`;
