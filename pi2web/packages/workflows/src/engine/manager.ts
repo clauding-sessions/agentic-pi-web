@@ -87,7 +87,8 @@ export class ExecutionManager {
     this.heartbeatTimer.unref?.();
   }
 
-  stopHeartbeat(): void {
+  /** Stops the heartbeat and the wait sweeper. */
+  private stopTimers(): void {
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
     this.heartbeatTimer = undefined;
     if (this.sweepTimer) clearInterval(this.sweepTimer);
@@ -118,7 +119,7 @@ export class ExecutionManager {
   /** Stops accepting new starts (graceful shutdown). */
   close(): void {
     this.accepting = false;
-    this.stopHeartbeat();
+    this.stopTimers();
   }
 
   /**

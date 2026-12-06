@@ -5,7 +5,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { agentMayWrite } from "./agent/privileges.ts";
 import { registerAgentPersistence } from "./agent/session.ts";
-import { cancelEvaluation, EvaluationRepository, startEvaluation } from "./evaluations.ts"; // P6
+import { cancelEvaluation, EvaluationRepository, startEvaluation } from "./evaluations.ts";
 import { registerEvaluationDatasets } from "./nodes/evaluation.ts";
 import { CredentialRepository } from "./credentials/store.ts";
 import { publishExecutionEvent } from "./engine/events.ts";
@@ -62,7 +62,7 @@ export interface WorkflowService {
   recover(crashedIds?: readonly string[]): { requeued: number; resumed: number };
   /** Rebuilds the registry from the built-ins and these plugin packages (11 §4); active workflows that use plugin types are activated again with the new modules. */
   reloadPlugins(dirs: readonly string[]): Promise<LoadedPlugin[]>;
-  /** Finds the plugin packages (bundled, Settings › Plugins; plugins/discover.ts) and reloads them (P7). */
+  /** Finds the plugin packages (bundled, Settings › Plugins; the host's discoverPlugins) and reloads them (P7). */
   syncPlugins(): Promise<LoadedPlugin[]>;
   readonly plugins: readonly LoadedPlugin[];
   /** Pruning (01 §5): executions, their files, versions, audit; returns what went. */
@@ -110,7 +110,10 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     validate,
     isProjectTrusted: (cwd) => host.isProjectTrusted?.(cwd) ?? false,
   });
-
+  const resolveCredential = (id: string) => {
+    const { summary, data } = credentials.decrypt(id);
+    return { id: summary.id, name: summary.name, type: summary.type, data };
+  };
 
   /** A project workflow runs only in a trusted project (12 §4), also when started by hand. */
   const assertTrusted = (workflowId: string) => {
@@ -143,11 +146,8 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
         console.error(`[workflow] could not save static data of ${workflowId}:`, error instanceof Error ? error.message : error);
       }
     },
-    assertCwdAllowed: assertCwdAllowed,
-    resolveCredential: (id) => {
-      const { summary, data } = credentials.decrypt(id);
-      return { id: summary.id, name: summary.name, type: summary.type, data };
-    },
+    assertCwdAllowed,
+    resolveCredential,
     saveCredentialData: (id, data) => {
       try {
         credentials.update(id, { data });
@@ -179,10 +179,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     lockPath: workflowsLockPath(agentDir),
     workflowsDir: workflowsDir(agentDir),
     watchDirs: () => store.watchedDirs(),
-    resolveCredential: (id) => {
-      const { summary, data } = credentials.decrypt(id);
-      return { id: summary.id, name: summary.name, type: summary.type, data };
-    },
+    resolveCredential,
     saveCredentialData: (id, data) => credentials.update(id, { data }),
     registry: () => registry,
     load: (id) => store.get(id),
@@ -233,6 +230,10 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     return { executions: ids.length, versions, audit, sessions };
   }
 
+  const pruneInBackground = () => {
+    void prune().catch((error: unknown) => console.error("[pi2web:workflow] pruning failed:", error instanceof Error ? error.message : error));
+  };
+
   let maintenanceTimer: ReturnType<typeof setInterval> | undefined;
   let crashedAtBoot: string[] = [];
   function onTriggersReady(): void {
@@ -240,11 +241,10 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     const crashed = [...crashedAtBoot, ...executions.markCrashed().map((summary) => summary.id)];
     crashedAtBoot = [];
     recovery.recover(crashed);
-    void prune().catch((error: unknown) => console.error("[pi2web:workflow] pruning failed:", error instanceof Error ? error.message : error));
+    pruneInBackground();
     if (maintenanceTimer) return;
     maintenanceTimer = setInterval(() => {
-      if (triggers.status !== "ready") return;
-      void prune().catch((error: unknown) => console.error("[pi2web:workflow] pruning failed:", error instanceof Error ? error.message : error));
+      if (triggers.status === "ready") pruneInBackground();
     }, 60 * 60_000);
     maintenanceTimer.unref?.();
   }
@@ -279,7 +279,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
       return started;
     },
     validate,
-    assertCwdAllowed: assertCwdAllowed,
+    assertCwdAllowed,
     run: (input) => {
       assertTrusted(input.workflow.id);
       return manager.start(input);

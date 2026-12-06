@@ -2,6 +2,7 @@
 // `execute`, built per run from the runner's state (NodeContextHost) and the
 // run's own inputs and collectors (NodeRunScope), and the resolution of
 // parameter values through the expression sandbox.
+import { isRecord } from "@pi2web/shared/is-record";
 import { WorkflowError } from "../errors.ts";
 import type { ExpressionDataSource, ExpressionSandbox } from "../expressions/sandbox.ts";
 import { compareByPosition, type WorkflowGraph } from "../graph.ts";
@@ -12,10 +13,6 @@ import type { NodeTypeRegistry, RegisteredNodeType } from "../registry.ts";
 import type { ConnectionType, CustomData, ExecutionEvent, Item, NodeError, NodeRunHint, Params, RunData, Usage, WorkflowFile, WorkflowNode } from "../types.ts";
 import type { RunDataView } from "./run-data-view.ts";
 import { formUrlOf, type RunOptions, type StackEntry, WaitSignal } from "./run-types.ts";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** The runner's state a node's context reads and writes. */
 export interface NodeContextHost {

@@ -1,10 +1,11 @@
 // Loading a workflow plugin package (11-plugins.md §1, §4): the `pi.workflow` manifest,
 // its node and credential modules, isolated failures. A plugin with any broken module registers
-// nothing (its errors are reported); the others load. plugins/discover.ts finds the packages.
+// nothing (its errors are reported); the others load. The host's discoverPlugins finds the packages.
 
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isRecord } from "@pi2web/shared/is-record";
 import { RESERVED_NAMESPACES, validateCredentialModule, validateNodeTypeModule, type NodeTypeRegistry } from "../registry.ts";
 import type { CredentialTypeModule, NodeType } from "../node-types.ts";
 
@@ -22,10 +23,6 @@ export interface LoadedPlugin {
   /** Set by service.syncPlugins(): shipped with Pi2Web, or a package of Settings › Plugins. */
   origin?: "bundled" | "package";
   source?: string;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** A module path of the manifest, inside the package (no escaping with ../ or absolute paths). */

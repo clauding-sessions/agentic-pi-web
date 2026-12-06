@@ -2,6 +2,7 @@
 // helpers that build and normalize one.
 
 import { z } from "zod";
+import { isRecord } from "@pi2web/shared/is-record";
 import { newId } from "./ids.ts";
 import type { Issue, WorkflowFile, WorkflowNode, WorkflowSettings } from "./types.ts";
 import { CONNECTION_TYPES, WORKFLOW_SCHEMA_VERSION } from "./types.ts";
@@ -113,10 +114,6 @@ export function checkWorkflowStructure(value: unknown): Issue[] {
 
 export function isWorkflowFile(value: unknown): value is WorkflowFile {
   return WorkflowFileSchema.safeParse(value).success;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**

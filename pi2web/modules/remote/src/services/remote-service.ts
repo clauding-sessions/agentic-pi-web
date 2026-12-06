@@ -77,13 +77,13 @@ export class RemoteService {
       audit: () => this.existing()?.audit,
       ...(options.archive ? { archive: options.archive } : {}),
     });
-    this.workspace = new RemoteWorkspace({ connections: this.connections, deviceName: (id) => this.activeDevices().find((d) => d.id === id)?.name });
+    this.workspace = new RemoteWorkspace({ connections: this.connections, deviceName: (id) => this.deviceName(id) });
     this.reads = new RemoteReads(this.connections, () => this.activeDevices());
     this.sessions = new RemoteSessions({
       connections: this.connections,
       processes: ctx.processes,
       reads: this.reads,
-      deviceName: (id) => this.activeDevices().find((d) => d.id === id)?.name,
+      deviceName: (id) => this.deviceName(id),
       models: async (id) => (this.modelSettings.mode(id) === "orchestrator" ? this.models.choice() : undefined),
     });
     // Remote sessions open like local ones (T12.4); their ids and folders never reach the local file system.
@@ -107,6 +107,11 @@ export class RemoteService {
   /** Paired devices that are not revoked; none while the mode was never on. */
   activeDevices(): { id: string; name: string }[] {
     return (this.existing()?.devices.list() ?? []).filter((d) => d.state === "active").map((d) => ({ id: d.id, name: d.name }));
+  }
+
+  /** The name of an active device; undefined for any other id. */
+  private deviceName(id: string): string | undefined {
+    return this.activeDevices().find((d) => d.id === id)?.name;
   }
 
   get settings(): RemoteSettings {

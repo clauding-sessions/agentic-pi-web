@@ -2,8 +2,7 @@
 // /form-waiting/<execution>/<token>; and the helpers the chat routes (chat-routes.ts) share.
 // Outside the password like /webhook; each checks the node's own auth, rate limits and sizes.
 
-import { timingSafeEqual } from "node:crypto";
-import { hashResumeToken } from "../engine/resume-token.ts";
+import { resumeTokenMatches } from "../engine/resume-token.ts";
 import type { RunResult } from "../engine/run-types.ts";
 import type { HostedFormPage } from "../node-types.ts";
 import type { WebhookResponse } from "../trigger-node-types.ts";
@@ -27,12 +26,6 @@ export function html(status: number, body: string, extra: Record<string, string>
 
 export function notice(status: number, title: string, message: string): Response {
   return html(status, renderCompletionPage(title, message));
-}
-
-function sameHash(left: string, right: string): boolean {
-  const a = Buffer.from(left, "hex");
-  const b = Buffer.from(right, "hex");
-  return a.length === b.length && a.length > 0 && timingSafeEqual(a, b);
 }
 
 export function shuttingDown(service: WorkflowService): boolean {
@@ -218,7 +211,7 @@ export async function handleFormWaiting(service: WorkflowService, request: Reque
   const state = service.manager.waitingState(executionId);
   // One answer for "no such page", "wrong token" and "already sent": nothing about the run leaks.
   const form = state?.request.form as HostedFormPage | undefined;
-  if (!form || !state?.tokenHash || !sameHash(state.tokenHash, hashResumeToken(token))) {
+  if (!form || !state?.tokenHash || !resumeTokenMatches(state.tokenHash, token)) {
     return notice(404, "Form not available", "This page was already submitted or is no longer open.");
   }
   if (method === "GET") return html(200, renderFormPage(form));

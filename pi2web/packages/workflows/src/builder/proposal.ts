@@ -2,6 +2,7 @@
 // diff against the editor's state (nodes matched by their stable id), and applying all of it or
 // only the nodes the person ticked. Client-safe: the editor renders the same diff.
 
+import { isRecord } from "@pi2web/shared/is-record";
 import { tidyUpPositions, uniqueNodeName } from "./layout.ts";
 import { newId } from "../ids.ts";
 import type { Connection, ConnectionType, Connections, WorkflowFile, WorkflowNode } from "../types.ts";
@@ -35,10 +36,6 @@ export interface WorkflowDiff {
   removedEdges: ProposalEdge[];
   /** Name, settings, tags or pin data differ (taken only when the whole proposal is accepted). */
   workflowFields: string[];
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function stable(value: unknown): string {

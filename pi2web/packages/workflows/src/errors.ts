@@ -30,14 +30,17 @@ export class WorkflowError extends Error {
   readonly description?: string;
   itemIndex?: number;
   readonly httpCode?: number;
+  /** What the API answer carries besides the message (an activation's issues). */
+  readonly details?: unknown;
 
-  constructor(code: string, message: string, options: { description?: string; itemIndex?: number; httpCode?: number; cause?: unknown } = {}) {
+  constructor(code: string, message: string, options: { description?: string; itemIndex?: number; httpCode?: number; details?: unknown; cause?: unknown } = {}) {
     super(message, options.cause === undefined ? undefined : { cause: options.cause });
     this.name = "WorkflowError";
     this.code = code;
     if (options.description !== undefined) this.description = options.description;
     if (options.itemIndex !== undefined) this.itemIndex = options.itemIndex;
     if (options.httpCode !== undefined) this.httpCode = options.httpCode;
+    if (options.details !== undefined) this.details = options.details;
   }
 }
 

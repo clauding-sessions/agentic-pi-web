@@ -1,6 +1,7 @@
 // NodeTypeRegistry: built-in and plugin node types behind one registration
 // function (11-plugins.md §4). Built-ins are registered exactly like plugins will be.
 
+import { isRecord } from "@pi2web/shared/is-record";
 import type { NodeProperty, NodeType, NodeTypeDescription, PortSpec } from "./node-types.ts";
 import { NODE_API_VERSION } from "./node-types.ts";
 import type { Params, WorkflowNode } from "./types.ts";
@@ -29,10 +30,6 @@ export class NodeTypeRegistryError extends Error {
     super(message);
     this.name = "NodeTypeRegistryError";
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function checkPorts(ports: unknown, label: string): void {

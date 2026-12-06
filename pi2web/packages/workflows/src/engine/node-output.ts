@@ -1,13 +1,10 @@
 // What a node returned, made into the run's data (02-engine.md §6, §7): the
 // output checked and normalized to items, linked to its input items
 // (pairedItem), and item errors applied the way the node's onError says.
+import { isRecord } from "@pi2web/shared/is-record";
 import { WorkflowError } from "../errors.ts";
 import { nodePorts, type NodeTypeRegistry } from "../registry.ts";
 import type { Item, NodeError, NodeRunHint, WorkflowNode } from "../types.ts";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /** The node's result as one item list per output; a value that is not an item becomes `{ json }`. */
 export function normalizeOutput(raw: unknown, nodeName: string, maxItemsPerOutput: number): Item[][] {

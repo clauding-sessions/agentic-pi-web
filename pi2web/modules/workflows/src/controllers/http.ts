@@ -55,8 +55,7 @@ export function errorAnswer(c: Ctx, error: unknown): Response {
   if (error instanceof WorkflowStoreError) return apiError(c, error.code, error.message, error.status as ContentfulStatusCode, error.details);
   if (error instanceof WorkflowError) {
     if (error.code === "queue_full") c.header("Retry-After", "30");
-    const details = (error as { details?: unknown }).details;
-    return apiError(c, error.code, error.message, undefined, details);
+    return apiError(c, error.code, error.message, undefined, error.details);
   }
   throw error;
 }

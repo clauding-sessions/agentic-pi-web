@@ -284,7 +284,7 @@ export class TriggerManager {
     const issues = this.activationIssues(workflow);
     const [problem] = issues;
     if (problem) {
-      throw Object.assign(new WorkflowError("activation_failed", problem.message), { details: { issues } });
+      throw new WorkflowError("activation_failed", problem.message, { details: { issues } });
     }
     const snapshot = structuredClone(workflow);
     const entry: ActiveWorkflow = { workflow: snapshot, triggers: [], routes: webhookRoutes(snapshot, this.triggerNodes(snapshot), "production") };
@@ -299,7 +299,7 @@ export class TriggerManager {
       for (const trigger of entry.triggers) await this.safeDeactivate(snapshot.id, trigger);
       this.scheduler.removeOwner(snapshot.id);
       const message = error instanceof Error ? error.message : String(error);
-      throw Object.assign(new WorkflowError("activation_failed", message), {
+      throw new WorkflowError("activation_failed", message, {
         details: { issues: [{ severity: "error", code: "invalid_parameter", message } satisfies Issue] },
       });
     }

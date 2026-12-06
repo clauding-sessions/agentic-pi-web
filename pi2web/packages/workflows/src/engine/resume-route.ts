@@ -2,22 +2,15 @@
 // (32 random bytes, kept as SHA-256, valid for one wait). The request becomes the Wait node's item.
 // Framework-free: the server mounts it on its public listener.
 
-import { timingSafeEqual } from "node:crypto";
 import type { WorkflowService } from "../service.ts";
 import { webhookSyncTimeoutMs } from "../triggers/webhook-router.ts";
-import { hashResumeToken } from "./resume-token.ts";
+import { resumeTokenMatches } from "./resume-token.ts";
 
 const MAX_BODY_BYTES = 16 * 1024 * 1024;
 const RATE_PER_MINUTE = 60;
 
 function json(status: number, body: unknown): Response {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
-}
-
-function sameHash(left: string, right: string): boolean {
-  const a = Buffer.from(left, "hex");
-  const b = Buffer.from(right, "hex");
-  return a.length === b.length && a.length > 0 && timingSafeEqual(a, b);
 }
 
 class BodyTooLarge extends Error {}
@@ -48,7 +41,7 @@ export async function handleResumeWebhook(service: WorkflowService, request: Req
   if (retry) return new Response(JSON.stringify({ code: "rate_limited", message: "Too many requests" }), { status: 429, headers: { "Retry-After": String(retry), "Content-Type": "application/json" } });
   const state = service.manager.waitingState(executionId);
   // One answer for "no such wait" and "wrong token": nothing about the execution leaks.
-  if (!state?.request.webhook || !state.tokenHash || !sameHash(state.tokenHash, hashResumeToken(token))) {
+  if (!state?.request.webhook || !state.tokenHash || !resumeTokenMatches(state.tokenHash, token)) {
     return json(404, { code: "not_waiting", message: "Nothing waits for this URL" });
   }
   // A form page resumes only through its form (/form-waiting), which checks the fields.
