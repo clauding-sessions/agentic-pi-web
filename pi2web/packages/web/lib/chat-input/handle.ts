@@ -1,9 +1,9 @@
-import type { UserMessage } from "@/lib/types";
-import type { SessionReferenceTarget } from "@/lib/session-reference-target";
+// What the chat composer lets its page do from outside: insert, replace and restore its draft,
+// add images and session chips, move the draft to another key, and focus it.
 import type { ChatDraftImage } from "@/lib/draft-store";
+import type { SessionReferenceTarget } from "@/lib/session-reference-target";
+import type { UserMessage } from "@/lib/types";
 
-// What the page can do with the composer (components/ChatInput.tsx): the shell, the sidebar and the
-// transcript insert into it, extensions set its text, and a move carries its draft along.
 export interface ChatInputHandle {
   insertText: (text: string) => void;
   /** Add a quoted session's chip: the sidebar's "Insert into chat", a dragged row, or the picker. */

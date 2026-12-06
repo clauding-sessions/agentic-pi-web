@@ -5,7 +5,8 @@ import test from "node:test";
 
 const settingsCssSource = await readFile(new URL("../app/settings.css", import.meta.url), "utf8");
 const chatWindowSource = await readFile(new URL("./ChatWindow.tsx", import.meta.url), "utf8");
-const chatInputSource = await readFile(new URL("./ChatInput.tsx", import.meta.url), "utf8");
+// The composer with its views: its controls row is in chat-input/.
+const chatInputSource = await readSources(import.meta.url, "./ChatInput.tsx", "./chat-input/");
 const extensionStatusBarSource = await readFile(new URL("./ExtensionStatusBar.tsx", import.meta.url), "utf8");
 // The MCP panel with all its parts: its Sign-in row and its add pane are in mcp/ too.
 const mcpConfigSource = await readSources(import.meta.url, "./McpConfig.tsx", "./mcp/");

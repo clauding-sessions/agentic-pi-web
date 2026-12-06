@@ -7,7 +7,7 @@ import { modelKey, recentUserInputs, toolsEditable } from "@/lib/chat-session-vi
 import { errorMessage } from "@/lib/errors";
 import { isHiddenRelation } from "@/lib/session-family";
 import type { SessionInfo } from "@/lib/types";
-import { ChatInput } from "../ChatInput";
+import { ChatInput } from "@/components/ChatInput";
 import type { ChatInputHandle } from "@/lib/chat-input/handle";
 
 interface Props {

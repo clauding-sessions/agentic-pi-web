@@ -31,7 +31,7 @@ import type { SettingsSection } from "@/lib/settings-navigation";
 import type { ToolEntry } from "@/lib/tool-presets";
 import type { SessionInfo, SessionTreeNode, UserMessage } from "@/lib/types";
 import { getTurnAnchors, hasTurnRef } from "@pi2web/shared/message-display";
-import { getUserMessageDraftImages, getUserMessageText } from "./ChatInput";
+import { getUserMessageDraftImages, getUserMessageText } from "@/lib/chat-input/attachments";
 import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { ChatMinimap } from "./ChatMinimap";
 import { DirectoryPicker } from "./DirectoryPicker";
