@@ -17,7 +17,7 @@ const { renderHook } = await import(pathToFileURL(shimPath).href);
 const { useAgentSession } = await jiti.import("./useAgentSession.ts");
 const { peekPageId } = await jiti.import("@/lib/page-debug");
 const { HIDDEN_PAGE_GRACE_MS } = await jiti.import("./usePageHidden.ts");
-// useAgentSession's SESSION_LEASE_RENEW_INTERVAL_MS.
+// useSessionLease's SESSION_LEASE_RENEW_INTERVAL_MS (hooks/agent-session/).
 const SESSION_LEASE_RENEW_MS = 30_000;
 const {
   canReleaseHiddenEventStream,

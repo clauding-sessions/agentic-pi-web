@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Script } from "node:vm";
 import ts from "typescript";
 import { createJiti } from "jiti";
+import { readSources } from "../test-support/sources.mjs";
 
 const jiti = createJiti(import.meta.url, { interopDefault: true, moduleCache: false });
 const { missingCwdFromBody } = await jiti.import("@pi2web/shared/missing-cwd");
@@ -14,7 +14,7 @@ const { readModels } = await api.import("../lib/api/models.ts");
 
 const source = ts.createSourceFile(
   "useAgentSession.ts",
-  await readFile(new URL("./useAgentSession.ts", import.meta.url), "utf8"),
+  await readSources(import.meta.url, "./useAgentSession.ts", "./agent-session/"),
   ts.ScriptTarget.Latest,
   true,
 );

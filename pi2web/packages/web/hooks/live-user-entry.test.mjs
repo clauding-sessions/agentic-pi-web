@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Script } from "node:vm";
 import ts from "typescript";
 import { createJiti } from "jiti";
+import { readSources } from "../test-support/sources.mjs";
 
 // #1746: a user message sent during the run had no entry id until the run's
 // end read the file, so it showed no "New session". The wrapper names its
@@ -14,7 +14,7 @@ const jiti = createJiti(import.meta.url, { interopDefault: true, alias: { "@": n
 const { withLiveUserEntryId } = await jiti.import("../lib/message-keys.ts");
 const { userMessageKey } = await jiti.import("../lib/prompt-recovery.ts");
 
-const source = ts.createSourceFile("useAgentSession.ts", await readFile(new URL("./useAgentSession.ts", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true);
+const source = ts.createSourceFile("useAgentSession.ts", await readSources(import.meta.url, "./useAgentSession.ts", "./agent-session/"), ts.ScriptTarget.Latest, true);
 const nodes = [];
 function visit(node) { nodes.push(node); ts.forEachChild(node, visit); }
 visit(source);

@@ -1,5 +1,6 @@
 // What a session's run hands the chat: its queue, a compaction's result, slash commands, a running
-// `!` command, how a run ended. Plain data; useAgentSession keeps the session.
+// `!` command, how a run ended, and what the composer gives it. Plain data; useAgentSession keeps the session.
+import type { UserMessage } from "./types";
 
 export interface QueuedMessages {
   steering: string[];
@@ -70,4 +71,23 @@ export type ConcreteThinkingLevel = Exclude<ThinkingLevelOption, "auto">;
 export interface NewSessionChoices {
   model: { provider: string; modelId: string } | null;
   thinkingLevel: ConcreteThinkingLevel | null;
+}
+
+/** What the controller asks of the composer: its draft, written from outside. */
+export interface ChatInputHandle {
+  insertText: (text: string) => void;
+  setText: (text: string) => void;
+  pasteText: (text: string) => void;
+  insertIfEmpty: (content: string) => void;
+  replaceMessage: (message: UserMessage) => void;
+  prependText: (text: string) => void;
+  addImages: (files: File[]) => void;
+  rekeyDraft: (previousKey: string, nextKey: string) => void;
+  restoreSubmission: (text: string, images?: Array<{ data: string; mimeType: string }>, targetDraftKey?: string) => void;
+}
+
+export interface AttachedImage {
+  data: string;
+  mimeType: string;
+  previewUrl: string;
 }

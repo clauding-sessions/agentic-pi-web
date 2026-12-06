@@ -100,7 +100,7 @@ test("New restores the draft after session navigation and workspace auto-restore
     callbackBody("handleSelectSession", "handleNewSession"),
     callbackBody("handleNewSession", "\n  // Global keyboard shortcuts"),
   ].join("\n");
-  const hookSource = await readFile(new URL("../useAgentSession.ts", import.meta.url), "utf8");
+  const hookSource = await readFile(new URL("../agent-session/useSessionMount.ts", import.meta.url), "utf8");
   const cleanupStart = hookSource.indexOf("    return () => {", hookSource.indexOf("  // Load session on mount"));
   const cleanupEnd = hookSource.indexOf("    // eslint-disable-next-line", cleanupStart);
 
@@ -159,10 +159,10 @@ test("New restores the draft after session navigation and workspace auto-restore
       // Run the actual hook cleanup with the outgoing mount's captured draft key.
       const makeCleanup = vm.runInContext(stripTypeScriptTypes(`((isNew, newSessionDraftKey) => {
         const sessionHookMountedRef = { current: true };
-        const newSessionPromotedRef = { current: false };
-        const releaseUnconfirmedSendRef = { current() {} };
+        const newSession = { newSessionPromotedRef: { current: false } };
+        const delivery = { releaseUnconfirmedSendRef: { current() {} } };
         const sessionIdRef = { current: null };
-        const dataRef = { current: null };
+        const view = { dataRef: { current: null } };
         const messagesRef = { current: [] };
         const entryIdsRef = { current: [] };
         const activeLeafIdRef = { current: null };

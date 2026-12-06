@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
+import { readSources } from "../test-support/sources.mjs";
 
 // TypeScript 6 prefixes its output with "use strict"; the excerpt must stay an expression.
 const USE_STRICT = /^"use strict";\s*/;
@@ -14,8 +14,7 @@ const USE_STRICT = /^"use strict";\s*/;
 // handleCompact), which reports itself: Compacting status, Stop compaction,
 // result banner, error.
 
-const read = async (path) => (await readFile(new URL(path, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
-const hookSource = await read("./useAgentSession.ts");
+const hookSource = (await readSources(import.meta.url, "./useAgentSession.ts", "./agent-session/")).replace(/\r\n/g, "\n");
 const hookFile = ts.createSourceFile("useAgentSession.ts", hookSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 
 /** The function a `const <name> = useCallback(fn, deps)` declaration wraps, as JavaScript. */
@@ -75,7 +74,7 @@ function hook() {
     },
     loadSession: async (...args) => { calls.reloads.push(args); return true; },
     promoteNewSession: () => { calls.promoted += 1; },
-    opts: { chatInputRef: { current: { prependText: (text) => calls.restored.push(text) } } },
+    chatInputRef: { current: { prependText: (text) => calls.restored.push(text) } },
   };
   for (const name of CALLBACKS) scope[name] = compiled[name](scope);
   return { run: scope.handleBuiltinSlashCommand, calls, finishCompaction: compact.resolve, failCompaction: compact.reject };

@@ -1,18 +1,17 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
 // TypeScript 6 prefixes its output with "use strict"; the excerpt must stay an expression.
 const USE_STRICT = /^"use strict";\s*/;
 import { bareMcpOpensSettings } from "../lib/mcp-command.ts";
+import { readSources } from "../test-support/sources.mjs";
 
 // A bare /mcp opens Settings › MCP when pi's built-in MCP extension owns it, or
 // when the session has no /mcp at all (ADR 0006, lib/mcp-command.ts). These tests
 // run the hook's own callbacks, taken from its source, against stubbed state.
 
-const read = async (path) => (await readFile(new URL(path, import.meta.url), "utf8")).replace(/\r\n/g, "\n");
-const hookSource = await read("./useAgentSession.ts");
+const hookSource = (await readSources(import.meta.url, "./useAgentSession.ts", "./agent-session/")).replace(/\r\n/g, "\n");
 const hookFile = ts.createSourceFile("useAgentSession.ts", hookSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
 
 /** The function a `const <name> = useCallback(fn, deps)` declaration wraps, as JavaScript. */
