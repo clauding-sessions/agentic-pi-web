@@ -12,8 +12,9 @@ nachvollziehbar sein; Lesbarkeit hat Vorrang.
 - Eine **automatische Prüfung** hält diesen Stand. Sie läuft in `npm test` und kennt sechs Regeln.
   Der Altbestand ist von 189 Dateien mit 360 Verstößen auf 32 Dateien gesunken. Übrig sind nur die
   140 direkten `fetch`-Aufrufe der Web-UI.
-- Die **Web-UI** ist der offene Teil: `fetch` in den Komponenten, sieben Dateien über 2 000 Zeilen,
-  ein flaches `lib/`. Der Plan steht als T11.1d in [TASKS.md](TASKS.md).
+- Die **Web-UI** ist seit T11.1d ebenso geschichtet (Nachtrag 2026-12-06): `fetch` nur in `lib/api/`,
+  keine Datei über 400 Zeilen, `lib/` nach Bereichen geordnet. Die Architektur- und die
+  Zeilen-Baseline sind leer. Einzelheiten im Abschnitt „Web-UI“ unten und in [TASKS.md](TASKS.md).
 
 ## Zielbild
 
@@ -157,34 +158,35 @@ Ein Commit je Modul, jeweils `T11.1c: …`.
 
 ## Offen
 
-### Web-UI (T11.1d, Plan in TASKS.md)
+### Web-UI (T11.1d, erledigt 2026-12-06)
 
-| Befund | Zahl |
+| Befund vorher | Stand jetzt |
 | --- | --- |
-| Direkte `fetch`-Aufrufe in Komponenten und Hooks, nicht in `lib/api/` | 140 in 41 Dateien; die meisten in `useAgentSession.ts` (17), `SessionSidebar.tsx` (13), `ModelsConfig.tsx` (11), `FileViewer.tsx` (9) |
-| Dateien über 2 000 Zeilen: mehrere Zuständigkeiten in einer Datei | 7: `ChatInput.tsx` 3 708, `useAgentSession.ts` 3 635, `SessionSidebar.tsx` 3 609, `AppShell.tsx` 3 042, `ModelsConfig.tsx` 2 730, `MessageView.tsx` 2 447, `FileViewer.tsx` 2 352 |
-| Flaches `lib/` | 152 Dateien ohne Tests; nur `i18n/` und `workflows/` sind Unterordner |
+| 140 direkte `fetch`-Aufrufe in 41 Dateien | alle in `lib/api/`; die Prüfung kennt keine Ausnahme mehr |
+| 7 Dateien über 2 000 Zeilen | geteilt: `ChatInput.tsx` 226, `useAgentSession.ts` 252, `SessionSidebar.tsx` 370, `AppShell.tsx` 383, `ModelsConfig.tsx` 284, `MessageView.tsx` 103, `FileViewer.tsx` 61 |
+| flaches `lib/` mit 152 Dateien | 24 Bereichsordner; oben nur die gemeinsamen Formen und vier kleine Helfer |
 
-Diese Dateien stammen aus Pi Web und sind durch 1 956 Browser-Tests abgesichert. Die Schritte 1 und
-2 (`lib/api/` anlegen, Aufrufe umziehen) sind mechanisch. Das Aufteilen der großen Dateien
-(Schritt 3) ist der größte Brocken.
+Die Prüfung (`pi2web/tools/architecture.ts`) kennt jetzt auch die Regeln der Web-App:
+
+- Modelle in `lib/` ohne React und ohne Service-Code; ein Hook gehört nach `hooks/`, ein `.ts`-Helfer
+  nicht nach `components/`;
+- Hooks importieren keine Komponenten;
+- keine relativen Importe zwischen Web-Ordnern und keine weiterleitenden Re-Exporte;
+- Controller mit Größengrenze.
 
 ### Kleinere Punkte
 
-- `modules/chat/src/views/dev-page.ts` ist laut Kommentar „Throwaway: the copied UI replaces it in
-  Phase 2“. Die Seite ist nur mit `P2W_DEV=1` erreichbar. Zu entscheiden: entfernen oder als
-  Diagnose-Seite behalten und den Kommentar anpassen.
-- 20 Dateien in `packages/workflows`, `packages/workflow-sdk` und `packages/shared` (`mcp-import-*`, `mcp-secrets`) stehen über dem
-  Zeilenbudget in `tools/loc-baseline.json`. Die größten sind `engine/runner.ts` (1 064) und
-  `mcp-import-core.ts` (1 226). Sie sind Pakete und keine Module, also fachlich geschlossen, aber
-  zu lang zum Lesen. Ein Kandidat für T11.3 („Zeilenbudget pro Modul“).
+- `modules/chat/src/views/dev-page.ts`: vorläufig als Diagnose-Seite behalten, denn
+  `dev-chat.e2e.test.ts` nutzt sie. Der Kommentar „Throwaway … Phase 2“ ist ersetzt (2026-12-06).
+  Ob sie bleibt, ist weiter offen (unten).
+- Erledigt in T11.1d: Die 20 Dateien in `packages/workflows`, `packages/workflow-sdk` und
+  `packages/shared` über dem Zeilenbudget sind geteilt; `tools/loc-baseline.json` ist leer.
 - Die großen Services in `settings` (`enabled-models.ts` 363, `auth/usage-normalize.ts` 370) und
   `chat` (`session-adapter.ts` 400, `chat-service.ts` 395) liegen knapp unter dem Budget. Wächst
   einer davon, sollte er geteilt werden statt das Budget zu erhöhen.
 
 ## Zur Entscheidung
 
-1. Kommt T11.1d (Web-UI) vor T11.2 (Paketierung), oder nach der Umstellung T11.4? Empfehlung:
-   Schritte 1 und 2 jetzt, denn sie sind risikoarm und leeren die Baseline. Schritt 3 danach, Datei
-   für Datei.
-2. `dev-page`: entfernen oder behalten?
+1. ~~Kommt T11.1d vor T11.2?~~ Erledigt: T11.1d ist abgeschlossen.
+2. `dev-page`: entfernen oder als Diagnose-Seite behalten? Empfehlung: behalten, sie kostet wenig und
+   prüft den Server ohne die Web-App.

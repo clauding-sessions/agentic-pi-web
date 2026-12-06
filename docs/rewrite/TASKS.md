@@ -993,7 +993,7 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
   - **Umfang:** alle elf Module in `controllers/`, `services/`, `models/`, `views/`; Controller dünn, Fachlogik in Services, Fehler als `ServiceError` statt HTTP-Status im Service.
   - **Ergebnis:** [REVIEW-ARCHITEKTUR.md](REVIEW-ARCHITEKTUR.md). Baseline von 189 Dateien (360 Verstöße) auf 32 Dateien, nur noch die 140 direkten `fetch`-Aufrufe der Web-UI (T11.1d). Ein Commit je Modul. Antworten, Status und Texte der Routen unverändert; ein dabei gefundener Fehler behoben (siehe Bericht). Keine Abweichung vom Plan.
 
-- [ ] **T11.1d Web-UI geschichtet**
+- [x] **T11.1d Web-UI geschichtet**
   - **Ziel:** Die Web-App folgt der Tabelle in `pi2web/docs/architecture.md` (View `components/`, Controller `hooks/`, Service `lib/api/`, Model übriges `lib/`); die Architektur-Baseline ist danach leer.
   - **Schritte** (je ein Commit, nach jedem Schritt Typecheck, Lint, `npm test`, `npm run test:web`, Baseline mit `--update` senken):
     1. **`lib/api/` anlegen:** ein gemeinsamer Helfer (`request<T>()`: JSON, Fehler als `Error` mit der Meldung der Route, `AbortSignal`) und je API-Bereich eine Datei (`sessions`, `agent`, `files`, `git`, `models`, `settings`, `mcp`, `skills`, `plugins`, `subagents`, `remote`, `notify`, `terminal`). `lib/workflows/client/api.ts` bleibt der Service des Editors.
@@ -1002,6 +1002,26 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
     4. **`lib/` ordnen:** 152 Dateien flach; nach Bereich in Unterordner (wie schon `lib/i18n`, `lib/workflows`), Modelle ohne React und ohne `fetch`.
   - **Abnahme:** `tools/architecture-baseline.json` ohne `web-fetch`-Einträge; keine Datei der Web-App über dem Zeilenbudget, die vorher darunter lag, und die sieben großen unter 1 000 Zeilen; Web-Tests und E2E grün.
   - **Vorher klären:** ob die Datei-Aufteilung (Schritt 3) vor T11.2 nötig ist oder nach der Umstellung (T11.4) folgen darf. Schritte 1 und 2 sind mechanisch und risikoarm.
+  - **Ergebnis:** Abnahme erfüllt.
+    - Schritte 1 und 2: `lib/api/` ist die Service-Schicht. Die Architektur-Baseline ist leer (`{}`), keine `web-fetch`-Einträge mehr. Neu geprüft werden: keine relativen Importe zwischen Web-Ordnern, keine weiterleitenden Re-Exporte, Hooks importieren keine Komponenten. ESLint läuft auch über `packages/web`.
+    - Schritt 3: Alle sieben großen Dateien sind geteilt, in Hooks (`hooks/<bereich>/`), Modelle (`lib/<bereich>/`) und Teilansichten (`components/<bereich>/`):
+      - `ChatInput.tsx` 226 Zeilen, `useAgentSession.ts` 252, `SessionSidebar.tsx` 370, `AppShell.tsx` 383, `ModelsConfig.tsx` 284, `MessageView.tsx` 103, `FileViewer.tsx` 61;
+      - dazu weitere über dem Budget (ChatWindow, FileExplorer, SessionTree, WorkflowEditor, Skills, Plugins, Agents, MCP, Debug-Panel und andere), auch die großen Dateien in `packages/workflows`, `packages/workflow-sdk` und `packages/shared`;
+      - `tools/loc-baseline.json` ist leer: keine Datei über 400 Zeilen.
+    - Schritt 4: `lib/` ist nach Bereichen in 24 Unterordner geordnet (`agent-session`, `chat-input`, `transcript`, `tools`, `markdown`, `files`, `sessions`, `session-sidebar`, `navigation`, `layout`, `settings` …), siehe `pi2web/docs/architecture.md`. Oben bleiben nur die gemeinsamen Formen (`types`, `pi-types`, `pi-sdk-types`, `api-types`) und `errors`, `delay`, `random-id`, `versions`. Die Tests, die nur `@pi2web/shared` prüfen, liegen jetzt dort und laufen in `npm test` mit.
+    - Gewollte kleine Verhaltensänderungen beim Teilen:
+      - Die Zitat-Auswahl wird synchron gelesen und zwischen Tabs abgeglichen.
+      - Die Kopier-Rückmeldung gilt je Knopf, 1,5 s.
+      - Das Verlaufsmenü hat einen eigenen Klick-außerhalb-Listener.
+      - Sprache, Sidebar-Faltungen und das Tab-Gedächtnis werden im ersten Rendern gelesen, nicht nach dem Mount (SSR-Rest aus Pi Web): kein kurzes Englisch, kein zweites Rendern.
+      - Bei einigen Effekten hat sich die Reihenfolge leicht verschoben.
+    - Gefunden und behoben:
+      - Ein Webhook-Knoten über einfaches HTTP scheiterte an `crypto.randomUUID`. Jetzt `randomId()` mit Ausweichweg über `getRandomValues`, an allen Stellen.
+      - Der E2E-Test „a `!` command runs and shows its output“ war falsch grün: „42“ stand nur im eingebetteten `<style>` der AppShell. Er klappt die Karte jetzt auf und prüft ihre Ausgabe.
+    - Ergebnisse:
+      - Typecheck, Lint, LOC-Budget und Architekturprüfung grün;
+      - `npm test`: 1 406 Tests, 1 398 bestanden, 8 übersprungen;
+      - Web-Tests: 1 903 grün.
 
 - [ ] **T11.2 Doku und Paketierung**
   - **Doku:** README mit Positionierung und Vergleich, Installation, Konfiguration, Docker (fail closed), Bedrohungsmodell.

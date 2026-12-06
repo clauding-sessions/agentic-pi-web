@@ -81,11 +81,11 @@ shape the UI expects since Pi Web stripped it too (finding of T0.3).
 
 ## As built (T3.1)
 
-- `src/events.ts`: the reshaping, `isDroppableEvent`, the heartbeat interval.
-- `src/reply.ts`: the reply so far, rebuilt from the deltas in pi's block
+- `modules/chat/src/services/events.ts`: the reshaping, `isDroppableEvent`, the heartbeat interval.
+- `modules/chat/src/services/reply.ts`: the reply so far, rebuilt from the deltas in pi's block
   shape (`partialJson` while a call's arguments stream). It also names a
   call on its `toolcall_delta`s, which RPC sends without `id` and `toolName`.
-- `src/session-adapter.ts`: one per process, made by `ProcessManager.onStart`
+- `modules/chat/src/services/session-adapter.ts`: one per process, made by `ProcessManager.onStart`
   before pi has said anything, ended by `onExit`. It keeps the running tool
   calls, ended calls whose result message is still to come, and coalesces
   tool updates (150 ms) for every page at once.
@@ -95,7 +95,7 @@ shape the UI expects since Pi Web stripped it too (finding of T0.3).
 - `session_ended` only when pi ended on its own and cleanly (an extension's
   `ctx.shutdown()`: `ExitReason` `"exited"`). Stopped while idle, at the
   process limit, or crashed: the streams close, and the page's reconnect
-  starts pi again from the session's file (`src/session-files.ts`).
+  starts pi again from the session's file (`@pi2web/session-files`).
 - A slow client: `sse()` skips droppable events past 512 KiB waiting and
   closes the stream past 16 MiB, as Pi Web's stream did.
 
@@ -118,7 +118,7 @@ Left to later tasks: transcript notices on a reply's `message_end` (T3.5).
 ## Ordering (T3.2)
 
 pi's `compact()` stops a running run first, and refuses a prompt while it
-compacts. The adapter orders both as pi's TUI does (`src/queue.ts`):
+compacts. The adapter orders both as pi's TUI does (`modules/chat/src/services/queue.ts`):
 
 - `/compact` during a run waits for the run's `agent_settled`, then goes to
   pi. The UI offers it during a run (B9). "Stop compaction" withdraws it while
@@ -136,7 +136,7 @@ compacts. The adapter orders both as pi's TUI does (`src/queue.ts`):
 
 The UI already reads pi's RPC fields (`statusKey`, `widgetLines`, …): Pi Web
 spoke the same subprotocol in-process. What RPC lacks, the adapter keeps
-(`src/extension-ui.ts`):
+(`modules/chat/src/services/extension-ui.ts`):
 
 - The latest `setStatus` and `setWidget` per key: replayed to a page that
   connects, and in `GET /api/agent/:id` as `extensionStatuses` and

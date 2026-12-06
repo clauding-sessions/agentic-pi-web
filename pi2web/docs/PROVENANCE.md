@@ -28,7 +28,7 @@ those copied with the UI are listed here as they arrive:
 | --- | --- | --- |
 | Catppuccin file icons (`packages/web/public/icons/catppuccin/`) | MIT, its `LICENSE` beside them | [catppuccin/vscode-icons](https://github.com/catppuccin/vscode-icons) |
 | Provider icons (`packages/web/public/provider-icons.svg`) | MIT, notice in the file | [@lobehub/icons](https://github.com/lobehub/lobe-icons) |
-| Model scope resolver (`modules/chat/src/model-scope.ts`), ported from pi-coding-agent 1.7.0 `core/model-resolver.js`, and pi-ai's `getSupportedThinkingLevels` | MIT (package.json) | [earendil-works/pi](https://github.com/earendil-works/pi) |
+| Model scope resolver (`packages/pi-config/src/model-scope.ts`), ported from pi-coding-agent 1.7.0 `core/model-resolver.js`, and pi-ai's `getSupportedThinkingLevels` | MIT (package.json) | [earendil-works/pi](https://github.com/earendil-works/pi) |
 | Package resource discovery and filter rules (`modules/settings/src/services/plugin-resources.ts`), ported from pi-coding-agent 1.7.0 `core/package-manager.js` | MIT (package.json) | [earendil-works/pi](https://github.com/earendil-works/pi) |
 | MCP entry validation and value parsing (`modules/settings/src/services/mcp/validate.ts`), ported from pi-coding-agent 1.7.0 `core/mcp-servers.js`, `core/resolve-config-value.js` and pi-mcp `config.js` | MIT (package.json) | [earendil-works/pi](https://github.com/earendil-works/pi) |
 | Inter, Source Serif 4, Noto Sans Mono (`packages/web/app/fonts/`) | SIL OFL 1.1, `LICENSE-*.txt` beside them | the font projects, files as [Fontsource](https://fontsource.org) packages them |

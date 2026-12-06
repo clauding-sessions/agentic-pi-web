@@ -17,8 +17,8 @@ A secure, auditable web UI for the [pi coding agent](https://github.com/earendil
 - **Tool approval:** allow, ask or deny per tool and command pattern, asked in the browser (Settings › Permissions).
 - **Optional OS sandbox** for the agent's commands and file tools: bubblewrap on Linux, `sandbox-exec` on macOS; per session in the composer, per project and with granted folders in Settings › Sandbox.
 - **Workflows:** a visual workflow editor with pi as an agent node, triggers (schedule, webhooks, forms, chats) on a public listener of their own, and Build with pi.
-- **Small code.** Every new source file stays under 400 lines; CI enforces it. Files taken over
-  from Pi Web's UI are listed in `tools/loc-baseline.json` and may only shrink.
+- **Small code.** Every source file stays under 400 lines, the UI taken over from Pi Web included;
+  CI enforces it (`npm run loc`).
 
 ## Requirements
 
