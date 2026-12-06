@@ -119,7 +119,10 @@ pi2web-runner start                                     # or: pi2web-runner serv
 pi2web-runner status | pause | resume | unpair | folders [add|remove <dir>]
 ```
 
-Sandbox and tool approval are on unless `pair` gets `--no-sandbox` or `--no-approvals`. Its folder
+Sandbox and tool approval are on unless `pair` gets `--no-sandbox` or `--no-approvals`; later
+`pi2web-runner sandbox on|off` and `approvals on|off` switch them, on the PC only. What the sandbox
+grants besides the project is set there too: `pi2web-runner sandbox folders add <path> [--write]`,
+and `sandbox outside-tools ask|allow` for tools outside it (other extensions', MCP). Its folder
 (identity, settings, audit, `tool-permissions.json`, the local socket) is `P2W_RUNNER_DIR`, else
 `$XDG_CONFIG_HOME/pi2web-runner` on Linux and `~/Library/Application Support/pi2web-runner` on macOS.
 A PC's sessions then show in the sidebar under its name and are led like local ones; the folder

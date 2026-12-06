@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // pi2web-runner: pair this PC with one Pi2Web orchestrator and run its
 // sessions here (PLAN §7). Everything that limits the orchestrator (allowed
-// folders, sandbox, approvals, pause, unpair) is set here, on the remote PC.
+// folders, sandbox and its grants, approvals, pause, unpair) is set here, on
+// the remote PC.
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import { hostname } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -11,11 +12,13 @@ import { PairingError, RunnerIdentity, pairRunner } from "@pi2web/remote-tls";
 import { allowedFolder } from "./folders.ts";
 import { LocalControl, askRunner } from "./local.ts";
 import { Runner } from "./runner.ts";
+import { approvalsCommand, sandboxCommand } from "./rights-commands.ts";
 import { renderService } from "./service.ts";
 import { readSettings, runnerDir, updateSettings } from "./settings.ts";
 import { WireGuardSetupError, wireguardPublicKey, wireguardSetup } from "./wireguard.ts";
 import { findInstallation } from "./install.ts";
 import { heldProtected, protectedFolders } from "./protected.ts";
+import { UsageError } from "./usage-error.ts";
 
 const USAGE = `Usage: pi2web-runner <command>
 
@@ -33,6 +36,14 @@ const USAGE = `Usage: pi2web-runner <command>
                  The allowed folders.
   service <systemd|launchd>
                  Print a service definition for this machine.
+  sandbox [on | off]
+                 Whether every session runs in the sandbox (from its next start).
+  sandbox folders [add <path> [--write] | remove <path>]
+                 What the sandbox grants besides the project: read, or with --write writable.
+  sandbox outside-tools [ask | allow]
+                 Whether tools outside the sandbox (other extensions', MCP) are asked about.
+  approvals [on | off]
+                 Whether risky tool calls are asked about in the orchestrator's page.
   maintenance [on | off]
                  Remote maintenance: whether the orchestrator may run pi install,
                  update and remove and the update scripts here (off until turned on).
@@ -45,7 +56,6 @@ The runner's folder: $P2W_RUNNER_DIR, else ${runnerDir()}`;
 
 export const VERSION = (JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string }).version;
 
-class UsageError extends Error {}
 
 /** One or more lines to stdout. */
 function say(text: string): void {
@@ -157,7 +167,7 @@ async function start(dir: string): Promise<void> {
     if (cmd === "status") return runner.localStatus();
     if (cmd === "pause") return runner.pause();
     if (cmd === "resume") return runner.resume();
-    if (cmd === "settings") return runner.statusChanged();
+    if (cmd === "settings") return runner.settingsChanged();
     return runner.unpair();
   });
   runner.start();
@@ -243,6 +253,10 @@ async function main(argv: string[]): Promise<void> {
       return wireguard(dir, rest);
     case "version":
       return say(VERSION);
+    case "sandbox":
+      return sandboxCommand(dir, rest, say);
+    case "approvals":
+      return approvalsCommand(dir, rest, say);
     case "maintenance": {
       const [state, ...extra] = rest;
       if ((state !== undefined && state !== "on" && state !== "off") || extra.length > 0) throw new UsageError("maintenance takes on or off.");

@@ -1,5 +1,5 @@
 // One session on the remote PC: its pi, its bridge (permission gate, sandbox
-// folders, the sandbox required when the device's sandbox is on) and its
+// grants from the runner's settings, the sandbox required when the device's sandbox is on) and its
 // numbered stream to the orchestrator. pi keeps running while the connection
 // is down (PLAN §7.9); what it writes waits in the stream and goes out after
 // the reconnect. The session ends when pi exits and the orchestrator has
@@ -30,8 +30,8 @@ export interface SessionOptions {
   audit: AuditLog;
   /** The device's sandbox is on: pi's bridge requires it for every session. */
   sandbox: boolean;
-  /** Folders hidden inside the sandbox: the runner's own (keys, audit). */
-  hidden: string[];
+  /** At every sandbox setup: the runner's grant list (settings.ts) and its own folders to hide (keys, audit). */
+  sandboxGrants(): SandboxGrants;
   /** The orchestrator's models, when the device uses them (T12.6); the session's pi registers them. */
   models?: ModelOffer;
   modelCalls: ModelCalls;
@@ -68,7 +68,7 @@ export class RunnerSession {
     const me = { id: this.id, cwd: this.cwd };
     this.bridge?.handle(TO_SERVER.permissionCheck, (params) => options.gate.check(me, params));
     this.bridge?.handle(TO_SERVER.permissionSettled, (params) => options.gate.settled(me, params));
-    this.bridge?.handle(TO_SERVER.sandboxFolders, (): SandboxGrants => ({ folders: [], hidden: options.hidden }));
+    this.bridge?.handle(TO_SERVER.sandboxFolders, () => options.sandboxGrants());
     const bridge = this.bridge;
     const calls = options.modelCalls.session({ event: (id, event) => bridge?.notify(MODEL_EVENT, { id, event }) ?? false });
     this.bridge?.handle(TO_SERVER.modelOffer, () => options.models ?? { providers: [] });
@@ -90,6 +90,11 @@ export class RunnerSession {
       options.audit.record("session.exited", { sessionId: this.id, code, signal });
       this.changed();
     });
+  }
+
+  /** The grant list changed here (`pi2web-runner sandbox …`): a sandbox that is on sets up again with it. */
+  refreshSandbox(): void {
+    if (this.bridge?.connected) void this.bridge.request(TO_BRIDGE.sandboxRefresh, undefined, z.unknown(), 20_000).catch(() => undefined);
   }
 
   /** Resolves once pi answered its first command; then the model and tools are set as asked. */

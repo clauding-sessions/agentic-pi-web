@@ -1,19 +1,28 @@
 // The runner's local settings (PLAN §7.4): what the orchestrator may use on
 // this PC. Only the remote PC changes them (`pi2web-runner pair`, `folders`,
-// `pause`), never the orchestrator: the allowed folders, whether sessions run
-// in the sandbox and ask before risky tool calls (both on from the start), and
-// remote maintenance (off from the start).
+// `pause`, `sandbox`, `approvals`), never the orchestrator: the allowed
+// folders, whether sessions run in the sandbox and ask before risky tool calls
+// (both on from the start), the folders the sandbox grants besides the project
+// and whether tools outside it are asked about (T12.3/4), and remote
+// maintenance (off from the start).
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { readJsonFile, writeJsonFile } from "@pi2web/remote-tls";
+import { MAX_SANDBOX_FOLDERS, type SandboxGrants } from "@pi2web/bridge";
 import { LIMITS } from "@pi2web/remote-protocol";
 import { z } from "zod";
 
+const AbsolutePath = z.string().refine((path) => isAbsolute(path) && !path.includes("\0"));
+
 export const SettingsSchema = z.strictObject({
   version: z.literal(1),
-  folders: z.array(z.string().refine((path) => isAbsolute(path) && !path.includes("\0"))).max(LIMITS.folders),
+  folders: z.array(AbsolutePath).max(LIMITS.folders),
   sandbox: z.boolean(),
   approvals: z.boolean(),
+  /** Granted to every sandboxed session here besides its project, as Settings › Sandbox does on the server. */
+  sandboxFolders: z.array(z.strictObject({ path: AbsolutePath, access: z.enum(["read", "write"]) })).max(MAX_SANDBOX_FOLDERS).optional(),
+  /** Tools outside the sandbox (other extensions', MCP): asked about (the default) or run unasked (T8.1/1). */
+  outsideTools: z.enum(["ask", "allow"]).optional(),
   maintenance: z.boolean(),
   paused: z.boolean(),
   maxSessions: z.number().int().min(1).max(64),
@@ -21,6 +30,11 @@ export const SettingsSchema = z.strictObject({
 export type RunnerSettings = z.infer<typeof SettingsSchema>;
 
 export const DEFAULT_SETTINGS: RunnerSettings = { version: 1, folders: [], sandbox: true, approvals: true, maintenance: false, paused: false, maxSessions: 8 };
+
+/** What a session's bridge is told when it sets its sandbox up (`hidden` comes from the runner). */
+export function sandboxGrants(settings: RunnerSettings): Omit<SandboxGrants, "hidden"> {
+  return { folders: settings.sandboxFolders ?? [], outsideTools: settings.outsideTools ?? "ask" };
+}
 
 /** `P2W_RUNNER_DIR`, else the platform's config folder. */
 export function runnerDir(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {

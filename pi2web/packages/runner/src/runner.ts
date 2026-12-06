@@ -19,7 +19,7 @@ import { Maintenance } from "./maintenance.ts";
 import { SelfUpdate, type Installation } from "./install.ts";
 import { receiveTransfer } from "./transfer.ts";
 import { protectedFolders } from "./protected.ts";
-import { agentDir, readSettings, updateSettings, type RunnerSettings } from "./settings.ts";
+import { agentDir, readSettings, sandboxGrants, updateSettings, type RunnerSettings } from "./settings.ts";
 
 export interface RunnerLog {
   info(message: string): void;
@@ -117,13 +117,8 @@ export class Runner {
     });
   }
 
-  private liveCount(): number {
-    return [...this.sessions.values()].filter((s) => s.pi.alive).length;
-  }
-
-  settings(): RunnerSettings {
-    return readSettings(this.options.dir);
-  }
+  private liveCount = (): number => [...this.sessions.values()].filter((s) => s.pi.alive).length;
+  settings = (): RunnerSettings => readSettings(this.options.dir);
 
   start(): void {
     if (!this.looping) this.updates.start();
@@ -134,8 +129,7 @@ export class Runner {
   }
 
   private sessionsDir(): Promise<string> {
-    const { env } = this.options;
-    return sessionsDir({ home: env.HOME ?? "/", piAgentDir: agentDir(env), piSessionDir: env.PI_CODING_AGENT_SESSION_DIR });
+    return sessionsDir({ home: this.options.env.HOME ?? "/", piAgentDir: agentDir(this.options.env), piSessionDir: this.options.env.PI_CODING_AGENT_SESSION_DIR });
   }
 
   /** `minor`: the control connection's; the rights go only to an orchestrator that knows them (1.2). */
@@ -311,7 +305,7 @@ export class Runner {
       gate: this.gate,
       audit: this.identity.audit,
       sandbox: settings.sandbox,
-      hidden: [this.options.dir, ...(this.options.install ? [this.options.install.home] : [])],
+      sandboxGrants: () => ({ ...sandboxGrants(this.settings()), hidden: [this.options.dir, ...(this.options.install ? [this.options.install.home] : [])] }),
       ...(spec.params.models ? { models: spec.params.models } : {}),
       modelCalls: this.modelCalls,
       onChange: () => this.statusChanged(),
@@ -351,6 +345,12 @@ export class Runner {
       this.statusTimer = undefined;
       if (this.control) this.control.link.send({ type: "status", status: this.status(this.control.minor) });
     }, 50);
+  }
+
+  /** A local change of the settings (cli.ts): the orchestrator hears the rights, each sandbox sets up again. */
+  settingsChanged(): void {
+    for (const session of this.sessions.values()) session.refreshSandbox();
+    this.statusChanged();
   }
 
   /** Disconnects at once and stays away until `resume`; sessions keep running (PLAN §7.4.6, §7.9). */

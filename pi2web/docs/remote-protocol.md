@@ -303,7 +303,13 @@ Everything that grants rights is set there, never by the orchestrator:
   out of a folder does not count as inside it. A resumed session must have
   been in the same folder.
 - **Sandbox and tool approval** are on unless turned off when pairing
-  (`--no-sandbox`, `--no-approvals`). With the sandbox on, the runner starts pi
+  (`--no-sandbox`, `--no-approvals`) or later on the PC (`pi2web-runner
+  sandbox off`, `approvals off`; the sandbox from a session's next start,
+  approvals at once). The sandbox grants each session its project and what
+  `pi2web-runner sandbox folders` lists (`runner.json` › `sandboxFolders`),
+  and asks before tools outside it unless `sandbox outside-tools allow`; the
+  runner answers the bridge's `sandbox.folders` from its settings and, after a
+  local change, has every running sandbox set up again. With the sandbox on, the runner starts pi
   with `P2W_BRIDGE_SANDBOX=required`: the bridge turns the sandbox on for
   every session, and a request to turn it off fails. With approval on, the
   runner's own `tool-permissions.json` decides (same rules as the server's,
