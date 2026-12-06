@@ -4,9 +4,10 @@
 # file; its SHA-256 is checked before anything is unpacked. Nothing is fetched
 # from the network, nothing needs root.
 #
-#   sh install-runner.sh ['<invitation>' --folder <dir> …] [--no-service]
-#       installs, pairs with the invitation (`pi2web-runner pair`) and sets up
-#       the user service (systemd --user or launchd)
+#   printf '%s\n' '<invitation>' | sh install-runner.sh [--folder <dir> …] [--no-service]
+#       installs, pairs with the invitation from stdin (`pi2web-runner pair`;
+#       never an argument, the process list would show it) and sets up the
+#       user service (systemd --user or launchd)
 #   sh update-runner.sh
 #       stages the new version: it starts once on trial and becomes current
 #       when it has reached the orchestrator; otherwise the old one runs again

@@ -16,6 +16,12 @@ export const ENV_KEY_FILE = "P2W_BRIDGE_KEY_FILE";
  * whose sandbox is on (its local setting, PLAN §7.4).
  */
 export const ENV_SANDBOX = "P2W_BRIDGE_SANDBOX";
+/**
+ * A JSON list of MCP server names: this pi runs with `--no-mcp`, and the
+ * bridge connects only these servers (mcp.ts). A workflow agent's choice of
+ * servers holds this way even when its other servers would start a command.
+ */
+export const ENV_MCP_SERVERS = "P2W_BRIDGE_MCP_SERVERS";
 
 /** 32 random bytes as hex. */
 export const KEY_PATTERN = /^[0-9a-f]{64}$/;

@@ -271,6 +271,7 @@ export function describeNodeType(registered: RegisteredNodeType): NodeTypeDescri
     credentials: (definition.credentials ?? []).map(({ name, required, displayOptions }) => ({ name, required, ...(displayOptions ? { displayOptions: structuredClone(displayOptions) } : {}) })),
     isTrigger: definition.group.includes("trigger"),
     isWebhook: Boolean(definition.webhook),
+    publicInput: Boolean(definition.webhook || definition.publicInput),
     sideEffects: Boolean(definition.sideEffects || definition.dryRun),
   };
 }

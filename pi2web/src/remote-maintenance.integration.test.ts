@@ -103,7 +103,9 @@ test("a runner installed by script updates itself on the orchestrator's order an
   const invitation = await json(call("/api/remote/invitations", { minutes: 5 }));
   const older = runnerScript("install-runner.sh", buildRunnerArchive({ version: "0.0.1-old" }));
   writeFileSync(join(root, "install-runner.sh"), older.bytes);
-  const installing = spawn("sh", [join(root, "install-runner.sh"), invitation.invitation, "--folder", project, "--name", "Build box", "--no-service"], { env: pcEnv, stdio: ["ignore", "pipe", "pipe"] });
+  // The invitation comes on stdin, never as an argument (T11.1/7).
+  const installing = spawn("sh", [join(root, "install-runner.sh"), "--folder", project, "--name", "Build box", "--no-service"], { env: pcEnv, stdio: ["pipe", "pipe", "pipe"] });
+  installing.stdin.end(`${invitation.invitation}\n`);
   let installOutput = "";
   installing.stdout.on("data", (chunk: Buffer) => (installOutput += chunk.toString()));
   installing.stderr.on("data", (chunk: Buffer) => (installOutput += chunk.toString()));

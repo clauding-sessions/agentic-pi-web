@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { LIMITS } from "@pi2web/remote-protocol";
 import { RequestError } from "./control-error.ts";
+import { protectedFolders as protectedFoldersFor } from "./protected.ts";
 import { Workspace } from "./workspace.ts";
 
 function setup(t: { after(fn: () => unknown): void }) {
@@ -85,4 +86,35 @@ test("git: status and diff of the allowed folder only", async (t) => {
   assert.match(diff.patch ?? "", /\+two/);
   await assert.rejects(workspace.answer("git.diff", { cwd: project, path: join(root, "above.txt") }), refused("not_allowed"));
   await assert.rejects(workspace.answer("git.status", { cwd: root }), refused("not_allowed"));
+});
+
+test("protected folders stay out even when an allowed folder holds them (`--folder ~`)", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "p2w-workspace-home-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const home = join(root, "home");
+  const agent = join(home, ".pi", "agent");
+  const runner = join(home, ".config", "pi2web-runner");
+  mkdirSync(agent, { recursive: true });
+  mkdirSync(runner, { recursive: true });
+  mkdirSync(join(home, "project"));
+  writeFileSync(join(agent, "auth.json"), '{"key":"secret"}');
+  writeFileSync(join(runner, "device.key"), "secret");
+  writeFileSync(join(home, "project", "a.txt"), "hello");
+  symlinkSync(agent, join(home, "project", "agent-link"));
+  execFileSync("git", ["init", "-q"], { cwd: home });
+  const protectedFolders = protectedFoldersFor({ dir: runner, env: { HOME: home } });
+  const workspace = new Workspace({ folders: () => [home], sessionsDir: async () => join(agent, "sessions"), protectedFolders: () => protectedFolders });
+
+  const pi = await workspace.answer("files.list", { path: join(home, ".pi"), hidden: true });
+  assert.deepEqual(pi.entries.map((e) => e.name), [], "pi's agent folder is not listed");
+  const project = await workspace.answer("files.list", { path: join(home, "project"), hidden: true });
+  assert.deepEqual(project.entries.map((e) => e.name), ["a.txt"], "nor a link to it");
+  await assert.rejects(workspace.answer("files.list", { path: agent, hidden: true }), refused("not_allowed"));
+  await assert.rejects(workspace.answer("files.text", { path: join(agent, "auth.json"), offset: 0 }), refused("not_allowed"));
+  await assert.rejects(workspace.answer("files.bytes", { path: join(runner, "device.key"), offset: 0 }), refused("not_allowed"));
+  await assert.rejects(workspace.answer("files.text", { path: join(home, "project", "agent-link", "auth.json"), offset: 0 }), refused("not_allowed"));
+  await assert.rejects(workspace.answer("git.diff", { cwd: home, path: join(agent, "auth.json") }), refused("not_allowed"));
+  const status = await workspace.answer("git.status", { cwd: home });
+  assert.ok(status.files.length > 0 && status.files.every((f) => !f.filePath.includes(".pi") && !f.filePath.includes("pi2web-runner")), "Git status leaves them out");
+  assert.equal((await workspace.answer("files.text", { path: join(home, "project", "a.txt"), offset: 0 })).content, "hello");
 });

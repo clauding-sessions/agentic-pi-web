@@ -28,3 +28,15 @@ test("a damaged snapshot is no snapshot; tools Pi2Web does not run are dropped, 
   assert.deepEqual(parseSubagentSnapshot(snapshot({ tools: ["read", "codemode", "Agent", "kettle_tool"] }))?.tools, ["read"]);
   assert.equal(parseSubagentSnapshot(snapshot({ allExtensionTools: true }))?.allExtensionTools, undefined, "only with extensions");
 });
+
+test("a child with MCP but no extensions loads the built-in MCP and tool search, and reaches MCP tools through its allow-list", () => {
+  const launch = subagentLaunch(parseSubagentSnapshot(snapshot({ mcp: true })) ?? assert.fail());
+  assert.deepEqual(launch.args, ["--tools", "read,grep,tool_search,mcp__*", "--exclude-tools", "Agent,get_subagent_result,steer_subagent", "--no-skills", "--no-extensions", "-e", "builtin:mcp", "-e", "builtin:tool-search"]);
+  // Turned off in the settings: an explicit -e would override that, so MCP stays off.
+  const off = subagentLaunch(parseSubagentSnapshot(snapshot({ mcp: true })) ?? assert.fail(), { mcp: false, toolSearch: true });
+  assert.deepEqual(off.args.slice(-2), ["--no-extensions", "--no-mcp"]);
+  assert.deepEqual(off.args.slice(0, 2), ["--tools", "read,grep"]);
+  const noSearch = subagentLaunch(parseSubagentSnapshot(snapshot({ mcp: true, loadExtensions: true })) ?? assert.fail(), { mcp: true, toolSearch: false });
+  assert.deepEqual(noSearch.args.slice(0, 2), ["--tools", "read,grep,mcp__*"]);
+  assert.ok(!noSearch.args.includes("-e"), "with extensions, the settings load the built-ins");
+});

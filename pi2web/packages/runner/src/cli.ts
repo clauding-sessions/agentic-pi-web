@@ -15,11 +15,13 @@ import { renderService } from "./service.ts";
 import { readSettings, runnerDir, updateSettings } from "./settings.ts";
 import { WireGuardSetupError, wireguardPublicKey, wireguardSetup } from "./wireguard.ts";
 import { findInstallation } from "./install.ts";
+import { heldProtected, protectedFolders } from "./protected.ts";
 
 const USAGE = `Usage: pi2web-runner <command>
 
-  pair <invitation> --folder <dir> [--folder <dir>…] [--name <name>] [--no-sandbox] [--no-approvals]
+  pair --folder <dir> [--folder <dir>…] [--name <name>] [--no-sandbox] [--no-approvals]
                  Pair with the orchestrator that made the invitation (Settings › Remote).
+                 The invitation comes on stdin (pasted, or piped), never as an argument.
                  Sessions may start only in the given folders. The sandbox and tool
                  approvals stay on unless turned off here.
   start          Run the service (in the foreground; see \`service\`).
@@ -77,16 +79,48 @@ function folderArg(path: string): string {
   return real;
 }
 
+/**
+ * The invitation from stdin: its first line. As an argument it would stand in
+ * the process list while pairing runs, for anyone on the PC to take first.
+ */
+export async function readInvitation(input: NodeJS.ReadableStream & { isTTY?: boolean }, prompt: (text: string) => void): Promise<string> {
+  if (input.isTTY) prompt("Invitation (from Settings › Remote): ");
+  let text = "";
+  for await (const chunk of input) {
+    text += typeof chunk === "string" ? chunk : (chunk as Buffer).toString("utf8");
+    if (text.includes("\n") || text.length > 4096) break;
+  }
+  const line = text.split("\n", 1)[0]?.trim() ?? "";
+  if (!line) throw new UsageError("Pass the invitation on stdin, e.g. printf '%s\\n' '<invitation>' | pi2web-runner pair --folder <dir>.");
+  return line;
+}
+
+/** Warns about allowed folders that hold the runner's or pi's secrets: the file tree leaves those out. */
+function warnProtected(dir: string, folders: readonly string[]): void {
+  const held = heldProtected(folders, protectedFolders({ dir, env: process.env, installHome: findInstallation()?.home }).map((p) => realOrSame(p)));
+  if (held.length === 0) return;
+  console.warn(`Note: an allowed folder holds ${held.join(", ")}. Sessions run in it; the orchestrator's file tree leaves these folders out, and the sandbox hides them. Prefer project folders over your home.`);
+}
+
+function realOrSame(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return path;
+  }
+}
+
 async function pair(dir: string, args: string[]): Promise<void> {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
     options: { folder: { type: "string", multiple: true }, name: { type: "string" }, "no-sandbox": { type: "boolean" }, "no-approvals": { type: "boolean" } },
   });
-  const [invitation] = positionals;
-  if (!invitation || positionals.length > 1) throw new UsageError("pair takes one invitation.");
+  if (positionals.length > 0) throw new UsageError("pair reads the invitation from stdin, not from an argument (the process list would show it).");
   const folders = (values.folder ?? []).map(folderArg);
   if (folders.length === 0) throw new UsageError("Name at least one folder sessions may start in: --folder <dir>.");
+  warnProtected(dir, folders);
+  const invitation = await readInvitation(process.stdin, (text) => process.stderr.write(text));
   const identity = new RunnerIdentity(dir);
   const pairing = await pairRunner(identity, {
     invitation,
@@ -189,6 +223,7 @@ async function main(argv: string[]): Promise<void> {
       if (action === "add" || action === "remove") {
         if (!path) throw new UsageError(`folders ${action} takes a folder.`);
         const folder = action === "add" ? folderArg(path) : allowedFolder(path);
+        if (action === "add") warnProtected(dir, [folder]);
         updateSettings(dir, (s) => ({ ...s, folders: action === "add" ? [...new Set([...s.folders, folder])] : s.folders.filter((f) => f !== folder) }));
         await askRunner(dir, "settings").catch(() => undefined);
       } else if (action !== undefined) throw new UsageError("folders takes add or remove.");

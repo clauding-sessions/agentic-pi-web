@@ -50,7 +50,7 @@ test("the PC's WireGuard setup command", () => {
 });
 
 test("maintenance: what is behind this orchestrator, and whether the PC takes orders and updates itself", async () => {
-  const { maintenanceState, installCommand } = await jiti.import("./remote.ts");
+  const { maintenanceState, installCommand, pairCommand } = await jiti.import("./remote.ts");
   const runner = (software, pi, maintenance, install) => ({ software, pi, rights: { sandbox: true, approvals: true, maintenance }, install });
   const offer = { runner: "0.1.0+aaaaaaaa", pi: "1.7.0" };
   const installed = { installed: true, service: true, failedUpdate: null };
@@ -60,5 +60,6 @@ test("maintenance: what is behind this orchestrator, and whether the PC takes or
   assert.equal(maintenanceState(runner("0.0.9", "1.7.0", true, null), offer).remote, false);
   assert.equal(maintenanceState(runner("0.0.9", "1.7.0", true, { ...installed, service: false }), offer).runnerSelf, false);
   assert.equal(maintenanceState(runner("x", null, true, installed), { runner: null, pi: null }).runnerBehind, false);
-  assert.equal(installCommand("p2w-inv:abc"), "sh install-runner.sh p2w-inv:abc --folder <folder>");
+  assert.equal(installCommand("p2w-inv:abc"), "printf '%s\\n' 'p2w-inv:abc' | sh install-runner.sh --folder <folder>");
+  assert.equal(pairCommand("p2w-inv:a'b"), "printf '%s\\n' 'p2w-inv:ab' | pi2web-runner pair --folder <folder>");
 });

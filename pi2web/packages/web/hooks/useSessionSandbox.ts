@@ -3,11 +3,13 @@
 // (get_sandbox: on, or unavailable with a reason); changing it is set_sandbox,
 // which the server refuses during a run or when the sandbox cannot start. A new
 // session starts from its project's choice in Settings › Sandbox and sends it
-// with /api/agent/new. A refusal is shown in the switch's menu.
+// with /api/agent/new; until the page knows that choice it sends none, and the
+// server applies the project's (T8.1/11). A refusal is shown in the switch's menu.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sendAgentCommand } from "@/lib/api/agent";
 import { errorMessage } from "@/lib/errors";
-import { projectSandbox, SANDBOX_OFF, withProjectSandbox, type SandboxChoice, type SandboxStatus } from "@/lib/settings/sandbox";
+import { projectSandbox, type SandboxChoice } from "@pi2web/shared/sandbox-project";
+import { SANDBOX_OFF, withProjectSandbox, type SandboxStatus } from "@/lib/settings/sandbox";
 import { readSandboxSettings, saveSandboxSettings } from "@/lib/api/sandbox";
 
 interface Options {
@@ -38,6 +40,8 @@ export function useSessionSandbox({ isNew, cwd, sessionIdRef }: Options) {
   const [error, setError] = useState<string | null>(null);
   // A new session's choice the user made: the project's choice no longer replaces it.
   const touchedRef = useRef(false);
+  // The switch shows a choice the page knows: the project's, read, or the user's.
+  const knownRef = useRef(false);
   // The session the bridge's last answer is about.
   const answeredSidRef = useRef<string | null>(null);
   const sandboxRef = useRef(sandbox);
@@ -46,14 +50,16 @@ export function useSessionSandbox({ isNew, cwd, sessionIdRef }: Options) {
   // The project's choice: the start of a new session, and the mark in the menu.
   useEffect(() => {
     touchedRef.current = false;
+    knownRef.current = false;
     setProjectChoice(null);
     if (!cwd) return;
     const controller = new AbortController();
     readSandboxSettings(controller.signal)
       .then((body) => {
-        const choice = projectSandbox(body.settings, cwd);
+        const choice = projectSandbox(body.settings.projects, cwd);
         setProjectChoice(choice);
         if (isNew && !touchedRef.current) setSandbox({ ...choice, state: undefined });
+        knownRef.current = true;
       })
       .catch(() => undefined);
     return () => controller.abort();
@@ -82,10 +88,11 @@ export function useSessionSandbox({ isNew, cwd, sessionIdRef }: Options) {
     }
   }, [sessionIdRef]);
 
-  /** What /api/agent/new gets: the choice when it is on. */
+  /** What /api/agent/new gets: the choice on screen, or none while the project's is unknown. */
   const newSessionSandbox = useCallback((): SandboxChoice | undefined => {
+    if (!knownRef.current) return undefined;
     const { enabled, network } = sandboxRef.current;
-    return enabled ? { enabled, network } : undefined;
+    return { enabled, network };
   }, []);
 
   const changeSandbox = useCallback(async (choice: SandboxChoice) => {
@@ -93,6 +100,7 @@ export function useSessionSandbox({ isNew, cwd, sessionIdRef }: Options) {
     setError(null);
     if (!sid) {
       touchedRef.current = true;
+      knownRef.current = true;
       setSandbox({ ...choice, state: undefined });
       return;
     }
@@ -117,7 +125,7 @@ export function useSessionSandbox({ isNew, cwd, sessionIdRef }: Options) {
     try {
       const { settings } = await readSandboxSettings();
       const saved = await saveSandboxSettings(withProjectSandbox(settings, cwd, choice));
-      setProjectChoice(projectSandbox(saved.settings, cwd));
+      setProjectChoice(projectSandbox(saved.settings.projects, cwd));
     } catch (cause) {
       setError(errorMessage(cause));
     }

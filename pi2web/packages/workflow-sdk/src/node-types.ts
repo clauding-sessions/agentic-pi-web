@@ -237,6 +237,12 @@ export interface NodeType {
   dryRun?(ctx: ExecuteContext): Promise<Item[][]>;
   trigger?: TriggerImplementation;
   webhook?: WebhookImplementation;
+  /**
+   * The node's output is data from outside: anyone who can send to it controls it (a received
+   * mail, a chat message). Agents it reaches work read-only unless their node says otherwise, as
+   * behind a webhook (W2). Webhook nodes count without it.
+   */
+  publicInput?: boolean;
   migrate?(params: Params, fromVersion: number): Params;
 }
 
@@ -261,6 +267,8 @@ export interface NodeTypeDescription {
   credentials: { name: string; required: boolean; displayOptions?: DisplayOptions }[];
   isTrigger: boolean;
   isWebhook: boolean;
+  /** Its output is public data (a webhook, or `publicInput`). */
+  publicInput: boolean;
   /** Simulated in a builder dry run (10 §2). */
   sideEffects: boolean;
 }

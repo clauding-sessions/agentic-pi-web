@@ -73,6 +73,10 @@ function rawMail(subject, body) {
   return Buffer.from(`From: Ada <ada@example.com>\r\nTo: pi@example.com\r\nSubject: ${subject}\r\nMessage-ID: <${subject}@example.com>\r\nDate: Mon, 30 Nov 2026 10:00:00 +0000\r\nContent-Type: multipart/mixed; boundary=b1\r\n\r\n--b1\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${body}\r\n--b1\r\nContent-Type: text/plain; name=note.txt\r\nContent-Disposition: attachment; filename=note.txt\r\nContent-Transfer-Encoding: base64\r\n\r\n${Buffer.from("attached!").toString("base64")}\r\n--b1--\r\n`);
 }
 
+test("Email Trigger: its mail is public data (agents behind it work read-only)", () => {
+  assert.equal(imapTrigger.publicInput, true);
+});
+
 test("Email Trigger: starts from now, emits new unread mail with attachments, marks it read", async (t) => {
   const mailbox = [{ uid: 1, seen: true, raw: rawMail("old", "old mail") }, { uid: 2, seen: false, raw: rawMail("older", "still old") }];
   const commands = [];

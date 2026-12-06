@@ -1,13 +1,13 @@
 // Every feature module, registered with one line each. Where one module needs
 // another's data (the workflow editor lists agent profiles and skills), it is
 // handed over here: modules do not import each other.
-import { chatModule } from "@pi2web/module-chat";
+import { createChatModule } from "@pi2web/module-chat";
 import { filesModule } from "@pi2web/module-files";
 import { gitModule } from "@pi2web/module-git";
 import { notifyModule, pushNotifier } from "@pi2web/module-notify";
 import { permissionsModule } from "@pi2web/module-permissions";
 import { remoteModule } from "@pi2web/module-remote";
-import { sandboxModule } from "@pi2web/module-sandbox";
+import { projectSandboxDefault, sandboxModule } from "@pi2web/module-sandbox";
 import { settingsModule } from "@pi2web/module-settings";
 import { PluginLister } from "@pi2web/module-settings/plugin-list";
 import { SkillLister } from "@pi2web/module-settings/skill-list";
@@ -54,6 +54,9 @@ const workflowsModule = createWorkflowsModule({
   notify: (ctx) => (notification) => pushNotifier(ctx).notify(notification),
   shutdownGraceMs: shutdownGraceFromEnv(),
 });
+
+// A new session that names no sandbox choice gets its project's (T8.1/11).
+const chatModule = createChatModule({ sandboxDefault: projectSandboxDefault });
 
 // Order matters where paths overlap: the remote module answers files, Git and
 // folders of a remote PC and hands every local path on, so it comes first;

@@ -40,16 +40,16 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T7.2 | 1 |  |  |
 | T7.3 | 10 |  | 1 |
 | T7.4 | 7 |  |  |
-| T8.1 | 7 |  | 1 |
+| T8.1 | 6 |  | 2 |
 | T9.1 | 7 |  | 2 |
 | T9.2 | 9 |  | 1 |
-| T9.3 | 9 |  | 1 |
-| T9.4 | 9 |  |  |
+| T9.3 | 8 |  | 2 |
+| T9.4 | 7 | 2 |  |
 | T9.5 | 10 |  | 1 |
 | T9.6 | 6 |  |  |
 | T10.1 | 12 |  |  |
 | T10.2 | 4 |  |  |
-| T11.1 | 7 |  |  |
+| T11.1 | 6 |  | 1 |
 | T12.0 | 5 | 2 |  |
 | T12.1 | 6 |  | 1 |
 | T12.2 | 10 |  |  |
@@ -59,7 +59,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T12.6 | 12 |  |  |
 | T12.7 | 12 |  |  |
 | T12.8 | 7 |  |  |
-| **Summe** | **214** | **12** | **13** |
+| T14.1 | 3 |  |  |
+| **Summe** | **212** | **14** | **16** |
 
 ---
 
@@ -193,7 +194,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T8.1/8** · offen · Eine Schreib-Freigabe für die Home oder einen Ordner mit Startdateien lässt Befehle Dateien ändern, die später außerhalb der Sandbox laufen; eine Freigabe von `/run` oder einem Ordner mit Docker-Socket öffnet den Weg hinaus. Entscheidung des Nutzers; die UI warnt.
 - **T8.1/9** · offen · Die Liste freigegebener Ordner gilt global mit optionalem Projekt, nicht pro Session.
 - **T8.1/10** · offen · Ordner werden eingetippt, nicht ausgewählt.
-- **T8.1/11** · offen · Die Projekt-Vorgabe wendet der Browser an, nicht der Server: ein anderer Client, der `/api/agent/new` ohne `sandbox` ruft, startet ohne Sandbox.
+- **T8.1/11** · erledigt (T14.1) · Die Projekt-Vorgabe wendet der Browser an, nicht der Server: ein anderer Client, der `/api/agent/new` ohne `sandbox` ruft, startet ohne Sandbox.
 
 (T8.1/5–7 waren in TASKS.md nie vergeben.)
 
@@ -226,7 +227,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T9.3/1** · offen · Builder- und Sub-Workflow-Werkzeuge registriert die Bridge, Definitionen und Ausführung liegen im Server; die Builder-Session lädt keine anderen Extensions.
 - **T9.3/2** · offen · Die Rückfrage vor einem echten Builder-Testlauf stellt die Bridge über pi's `confirm`-Dialog; ausgeführt wird nur mit einem Einmal-Token, gebunden an den pi-Prozess (24 h gültig, höchstens 4 offen); ohne UI gilt „Nein“.
 - **T9.3/3** · offen · Ressourcen-Snapshot eines Agent-Laufs: Codemode, `ext:`-Selektoren und Skills/Extensions nach Namen werden nicht unterstützt; die Werkzeugliste behält nur Built-ins (fail closed).
-- **T9.3/4** · offen · Die MCP-Serverauswahl wird über `mcp__<server>__*` in pi's Allow-List durchgesetzt; ist keiner der gewählten Server gültig, startet pi mit `--no-mcp`. Mit „alle Extension-Werkzeuge“ (`allExtensionTools`) lässt sie sich nicht durchsetzen.
+- **T9.3/4** · erledigt (T14.1) · Die MCP-Serverauswahl wird über `mcp__<server>__*` in pi's Allow-List durchgesetzt; ist keiner der gewählten Server gültig, startet pi mit `--no-mcp`. Mit „alle Extension-Werkzeuge“ (`allExtensionTools`) lässt sie sich nicht durchsetzen.
 - **T9.3/5** · offen · Ein Side-Eintrag gewinnt über andere Beziehungs-Einträge: eine Side-Chat-Kopie einer Agent-Session bleibt ein Side-Chat.
 - **T9.3/6** · offen · Agent- und Builder-Sessions stehen in der Sidebar und zählen gegen das Prozesslimit (Pi Web: im Server-Prozess über das SDK).
 - **T9.3/7** · offen · `models_list` des Builders liefert keine Preise (RPC schickt keine mit).
@@ -238,9 +239,9 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T9.4/1** · offen · Der öffentliche Listener läuft, sobald er konfiguriert ist (Standard: 127.0.0.1:31416), nicht erst, wenn ein Workflow mit Webhook, Formular oder Chat aktiv ist (PLAN §3 sah das vor). Grund: ein Portkonflikt beim Aktivieren würde Webhooks still brechen; so fällt er beim Start auf.
 - **T9.4/2** · offen · Webhook-, Formular-, Chat- und Resume-Routen gibt es auf dem Admin-Port nicht mehr (Pi Web: gleicher Origin wie die UI). Neue Variablen `P2W_PUBLIC_HOST`, `P2W_PUBLIC_PORT`; `P2W_PUBLIC_URL` und die Workflow-Einstellung „public URL“ meinen jetzt die Adresse des öffentlichen Listeners. Ohne beides nennen Links die Adresse des Listeners (bei `0.0.0.0` den Hostnamen, mit dem die Admin-Seite geöffnet wurde), nicht mehr den Host der Anfrage.
 - **T9.4/3** · offen · Die OAuth2-Redirect-URI und der Ausführungslink in Fehler-Workflows nutzen den Admin-Origin (der Callback und die Ausführung liegen hinter dem Login), nicht die öffentliche URL.
-- **T9.4/4** · offen · Als öffentliche Quelle zählen Webhook-, Formular-, Chat- und Plugin-Trigger (Node-Typen mit `webhook`-Definition), ein Wait mit Resume per Webhook und eine Formularseite (außer „completion“). Agent-Nodes, die von dort erreichbar sind, arbeiten standardmäßig nur lesend (Pi Web: alle eingestellten Werkzeuge). Eine Freigabe (Approval-Node) zählt nicht, ihre Daten sind nur die Entscheidung.
+- **T9.4/4** · entschieden (2026-12-06), erweitert in T14.1 · Als öffentliche Quelle zählen Webhook-, Formular-, Chat- und Plugin-Trigger (Node-Typen mit `webhook`-Definition), ein Wait mit Resume per Webhook und eine Formularseite (außer „completion“). Agent-Nodes, die von dort erreichbar sind, arbeiten standardmäßig nur lesend (Pi Web: alle eingestellten Werkzeuge). Eine Freigabe (Approval-Node) zählt nicht, ihre Daten sind nur die Entscheidung.
 - **T9.4/5** · offen · Nur lesend heißt: Werkzeuge ∩ {read, grep, find, ls}, ohne Extensions, MCP, Codemode, Subagents und Sub-Workflow-Werkzeuge. Bestimmt aus dem Graphen, nicht aus dem Modus: ein manueller Lauf desselben Workflows ist ebenso begrenzt. Der neue Node-Parameter „Tools with public data“ (`publicInputAccess`, Standard „Read-only“) hebt es mit „As configured (unsafe)“ auf; ein Ausdruck zählt nie als Freigabe. Eine persistente Session, die mit mehr Rechten geöffnet wurde, wird im begrenzten Lauf nicht fortgesetzt, auch mit `keepSessionOnConfigChange`.
-- **T9.4/6** · offen · Datei- und Session-Trigger begrenzen nicht, sie warnen weiter nur im Editor (wie Pi Web); die Warnung nennt jetzt „outside data“ bzw. bei öffentlichen Quellen „public data“.
+- **T9.4/6** · entschieden (2026-12-06), erweitert in T14.1 · Datei- und Session-Trigger begrenzen nicht, sie warnen weiter nur im Editor (wie Pi Web); die Warnung nennt jetzt „outside data“ bzw. bei öffentlichen Quellen „public data“.
 - **T9.4/7** · offen · Mit `P2W_PUBLIC_PORT=off` bleiben Webhook-, Formular- und Chat-Links leer und die Aktivierung wird nicht abgelehnt; beim Start erscheint nur eine Warnung.
 - **T9.4/8** · offen · Der öffentliche Listener entfernt den Cookie-Header jeder Anfrage (ein Workflow sieht keine Cookies mehr) und setzt auf Antworten ohne eigene Richtlinie eine CSP-Sandbox, `nosniff`, `no-referrer` und `no-store`; alles andere als die öffentlichen Routen ist ein schlichtes 404.
 - **T9.4/9** · offen · Ist der öffentliche Port belegt, bricht der Start mit Exit 1 ab; gleicher Port wie `P2W_PORT` ist ein Konfigurationsfehler.
@@ -297,7 +298,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T11.1/4** · offen · `pi2web-runner pair` und `start` verweigern den Start als root, außer mit `P2W_RUNNER_ALLOW_ROOT=1` (wie die Installationsskripte). Bisher lief der Runner auch als root, und die Wartungsskripte überspringen ihre eigene root-Prüfung, wenn der Runner sie startet.
 - **T11.1/5** · offen · **Zur Entscheidung:** `npm audit` meldet 5 niedrige Befunde, alle aus KaTeX vor 0.18.2 (über `rehype-katex`, `remark-math`, `mermaid`; GHSA-238p-pmpm-9mq7: eine schon bestehende Prototype Pollution kann `trust` umgehen). Pi2Web lässt `trust` aus. Die Behebung braucht Major-Versionen (KaTeX 0.19, Mermaid 12.4); vorgeschlagen nach der Umstellung.
 - **T11.1/6** · offen · Die „Rate-Limits pro Gerät“ (threat-model-remote §5.4) sind Obergrenzen für Gleichzeitiges (Sessions, wartende Anfragen, 8 Modellaufrufe), dazu Verbindungen pro Adresse und ein Handshake-Timeout vor der Geräteprüfung. Ein Limit pro Zeiteinheit gibt es nicht.
-- **T11.1/7** · offen · Die Einladung (mit dem Einmal-Code) steht als Argument von `pi2web-runner pair` und `install-runner.sh` in der Prozessliste des PCs, solange die Kopplung läuft (höchstens 10 Minuten). Wer sie dort liest und zuerst koppelt, verbraucht die Einladung; der Admin sieht Name, Adresse und einen Prüfcode, der nicht zu dem auf dem Bildschirm des PCs passt, und der echte Runner meldet einen Fehler.
+- **T11.1/7** · erledigt (T14.1) · Die Einladung (mit dem Einmal-Code) steht als Argument von `pi2web-runner pair` und `install-runner.sh` in der Prozessliste des PCs, solange die Kopplung läuft (höchstens 10 Minuten). Wer sie dort liest und zuerst koppelt, verbraucht die Einladung; der Admin sieht Name, Adresse und einen Prüfcode, der nicht zu dem auf dem Bildschirm des PCs passt, und der echte Runner meldet einen Fehler.
 
 ## Phase 12: Remote-Runner
 
@@ -407,3 +408,12 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T12.8/5** · offen · Abbruch im E2E-Test: Dem PC wird das Netz genommen (`docker network disconnect`, im WireGuard-Fall das Netz unter dem Tunnel). Der unterbrochene Lauf nutzt das eigene Modell des PCs, ein zweites Mock-Modell auf dem PC. Mit den Modellen des Orchestrators könnte der Lauf während der Trennung nicht weiterlaufen (T12.6: „Connection lost“); die prüft der Test getrennt davon bei bestehender Verbindung.
 - **T12.8/6** · offen · Nach dem Wiederverbinden kann die Markierung „getrennt, läuft weiter“ noch 1–2 s stehen bleiben: Der Kanal der Session ist schon zurück, der Kontrollkanal noch nicht, denn jeder verbindet sich mit eigenem Backoff neu. Ergebnisse kommen in der Zeit schon an. Bleibt so; der Test wartet, bis die Markierung verschwindet.
 - **T12.8/7** · offen · Der Orchestrator im E2E-Test beendet untätige Sessions nach 15 s (`P2W_IDLE_TIMEOUT_MS`), nicht nach 10 Minuten. Sonst müsste das Update (abgelehnt, solange Sessions laufen, T12.7/7) so lange warten.
+
+## Phase 14: Umsetzung der Durchsicht
+
+### T14.1 Sicherheitsfixes
+
+- **T14.1/1** · offen · Die MCP-Auswahl des Agent-Nodes lädt pi's MCP mit nur den gewählten Servern über `createMcpExtension({ loadConfig })`, einen SDK-Export. pi exportiert `loadMcpConfig` nicht; die Bridge lädt es aus `getPackageDir()/dist/extensions/mcp/config.js`. Fehlt die Datei (spätere pi-Version), startet die Session ohne MCP (fail closed) und meldet das auf stderr; ein Test gegen echtes pi prüft den Weg.
+- **T14.1/2** · offen · Außer IMAP und Telegram setzt auch der GitHub-Trigger `publicInput`: Issues, Kommentare und Pull Requests schreiben Fremde. Agenten dahinter arbeiten standardmäßig nur lesend.
+- **T14.1/3** · offen · Projekt-Vorgabe der Sandbox: Die Seite schickt ihre Wahl jetzt immer mit, sobald sie die Vorgabe des Projekts kennt, auch „aus“; vorher nur „an“. Ohne Wahl (anderer Client, oder die Seite konnte die Einstellungen nicht lesen) wendet der Server die Vorgabe an. Ist `sandbox.json` unlesbar, startet die Session mit Sandbox und Netz.
+

@@ -41,6 +41,8 @@ const telegramTrigger = {
   inputs: [],
   outputs: [{ type: "main" }],
   credentials: [{ name: CREDENTIAL, required: true }],
+  // Anyone who can message the bot controls its output: agents behind it work read-only unless their node says otherwise.
+  publicInput: true,
   properties: [
     { name: "updates", displayName: "Updates", type: "multiOptions", default: ["message"], options: [
       { name: "Message", value: "message" },

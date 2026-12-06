@@ -42,6 +42,7 @@
     "@pi2web/module-settings": "0.0.0",
     "@pi2web/module-subagents": "0.0.0",
     "@pi2web/module-workflows": "0.0.0",
+    "@pi2web/pi-config": "0.0.0",
     "@pi2web/server": "0.0.0",
     "@pi2web/workflows": "0.0.0",
     "jiti": "2.7.0",

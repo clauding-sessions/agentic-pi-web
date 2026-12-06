@@ -28,6 +28,8 @@ export interface ProcessManagerOptions {
   baseArgs?: readonly string[];
   /** Gives every session and control process its bridge (@pi2web/bridge/host); without it pi runs without the bridge. */
   bridge?: { issue(): BridgeLink | undefined };
+  /** Whether the settings leave built-in MCP and tool search on in a folder (subagent-relation). */
+  builtins?: (cwd: string) => Promise<{ mcp: boolean; toolSearch: boolean }>;
   /** Environment for pi, already cleaned (see childEnv). */
   env: NodeJS.ProcessEnv;
   /** Idle time before a session process stops; 0 keeps it running. */
@@ -101,9 +103,10 @@ export class ProcessManager {
           : ["--session-id", sessionId];
     // A side chat's, subagent's or Chat-only session's file says how pi runs it, every time it opens.
     // A copy of a Chat-only session is Chat only from its first start.
+    const { builtins } = this.options;
     const relation =
       "sessionFile" in target
-        ? sessionRelation(target.sessionFile)
+        ? sessionRelation(target.sessionFile, builtins && (() => builtins(target.cwd)))
         : "forkFrom" in target
           ? sessionRelation(target.forkFrom).then((r) => (r?.kind === "chat-only" ? r : undefined), () => undefined)
           : Promise.resolve(target.chatOnly ? CHAT_ONLY_RELATION : undefined);
@@ -123,6 +126,7 @@ export class ProcessManager {
     this.starting.set(key, start);
     return start;
   }
+
 
   /** The control process for questions that need no session (models, commands). */
   control(): Promise<SessionProcess> {
@@ -285,7 +289,7 @@ export class ProcessManager {
       command: piPath,
       args: ["--mode", "rpc", ...(bridge?.args ?? []), ...(this.options.baseArgs ?? []), ...sessionArgs, ...(relation?.args ?? []), ...prompts.args],
       cwd,
-      env: bridge ? { ...this.options.env, ...bridge.env } : this.options.env,
+      env: { ...this.options.env, ...relation?.env, ...bridge?.env },
       processGroup: true,
     });
     void client.exited.then(prompts.remove, prompts.remove);

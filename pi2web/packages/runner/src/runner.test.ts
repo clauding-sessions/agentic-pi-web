@@ -11,7 +11,8 @@ import { fileURLToPath } from "node:url";
 import type { ControlRequest } from "@pi2web/remote-protocol";
 import { Workspace } from "./workspace.ts";
 import { RunnerIdentity } from "@pi2web/remote-tls";
-import { piEnv, rootProblem } from "./cli.ts";
+import { main, piEnv, readInvitation, rootProblem } from "./cli.ts";
+import { heldProtected, protectedFolders } from "./protected.ts";
 import { refuseCommand } from "./commands.ts";
 import { ControlAnswers, type ControlHost } from "./control.ts";
 import { checkFolder } from "./folders.ts";
@@ -182,4 +183,27 @@ test("the local socket answers its user's commands and keeps a second runner off
   await assert.rejects(askRunner(dir, "unpair"), /not paired/);
   await assert.rejects(new LocalControl(dir).listen(() => null), /running already/);
   assert.deepEqual(seen, ["status", "unpair", "status"]);
+});
+
+test("pair reads the invitation from stdin, never from an argument (T11.1/7)", async () => {
+  const { Readable } = await import("node:stream");
+  const prompts: string[] = [];
+  assert.equal(await readInvitation(Readable.from(["p2w-inv:abc\nrest"]), (p) => prompts.push(p)), "p2w-inv:abc");
+  assert.deepEqual(prompts, [], "no prompt when piped");
+  await assert.rejects(readInvitation(Readable.from([""]), () => undefined), /stdin/);
+  const root = process.env.P2W_RUNNER_ALLOW_ROOT;
+  process.env.P2W_RUNNER_ALLOW_ROOT = "1";
+  try {
+    await assert.rejects(main(["pair", "p2w-inv:abc", "--folder", "/"]), /not from an argument/);
+  } finally {
+    if (root === undefined) delete process.env.P2W_RUNNER_ALLOW_ROOT;
+    else process.env.P2W_RUNNER_ALLOW_ROOT = root;
+  }
+});
+
+test("protected folders: the runner's, pi's, the installation, key folders; pairing names those an allowed folder holds", () => {
+  const dirs = protectedFolders({ dir: "/h/.config/pi2web-runner", env: { HOME: "/h", PI_CODING_AGENT_SESSION_DIR: "/s" }, installHome: "/h/.local/share/pi2web-runner" });
+  assert.deepEqual(dirs, ["/h/.config/pi2web-runner", "/h/.pi/agent", "/h/.ssh", "/h/.gnupg", "/h/.local/share/pi2web-runner", "/s"]);
+  assert.deepEqual(heldProtected(["/h/project"], dirs), []);
+  assert.deepEqual(heldProtected(["/h"], dirs), dirs.slice(0, 5));
 });

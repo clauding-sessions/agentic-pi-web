@@ -123,3 +123,23 @@ test("real pi: a folder the sandbox cannot protect is refused, and no session is
   assert.equal(processes.sessions().length, 0);
   assert.equal(existsSync(join(home, "made.txt")), false);
 });
+
+test("real pi: a new session that names no sandbox gets its project's choice; an explicit off stays off; an unreadable file starts it on", { skip, timeout: 90_000 }, async (t) => {
+  const { call } = realPiTestApp(t, [...MODULES], home, agentDir());
+  const project = join(home, "chosen");
+  mkdirSync(project, { recursive: true });
+  const saved = await call("/api/sandbox/settings", { settings: { version: 1, folders: [], projects: [{ path: project, enabled: true, network: false }] } }, "PUT");
+  assert.equal(saved.status, 200);
+  const stateOf = async (body: Record<string, unknown>) => {
+    const created = await json(call("/api/agent/new", { cwd: project, type: "ensure_session", ...body }));
+    return (await json(call(`/api/agent/${created.sessionId}`, { type: "get_sandbox" }))).data;
+  };
+
+  assert.deepEqual(await stateOf({}), { enabled: true, network: false, state: "on" });
+  assert.equal((await stateOf({ sandbox: { enabled: false, network: true } })).state, "off");
+
+  writeFileSync(join(home, ".p2w-state", "sandbox.json"), "{ not json");
+  const unreadable = await stateOf({});
+  assert.equal(unreadable.state, "on");
+  assert.equal(unreadable.network, true);
+});

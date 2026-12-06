@@ -8,7 +8,7 @@ import type { AgentStateResponse } from "@/lib/api/agent";
 import { readSession, readSessionContext, readSessionState } from "@/lib/api/sessions";
 import type { ExtensionStatusItem, ExtensionWidgetItem } from "@/lib/extensions/extension-ui-types";
 import { carryMessageKeys } from "@/lib/transcript/message-keys";
-import type { SandboxChoice } from "@/lib/settings/sandbox";
+import type { SandboxChoice } from "@pi2web/shared/sandbox-project";
 import {
   deleteSessionViewSnapshot,
   getSessionViewSnapshot,

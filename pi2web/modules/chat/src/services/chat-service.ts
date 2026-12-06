@@ -9,6 +9,7 @@ import { RpcCommandError, type RpcCommand, type UiResponse } from "@pi2web/pi-rp
 import { ProcessError, ServiceError, type DebugRunExtras, type ServerContext, type SessionProcess } from "@pi2web/server";
 import { findSessionFile, readSessionFile, sessionTotalActiveMs, sessionsDir } from "@pi2web/session-files";
 import { CWD_MISSING_REASON, cwdMissingBody } from "@pi2web/shared/missing-cwd";
+import type { SandboxChoice } from "@pi2web/shared/sandbox-project";
 import { z } from "zod";
 import {
   UNBOUNDED_COMMANDS,
@@ -49,7 +50,8 @@ export interface NewSessionRequest extends ModelChoice {
   /** `ensure_session` starts the session only; anything else is a command sent once it runs. */
   type: string;
   toolNames?: string[] | undefined;
-  sandbox?: { enabled: boolean; network: boolean } | undefined;
+  /** Left out: the project's choice (Settings › Sandbox); `{ enabled: false }` is the user's own. */
+  sandbox?: SandboxChoice | undefined;
   /** The rest of the first command's fields. */
   command: Record<string, unknown>;
 }
@@ -65,12 +67,19 @@ export type SessionCommand =
   | z.infer<typeof GetSandboxSchema>
   | z.infer<typeof SetSandboxSchema>;
 
+export interface ChatServiceOptions {
+  /** The project's sandbox choice for a new session in `cwd` that names none. */
+  sandboxDefault?: ((cwd: string) => Promise<SandboxChoice>) | undefined;
+}
+
 export class ChatService {
   readonly #ctx: ServerContext;
+  readonly #sandboxDefault: ChatServiceOptions["sandboxDefault"];
   readonly #adapters = new WeakMap<SessionProcess, SessionAdapter>();
 
-  constructor(ctx: ServerContext) {
+  constructor(ctx: ServerContext, options: ChatServiceOptions = {}) {
     this.#ctx = ctx;
+    this.#sandboxDefault = options.sandboxDefault;
   }
 
   /** Gives every session process its adapter, and the Debug panel its view of the runs. */
@@ -87,7 +96,7 @@ export class ChatService {
 
   /** A new session in `cwd`, with the new-session bar's model, tools and sandbox, and its first command. */
   async start(request: NewSessionRequest) {
-    const { cwd, type, toolNames, sandbox } = request;
+    const { cwd, type, toolNames } = request;
     // A remote PC's folder is checked there; its sandbox and tools are set there, the preset at the start.
     const remote = this.#ctx.remote?.ownsPath(cwd) === true;
     if (!remote && (!isAbsolute(cwd) || !(await isDirectory(cwd)))) {
@@ -96,7 +105,8 @@ export class ChatService {
     const proc = await this.#ctx.processes
       .open(remote ? { cwd, ...(toolNames ? { toolNames } : {}) } : { cwd, chatOnly: toolNames?.length === 0 })
       .catch((error: unknown) => rejectPrompt(error, type));
-    if (!remote && sandbox?.enabled) {
+    const sandbox = remote ? undefined : (request.sandbox ?? (await this.#sandboxDefault?.(cwd)));
+    if (sandbox?.enabled) {
       await setSandbox(proc, sandbox).catch(async (error: unknown) => {
         await this.#ctx.processes.close(proc.sessionId);
         throw error;

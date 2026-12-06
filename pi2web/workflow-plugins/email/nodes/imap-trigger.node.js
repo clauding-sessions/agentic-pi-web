@@ -52,6 +52,8 @@ const imapTrigger = {
   inputs: [],
   outputs: [{ type: "main" }],
   credentials: [{ name: "email.imap", required: true }],
+  // Anyone can send a mail: agents behind it work read-only unless their node says otherwise.
+  publicInput: true,
   properties: [
     { name: "mailbox", displayName: "Mailbox", type: "string", default: "INBOX" },
     { name: "intervalMinutes", displayName: "Check every (minutes)", type: "number", default: 1, typeOptions: { minValue: 1 } },

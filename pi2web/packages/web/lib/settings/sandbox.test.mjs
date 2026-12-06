@@ -3,7 +3,9 @@ import test from "node:test";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
-const { cleanedSandboxSettings, folderWarning, projectSandbox, withProjectSandbox } = await jiti.import("./sandbox.ts");
+const { cleanedSandboxSettings, folderWarning, withProjectSandbox } = await jiti.import("./sandbox.ts");
+const { projectSandbox: fromProjects } = await jiti.import("@pi2web/shared/sandbox-project");
+const projectSandbox = (settings, cwd) => fromProjects(settings?.projects, cwd);
 
 const settings = {
   version: 1,

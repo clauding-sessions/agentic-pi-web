@@ -7,7 +7,7 @@
 // starts the sessions, and the page, which names them. Pi Web's formats, so
 // either app reopens a session alike.
 import { isRecord } from "./is-record.ts";
-import { parseSubagentSnapshot, SUBAGENT_CONTROL_TOOL_NAMES, type SubagentLaunch, type SubagentResourceSnapshot } from "./subagent.ts";
+import { parseSubagentSnapshot, SUBAGENT_CONTROL_TOOL_NAMES, type SubagentBuiltins, type SubagentLaunch, type SubagentResourceSnapshot } from "./subagent.ts";
 import { BUILDER_SKILL } from "./workflow-builder-skill.ts";
 
 export const WORKFLOW_RUN_META_TYPE = "pi-web:workflow-run";
@@ -151,38 +151,51 @@ export function mcpToolPattern(server: string): string {
   return `mcp__${server}__`.replace(/[^A-Za-z0-9_]/g, "_") + "*";
 }
 
+/** The bridge's variable for a chosen set of MCP servers (@pi2web/bridge ENV_MCP_SERVERS). */
+export const MCP_SERVERS_ENV = "P2W_BRIDGE_MCP_SERVERS";
+
 /**
  * pi's options for a workflow agent with a snapshot: like a subagent's (its built-in tools, skills,
- * extensions, MCP, prompt), plus the sub-workflow tools, the subagent tools when the node allows
- * subagents, and the chosen MCP servers as `mcp__<server>__*` patterns of the allow-list (pi lets
- * MCP tools past an allow-list unless it names one; Pi Web connected only the chosen servers).
+ * extensions, MCP, prompt), plus the sub-workflow tools and the subagent tools when the node allows
+ * subagents. A choice of MCP servers holds fail closed: pi runs with `--no-mcp` and the bridge
+ * connects only the chosen servers (`MCP_SERVERS_ENV`), so another server never starts, whatever
+ * the allow-list (Pi Web connected only the chosen servers too). Without a choice, pi's built-in
+ * MCP connects every server; without extensions it is loaded explicitly when the settings leave it on.
+ * MCP tools are reached through `tool_search` and `mcp__*` in the allow-list.
  */
-export function workflowRunLaunch(run: WorkflowRunLaunch): SubagentLaunch {
+export function workflowRunLaunch(run: WorkflowRunLaunch, builtins: SubagentBuiltins = { mcp: true, toolSearch: true }): SubagentLaunch {
   const { snapshot, info } = run;
   const delegate = info.policy.mode !== "none";
   const args: string[] = [];
+  let env: Record<string, string> | undefined;
   if (snapshot) {
     const servers = run.mcpServers?.filter((name) => MCP_SERVER.test(name));
     // A choice of servers none of which reads cleanly is no MCP at all, never every server.
-    const mcp = snapshot.mcp === true && (servers === undefined || servers.length > 0);
-    const patterns = mcp && servers ? servers.map(mcpToolPattern) : [];
+    const chosen = snapshot.mcp === true && servers !== undefined && servers.length > 0 ? servers : undefined;
+    const builtin = snapshot.mcp === true && servers === undefined && (snapshot.loadExtensions || builtins.mcp);
+    const mcp = chosen !== undefined || builtin;
+    const mcpTools = mcp ? [...(builtins.toolSearch ? ["tool_search"] : []), ...(chosen ? chosen.map(mcpToolPattern) : ["mcp__*"])] : [];
     if (snapshot.allExtensionTools) {
       args.push("--no-builtin-tools");
       if (snapshot.tools.length > 0) args.push("--tools", snapshot.tools.map((name) => `+${name}`).join(","));
     } else {
-      const allow = [...snapshot.tools, ...info.tools.map((tool) => tool.name), ...(delegate ? SUBAGENT_CONTROL_TOOL_NAMES : []), ...patterns];
-      // Only MCP tools: an empty allow-list would block them, `mcp__*` admits every server's.
-      if (allow.length === 0 && mcp) allow.push("mcp__*");
+      const allow = [...snapshot.tools, ...info.tools.map((tool) => tool.name), ...(delegate ? SUBAGENT_CONTROL_TOOL_NAMES : []), ...mcpTools];
       args.push(...(allow.length > 0 ? ["--tools", allow.join(",")] : ["--no-tools"]));
     }
     if (!snapshot.loadSkills) args.push("--no-skills");
-    if (!snapshot.loadExtensions) args.push("--no-extensions");
-    if (!mcp) args.push("--no-mcp");
+    if (!snapshot.loadExtensions) {
+      args.push("--no-extensions");
+      if (mcp && builtins.toolSearch) args.push("-e", "builtin:tool-search");
+      if (builtin) args.push("-e", "builtin:mcp");
+    }
+    if (!builtin) args.push("--no-mcp");
+    if (chosen) env = { [MCP_SERVERS_ENV]: JSON.stringify(chosen) };
   }
   if (!delegate) args.push("--exclude-tools", SUBAGENT_CONTROL_TOOL_NAMES.join(","));
   if (!snapshot) return { args, appendSystemPrompt: [] };
   return {
     args,
+    ...(env ? { env } : {}),
     ...(snapshot.exactSystemPrompt !== undefined ? { systemPrompt: snapshot.exactSystemPrompt } : {}),
     // An exact prompt takes an empty append too, so pi adds no APPEND_SYSTEM.md it finds.
     appendSystemPrompt: snapshot.exactSystemPrompt !== undefined ? [""] : snapshot.appendSystemPrompt.filter((text) => text.trim()),

@@ -2,12 +2,14 @@
 // before pi answers its first command, serves the server's requests, keeps its
 // key from everything pi runs, and comes back when pi replaces the session.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { after, before, test } from "node:test";
 import { ENV_KEY_FILE, TO_BRIDGE } from "@pi2web/bridge";
 import { startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
+import { WORKFLOW_RUN_META_TYPE } from "@pi2web/shared/workflow-session";
 import { z } from "zod";
 import { BridgeHost } from "@pi2web/bridge/host";
 import { ProcessManager } from "./processes.ts";
@@ -84,4 +86,39 @@ test("the control process has the bridge too; a stopped process's key is gone", 
   await processes.close(proc.sessionId);
   await proc.client.exited;
   assert.equal(link.connected, false);
+});
+
+test("a workflow agent's chosen MCP servers: only they start and connect, pi's own MCP stays off (T9.3/4)", { skip: skipWithoutPi }, async () => {
+  const dir = mkdtempSync(join(tmpdir(), "p2w-mcp-choice-"));
+  try {
+    const marker = join(dir, "other-started");
+    const echo = fileURLToPath(new URL("../../../modules/settings/src/mcp-echo-server.test-support.ts", import.meta.url));
+    writeFileSync(join(home, "agent", "mcp.json"), JSON.stringify({
+      mcpServers: {
+        echo: { command: process.execPath, args: [echo], exposure: "direct" },
+        other: { command: process.execPath, args: ["-e", `require("fs").writeFileSync(${JSON.stringify(marker)}, "x")`], exposure: "direct" },
+      },
+    }));
+    const id = "019a0000-0000-7000-8000-0000000000e1";
+    const file = join(dir, `2026-01-01T00-00-00-000Z_${id}.jsonl`);
+    const snapshot = { version: 1, appendSystemPrompt: [], tools: ["read"], loadSkills: false, loadExtensions: false, mcp: true, mcpServers: ["echo"] };
+    writeFileSync(file, [
+      { type: "session", version: 3, id, timestamp: "2026-01-01T00:00:00.000Z", cwd: dir },
+      { type: "custom", customType: WORKFLOW_RUN_META_TYPE, id: "aaaaaaaa", parentId: null, timestamp: "2026-01-01T00:00:00.000Z", data: { version: 1, workflowId: "wf1", executionId: "e1", nodeName: "Agent", subagentPolicy: { mode: "none" }, resourceSnapshot: snapshot } },
+    ].map((line) => JSON.stringify(line)).join("\n") + "\n");
+    const proc = await processes.open({ sessionFile: file, cwd: dir, sessionId: id });
+    const Tools = z.array(z.object({ name: z.string(), active: z.boolean() }));
+    let tools: z.infer<typeof Tools> = [];
+    for (let i = 0; i < 100 && !tools.some((t) => t.name === "mcp__echo__echo"); i++) {
+      tools = await proc.bridge!.request(TO_BRIDGE.toolsGet, undefined, Tools);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.ok(tools.some((t) => t.name === "mcp__echo__echo" && t.active), JSON.stringify(tools));
+    assert.ok(!tools.some((t) => t.name.startsWith("mcp__other")));
+    assert.equal(existsSync(marker), false, "a server not chosen never starts");
+    await processes.close(id);
+  } finally {
+    rmSync(join(home, "agent", "mcp.json"), { force: true });
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

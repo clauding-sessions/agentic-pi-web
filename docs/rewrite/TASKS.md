@@ -952,6 +952,57 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
       - Typecheck, Lint und LOC-Budget grün. Die Wurzel ist unverändert (nur `docs/rewrite`).
     - **Abweichungen, offen zur Bestätigung:** T12.8/1–7 in [ABWEICHUNGEN.md](ABWEICHUNGEN.md).
 
+## Phase 14: Umsetzung der Durchsicht (vor T11.2)
+
+Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2026-12-06). Reihenfolge: Sicherheit zuerst, dann die Klasse-A-Punkte nach Bereich, dann die größeren Entscheidungen als eigene Tasks. „Phase 13“ ist für den Migrationsplan reserviert ([workflow-migration-uipath-n8n.md](../plans/workflow-migration-uipath-n8n.md)). Jede umgesetzte Abweichung bekommt in ABWEICHUNGEN.md den Status „umgesetzt (T14.x)“.
+
+- [x] **T14.1 Sicherheitsfixes** (neue Fehler 1–4 der Durchsicht, T11.1/7, T8.1/11)
+  - **Umfang:**
+    - Runner sperrt Agent-, Installations-, SSH- und GnuPG-Ordner im Dateibaum, auch bei `--folder ~`; Warnung beim Koppeln.
+    - Subagent mit `mcp: on` ohne Extensions lädt `builtin:mcp` und `builtin:tool-search` ausdrücklich.
+    - Flag `publicInput` für Node-Typen; IMAP- und Telegram-Trigger setzen es.
+    - MCP-Auswahl im Agent-Node fail closed: `--no-mcp` und die gewählten Server über die Bridge.
+    - Einladung über stdin.
+    - Projekt-Vorgabe der Sandbox wendet der Server an.
+  - **Abnahme:** Tests je Fix (der MCP-Fix gegen echtes pi); Typecheck, Lint, LOC, `npm test` und Web-Tests grün.
+  - **Ergebnis:** Abnahme erfüllt.
+    - Runner: `packages/runner/src/protected.ts` nennt die gesperrten Ordner. `FileScope` kennt `denied`: Dateibaum, Links, Git-Status und -Diff lassen sie aus.
+    - `pair` liest die Einladung von stdin und lehnt ein Argument ab. Die Befehle in Settings › Remote lauten `printf '%s\n' '<Einladung>' | …`.
+    - Die Schalter für `builtin:mcp` und `builtin:tool-search` liegen jetzt in `@pi2web/pi-config` (`builtinSwitches`). Der Server reicht sie beim Start an Subagents und Agent-Nodes weiter.
+    - Agent-Node mit gewählten MCP-Servern: `--no-mcp`, und die Bridge lädt pi's MCP-Extension nur mit diesen Servern (`packages/bridge/src/mcp.ts`), siehe T14.1/1.
+    - `publicInput` im Node-Typ, auch im Plugin-SDK; IMAP, Telegram und GitHub setzen es (T14.1/2).
+    - Projekt-Vorgabe der Sandbox: die Regel in `@pi2web/shared/sandbox-project`, für Seite und Server; das Sandbox-Modul reicht sie über `src/modules.ts` an das Chat-Modul (T14.1/3).
+    - Abweichungen: T14.1/1–3; T8.1/11, T9.3/4 und T11.1/7 erledigt. PLAN §8 E54.
+    - Ergebnisse: Typecheck, Lint, LOC-Budget und Architekturprüfung grün; `npm test` 1 414 Tests, 1 412 bestanden, 2 übersprungen; Web-Tests 1 903 grün.
+- [ ] **T14.2 Mindestversionen und Verteilung**
+  - pi ≥ 1.8.0 (`MIN_PI_VERSION`, CI, die Bridge prüft `VERSION`); Node ≥ 22.21.
+  - `NODE_USE_ENV_PROXY` aus pi's `httpProxy` (T6.6/1).
+  - Update-Prüfung entfernen (`/api/app-update`, Hinweis in Settings).
+  - S10 in threat-model.md als nicht zuordenbar (T11.1/1).
+  - Textkorrekturen in ABWEICHUNGEN.md (Liste in DURCHSICHT.md).
+- [ ] **T14.3 Modelle und Login über pi's SDK**
+  - T3.5/1, T6.1/1–4, T6.2/1–5 (Login über `ModelRuntime`, llama.cpp), T9.3/7.
+- [ ] **T14.4 Sessions**
+  - T4.3/1–3 (Kopie über eine eigene `SessionManager`-Instanz), T7.3/1, T7.2/1 Zweig-Zusammenfassung, T10.1/10–11.
+- [ ] **T14.5 Skills, Plugins, MCP**
+  - T6.3/1–2, T6.4/1, T6.5/1–4, T6.5/6–7 (MCP-Test als kurzer pi-Prozess mit Bridge), T6.6/3, T9.5/4.
+- [ ] **T14.6 Subagents**
+  - T7.3/4 (mit Worktree und `extensions:`), T7.3/5, T7.3/8, T7.3/9, T7.3/11, `appendUsage` (T12.5/9).
+- [ ] **T14.7 Freigaben und Sandbox**
+  - T7.4/1, T7.4/3, T7.4/5, T8.1/1, T8.1/3, T8.1/8–10, T12.3/4, `pi2web-runner sandbox|approvals on|off` (T12.3/2).
+- [ ] **T14.8 Workflows**
+  - T9.1/2, T9.2/2, T9.3/1, T9.3/3, T9.3/6, T9.3/10, T9.4/1, T9.4/7, T9.5/5, T9.5/9, T9.6/2.
+- [ ] **T14.9 Plugin-Prozess für Workflow-Plugins** (T9.5/3, W4)
+- [ ] **T14.10 Code-Node in der OS-Sandbox** (T11.1/3, W3)
+- [ ] **T14.11 Remote**
+  - T12.4/5–7, T12.4/13, T12.5/1, T12.5/5, T12.6/9, T12.7/3, T12.7/7, T12.8/1, T11.1/6 mit T12.6/3 (Monatsbudget pro Gerät).
+- [ ] **T14.12 Ebene „PC“ in der Sidebar** (T12.4/2)
+- [ ] **T14.13 Auf Remote-PCs schreiben und Worktrees** (T12.4/3)
+- [ ] **T14.14 Rest**
+  - T11.1/2 (Remote-Bilder auf Klick), T11.1/5 (KaTeX per Override), T5.2/1 (`--ignore-submodules=dirty`).
+- [ ] **T14.15 Entwurf: Oberflächen fremder Extensions** (T1.6/1)
+  - Entwurf in `docs/plans/`, keine Umsetzung.
+
 ## Phase 11: Release
 
 - [x] **T11.1 ⛳ Sicherheits-Review von `pi2web/`**

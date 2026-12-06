@@ -371,8 +371,9 @@ command for the PC. The runner logs each order and each refusal to its audit log
 The scripts (`install-runner.sh`, `update-runner.sh`, `update-pi.sh`) are
 plain `sh` with a fixed version and SHA-256. They can be downloaded from
 Settings › Remote (`GET /api/remote/scripts/:name`, header `X-Content-SHA256`)
-and run by hand on the PC. `install-runner.sh <invitation> --folder <path>`
-installs and pairs in one step. The runner scripts carry the runner
+and run by hand on the PC. `printf '%s\n' '<invitation>' | sh install-runner.sh --folder <path>`
+installs and pairs in one step; the invitation comes on stdin, so the process
+list never shows it. The runner scripts carry the runner
 (its packages and `zod`) as a deterministic tar.gz inside the script.
 `update-pi.sh` fetches pi's npm package, checks its SHA-256 and installs it
 with `npm install -g --ignore-scripts`.

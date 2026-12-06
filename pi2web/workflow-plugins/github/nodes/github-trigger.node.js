@@ -36,6 +36,8 @@ const githubTrigger = {
   description: "Starts the workflow on pushes, issues, pull requests, releases … of a repository",
   icon: "builtin:git",
   group: ["trigger"],
+  // Issues and comments come from anyone who can open them: agents behind it work read-only unless their node says otherwise.
+  publicInput: true,
   aliases: ["github", "push", "issue opened", "pull request", "release"],
   versions: [1],
   defaultVersion: 1,

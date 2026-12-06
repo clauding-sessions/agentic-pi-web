@@ -27,6 +27,7 @@ import {
   type Logger,
   type ServerContext,
 } from "@pi2web/server";
+import { builtinSwitches, TrustStore } from "@pi2web/pi-config";
 import { MODULES } from "./modules.ts";
 import { runWorkflowsCommand } from "./workflow-cli.ts";
 
@@ -103,6 +104,13 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
     const processes = new ProcessManager({
       piPath: pi.ok ? pi.path : undefined,
       bridge,
+      // A subagent without extensions loads built-in MCP only where the settings leave it on (a trusted project's included).
+      builtins: async (cwd) => {
+        const home = env.HOME ?? "/";
+        const trusted = await new TrustStore(config.piAgentDir).status(cwd, home).then((s) => s.trusted, () => false);
+        const switches = await builtinSwitches(config.piAgentDir, cwd, trusted);
+        return { mcp: switches.mcp.enabled, toolSearch: switches["tool-search"].enabled };
+      },
       env: childEnv(env),
       idleTimeoutMs: config.idleTimeoutMs,
       maxProcesses: config.maxProcesses,

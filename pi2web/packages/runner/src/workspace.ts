@@ -2,11 +2,12 @@
 // session list, a session's file, the file tree, file contents, Git status
 // and diffs. Everything stays inside the allowed folders, resolved through
 // links (packages/files FileScope with `readOutsideRoots: false`); a session
-// counts when its folder is in one. Reads come in chunks that fit a control
-// frame. Read only: nothing here writes on the PC.
+// counts when its folder is in one. The protected folders (protected.ts: keys,
+// pi's credentials) stay out even when an allowed folder holds them. Reads
+// come in chunks that fit a control frame. Read only: nothing here writes on the PC.
 import { open, realpath } from "node:fs/promises";
 import { lstat } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import {
   FileError,
   FileScope,
@@ -28,6 +29,8 @@ export type WorkspaceMethod = (typeof WORKSPACE_METHOD_NAMES)[number];
 export interface WorkspaceHost {
   folders(): readonly string[];
   sessionsDir(): Promise<string>;
+  /** Folders never reached, even inside an allowed one (protected.ts). */
+  protectedFolders?(): readonly string[];
 }
 
 const cut = (text: string, max: number) => {
@@ -43,7 +46,7 @@ export class Workspace {
 
   constructor(host: WorkspaceHost) {
     this.host = host;
-    this.scope = new FileScope(async () => host.folders(), { readOutsideRoots: false });
+    this.scope = new FileScope(async () => host.folders(), { readOutsideRoots: false, denied: async () => host.protectedFolders?.() ?? [] });
   }
 
   async answer<M extends WorkspaceMethod>(method: M, params: MethodParams<M>): Promise<MethodResult<M>> {
@@ -122,8 +125,15 @@ export class Workspace {
   private async list({ path, hidden }: MethodParams<"files.list">): Promise<MethodResult<"files.list">> {
     await checkListableDirectory(this.scope, path);
     const listed = await listDirectory(path, { showHidden: hidden, hiddenReasons: gitHiddenReasons, realRoots: await this.scope.realRoots() });
-    // A folder link that leads out of the allowed folders is left out, its target too.
-    const inside = listed.filter((entry) => entry.outsideLinkTarget === undefined);
+    // A folder link that leads out of the allowed folders is left out, its target too; so is a protected folder.
+    const denied = await this.scope.realDenied();
+    const inside: typeof listed = [];
+    for (const entry of listed) {
+      if (entry.outsideLinkTarget !== undefined) continue;
+      const real = denied.length > 0 ? await realpath(join(path, entry.name)).catch(() => undefined) : undefined;
+      if (real !== undefined && denied.some((dir) => isWithin(real, dir))) continue;
+      inside.push(entry);
+    }
     const entries = inside.slice(0, LIMITS.listEntries).map(({ name, isDir, size, modified, hidden: reason }) => ({ name, isDir, size, modified, ...(reason ? { hidden: reason } : {}) }));
     return { entries, truncated: inside.length > entries.length };
   }
@@ -156,7 +166,8 @@ export class Workspace {
     const status = await getGitStatus(cwd);
     const roots = await this.scope.realRoots();
     // The repository may reach above the allowed folder: only what lies inside goes back.
-    const files = status.files.filter((file) => roots.some((root) => isWithin(file.filePath, root))).slice(0, LIMITS.listEntries);
+    const denied = await this.scope.realDenied();
+    const files = status.files.filter((file) => roots.some((root) => isWithin(file.filePath, root)) && !denied.some((dir) => isWithin(file.filePath, dir))).slice(0, LIMITS.listEntries);
     const root = status.repositoryRoot && roots.some((r) => isWithin(status.repositoryRoot as string, r)) ? status.repositoryRoot : null;
     return { ...status, repositoryRoot: root, files };
   }

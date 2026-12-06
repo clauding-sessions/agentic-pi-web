@@ -29,6 +29,8 @@ export interface SubagentResourceSnapshot {
 /** The pi arguments and prompt texts a snapshot gives a child, every time it starts. */
 export interface SubagentLaunch {
   args: string[];
+  /** Variables for this pi only (the bridge's MCP servers); never secrets. */
+  env?: Record<string, string>;
   /** Texts pi reads from files (`--system-prompt` / `--append-system-prompt`), so none is read as a path. */
   systemPrompt?: string;
   appendSystemPrompt: string[];
@@ -56,22 +58,36 @@ export function parseSubagentSnapshot(value: unknown): SubagentResourceSnapshot 
   };
 }
 
+/** Whether the settings leave pi's built-in MCP and tool search on (`extensions`: `-builtin:mcp`); unknown counts as on. */
+export interface SubagentBuiltins {
+  mcp: boolean;
+  toolSearch: boolean;
+}
+
 /**
  * pi's options for a child. An allow-list (`--tools`) is fixed when pi starts, so a child whose
  * extensions all count gets its built-ins added to none instead (`--no-builtin-tools`, `+name`),
- * and the subagent tools are always excluded: a child starts no children.
+ * and the subagent tools are always excluded: a child starts no children. A child with MCP needs
+ * `tool_search` and `mcp__*` in its allow-list, or no MCP tool is reachable; without extensions it
+ * loads the built-in MCP and tool search explicitly (`--no-extensions` turns them off too), but only
+ * when the settings leave them on: an explicit `-e builtin:mcp` would override the user's `-builtin:mcp`.
  */
-export function subagentLaunch(snapshot: SubagentResourceSnapshot): SubagentLaunch {
+export function subagentLaunch(snapshot: SubagentResourceSnapshot, builtins: SubagentBuiltins = { mcp: true, toolSearch: true }): SubagentLaunch {
   const args: string[] = [];
+  const mcp = snapshot.mcp === true && (snapshot.loadExtensions || builtins.mcp);
+  const mcpTools = mcp ? [...(builtins.toolSearch ? ["tool_search"] : []), "mcp__*"] : [];
   if (snapshot.allExtensionTools) {
     args.push("--no-builtin-tools");
     if (snapshot.tools.length > 0) args.push("--tools", snapshot.tools.map((name) => `+${name}`).join(","));
-  } else if (snapshot.tools.length > 0) args.push("--tools", snapshot.tools.join(","));
+  } else if (snapshot.tools.length + mcpTools.length > 0) args.push("--tools", [...snapshot.tools, ...mcpTools].join(","));
   else args.push("--no-tools");
   args.push("--exclude-tools", SUBAGENT_CONTROL_TOOL_NAMES.join(","));
   if (!snapshot.loadSkills) args.push("--no-skills");
-  if (!snapshot.loadExtensions) args.push("--no-extensions");
-  if (!snapshot.mcp) args.push("--no-mcp");
+  if (!snapshot.loadExtensions) {
+    args.push("--no-extensions");
+    if (mcp) args.push("-e", "builtin:mcp", ...(builtins.toolSearch ? ["-e", "builtin:tool-search"] : []));
+  }
+  if (!mcp) args.push("--no-mcp");
   return {
     args,
     ...(snapshot.exactSystemPrompt !== undefined ? { systemPrompt: snapshot.exactSystemPrompt } : {}),

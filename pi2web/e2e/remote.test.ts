@@ -180,9 +180,9 @@ async function pair(s: Site, topology: "lan" | "wireguard", older: Buffer): Prom
   let pairing;
   if (topology === "lan") {
     await s.pc.sh(`cat > ${PC_HOME}/install-runner.sh`, { ...PC, input: older });
-    pairing = s.pc.exec(["sh", `${PC_HOME}/install-runner.sh`, invitation, ...args, "--no-service"], { ...PC, env: PC_ENV, timeoutMs: 120_000 });
+    pairing = s.pc.exec(["sh", `${PC_HOME}/install-runner.sh`, ...args, "--no-service"], { ...PC, env: PC_ENV, timeoutMs: 120_000, input: Buffer.from(`${invitation}\n`) });
   } else {
-    pairing = s.pc.exec([LAUNCHER, "pair", invitation, ...args], { ...PC, env: PC_ENV, timeoutMs: 120_000 });
+    pairing = s.pc.exec([LAUNCHER, "pair", ...args], { ...PC, env: PC_ENV, timeoutMs: 120_000, input: Buffer.from(`${invitation}\n`) });
   }
   // In the LAN the PC pairs from its address there, else through the tunnel.
   const deviceId = await confirmPairing(s, id, pairing, topology === "lan" ? s.pcAddress : "10.77.0.2");

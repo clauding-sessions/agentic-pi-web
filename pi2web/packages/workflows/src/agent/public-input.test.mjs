@@ -34,6 +34,10 @@ test("public sources: webhook, form and chat triggers, a webhook Wait and a Form
   assert.equal(is(node("A", "pi.manualTrigger")), false);
   assert.equal(is(node("A", "pi.fileTrigger")), false);
   assert.equal(is(node("A", "pi.webhook", {}, { disabled: true })), false);
+  // A plugin type whose output is outside data (the IMAP, Telegram and GitHub triggers) counts too.
+  const withMail = { get: (type) => (type === "email.imapTrigger" ? { definition: { group: ["trigger"], publicInput: true } } : registry.get(type)) };
+  assert.equal(isPublicInputNode(node("Mail", "email.imapTrigger"), withMail), true);
+  assert.deepEqual([...publicInputReach({ nodes: [node("Mail", "email.imapTrigger"), node("Agent", "core.noOp")], connections: chain("Mail", "Agent") }, withMail)].sort(), ["Agent", "Mail"]);
   const workflow = {
     nodes: [node("Manual", "pi.manualTrigger"), node("Early", "core.noOp"), node("Hold", "core.wait", { resume: "webhook" }), node("Late", "core.noOp")],
     connections: chain("Manual", "Early", "Hold", "Late"),

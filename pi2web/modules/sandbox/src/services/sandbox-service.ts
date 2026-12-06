@@ -3,8 +3,18 @@
 import { TO_BRIDGE, type SandboxGrants } from "@pi2web/bridge";
 import { findLauncher } from "@pi2web/sandbox";
 import type { ProcessManager, SessionProcess } from "@pi2web/server";
+import { projectSandbox, type SandboxChoice } from "@pi2web/shared/sandbox-project";
 import { z } from "zod";
 import { foldersFor, type SandboxSettings, type SandboxStore } from "../models/sandbox-store.ts";
+
+/** A new session's choice when its project's cannot be read: on, so an unreadable file never starts one without it. */
+const UNREADABLE_CHOICE: SandboxChoice = { enabled: true, network: true };
+
+/** The project choice a new session in `cwd` starts from when the client names none (T8.1/11). */
+export async function projectChoice(store: SandboxStore, cwd: string): Promise<SandboxChoice> {
+  const { settings, unreadable } = await store.read();
+  return unreadable ? UNREADABLE_CHOICE : projectSandbox(settings.projects, cwd);
+}
 
 /** Each running sandbox probes again; a slow one does not hold the answer longer. */
 const REFRESH_TIMEOUT_MS = 20_000;

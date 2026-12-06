@@ -115,8 +115,17 @@ export function maintenanceState(runner: RemoteRunner, offer: RemoteView["mainte
   };
 }
 
+/**
+ * The invitation goes in on stdin (`printf` is a shell builtin), never as an
+ * argument: the process list of the PC would show it while pairing runs.
+ */
+const piped = (invitation: string) => `printf '%s\\n' '${invitation.replace(/'/g, "")}' |`;
+
+/** The command that pairs a PC where the runner is installed. */
+export const pairCommand = (invitation: string) => `${piped(invitation)} pi2web-runner pair --folder <folder>`;
+
 /** The command that installs the runner on a new PC and pairs it. */
-export const installCommand = (invitation: string) => `sh install-runner.sh ${invitation} --folder <folder>`;
+export const installCommand = (invitation: string) => `${piped(invitation)} sh install-runner.sh --folder <folder>`;
 
 /** The runner command that sets up a PC's side of the tunnel. */
 export const wireGuardSetupCommand = (line: string) => `pi2web-runner wireguard setup ${line}`;

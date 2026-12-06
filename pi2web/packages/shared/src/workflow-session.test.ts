@@ -1,7 +1,7 @@
 // How a workflow agent's or builder's entry becomes pi's options (workflow-session.ts).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BUILDER_TOOL_NAMES, builderLaunch, parseSubagentPolicy, parseWorkflowBuilder, parseWorkflowRun, workflowRunLaunch } from "./workflow-session.ts";
+import { BUILDER_TOOL_NAMES, MCP_SERVERS_ENV, builderLaunch, parseSubagentPolicy, parseWorkflowBuilder, parseWorkflowRun, workflowRunLaunch } from "./workflow-session.ts";
 import { BUILDER_SKILL } from "./workflow-builder-skill.ts";
 
 const snapshot = (extra: Record<string, unknown> = {}) => ({ version: 1, appendSystemPrompt: ["Review."], tools: ["read", "grep"], loadSkills: false, loadExtensions: false, ...extra });
@@ -18,12 +18,23 @@ test("a node with a snapshot runs its built-ins and sub-workflow tools; subagent
   assert.ok(!all.args.includes("--exclude-tools"));
 });
 
-test("chosen MCP servers become allow-list patterns; a choice that does not read is no MCP, never every server", () => {
-  assert.deepEqual(launch(run({ resourceSnapshot: snapshot({ mcp: true, mcpServers: ["git-hub", "docs"] }), subagentPolicy: { mode: "none" } })).args.slice(0, 2), ["--tools", "read,grep,mcp__git_hub__*,mcp__docs__*"]);
-  assert.ok(launch(run({ resourceSnapshot: snapshot({ mcp: true, mcpServers: ["../x y"] }) })).args.includes("--no-mcp"));
+test("chosen MCP servers: pi runs with --no-mcp and the bridge connects only them; a choice that does not read is no MCP, never every server", () => {
+  const chosen = launch(run({ resourceSnapshot: snapshot({ mcp: true, mcpServers: ["git-hub", "docs"] }), subagentPolicy: { mode: "none" } }));
+  assert.deepEqual(chosen.args.slice(0, 2), ["--tools", "read,grep,tool_search,mcp__git_hub__*,mcp__docs__*"]);
+  assert.ok(chosen.args.includes("--no-mcp"), "pi's own MCP connects nothing");
+  assert.ok(!chosen.args.includes("builtin:mcp"));
+  assert.deepEqual(chosen.env, { [MCP_SERVERS_ENV]: JSON.stringify(["git-hub", "docs"]) });
+  const bad = launch(run({ resourceSnapshot: snapshot({ mcp: true, mcpServers: ["../x y"] }) }));
+  assert.ok(bad.args.includes("--no-mcp"));
+  assert.equal(bad.env, undefined);
+  // No choice: every server, through pi's built-in MCP, loaded explicitly without extensions.
   const onlyMcp = launch(run({ resourceSnapshot: snapshot({ tools: [], mcp: true }), subagentPolicy: { mode: "none" } }));
-  assert.deepEqual(onlyMcp.args.slice(0, 2), ["--tools", "mcp__*"]);
+  assert.deepEqual(onlyMcp.args.slice(0, 2), ["--tools", "tool_search,mcp__*"]);
   assert.ok(!onlyMcp.args.includes("--no-mcp"));
+  assert.deepEqual(onlyMcp.args.slice(3, 8), ["--no-extensions", "-e", "builtin:tool-search", "-e", "builtin:mcp"]);
+  // Turned off in the settings: not loaded against them.
+  const off = workflowRunLaunch(parseWorkflowRun(run({ resourceSnapshot: snapshot({ mcp: true }) })) ?? assert.fail(), { mcp: false, toolSearch: true });
+  assert.ok(off.args.includes("--no-mcp") && !off.args.includes("builtin:mcp"));
 });
 
 test("without a snapshot pi's own resources run; a damaged snapshot or entry gives no launch", () => {

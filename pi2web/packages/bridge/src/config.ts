@@ -5,13 +5,28 @@
 // environment itself would not do: a process's initial environment stays
 // readable to the same user (/proc/<pid>/environ, `ps eww`).
 import { closeSync, constants, fstatSync, openSync, readSync, unlinkSync } from "node:fs";
-import { ENV_KEY_FILE, ENV_SANDBOX, ENV_SOCKET, KEY_PATTERN } from "./protocol.ts";
+import { ENV_KEY_FILE, ENV_MCP_SERVERS, ENV_SANDBOX, ENV_SOCKET, KEY_PATTERN } from "./protocol.ts";
 
 export interface BridgeConfig {
   socket: string;
   key: string;
   /** The host requires the sandbox (ENV_SANDBOX): no session of this pi runs without it. */
   sandboxRequired?: true;
+  /** The MCP servers this pi may connect (ENV_MCP_SERVERS); missing: pi's own MCP decides. */
+  mcpServers?: string[];
+}
+
+const MCP_SERVER = /^[\w.-]{1,64}$/;
+
+/** The server names of ENV_MCP_SERVERS; a value that does not read is no server at all, never every one. */
+export function parseMcpServers(value: string | undefined): string[] | undefined {
+  if (value === undefined) return undefined;
+  try {
+    const list: unknown = JSON.parse(value);
+    return Array.isArray(list) ? [...new Set(list.filter((name): name is string => typeof name === "string" && MCP_SERVER.test(name)))] : [];
+  } catch {
+    return [];
+  }
 }
 
 // pi creates a new extension instance on /reload and when it replaces the
@@ -25,9 +40,10 @@ export function takeBridgeConfig(env: NodeJS.ProcessEnv = process.env): BridgeCo
   const socket = env[ENV_SOCKET];
   const file = env[ENV_KEY_FILE];
   const required = env[ENV_SANDBOX] === "required";
-  for (const name of [ENV_SOCKET, ENV_KEY_FILE, ENV_SANDBOX]) Reflect.deleteProperty(env, name);
+  const mcpServers = parseMcpServers(env[ENV_MCP_SERVERS]);
+  for (const name of [ENV_SOCKET, ENV_KEY_FILE, ENV_SANDBOX, ENV_MCP_SERVERS]) Reflect.deleteProperty(env, name);
   const key = file ? readKeyOnce(file) : undefined;
-  const config = socket && key ? { socket, key, ...(required ? { sandboxRequired: true as const } : {}) } : null;
+  const config = socket && key ? { socket, key, ...(required ? { sandboxRequired: true as const } : {}), ...(mcpServers ? { mcpServers } : {}) } : null;
   Object.defineProperty(holder, STASH, { value: config, enumerable: false, writable: false, configurable: false });
   return config ?? undefined;
 }

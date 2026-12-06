@@ -4,57 +4,13 @@
 // of both files with the last known status of each, and the project's trust.
 // A project nobody trusts is listed too, with the commands its entries would
 // run: that is what someone checks before trusting it.
-import { matchesGlob } from "node:path";
 import type { FileScope } from "@pi2web/files";
-import { globalSettingsPath, projectSettingsPath, readSettingsFile, TrustStore, type TrustStatus } from "@pi2web/pi-config";
+import { builtinSwitches, globalSettingsPath, TrustStore, type BuiltinSwitch, type TrustStatus } from "@pi2web/pi-config";
 import type { CodemodeSandboxStatus, McpCodemodeInfo, McpProjectInfo, McpResponse } from "@pi2web/shared/mcp-api-responses";
 import { CODEMODE_INLINE_BUDGET_DEFAULT, CODEMODE_INLINE_BUDGET_MAX, readCodemodeGlobal, readProjectCodemode } from "../codemode-settings.ts";
 import { describeConfigs } from "./describe.ts";
 import { withMcpStatuses } from "./status.ts";
 import { freshFolderTrustBreadth, hasTrustRelevantEntries } from "./trust-fresh.ts";
-
-type BuiltinName = "codemode" | "tool-search" | "mcp";
-interface BuiltinSwitch {
-  enabled: boolean;
-  settingsPath?: string;
-  global?: { enabled: boolean; settingsPath?: string };
-}
-
-const matches = (target: string, pattern: string) => {
-  try {
-    return target === pattern || matchesGlob(target, pattern);
-  } catch {
-    return false;
-  }
-};
-
-/** One `extensions` list's say on `builtin:<name>`: `!glob` off, `+path` on, `-path` off, in pi's order; undefined when it says nothing. */
-function listSays(list: readonly string[], name: BuiltinName): boolean | undefined {
-  const target = `builtin:${name}`;
-  let said: boolean | undefined;
-  if (list.some((e) => e.startsWith("!") && matches(target, e.slice(1)))) said = false;
-  if (list.includes(`+${target}`)) said = true;
-  if (list.includes(`-${target}`)) said = false;
-  return said;
-}
-
-const extensionsOf = (settings: Record<string, unknown>) => (Array.isArray(settings.extensions) ? settings.extensions.filter((e): e is string => typeof e === "string") : []);
-
-/** The built-ins as the settings leave them: the global list, then a trusted project's on top. */
-async function builtinSwitches(agentDir: string, cwd: string | undefined, projectTrusted: boolean): Promise<Record<BuiltinName, BuiltinSwitch>> {
-  const paths = { global: globalSettingsPath(agentDir), project: cwd ? projectSettingsPath(cwd) : "" };
-  const global = extensionsOf(await readSettingsFile(paths.global).catch(() => ({})));
-  const project = cwd && projectTrusted ? extensionsOf(await readSettingsFile(paths.project).catch(() => ({}))) : undefined;
-  const result = {} as Record<BuiltinName, BuiltinSwitch>;
-  for (const name of ["codemode", "tool-search", "mcp"] as const) {
-    const globalSays = listSays(global, name);
-    const globalSwitch = globalSays === false ? { enabled: false, settingsPath: paths.global } : { enabled: true };
-    const projectSays = project ? listSays(project, name) : undefined;
-    const own = projectSays === undefined ? globalSwitch : projectSays ? { enabled: true } : { enabled: false, settingsPath: paths.project };
-    result[name] = project ? { ...own, global: globalSwitch } : own;
-  }
-  return result;
-}
 
 async function codemodeInfo(agentDir: string, codemode: BuiltinSwitch, trustedCwd: string | undefined): Promise<McpCodemodeInfo> {
   // Pi2Web runs no codemode sandbox of its own to self-test; pi does that in each session.

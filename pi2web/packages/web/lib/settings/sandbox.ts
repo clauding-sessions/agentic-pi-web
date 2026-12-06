@@ -1,13 +1,10 @@
 // The session sandbox in the browser (T8.1): Settings › Sandbox's file and a
 // session's choice as the page holds them, and the rules the page shows:
 // which project choice a new session starts from, and which granted folders
-// deserve a warning. The requests are in lib/api/sandbox.ts.
-
-/** A session's choice. */
-export interface SandboxChoice {
-  enabled: boolean;
-  network: boolean;
-}
+// deserve a warning. The requests are in lib/api/sandbox.ts; which project
+// choice a new session starts from is the rule the server applies too
+// (@pi2web/shared/sandbox-project).
+import { withinFolder as within, type SandboxChoice } from "@pi2web/shared/sandbox-project";
 
 /** What the bridge says about a session's sandbox; `state` is unknown until pi runs the session. */
 export interface SandboxStatus extends SandboxChoice {
@@ -45,21 +42,6 @@ export const SANDBOX_OFF: SandboxStatus = { enabled: false, network: true, state
 
 const trimSlash = (path: string) => (path.length > 1 ? path.replace(/\/+$/, "") : path);
 
-/** True when `path` is `dir` or inside it. */
-export function within(path: string, dir: string): boolean {
-  const p = trimSlash(path);
-  const d = trimSlash(dir);
-  return p === d || p.startsWith(d === "/" ? "/" : `${d}/`);
-}
-
-/** The choice a new session in `cwd` starts from: its project's (the innermost one holding it), else off. */
-export function projectSandbox(settings: SandboxSettings | null | undefined, cwd: string | null | undefined): SandboxChoice {
-  if (!settings || !cwd) return { enabled: false, network: true };
-  const match = settings.projects
-    .filter((project) => within(cwd, project.path))
-    .sort((a, b) => b.path.length - a.path.length)[0];
-  return match ? { enabled: match.enabled, network: match.network } : { enabled: false, network: true };
-}
 
 /** `settings` with `cwd`'s project choice set to `choice` (one entry per project). */
 export function withProjectSandbox(settings: SandboxSettings, cwd: string, choice: SandboxChoice): SandboxSettings {

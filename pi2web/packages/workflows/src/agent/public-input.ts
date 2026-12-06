@@ -1,7 +1,8 @@
 // W2 (PLAN §4): an agent that data from the public listener reaches works read-only unless its
 // node says otherwise. Public data comes from nodes the public listener feeds: webhook triggers
 // (Webhook, Form and Chat Trigger, plugin triggers with a webhook), a Wait node resumed by a
-// webhook and a Form page. The graph decides, not the execution's mode: a manual test run of the
+// webhook and a Form page; and from node types that say their output is outside data
+// (`publicInput`: the IMAP, Telegram and GitHub triggers). The graph decides, not the execution's mode: a manual test run of the
 // same workflow gets the same tools, and data cannot flip the choice (`noDataExpression`).
 
 import { buildGraph, reachableFrom } from "../graph.ts";
@@ -20,7 +21,8 @@ export const PUBLIC_INPUT_ACCESS = "publicInputAccess";
 /** Whether the public listener feeds this node: its requests or a resume become its output. */
 export function isPublicInputNode(node: WorkflowNode, registry: NodeTypeRegistry): boolean {
   if (node.disabled) return false;
-  if (registry.get(node.type)?.definition.webhook) return true;
+  const definition = registry.get(node.type)?.definition;
+  if (definition?.webhook || definition?.publicInput) return true;
   if (node.type === "core.wait") return node.parameters.resume === "webhook";
   // A Form page waits for a submission; its completion operation only answers.
   if (node.type === "core.form") return (node.parameters.operation ?? "page") !== "completion";
@@ -83,7 +85,7 @@ export const PUBLIC_INPUT_PROPERTY: NodeProperty = {
   type: "options",
   default: "readOnly",
   noDataExpression: true,
-  hint: "When a webhook, form or chat reaches this agent",
+  hint: "When a webhook, form, chat, mail or message reaches this agent",
   options: [
     { name: "Read-only", value: "readOnly" },
     { name: "As configured (unsafe)", value: "full" },

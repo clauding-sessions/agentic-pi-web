@@ -87,6 +87,8 @@ export interface NodeTypeDescription {
   credentials: { name: string; required: boolean; displayOptions?: DisplayOptions }[];
   isTrigger: boolean;
   isWebhook: boolean;
+  /** Its output is public data (a webhook, or `publicInput`). */
+  publicInput: boolean;
   /** Simulated in a builder dry run (10 §2). */
   sideEffects: boolean;
 }

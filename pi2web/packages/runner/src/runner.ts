@@ -19,6 +19,7 @@ import { ModelCalls } from "./model-calls.ts";
 import { Maintenance } from "./maintenance.ts";
 import { SelfUpdate, type Installation } from "./install.ts";
 import { receiveTransfer } from "./transfer.ts";
+import { protectedFolders } from "./protected.ts";
 import { agentDir, readSettings, updateSettings, type RunnerSettings } from "./settings.ts";
 
 export interface RunnerLog {
@@ -89,7 +90,7 @@ export class Runner {
       identity: this.identity,
       settings: () => this.settings(),
       status: (minor) => this.status(minor),
-      workspace: new Workspace({ folders: () => this.settings().folders, sessionsDir: () => this.sessionsDir() }),
+      workspace: new Workspace({ folders: () => this.settings().folders, sessionsDir: () => this.sessionsDir(), protectedFolders: () => protectedFolders({ ...options, installHome: options.install?.home }) }),
       maintenance: new Maintenance({
         dir: options.dir,
         settings: () => this.settings(),

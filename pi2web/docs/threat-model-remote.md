@@ -141,7 +141,8 @@ closes all its connections at once.
    asks for no client certificate. The main listener always runs with
    `rejectUnauthorized: true`, so without a valid device certificate nothing
    gets past the handshake there: OpenSSL enforces it, not our code.
-3. `pi2web-runner pair <invitation>` creates the device key, connects to the
+3. `pi2web-runner pair` reads the invitation from stdin (never an argument,
+   which the process list would show), creates the device key, connects to the
    pairing listener with the pin, and sends the code, its name, its public key
    and the signature over the exporter value.
 4. The code is compared in constant time. A wrong code closes the connection;
@@ -179,6 +180,10 @@ closes all its connections at once.
   `readOutsideRoots: false`: only inside the allowed folders, links resolved;
   session lists and files only for sessions whose folder is allowed; Git
   results cut to the allowed folders; chunks of at most 512 KiB; read only.
+  Inside an allowed folder the runner's own folder, pi's agent folder,
+  `~/.ssh`, `~/.gnupg`, the install folder and pi's session folder stay out of
+  the file tree and Git (T14.1), so `--folder ~` does not hand over
+  `auth.json` or the device key; pairing warns about such a folder.
   The orchestrator puts a download together up to 64 MiB and serves remote
   files with `nosniff` and, for SVG and HTML, a CSP sandbox without script.
 

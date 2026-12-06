@@ -14,6 +14,7 @@ import { formatRelativeTime } from "@/lib/i18n/format";
 import {
   daysLeft,
   installCommand,
+  pairCommand,
   liveInvitations,
   parsePort,
   sortedDevices,
@@ -120,7 +121,7 @@ export function RemoteConfig() {
   const live = view ? liveInvitations(view.invitations) : [];
   // The invitation text is shown once, while that invitation is open.
   const createdOpen = created && live.some((invitation) => invitation.id === created.id && invitation.state === "open") ? created : null;
-  const command = createdOpen ? `pi2web-runner pair ${createdOpen.invitation} --folder <folder>` : "";
+  const command = createdOpen ? pairCommand(createdOpen.invitation) : "";
   const install = createdOpen ? installCommand(createdOpen.invitation) : "";
 
   return (

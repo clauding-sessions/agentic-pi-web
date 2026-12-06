@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { readKeyOnce, takeBridgeConfig } from "./config.ts";
+import { parseMcpServers, readKeyOnce, takeBridgeConfig } from "./config.ts";
 import { ENV_KEY_FILE, ENV_SANDBOX, ENV_SOCKET } from "./protocol.ts";
 
 const KEY = "ab".repeat(32);
@@ -65,4 +65,12 @@ test("the host's sandbox requirement comes with the key and leaves the environme
   });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(JSON.parse(run.stdout), [{ socket: "/tmp/s", key: KEY, sandboxRequired: true }, null]);
+});
+
+test("the chosen MCP servers read as names only; anything else is no server, never every one", () => {
+  assert.equal(parseMcpServers(undefined), undefined);
+  assert.deepEqual(parseMcpServers('["docs","git-hub","docs"]'), ["docs", "git-hub"]);
+  assert.deepEqual(parseMcpServers('["../x", 3]'), []);
+  assert.deepEqual(parseMcpServers("not json"), []);
+  assert.deepEqual(parseMcpServers('{"a":1}'), []);
 });

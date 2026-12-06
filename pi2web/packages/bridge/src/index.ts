@@ -17,12 +17,19 @@ import { registerRemoteTools } from "./remote-tools.ts";
 import { registerModelProxy } from "./model-proxy.ts";
 import { ModelSource } from "./model-source.ts";
 import { takeBridgeConfig, type BridgeConfig } from "./config.ts";
+import { loadChosenMcp } from "./mcp.ts";
 import type { ExtensionApi, ExtensionContext, SessionStartEvent } from "./pi-api.ts";
 import { BRIDGE_COMMAND, BRIDGE_PROTOCOL, HANDSHAKE_TIMEOUT_MS, MODEL_EVENT, TO_BRIDGE, TO_SERVER, type BridgeSession } from "./protocol.ts";
 
-export default function bridge(pi: ExtensionApi): void {
+export default async function bridge(pi: ExtensionApi): Promise<void> {
   const config = takeBridgeConfig();
   if (!config) return;
+  // A workflow agent's MCP servers: pi runs with --no-mcp, only these connect (mcp.ts).
+  if (config.mcpServers) {
+    await loadChosenMcp(pi, config.mcpServers).catch(() => {
+      process.stderr.write("pi2web bridge: the chosen MCP servers cannot be loaded; none is connected.\n");
+    });
+  }
   // One channel per extension instance: pi makes a new instance for a new,
   // forked or resumed session and on /reload, and shuts the old one down.
   let peer: Peer | undefined;
