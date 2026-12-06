@@ -225,12 +225,15 @@ export function workflowRunLaunch(run: WorkflowRunLaunch, resolved: SubagentReso
 
 /**
  * pi's options for a builder session (10 §1): `read` and the builder tools, nothing else; no skills,
- * MCP, prompt templates or extensions (Pi Web loaded extensions, for a model one provides: here no
- * extension speaks on the bridge channel of a session that can start test runs), and the skill.
+ * MCP or prompt templates, and the skill. Extensions load as in a chat, as in Pi Web (T9.3/1): their
+ * models, commands and hooks work, their tools do not, because pi registers only the tools on
+ * `--tools`, whoever asks (`setActiveTools` included). Extensions run in pi's process like the
+ * bridge itself, so they are the person's own code, as in every chat; the person's yes before a real
+ * test run guards against the model, not against them.
  */
 export function builderLaunch(): SubagentLaunch {
   return {
-    args: ["--tools", ["read", ...BUILDER_TOOL_NAMES].join(","), "--no-skills", "--no-extensions", "--no-mcp", "--no-prompt-templates", "--no-themes"],
+    args: ["--tools", ["read", ...BUILDER_TOOL_NAMES].join(","), "--no-skills", "--no-mcp", "--no-prompt-templates", "--no-themes"],
     appendSystemPrompt: [BUILDER_SKILL],
   };
 }

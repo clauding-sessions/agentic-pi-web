@@ -44,7 +44,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T8.1 | 1 |  | 7 |
 | T9.1 | 6 |  | 3 |
 | T9.2 | 7 | 1 | 2 |
-| T9.3 | 4 |  | 6 |
+| T9.3 | 3 |  | 7 |
 | T9.4 | 5 | 2 | 2 |
 | T9.5 | 7 |  | 4 |
 | T9.6 | 6 |  |  |
@@ -67,7 +67,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.5 | 6 |  |  |
 | T14.6 | 7 | 1 |  |
 | T14.7 | 9 |  |  |
-| **Summe** | **180** | **20** | **72** |
+| **Summe** | **179** | **20** | **73** |
 
 ---
 
@@ -231,7 +231,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T9.2/10** · keine Abweichung (2026-12-06) · Ladefehler von Plugins (`registryErrors`) gehen wie in Pi Web an angemeldete Nutzer.
 
 ### T9.3 Agent-Node und „Build with pi“ über RPC
-- **T9.3/1** · offen · Builder- und Sub-Workflow-Werkzeuge registriert die Bridge, Definitionen und Ausführung liegen im Server; die Builder-Session lädt keine anderen Extensions.
+- **T9.3/1** · erledigt (T14.8) · Builder- und Sub-Workflow-Werkzeuge registriert die Bridge, Definitionen und Ausführung liegen im Server; die Builder-Session lädt keine anderen Extensions. Seit T14.8 lädt sie die Extensions wie Pi Web (PLAN §8 E65): ihre Modelle (auch im Modellwähler des Builder-Panels), ihre Befehle und Hooks wirken; ihre Werkzeuge bleiben außen vor, weil pi nur die Werkzeuge auf `--tools` registriert. Test: `src/workflow-builder-extensions.integration.test.ts`. Vorschläge, nicht umgesetzt: freigegebene Extension-Werkzeuge, die nur lesen (Websuche, Doku), als Einstellung für den Builder; Prompt-Vorlagen der Person als Befehle im Builder.
 - **T9.3/2** · offen · Die Rückfrage vor einem echten Builder-Testlauf stellt die Bridge über pi's `confirm`-Dialog; ausgeführt wird nur mit einem Einmal-Token, gebunden an den pi-Prozess (24 h gültig, höchstens 4 offen); ohne UI gilt „Nein“.
 - **T9.3/3** · erledigt (T14.8) · Ressourcen-Snapshot eines Agent-Laufs: Codemode, `ext:`-Selektoren und Skills/Extensions nach Namen werden nicht unterstützt; die Werkzeugliste behält nur Built-ins (fail closed). Seit T14.8 startet ein Workflow-Agent mit seinem Snapshot wie ein Subagent (`workflowRunLaunch` folgt `subagentLaunch`): Code mode (`builtin:codemode`, aus, wenn die Einstellungen ihn abschalten), Skills nach Namen (ihr Text im Prompt statt pis Katalog), Extensions nach Namen (über pis Resolver im Ordner des Agents, bei jedem Start) und `ext:`-Selektoren (Pi Webs `extensionToolSelectors`; alle Extension-Werkzeuge laden, die Bridge lässt nur die gewährten aktiv). Werkzeuge einer Extension nach bloßem Namen in `tools` bleiben weiter außen vor (wie bei Subagents, T7.3/4).
 - **T9.3/4** · erledigt (T14.1) · Die MCP-Serverauswahl wird über `mcp__<server>__*` in pi's Allow-List durchgesetzt; ist keiner der gewählten Server gültig, startet pi mit `--no-mcp`. Mit „alle Extension-Werkzeuge“ (`allExtensionTools`) lässt sie sich nicht durchsetzen.

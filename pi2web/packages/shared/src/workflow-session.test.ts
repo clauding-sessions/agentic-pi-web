@@ -58,10 +58,12 @@ test("the policy reads Pi Web's format; anything unknown allows all, as Pi Web d
   assert.deepEqual(parseSubagentPolicy({ mode: "allowed", allowed: ["explore", 3], overrides: { explore: { model: " a/b ", maxTurns: 2.7, isolation: "x" } } }), { mode: "allowed", allowed: ["explore"], overrides: { explore: { model: "a/b", maxTurns: 2 } } });
 });
 
-test("a builder session has read and the builder tools, nothing else, and the skill", () => {
+test("a builder session has read and the builder tools, nothing else, the skill and the extensions", () => {
   const { args, appendSystemPrompt } = builderLaunch();
   assert.deepEqual(args.slice(0, 2), ["--tools", ["read", ...BUILDER_TOOL_NAMES].join(",")]);
-  for (const flag of ["--no-skills", "--no-extensions", "--no-mcp"]) assert.ok(args.includes(flag), flag);
+  for (const flag of ["--no-skills", "--no-mcp"]) assert.ok(args.includes(flag), flag);
+  // T9.3/1: extensions load as in a chat; the allow-list keeps their tools out.
+  assert.ok(!args.includes("--no-extensions"));
   assert.deepEqual(appendSystemPrompt, [BUILDER_SKILL]);
   assert.equal(parseWorkflowBuilder({ version: 1, workflowId: "abc" }), "abc");
   assert.equal(parseWorkflowBuilder({ version: 1, workflowId: "a/b" }), undefined);
