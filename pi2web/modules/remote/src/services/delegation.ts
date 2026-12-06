@@ -78,7 +78,7 @@ export class RemoteDelegation implements RemoteTasks {
       return { ...base, status: "failed", error: error instanceof ProcessError ? error.message : `${pc.name} did not start a session.` };
     }
     const done = { ...base, sessionId: proc.sessionId };
-    input.onSession?.(proc.sessionId);
+    input.onSession?.(proc.sessionId, base);
     try {
       await setUp(proc, input);
     } catch (error) {

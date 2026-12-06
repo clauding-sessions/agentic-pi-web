@@ -8,13 +8,16 @@
 // time), not into a parent that is itself a subagent at its turn limit. A run
 // that ends before the report got in hands it over as a follow-up that starts
 // a turn. A report the parent collected itself (`get_subagent_result`) is
-// withdrawn by the server before that call answers.
+// withdrawn by the server before that call answers. A remote task that outlived
+// its `remote_task` call reports the same way (T12.5/1).
+import { REMOTE_TASK_NOTIFICATION_TYPE } from "@pi2web/shared/remote-task";
+import { SUBAGENT_NOTIFICATION_TYPE } from "@pi2web/shared/subagent";
 import { BridgeError } from "./channel.ts";
 import type { ExtensionApi, ExtensionContext } from "./pi-api.ts";
 import type { SubagentReport } from "./subagent-protocol.ts";
 
 const MAX_TEXT = 1024 * 1024;
-const NOTIFICATION_TYPE = "pi-web:subagent-notification";
+const REPORT_TYPES: ReadonlySet<string> = new Set([SUBAGENT_NOTIFICATION_TYPE, REMOTE_TASK_NOTIFICATION_TYPE]);
 const IDLE_POLL_MS = 1_000;
 
 interface Pending {
@@ -37,7 +40,7 @@ export class ParentReports {
   /** Answers once pi took the report: at once while idle, at a turn boundary while running. */
   deliver(params: unknown, ctx: ExtensionContext): Promise<Record<string, never>> {
     const r = params as Partial<SubagentReport> | undefined;
-    const ok = r?.customType === NOTIFICATION_TYPE && typeof r.content === "string" && r.content.length <= MAX_TEXT && typeof r.details === "object" && r.details !== null && !Array.isArray(r.details);
+    const ok = typeof r?.customType === "string" && REPORT_TYPES.has(r.customType) && typeof r.content === "string" && r.content.length <= MAX_TEXT && typeof r.details === "object" && r.details !== null && !Array.isArray(r.details);
     if (!ok) throw new BridgeError("bad_request", "Invalid subagent report.");
     const report = { customType: r.customType as string, content: r.content as string, details: r.details as Record<string, unknown> };
     this.ctx = ctx;

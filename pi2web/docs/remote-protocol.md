@@ -181,11 +181,21 @@ afterwards.
   allowed folders or one inside them, optional when it has one. A PC that is
   not connected gets no new task (the runner takes new work only while
   connected, PLAN §7.9).
-- **Waiting:** the call has no deadline. During a disconnect the run goes on
-  on the PC; the session's stream hands its records over after the
-  reconnect, and the answer follows.
-- **Stopping:** Stop in the delegating session (or stopping the workflow
-  execution) sends pi's `abort` on the session's stream. A reachable PC gets
+- **Waiting:** the workflow node has no deadline; `remote_task` waits up to
+  `wait_timeout` seconds (default 1800), or not at all with
+  `run_in_background`. During a disconnect the run goes on on the PC; the
+  session's stream hands its records over after the reconnect, and the
+  answer follows. A run that outlives its call reports to the delegating
+  session as a custom message (`pi2web:remote-task-notification`, through
+  the bridge's `subagent.report`), which restarts that session's pi if it
+  stopped. The open runs are kept in `delegations.json` beside the device
+  list until their result was answered or reported; after an orchestrator
+  restart they are followed again once their PC is back (a run still going is
+  taken over, one that ended is read with `get_messages`) and report the
+  same way.
+- **Stopping:** Stop in the delegating session while its call still waits
+  (or stopping the workflow execution) sends pi's `abort` on the session's
+  stream; a run that outlived its call is stopped in its own session. A reachable PC gets
   10 s to end the run, then the call is answered; a PC out of reach gets the
   stop after its reconnect, and the call is answered at once.
 - **Audit:** `task.delegated` and `task.ended` with the session ids, never

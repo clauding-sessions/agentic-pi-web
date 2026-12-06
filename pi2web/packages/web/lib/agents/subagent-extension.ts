@@ -24,7 +24,8 @@ export interface RemoteTaskToolDetails {
   pc: string;
   folder?: string;
   description: string;
-  status: "completed" | "failed" | "aborted";
+  /** `running`: the call ended before the run (background mode, a wait that ran out); the run reports later. */
+  status: "running" | "completed" | "failed" | "aborted";
 }
 
 /** The session a tool card opens in a tab (a subagent's, a remote task's), with the tab's label. */

@@ -132,8 +132,8 @@ export interface RemoteTaskInput {
   /** A model of the PC's pi for this session (`provider/modelId` split), and its thinking level. */
   model?: { provider: string; modelId: string };
   thinkingLevel?: string;
-  /** The session exists (its orchestrator id); called before the task is sent. */
-  onSession?(sessionId: string): void;
+  /** The session exists (its orchestrator id, the PC's name and the folder); called before the task is sent. */
+  onSession?(sessionId: string, where: { pc: string; folder: string }): void;
 }
 
 export interface RemoteTaskResult {

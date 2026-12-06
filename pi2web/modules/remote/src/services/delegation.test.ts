@@ -5,7 +5,10 @@ import { test } from "node:test";
 import { ProcessError, type ProcessManager, type SessionProcess } from "@pi2web/server";
 import type { RemoteConnections } from "./connections.ts";
 import { RemoteDelegation } from "./delegation.ts";
-import { RemoteTaskTool, toolAnswer } from "./task-tool.ts";
+import { DelegationStore } from "../models/delegation-store.ts";
+import { DelegationReports } from "./delegation-reports.ts";
+import { toolAnswer } from "./task-answer.ts";
+import { RemoteTaskTool } from "./task-tool.ts";
 
 const BOX = "d-aaaaaaaaaaaa";
 const LAB = "d-bbbbbbbbbbbb";
@@ -18,6 +21,12 @@ function delegation(options: { online?: Record<string, boolean>; folders?: Recor
   const processes = { open: options.open ?? (() => Promise.reject(new ProcessError("Build box is not connected.", 503))) } as unknown as ProcessManager;
   const devices = options.devices ?? [{ id: BOX, name: "Build box" }, { id: LAB, name: "Lab" }];
   return new RemoteDelegation({ connections, processes, devices: () => devices });
+}
+
+function taskDeps() {
+  const store = new DelegationStore("/nonexistent-remote-state");
+  const reports = new DelegationReports({ processes: {} as ProcessManager, store, log: { info() {}, warn() {}, error() {} }, online: () => false });
+  return { store, reports };
 }
 
 test("a task names its PC by name or id and one of its folders; refusals say what there is", () => {
@@ -65,7 +74,7 @@ test("the model reads the PC, the session and the answer; the page gets the sess
 test("remote_task is for this machine's own sessions, with the mode on and a PC paired", async () => {
   let enabled = true;
   const audit: string[] = [];
-  const tool = new RemoteTaskTool({ delegation: delegation(), enabled: () => enabled, audit: (event) => audit.push(event) });
+  const tool = new RemoteTaskTool({ ...taskDeps(), delegation: delegation(), enabled: () => enabled, audit: (event) => audit.push(event) });
   const proc = (fields: Partial<SessionProcess>) => ({ sessionId: "s", relation: undefined, remote: undefined, ...fields }) as SessionProcess;
   const own = tool.config(proc({}));
   assert.equal(own.enabled, true);
@@ -80,5 +89,5 @@ test("remote_task is for this machine's own sessions, with the mode on and a PC 
   assert.match((await tool.call(proc({}), { toolCallId: "t1", params: { pc: "Build box" } })).text, /^Invalid remote_task arguments: prompt/);
   await assert.rejects(tool.call(proc({}), { params: {} }), /Invalid remote_task call/);
   assert.deepEqual(audit, []);
-  assert.equal(new RemoteTaskTool({ delegation: delegation({ devices: [] }), enabled: () => true, audit: () => {} }).config(proc({})).enabled, false);
+  assert.equal(new RemoteTaskTool({ ...taskDeps(), delegation: delegation({ devices: [] }), enabled: () => true, audit: () => {} }).config(proc({})).enabled, false);
 });

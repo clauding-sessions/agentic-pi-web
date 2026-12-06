@@ -1048,7 +1048,7 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - JavaScript braucht keinen Worker-Pool mehr; Python und JavaScript teilen den Prozess-Lauf (Zeitlimit, Abbruch, Ausgabegrenze, Ergebniszeile).
     - Sicherheit: PLAN §8 E67, Bedrohungsmodell W3. Abweichungen: T14.10/1–4.
     - Test: `code-actions.test.mjs` „W3“ (Ausbruch aus `vm`: kein Zustandsordner, keine Home, kein `P2W_*`, Netz nur mit Schalter, beide Sprachen; mit abgeschalteter Sandbox rot).
-- [ ] **T14.11 Remote**
+- [x] **T14.11 Remote**
   - T12.4/5–7, T12.4/13, T12.5/1, T12.5/5, T12.6/9, T12.7/3, T12.7/7, T12.8/1, T11.1/6 mit T12.6/3 (Monatsbudget pro Gerät).
   - **Stand (Teil 1):** T12.7/7, T12.7/3, T12.6/9 erledigt.
     - Ein Update hält neue Sessions zurück, wartet bis zu 4 Minuten auf arbeitende, beendet die untätigen und führt dann das Skript aus (`packages/runner/src/maintenance.ts`, Test `maintenance.test.ts`).
@@ -1070,6 +1070,11 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - HTML-Export und #-Verweise lesen die Session-Datei vom PC. Das Token-Muster für #-Verweise liegt nur noch in `@pi2web/shared/session-reference-token` (vorher doppelt im Chat-Modul) und kennt Remote-Ids.
     - `sessions.search` auf dem Runner (`workspace.ts`), auf dem Orchestrator `RemoteReads.search`; `SessionListService.search` mischt die Treffer ein.
     - Abweichungen T14.11/5–6. Tests: `session-copy.integration.test.ts`, `remote-search.integration.test.ts` (echter Runner und pi), `session-export.test.ts`, `session-reference.test.ts`.
+  - **Stand (Teil 6):** T12.5/1 und T12.5/5 erledigt.
+    - `remote_task` mit `run_in_background` und `wait_timeout` (`modules/remote/src/services/task-tool.ts`); Antworttexte in `task-answer.ts`. Ein Lauf, der seinen Aufruf überdauert, berichtet über `subagent.report` der Bridge (`pi2web:remote-task-notification`, `@pi2web/shared/remote-task`).
+    - Offene Delegationen in `delegations.json` (`models/delegation-store.ts`); `delegation-reports.ts` folgt ihnen nach einem Neustart wieder und berichtet.
+    - Abweichungen T14.11/7–8. Tests: `delegation-reports.integration.test.ts` (echter Runner und pi: Hintergrund, abgelaufene Wartezeit, Neustart mit beendetem und laufendem Lauf), `delegation.test.ts`.
+  - **Ergebnis:** Alle Remote-Punkte der Durchsicht sind umgesetzt: Update wartet auf arbeitende Sessions, Node-Hinweis, Tunnel-Anleitung, Titel auf dem PC, Monatsbudget, Werkzeuge und Sandbox, Modelle vor dem Start, Fork/Klonen/`navigate_tree`/Export/#-Verweise/Suche, `remote_task` im Hintergrund und über einen Neustart. Protokoll 1.5. Löschen von Remote-Sessions bleibt 409 (entschieden). Abweichungen T14.11/1–8.
 - [ ] **T14.12 Ebene „PC“ in der Sidebar** (T12.4/2)
 - [ ] **T14.13 Auf Remote-PCs schreiben und Worktrees** (T12.4/3)
 - [ ] **T14.14 Rest**

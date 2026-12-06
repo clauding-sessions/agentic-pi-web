@@ -8,11 +8,13 @@ import { join } from "node:path";
 import { TO_SERVER } from "@pi2web/bridge";
 import { OrchestratorRemote, RemoteError, type AuditLog } from "@pi2web/remote-tls";
 import { childEnv, ServiceError, type ServerContext } from "@pi2web/server";
+import { DelegationStore } from "../models/delegation-store.ts";
 import { ModelSettings, type ModelMode } from "../models/model-settings.ts";
 import { candidateAddresses, readSettings, remoteDir, settingsProblem, writeSettings, type RemoteSettings } from "../models/remote-settings.ts";
 import type { WireGuardSettings } from "../models/schemas.ts";
 import { RemoteConnections } from "./connections.ts";
 import { RemoteDelegation } from "./delegation.ts";
+import { DelegationReports } from "./delegation-reports.ts";
 import { RemoteMaintenance, npmPackDigest, type MaintenanceOptions } from "./maintenance.ts";
 import { ModelProxy } from "./model-proxy.ts";
 import { RemoteReads } from "./remote-reads.ts";
@@ -39,6 +41,7 @@ export class RemoteService {
   readonly reads: RemoteReads;
   readonly sessions: RemoteSessions;
   readonly delegation: RemoteDelegation;
+  private readonly reports: DelegationReports;
   readonly modelSettings: ModelSettings;
   readonly models: ModelProxy;
   readonly wireguard: WireGuardConfig;
@@ -92,8 +95,14 @@ export class RemoteService {
     // Delegation (T12.5): the `remote_task` tool of this machine's sessions, and the workflow node through ctx.
     this.delegation = new RemoteDelegation({ connections: this.connections, processes: ctx.processes, devices: () => this.activeDevices() });
     ctx.remoteTasks = this.delegation;
+    // Runs that outlive their call report later; those open at the last stop are followed again (T12.5/1, T12.5/5).
+    const store = new DelegationStore(remoteDir(ctx.config.stateDir));
+    this.reports = new DelegationReports({ processes: ctx.processes, store, log: ctx.log, online: (id) => this.connections.online(id) });
+    this.reports.recover();
     const tool = new RemoteTaskTool({
       delegation: this.delegation,
+      store,
+      reports: this.reports,
       enabled: () => this.settings.enabled,
       audit: (event, fields) => this.existing()?.audit.record(event, fields),
     });
@@ -340,6 +349,7 @@ export class RemoteService {
   }
 
   async close(): Promise<void> {
+    this.reports.close();
     await this.queue;
     clearInterval(this.tunnelRetry);
     this.modelSettings.flush();

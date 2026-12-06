@@ -2,6 +2,7 @@
 // history page carries, and which messages open a turn (the server counts the
 // turns above a page with the same rule the chat groups by).
 import { stripAnsi } from "./ansi.ts";
+import { REMOTE_TASK_NOTIFICATION_TYPE } from "./remote-task.ts";
 
 const THINKING_PREVIEW_SOURCE_CHARS = 4_000;
 
@@ -29,8 +30,8 @@ export interface TurnAnchorMessage {
 
 /**
  * The turn anchors that need no context: a user message, the compaction summary,
- * and a background subagent completion, pi-web's own and @tintinweb/pi-subagents'
- * (a follow-up that triggers a turn; pi-web's is steered into a parent's running
+ * a background subagent completion, pi-web's own and @tintinweb/pi-subagents',
+ * and a remote task's late report (a follow-up that triggers a turn; pi-web's is steered into a parent's running
  * run, where it opens a turn as a user's steer does). getTurnAnchors() adds the extension
  * messages that started a run of their own, which only the order shows.
  */
@@ -40,6 +41,7 @@ export function isMessageGroupAnchor(message: TurnAnchorMessage): boolean {
       message.customType === "compaction"
       || message.customType === "pi-web:subagent-notification"
       || message.customType === "subagent-notification"
+      || message.customType === REMOTE_TASK_NOTIFICATION_TYPE
     ));
 }
 
