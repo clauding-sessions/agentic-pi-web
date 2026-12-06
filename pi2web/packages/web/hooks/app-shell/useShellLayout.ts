@@ -89,7 +89,7 @@ export function useShellLayout({ sidebarCollapsed }: { sidebarCollapsed: boolean
   const reclampSidebarWidth = sidebarResizer.reclampWidth;
   const reclampRightPanelWidth = rightPanelResizer.reclampWidth;
   // On mobile the sidebar is an overlay drawer; hide it by default so the chat
-  // is visible on load. Runs once the breakpoint resolves after hydration.
+  // is visible on load.
   // Mobile drawer actions must not change the remembered desktop preference.
   useEffect(() => {
     setSidebarOpen(isMobile ? false : desktopSidebarOpenRef.current);

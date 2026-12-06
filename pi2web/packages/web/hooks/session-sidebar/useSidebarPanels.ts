@@ -15,10 +15,7 @@ export function useSidebarPanels(isMobile: boolean, prefs: SidebarPrefs) {
   // shown alone. Both layouts render the same elements in the same order,
   // only attributes and a few rows of their own differ, so a switch (the
   // setting, the phone breakpoint) never remounts the explorer, the tree or
-  // the picker. The tab, the folded section, the group choices and the
-  // pinned section start as the server renders them and are restored from
-  // browser storage after hydration; the layout's choice is read the same
-  // way (useFilesPlacement's server snapshot).
+  // the picker.
   const filesPlacement = useFilesPlacement();
   const stacked = !isMobile && filesPlacement === "below";
   const sessionsTabRef = useRef<HTMLButtonElement>(null);
@@ -54,8 +51,7 @@ export function useSidebarPanels(isMobile: boolean, prefs: SidebarPrefs) {
   }, [setSidebarTab, stacked]);
 
   // Every fold and unfold goes through here (the toggle, revealFiles, the
-  // file search, changes and upload keys, a file manager error), and moves;
-  // the restore after hydration sets the state directly and does not.
+  // file search, changes and upload keys, a file manager error), and moves.
   const setFilesSectionCollapsed = useCallback((collapsed: boolean) => {
     if (collapsed !== filesCollapsedRef.current) startFilesFold(collapsed ? "out" : "in");
     setFilesCollapsed(collapsed);

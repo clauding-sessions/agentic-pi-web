@@ -1,10 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useState } from "react";
 import { getLocalePlugin, getSupportedLocales, resolveBrowserLocale } from "@/lib/i18n/registry";
 import { translateMessage } from "@/lib/i18n/format";
 import type { Locale, LocalePlugin, Translate, TranslationParams } from "@/lib/i18n/types";
 
 const LOCALE_STORAGE_KEY = "pi-locale";
-const defaultLocale: Locale = "en";
 
 interface I18nContextValue {
   locale: Locale;
@@ -22,7 +21,9 @@ function getMessages(): Record<string, Record<string, string>> {
   }));
 }
 
+// The saved language, else the browser's; English where there is no browser (tests' renderToString).
 function readInitialLocale(): Locale {
+  if (typeof window === "undefined" || !window.navigator) return "en";
   try {
     const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
     if (stored === "en" || stored === "zh-CN" || stored === "zh-TW" || stored === "de") return stored; // [agentic-fork] "de"
@@ -34,25 +35,19 @@ function readInitialLocale(): Locale {
 
 /** Holds the interface language and gives its children `t()` (useI18n). */
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(defaultLocale);
-  const [hydrated, setHydrated] = useState(false);
+  const [locale, setLocaleState] = useState<Locale>(readInitialLocale);
+  useLayoutEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
   const supportedLocales = useMemo(
     () => getSupportedLocales().map((id) => getLocalePlugin(id)).filter((plugin): plugin is LocalePlugin => Boolean(plugin)),
     [],
   );
   const messages = useMemo(() => getMessages(), []);
 
-  useEffect(() => {
-    const next = readInitialLocale();
-    setLocaleState(next);
-    document.documentElement.lang = next;
-    setHydrated(true);
-  }, []);
-
   const setLocale = useCallback((next: Locale) => {
     if (!getLocalePlugin(next)) return;
     setLocaleState(next);
-    document.documentElement.lang = next;
     try {
       window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
     } catch {
@@ -61,7 +56,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const t = useCallback((key: string, params?: TranslationParams) => translateMessage(locale, key, messages, params), [locale, messages]);
-  const value = useMemo(() => ({ locale: hydrated ? locale : defaultLocale, setLocale, t, supportedLocales }), [hydrated, locale, setLocale, t, supportedLocales]);
+  const value = useMemo(() => ({ locale, setLocale, t, supportedLocales }), [locale, setLocale, t, supportedLocales]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

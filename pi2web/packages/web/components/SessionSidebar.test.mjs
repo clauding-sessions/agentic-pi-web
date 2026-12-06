@@ -410,8 +410,7 @@ test("below the sessions the picker is one row under the header row, lined up wi
   }
 });
 
-test("the layout, the tab and the fold chosen last never change the first render, which matches the server's", () => {
-  const serverHtml = render();
+test("the first render shows the folds and switches this browser saved", () => {
   const saved = {
     "pi-web:sidebar-files-placement": "tab",
     "pi-web:sidebar-tab": "files",
@@ -431,13 +430,12 @@ test("the layout, the tab and the fold chosen last never change the first render
     if (previous === undefined) delete globalThis.window;
     else globalThis.window = previous;
   }
-  // The hydrating render must match the server's HTML: the files open below
-  // the sessions, whatever the browser saved.
-  assert.equal(clientHtml, serverHtml);
-  assert.match(clientHtml, /^<div class="session-sidebar is-files-below" style="--sidebar-files-height:320px">/);
-  assert.doesNotMatch(openingTag(clientHtml, "session-sidebar-panel-files"), /hidden/);
-  assert.equal(openingTag(clientHtml, "session-sidebar-files-body"), '<div id="session-sidebar-files-body" class="sidebar-files-body">');
-  assert.doesNotMatch(clientHtml, /role="tablist"/);
+  // No restore after mount: the folded files section and the ignored files are there from the
+  // first render. (The layout is useFilesPlacement's store, which a render without a browser
+  // reads as its default: the files below the sessions.)
+  assert.match(clientHtml, /^<div class="session-sidebar is-files-below is-files-collapsed" style="--sidebar-files-height:320px">/);
+  assert.equal(openingTag(clientHtml, "session-sidebar-files-body"), '<div id="session-sidebar-files-body" class="sidebar-files-body" hidden="">');
+  assert.match(clientHtml, /title="Show ignored files" aria-label="Show ignored files" aria-pressed="true"/);
 });
 
 test("the files show the composer bar's picker in one row below the sessions, asking for a project until it has one", () => {
@@ -519,10 +517,10 @@ test("every way of opening a session reveals its row through one effect keyed on
   assert.match(effect, /\(stacked \|\| sidebarTab === "sessions"\)\s+&& !archiveView\s+&& !\(sessionSearchOpen && sessionSearchQuery\.trim\(\) !== ""\)/);
   // A new selection is noted once, and revealed once when the tree can show it.
   assert.match(effect, /if \(selectedSessionId !== openRevealSessionIdRef\.current\) \{/);
-  assert.match(effect, /if \(!sessionId \|\| loading \|\| !uiStateLoaded \|\| !sidebarPrefsRestored \|\| !mainTreeShown\) return;\n {4}openRevealRef\.current = null;/);
+  assert.match(effect, /if \(!sessionId \|\| loading \|\| !uiStateLoaded \|\| !mainTreeShown\) return;\n {4}openRevealRef\.current = null;/);
   assert.match(effect, /locateSessionRow\(\{/);
-  // The folds are back first: the restore sets this flag in the same batch.
-  assert.match(source, /if \(loadShowIgnoredFiles\(\)\) setShowIgnoredFiles\(true\);\n {4}setSidebarPrefsRestored\(true\);/);
+  // The folds are read as the sidebar mounts, so they are in place before any reveal.
+  assert.match(source, /useState<Readonly<Record<string, boolean>>>\(\(\) => loadGroupExpansion\(\)\)/);
   // It scrolls only as far as needed and moves focus only where a fork allows it.
   assert.match(effect, /block: "nearest",/);
   assert.match(effect, /focus\?\.sessionId === sessionId \? \{ takeFocusFrom: focus\.takeFocusFrom \} : \{\}/);

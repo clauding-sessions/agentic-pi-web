@@ -1,6 +1,6 @@
 // What the sidebar keeps in this browser: the last folder picked by hand, the
 // unfolded workflow runs and the unread markers. Best effort: storage that is full, blocked or missing
-// (server rendering) reads as empty and writes nothing.
+// reads as empty and writes nothing.
 import { UNREAD_SESSIONS_STORAGE_KEY, parseUnreadMarks, serializeUnreadMarks } from "./unread-markers";
 
 const LAST_CUSTOM_CWD_STORAGE_KEY = "pi-web:last-custom-cwd";

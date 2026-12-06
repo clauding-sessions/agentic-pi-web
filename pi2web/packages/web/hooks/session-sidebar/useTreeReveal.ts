@@ -25,7 +25,7 @@ interface Options {
 
 export function useTreeReveal({ selectedSessionId, list, uiState, uiStateLoaded, prefs, tree, stacked, sidebarTab, archiveView, sessionSearchOpen, sessionSearchQuery }: Options) {
   const { allSessions, runningSessionIds, loading } = list;
-  const { groupExpansion, pinnedCollapsed, setPinnedCollapsed, listMode, recentCollapsed, setRecentCollapsed, sidebarPrefsRestored } = prefs;
+  const { groupExpansion, pinnedCollapsed, setPinnedCollapsed, listMode, recentCollapsed, setRecentCollapsed } = prefs;
   const { shownGroupExpansion, recentList, saveGroupChoices } = tree;
   // A row the main tree should scroll to (a fork's new row); see
   // SessionTreeReveal. Held until the tree says it is done with it.
@@ -71,8 +71,8 @@ export function useTreeReveal({ selectedSessionId, list, uiState, uiStateLoaded,
       openRevealRef.current = selectedSessionId;
     }
     const sessionId = openRevealRef.current;
-    // What the tree waits for before it shows rows (treeLoading below), the folds, the tree on the page.
-    if (!sessionId || loading || !uiStateLoaded || !sidebarPrefsRestored || !mainTreeShown) return;
+    // What the tree waits for before it shows rows (treeLoading below), and the tree on the page.
+    if (!sessionId || loading || !uiStateLoaded || !mainTreeShown) return;
     openRevealRef.current = null;
     const focus = openRevealFocusRef.current;
     openRevealFocusRef.current = null;
@@ -107,7 +107,7 @@ export function useTreeReveal({ selectedSessionId, list, uiState, uiStateLoaded,
       block: "nearest",
       ...(focus?.sessionId === sessionId ? { takeFocusFrom: focus.takeFocusFrom } : {}),
     });
-  }, [selectedSessionId, allSessions, uiState, runningSessionIds, shownGroupExpansion, groupExpansion, pinnedCollapsed, setPinnedCollapsed, listMode, recentList, recentCollapsed, setRecentCollapsed, loading, uiStateLoaded, sidebarPrefsRestored, mainTreeShown, saveGroupChoices]);
+  }, [selectedSessionId, allSessions, uiState, runningSessionIds, shownGroupExpansion, groupExpansion, pinnedCollapsed, setPinnedCollapsed, listMode, recentList, recentCollapsed, setRecentCollapsed, loading, uiStateLoaded, mainTreeShown, saveGroupChoices]);
 
   // The open session's row once more, in the list just switched to (Sort by date).
   const revealSelectedAgain = useCallback(() => {

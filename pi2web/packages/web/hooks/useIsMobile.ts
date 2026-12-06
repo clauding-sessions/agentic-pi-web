@@ -27,14 +27,13 @@ const getNarrowMobileSnapshot = () => queryMatches(NARROW_MOBILE_QUERY);
 const subscribeTouchRows = (cb: () => void) => subscribeToQuery(TOUCH_ROWS_QUERY, cb);
 const getTouchRowsSnapshot = () => queryMatches(TOUCH_ROWS_QUERY);
 
+// Renders without a window (renderToString in tests) take the desktop layout.
 function getServerSnapshot(): boolean {
   return false;
 }
 
 /**
  * Returns true when the viewport is at or below the mobile breakpoint.
- * SSR-safe: renders as desktop (false) on the server and first client paint,
- * then syncs to the real viewport after hydration.
  */
 export function useIsMobile(): boolean {
   return useSyncExternalStore(subscribeMobile, getMobileSnapshot, getServerSnapshot);
@@ -47,8 +46,7 @@ export function useIsNarrowMobile(): boolean {
 
 /**
  * Returns true while the sidebar's lists use touch-sized rows (the CSS row
- * tokens' media query), so JS row heights agree with the CSS. SSR-safe as
- * useIsMobile.
+ * tokens' media query), so JS row heights agree with the CSS.
  */
 export function useTouchRows(): boolean {
   return useSyncExternalStore(subscribeTouchRows, getTouchRowsSnapshot, getServerSnapshot);

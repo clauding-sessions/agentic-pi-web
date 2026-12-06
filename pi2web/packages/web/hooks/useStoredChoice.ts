@@ -3,9 +3,9 @@ import { useSyncExternalStore } from "react";
 /**
  * A choice kept per browser in localStorage under `key`, which every
  * component and every tab shares: a change is saved and announced, another
- * tab's change (or its cleared storage) is followed, and the server renders
- * `fallback`. Blocked storage leaves `fallback`, and a choice still applies
- * for the page.
+ * tab's change (or its cleared storage) is followed. Blocked storage (or no
+ * window, as in tests' renderToString) leaves `fallback`, and a choice still
+ * applies for the page.
  */
 export function createStoredChoice<T extends string>(key: string, parse: (raw: string | null) => T, fallback: T) {
   let value: T | null = null;

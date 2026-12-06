@@ -28,11 +28,6 @@ export function getInitialNavigation(
  * A remembered session fills `sessionId` and sets `sessionFromTab`. A
  * remembered new-session composer fills `requestedCwd` so reload shows that
  * UI instead of the previous chat.
- *
- * Call this after mount. Reading sessionStorage during the first client render
- * (including a `useState` initializer) makes SSR HTML diverge from the client
- * tree — sessionStorage is empty on the server — and React reports a
- * hydration text mismatch in the sidebar / placeholder.
  */
 export function withTabOpen(
   navigation: InitialNavigation,
