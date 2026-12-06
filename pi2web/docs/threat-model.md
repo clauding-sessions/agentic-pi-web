@@ -45,7 +45,7 @@ remote PCs.
 | S7 | File access honest and simple: allowed roots, links resolved | `packages/files` (T5.1, PLAN §8 E18) | Live: listing outside, through a link out, `..` and encoded slashes refused; new folders through a link or into `.git` refused | Met. Found and fixed: an encoded slash in a path answered 500 on a server with the remote module (fixed in T11.1) |
 | S8 | Exact versions, lockfile, `skills@<version>` with `--` | every `package.json`; `SKILLS_CLI = "skills@1.9.0"`; `--` before package names in `npm`/`skills` calls | `tools/exact-versions.test.ts` (new): no range in any `package.json` of the workspace, its plugins or examples | Met for the code. Actions per SHA and Dependabot come with the CI (T11.3) |
 | S9 | Server key separate from the password, with rotation | `packages/server/src/secrets.ts`, `pi2web rotate-secrets` | Live: a cookie from before `rotate-secrets` is refused afterwards; the cookie is `HttpOnly`, `SameSite` and holds no password | Met |
-| S10 | — | — | — | Not identifiable without REVIEW.md (T11.1/1) |
+| S10 | — | — | — | Not assignable: REVIEW.md is not in the repository and nothing else names S10; dropped (T11.1/1, decided 2026-12-06) |
 | S11 | Short error texts, no internals | central error handler, `process-errors.ts` | Live: broken JSON, missing files, odd session ids, paths with markup: 4xx, under 300 characters, no stack, no server path, no `ENOENT`, nothing echoed | Met |
 | S12 | Push only to known push services, over https | `modules/notify/src/services/push-endpoints.ts` | Live: a foreign host, `http`, user info, a port, an IP refused (400); FCM accepted | Met |
 | S13 | A cleaned environment for child processes | `packages/server/src/child-env.ts`, `packages/workflows/src/command-env.ts` | Live: pi's environment holds no `P2W_`/`PI_WEB_` variable (except the bridge's own) and none of the server's secret values | Met |
@@ -119,7 +119,6 @@ needs majors (KaTeX 0.19, Mermaid 12.4). Proposed for after the switch
   the defaults (read-only agents behind public triggers, approvals and the
   sandbox on remote PCs) limit what follows from it.
 - W4: a workflow plugin package runs in the server process (T9.5/3).
-- S10 is not checked: its content is unknown (T11.1/1).
 - Low: KaTeX (above).
 - Login cookies are signed, not stored: logging out deletes the browser's
   cookie, but a copied cookie stays valid until it expires (30 days).

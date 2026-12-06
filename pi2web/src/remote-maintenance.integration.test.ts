@@ -86,14 +86,14 @@ test("a runner installed by script updates itself on the orchestrator's order an
   const view = await json(call("/api/remote"));
   const current: string = view.maintenance.runner;
   assert.match(current, /^0\.0\.0\+[0-9a-f]{8}$/);
-  assert.equal(view.maintenance.pi, "1.7.0");
+  assert.equal(view.maintenance.pi, "1.8.0");
   for (const name of ["install-runner.sh", "update-runner.sh", "update-pi.sh"]) {
     const res = await raw(`/api/remote/scripts/${name}`);
     assert.equal(res.status, 200, name);
     assert.equal(res.headers.get("content-disposition"), `attachment; filename="${name}"`);
     const body = Buffer.from(await res.arrayBuffer());
     assert.equal(res.headers.get("x-content-sha256"), createHash("sha256").update(body).digest("hex"));
-    assert.ok(body.includes(name === "update-pi.sh" ? `PI_VERSION='1.7.0'\nPI_SHA256='${PI_SHA256}'` : `VERSION='${current}'`), name);
+    assert.ok(body.includes(name === "update-pi.sh" ? `PI_VERSION='1.8.0'\nPI_SHA256='${PI_SHA256}'` : `VERSION='${current}'`), name);
   }
   assert.equal((await raw("/api/remote/scripts/rm-rf.sh")).status, 404);
 

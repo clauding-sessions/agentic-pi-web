@@ -1,9 +1,9 @@
 // Sequence numbers and acknowledgements of one stream direction. The sender
 // keeps what it sent until the receiver acknowledges it and resends the rest
 // after a reconnect; the receiver drops what it already has. A stream lives
-// as long as its session, not its connection. Keeping state on disk across a
-// restart is the runner's part (T12.3); these classes take the numbers to
-// start from.
+// as long as its run, not its connection. Nothing is kept on disk: a runner
+// that restarts ends its runs with their pi processes, and the session goes on
+// from its file. These classes take the numbers to start from.
 
 export class SequenceError extends Error {
   readonly code: "gap" | "ack_unsent" | "received_unsent" | "resync_backwards";

@@ -1,5 +1,5 @@
 // Settings › General on pi's settings.json and Pi2Web's own files (Pi Web's
-// http-proxy, notices, tools/settings, subagents/settings and app-update
+// http-proxy, notices, tools/settings, subagents/settings
 // route tests, taken over): what is written, what is refused, and that the
 // update check asks about Pi2Web's own package only once it is published.
 /* eslint-disable @typescript-eslint/no-explicit-any -- the tests read JSON answers by path */
@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fakePiTestApp } from "@pi2web/server/testing";
-import { checkAppUpdate, isNewerStableVersion } from "./services/app-update.ts";
 import { builtinToolsOf, withBuiltinTools } from "./services/builtin-tools.ts";
 import { createSettingsModule } from "./index.ts";
 
@@ -90,18 +89,4 @@ test("subagents/settings: the switch and the limit in agents/settings.json, 0600
   assert.equal(statSync(join(agentDir, "agents", "settings.json")).mode & 0o777, 0o600);
   assert.equal((await call("/api/subagents/settings", { maxConcurrent: 99 }, "PUT")).status, 400);
   assert.equal((await call("/api/subagents/settings", {}, "PUT")).status, 400);
-});
-
-test("app-update: no request while Pi2Web is unpublished or offline; stable versions compare", async () => {
-  let asked = 0;
-  const fetcher = (async () => {
-    asked++;
-    return new Response(JSON.stringify({ version: "9.9.9" }));
-  }) as typeof fetch;
-  // This package is private until it is published (T11.2).
-  assert.deepEqual(await checkAppUpdate("0.0.0", fetcher, {}), { currentVersion: "0.0.0", latestVersion: "0.0.0", updateAvailable: false, releaseUrl: "" });
-  assert.equal(asked, 0);
-  assert.equal(isNewerStableVersion("1.10.0", "1.9.9"), true);
-  assert.equal(isNewerStableVersion("1.0.0-rc.1", "0.9.0"), false);
-  assert.equal(isNewerStableVersion("1.0.0", "1.0.0"), false);
 });

@@ -1,13 +1,23 @@
 // Settings › General, on pi's global settings.json (pi-config: pi's lock,
 // only the changed key) and Pi2Web's own files: pi's `httpProxy` and
 // `notices.*`, the tool defaults (built-in tools, Code mode), the built-in
-// subagents, and Pi2Web's own published version (B4). Open sessions see a pi
+// subagents. Open sessions see a pi
 // setting at their next start or /reload, as in pi. A file that cannot be
 // read is refused with its own message (reason `internal`).
-import { globalSettingsPath, modifySettingsFile, noticesOf, readSettingsFile, readSubagentSettings, writeSubagentSettings, type NoticeFlags, type Settings } from "@pi2web/pi-config";
+import {
+  globalSettingsPath,
+  modifySettingsFile,
+  noticesOf,
+  parseHttpProxy,
+  readSettingsFile,
+  readSubagentSettings,
+  writeSubagentSettings,
+  type NoticeFlags,
+  type Settings,
+} from "@pi2web/pi-config";
 import { ServiceError } from "@pi2web/server";
 import { isRecord } from "@pi2web/shared/is-record";
-import { checkAppUpdate } from "./app-update.ts";
+import { proxyView } from "../models/http-proxy-view.ts";
 import { builtinToolsOf, SETTINGS_BUILTIN_TOOLS, withBuiltinTools } from "./builtin-tools.ts";
 import { CODEMODE_INLINE_BUDGET_MAX, defaultToolEntries, isCodemodeInlineBudget, readCodemodeGlobal, writeCodemodeInlineBudget, writeCodemodeMode, writeCodemodePreference } from "./codemode-settings.ts";
 
@@ -16,12 +26,10 @@ export type NoticeKey = keyof NoticeFlags;
 export class GeneralSettings {
   readonly #agentDir: string;
   readonly #settingsPath: string;
-  readonly #version: string;
 
-  constructor(agentDir: string, version: string) {
+  constructor(agentDir: string) {
     this.#agentDir = agentDir;
     this.#settingsPath = globalSettingsPath(agentDir);
-    this.#version = version;
   }
 
   /** Whether pi uses a proxy, its address without credentials, and where each scheme's proxy comes from. */
@@ -112,50 +120,6 @@ export class GeneralSettings {
       ),
     );
   }
-
-  /** This installation's version and the newest published one. */
-  async appUpdate() {
-    try {
-      return await checkAppUpdate(this.#version);
-    } catch {
-      throw new ServiceError("upstream", "The npm registry could not be reached");
-    }
-  }
-}
-
-/** pi's accepted proxy URL: http(s) with an origin only, or socks with a host. */
-export function parseHttpProxy(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  try {
-    const url = new URL(value.trim());
-    if (url.protocol === "http:" || url.protocol === "https:") {
-      if (url.pathname !== "/" || url.search || url.hash) return undefined;
-    } else if ((url.protocol !== "socks5:" && url.protocol !== "socks:") || !url.hostname) return undefined;
-    decodeURIComponent(url.username);
-    decodeURIComponent(url.password);
-    return value.trim();
-  } catch {
-    return undefined;
-  }
-}
-
-/** The saved URL may hold credentials: the address is shown without them. */
-function proxyView(proxyUrl: string | undefined) {
-  const url = proxyUrl ? new URL(proxyUrl) : undefined;
-  return { enabled: url !== undefined, displayAddress: url ? `${url.protocol}//${url.host}` : null, sources: proxySources(proxyUrl, process.env) };
-}
-
-/** Which proxy pi's HTTP clients use: the environment's `http(s)_proxy` wins over the setting. */
-function proxySources(proxyUrl: string | undefined, env: NodeJS.ProcessEnv): { http: string; https: string } {
-  const source = (variable: "http_proxy" | "https_proxy") => {
-    if (env[variable] !== undefined) return { url: env[variable], label: variable };
-    if (env[variable.toUpperCase()] !== undefined) return { url: env[variable.toUpperCase()], label: variable.toUpperCase() };
-    return { url: proxyUrl, label: "settings" };
-  };
-  const http = source("http_proxy");
-  const https = source("https_proxy");
-  const httpLabel = http.url ? http.label : "direct";
-  return { http: httpLabel, https: https.url ? https.label : httpLabel };
 }
 
 /** The global notices as Settings shows them: every key, off unless set. */

@@ -72,7 +72,7 @@ export function realPiTestApp(t: { after(fn: () => unknown): void }, modules: P2
 export type RawCall = (path: string, init?: RequestInit) => Response | Promise<Response>;
 
 function testApp(modules: P2wModule[], env: Record<string, string>, processes: ProcessManager): { call: Call; raw: RawCall; publicRaw: RawCall; processes: ProcessManager } {
-  const ctx: ServerContext = { config: loadConfig(env), auth: new Authenticator(undefined, randomBytes(32)), throttle: new AuthThrottle(), log, pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" }, processes, debug: new DebugRegistry(), version: "test" };
+  const ctx: ServerContext = { config: loadConfig(env), auth: new Authenticator(undefined, randomBytes(32)), throttle: new AuthThrottle(), log, pi: { ok: true, path: "/usr/bin/pi", version: "1.8.0" }, processes, debug: new DebugRegistry(), version: "test" };
   const server = createApp(ctx, modules);
   const publicApp = createPublicApp(ctx, modules);
   const call: Call = (path, body, method, headers) =>

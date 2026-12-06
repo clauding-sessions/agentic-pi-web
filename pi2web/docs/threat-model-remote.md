@@ -50,8 +50,8 @@ T12.2 (`packages/remote-tls`, `modules/remote`). Items still marked
 
 - **A1 Network attacker** in the LAN: reads, injects, replays, poses as
   either side, floods the listener.
-- **A2 Holder of a leaked invitation** (a screenshot or a QR code someone
-  saw).
+- **A2 Holder of a leaked invitation** (a screenshot or a copied command
+  someone saw).
 - **A3 Compromised remote PC** or stolen device key: speaks the protocol as a
   paired device.
 - **A4 Compromised orchestrator** (or its admin login): controls every
@@ -135,7 +135,8 @@ closes all its connections at once.
 ### 5.3 Pairing (implemented in T12.2)
 
 1. The admin creates an invitation: listener addresses, the listener's key
-   pin, a 128-bit one-time code, expiry ≤ 10 minutes. Shown as text and QR.
+   pin, a 128-bit one-time code, expiry ≤ 10 minutes. Shown as text, in a command
+   to copy (no QR code, T12.4/9).
    The orchestrator keeps only a hash of the code.
 2. **A separate pairing listener** runs only while an invitation is open. It
    asks for no client certificate. The main listener always runs with

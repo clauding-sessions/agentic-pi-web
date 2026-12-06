@@ -2,9 +2,7 @@
 import { execFile } from "node:child_process";
 import { accessSync, constants, statSync } from "node:fs";
 import { delimiter, isAbsolute, join } from "node:path";
-
-/** Oldest pi release Pi2Web is tested with. */
-export const MIN_PI_VERSION = "1.7.0";
+import { MIN_PI_VERSION, compareVersions, parseVersion } from "@pi2web/shared/pi-version";
 
 export const INSTALL_HINT =
   "Install pi (https://pi.dev, or `npm install -g --ignore-scripts @earendil-works/pi-coding-agent`) or set P2W_PI_BIN.";
@@ -24,20 +22,6 @@ export function resolvePiPath(env: NodeJS.ProcessEnv): string | undefined {
     if (isExecutable(candidate)) return candidate;
   }
   return undefined;
-}
-
-export function parseVersion(output: string): string | undefined {
-  return /(?:^|\s|v)(\d+\.\d+\.\d+)(?:[-+\s]|$)/m.exec(output)?.[1];
-}
-
-export function compareVersions(a: string, b: string): number {
-  const pa = a.split(".").map(Number);
-  const pb = b.split(".").map(Number);
-  for (let i = 0; i < 3; i++) {
-    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
-    if (diff !== 0) return Math.sign(diff);
-  }
-  return 0;
 }
 
 export async function checkPi(env: NodeJS.ProcessEnv, minVersion = MIN_PI_VERSION): Promise<PiCheck> {

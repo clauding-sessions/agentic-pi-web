@@ -23,7 +23,7 @@ function setup(t: { after(fn: () => unknown): void }, options: { stateIsFile?: b
     auth: new Authenticator(TOKEN, randomBytes(32)),
     throttle: new AuthThrottle(),
     log,
-    pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" },
+    pi: { ok: true, path: "/usr/bin/pi", version: "1.8.0" },
     processes: new ProcessManager({ piPath: undefined, env: {}, idleTimeoutMs: 0, maxProcesses: 1, log }),
     debug: new DebugRegistry(),
     version: "test",

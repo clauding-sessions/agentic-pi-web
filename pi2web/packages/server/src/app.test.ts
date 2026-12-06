@@ -25,7 +25,7 @@ function setup(options: { env?: Record<string, string>; modules?: P2wModule[]; c
     auth: new Authenticator(credential, randomBytes(32)),
     throttle: new AuthThrottle(),
     log,
-    pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" },
+    pi: { ok: true, path: "/usr/bin/pi", version: "1.8.0" },
     processes: new ProcessManager({ piPath: undefined, env: {}, idleTimeoutMs: 0, maxProcesses: 1, log }),
     debug: new DebugRegistry(),
     version: "0.0.0-test",
@@ -77,7 +77,7 @@ test("login with the token sets a session cookie that unlocks the API", async ()
   const cookie = await login(request);
   const res = await request("/api/status", { headers: { cookie } });
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { version: "0.0.0-test", pi: { ok: true, version: "1.7.0" } });
+  assert.deepEqual(await res.json(), { version: "0.0.0-test", pi: { ok: true, version: "1.8.0" } });
   const logout = await request("/api/web-auth", { method: "DELETE", headers: { cookie, origin: ORIGIN } });
   assert.match(logout.headers.get("set-cookie") ?? "", /p2w_session=;/);
 });

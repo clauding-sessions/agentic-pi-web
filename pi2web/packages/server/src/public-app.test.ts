@@ -17,7 +17,7 @@ function context(env: Record<string, string> = {}): ServerContext {
     auth: new Authenticator("an-access-token-long-enough", randomBytes(32)),
     throttle: new AuthThrottle(),
     log,
-    pi: { ok: true, path: "/usr/bin/pi", version: "1.7.0" },
+    pi: { ok: true, path: "/usr/bin/pi", version: "1.8.0" },
     processes: {} as unknown as ProcessManager,
     debug: new DebugRegistry(),
     version: "test",

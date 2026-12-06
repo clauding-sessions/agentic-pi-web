@@ -17,6 +17,8 @@ export interface HttpProxySettingsResponse {
   enabled: boolean;
   displayAddress: string | null;
   sources: { http: string; https: string };
+  /** The saved proxy is not the one Pi2Web started with. */
+  restartPending: boolean;
 }
 
 export interface ToolSettingsResponse {
@@ -94,13 +96,6 @@ export interface SkillContentResponse {
 export interface SkillToggleResult {
   filePath: string;
   error?: string;
-}
-
-export interface AppUpdateResponse {
-  currentVersion: string;
-  latestVersion: string;
-  updateAvailable: boolean;
-  releaseUrl: string;
 }
 
 export interface PushConfigResponse {

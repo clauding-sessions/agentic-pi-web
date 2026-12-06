@@ -35,7 +35,7 @@ jobs:
           cache-dependency-path: pi2web/package-lock.json
       - run: npm ci --no-audit --no-fund
       # Integration tests drive the real pi against a mock model.
-      - run: npm install --global --no-audit --no-fund @earendil-works/pi-coding-agent@1.7.0
+      - run: npm install --global --no-audit --no-fund @earendil-works/pi-coding-agent@1.8.0
       # The web app first (Vite build, then the iOS Safari 16.2 syntax check):
       # the end-to-end tests serve it.
       - run: npm run build

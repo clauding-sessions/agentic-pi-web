@@ -974,12 +974,20 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - Projekt-Vorgabe der Sandbox: die Regel in `@pi2web/shared/sandbox-project`, für Seite und Server; das Sandbox-Modul reicht sie über `src/modules.ts` an das Chat-Modul (T14.1/3).
     - Abweichungen: T14.1/1–3; T8.1/11, T9.3/4 und T11.1/7 erledigt. PLAN §8 E54.
     - Ergebnisse: Typecheck, Lint, LOC-Budget und Architekturprüfung grün; `npm test` 1 414 Tests, 1 412 bestanden, 2 übersprungen; Web-Tests 1 903 grün.
-- [ ] **T14.2 Mindestversionen und Verteilung**
+- [x] **T14.2 Mindestversionen und Verteilung**
   - pi ≥ 1.8.0 (`MIN_PI_VERSION`, CI, die Bridge prüft `VERSION`); Node ≥ 22.21.
   - `NODE_USE_ENV_PROXY` aus pi's `httpProxy` (T6.6/1).
   - Update-Prüfung entfernen (`/api/app-update`, Hinweis in Settings).
   - S10 in threat-model.md als nicht zuordenbar (T11.1/1).
   - Textkorrekturen in ABWEICHUNGEN.md (Liste in DURCHSICHT.md).
+  - **Ergebnis:** erledigt.
+    - `MIN_PI_VERSION`, `parseVersion` und `compareVersions` stehen in `@pi2web/shared/pi-version`. `checkPi` nutzt sie, ebenso die Bridge: `importPiSdk()` (`packages/bridge/src/pi-sdk.ts`) gibt pi's SDK nur ab 1.8.0 heraus. CI installiert pi 1.8.0; `engines` und der Runner verlangen Node 22.21.
+    - Proxy: `proxyLaunchEnv` in `@pi2web/pi-config` und `src/proxy-launch.ts`. Settings zeigt „Gilt für Pi2Web nach einem Neustart“, solange die Einstellung nicht die ist, mit der der Server lief (T14.2/1).
+    - Die Update-Prüfung ist entfernt: Route, Dienst, Hinweis auf der Startseite, Texte und Stile.
+    - ABWEICHUNGEN: Texte von T9.2/8, T12.0/6, T12.1/7 und T12.4/9 berichtigt. T12.1/4 und T12.2/1 sind erledigt, T9.2/10 ist keine Abweichung. T6.6/2, T10.1/2 und T11.1/1 sind entschieden, T6.6/1 ist erledigt. Die Übersicht wird jetzt aus den Einträgen gezählt.
+    - Berichtigt: Der Kommentar in `completion-push.ts` nannte Workflow- und Builder-Sessions „wie Pi Web“ (T10.1/6); `sequence.ts` versprach einen Puffer auf der Festplatte. Die Doku nennt keinen QR-Code mehr.
+    - Den zweiten Start mit Proxy von Hand geprüft: `restartPending` ist danach falsch, Node meldet seinen Proxy-Agenten.
+    - Ergebnisse: Typecheck, Lint, LOC-Budget und Architekturprüfung grün; `npm test` 1 421 Tests, 1 419 bestanden, 2 übersprungen; Web-Tests 1 903 grün.
 - [ ] **T14.3 Modelle und Login über pi's SDK**
   - T3.5/1, T6.1/1–4, T6.2/1–5 (Login über `ModelRuntime`, llama.cpp), T9.3/7.
 - [ ] **T14.4 Sessions**

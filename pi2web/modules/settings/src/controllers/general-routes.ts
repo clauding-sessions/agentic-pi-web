@@ -1,9 +1,8 @@
 // Settings › General:
-//   GET/PUT /api/http-proxy         pi's `httpProxy` (pi applies it to its own HTTP clients)
+//   GET/PUT /api/http-proxy         pi's `httpProxy` (pi's HTTP clients; Pi2Web's own after a restart)
 //   GET/PUT /api/notices            pi's `notices.*`
 //   GET/PUT /api/tools/settings     `defaultTools` (built-in tools, Code mode), `codemode.mode`, `codemode.inlineBudget`
 //   GET/PUT /api/subagents/settings the built-in subagents switch and their limit (<agent dir>/agents/settings.json)
-//   GET     /api/app-update         Pi2Web's own published version (B4)
 import { z } from "zod";
 import { MAX_SUBAGENT_MAX_CONCURRENT, NOTICE_KEYS } from "@pi2web/pi-config";
 import { readJson, type App } from "@pi2web/server";
@@ -37,5 +36,4 @@ export function generalRoutes(app: App, general: GeneralSettings): void {
   app.get("/api/subagents/settings", async (c) => c.json(await general.subagents()));
   app.put("/api/subagents/settings", async (c) => c.json(await general.setSubagents(await readJson(c, SubagentsBody))));
 
-  app.get("/api/app-update", async (c) => c.json(await general.appUpdate()));
 }

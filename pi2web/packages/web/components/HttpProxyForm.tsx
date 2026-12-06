@@ -133,6 +133,7 @@ export function HttpProxyForm({ label }: { label: string }) {
         )}
       </div>
       {sourceNote && <p id="settings-proxy-source" className="settings-general-description">{sourceNote}</p>}
+      {settings?.restartPending && <p className="settings-general-description">{t("settings.httpProxyRestart")}</p>}
       {error && <p id="settings-proxy-error" role="alert" className="settings-general-error">{t(ERROR_KEYS[error])}</p>}
     </form>
   );

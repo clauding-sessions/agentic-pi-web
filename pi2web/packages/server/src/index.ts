@@ -3,7 +3,7 @@ export { AuthThrottle, Authenticator } from "./auth.ts";
 export { ConfigError, DEFAULT_PUBLIC_PORT, expandHome, isLoopbackHost, loadConfig, type Config } from "./config.ts";
 export { contentDisposition, fail, jsonError, readJson, readQuery, requireJsonBody } from "./http.ts";
 export { ServiceError, serviceErrorStatus, type ServiceErrorKind } from "./service-error.ts";
-export { checkPi, resolvePiPath, MIN_PI_VERSION, type PiCheck } from "@pi2web/pi-rpc";
+export { checkPi, resolvePiPath, type PiCheck } from "@pi2web/pi-rpc";
 export { ProcessManager, type ExitReason, type OpenTarget } from "./processes.ts";
 export { ProcessError } from "./process-errors.ts";
 export { SessionProcess } from "./session-process.ts";

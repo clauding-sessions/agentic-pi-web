@@ -37,7 +37,7 @@ export function createSettingsModule(options: SettingsModuleOptions = {}): P2wMo
       modelRoutes(app, new ModelSettingsService(ctx), cwds);
       modelsConfigRoutes(app, new ModelsConfigService(ctx, options));
       skillRoutes(app, new SkillsService(ctx, { runCli: options.runSkillsCli ?? runSkillsCli, fetch: options.fetch ?? fetch }), cwds);
-      generalRoutes(app, new GeneralSettings(ctx.config.piAgentDir, ctx.version));
+      generalRoutes(app, new GeneralSettings(ctx.config.piAgentDir));
       authRoutes(app, new ProviderAccounts(ctx));
       mcpRoutes(app, new McpSettings(ctx, cwds));
       mcpConnectRoutes(app, new McpConnections(ctx, cwds));

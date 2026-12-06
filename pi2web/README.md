@@ -23,8 +23,8 @@ A secure, auditable web UI for the [pi coding agent](https://github.com/earendil
 ## Requirements
 
 - Linux or macOS
-- Node.js 22.19 or newer
-- `pi` on your `PATH` (or set `P2W_PI_BIN`)
+- Node.js 22.21 or newer
+- `pi` 1.8.0 or newer on your `PATH` (or set `P2W_PI_BIN`)
 - `script` (util-linux on Linux, part of macOS) for provider logins in Settings › Models
 - For the session sandbox: bubblewrap (`bwrap`) on Linux, with user namespaces allowed; `sandbox-exec` is part of macOS
 
@@ -97,12 +97,16 @@ modules/     One package per feature area (chat, sessions, files, …): routes, 
 | `P2W_WORKFLOW_JS_ALLOW` | unset | Modules the JavaScript Code node may `require()`, comma-separated |
 | `P2W_WORKFLOW_JS_MODULES_DIR` | the server's folder | Where those modules are resolved from |
 | `P2W_WORKFLOW_PYTHON` | `python3` | The interpreter of the Python Code node |
-| `P2W_SKIP_VERSION_CHECK` | unset | `1` turns off the check for a newer Pi2Web (as does pi's `PI_OFFLINE`) |
 
 `pi2web rotate-secrets` replaces the server key and access token, which logs every browser out.
 `pi2web workflows backup <folder> [--no-binary]` copies the workflow data into a new folder (never the
 credential key); `pi2web workflows rotate-key [--new-key <key>]` re-encrypts the workflow credentials
 with a new key. Run them with the server stopped.
+
+A proxy set in Settings › General (pi's `httpProxy`, http or https) applies to pi and, after a restart,
+to Pi2Web and the programs it starts: Pi2Web then runs once more with Node's proxy support
+(`NODE_USE_ENV_PROXY`) and `HTTP(S)_PROXY`; `localhost`, `127.0.0.1` and `::1` stay direct. Your own
+`HTTP_PROXY`/`HTTPS_PROXY` win over the setting.
 
 ## Remote runner
 
@@ -136,7 +140,7 @@ pi2web-runner wireguard setup p2w-wg:… # the PC's p2w0.conf from the peer's se
 sudo wg-quick up ~/.config/pi2web-runner/p2w0.conf
 ```
 
-On a PC without the runner, `install-runner.sh` from Settings › Remote installs it (Node.js 22.19
+On a PC without the runner, `install-runner.sh` from Settings › Remote installs it (Node.js 22.21
 or newer must be there) and pairs it in one step; every script names one version and its SHA-256:
 
 ```bash

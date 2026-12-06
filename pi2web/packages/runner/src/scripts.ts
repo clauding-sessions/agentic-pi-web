@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import type { RunnerArchive } from "./archive.ts";
 
 /** Node.js the runner needs (package.json `engines` of Pi2Web). */
-export const MIN_NODE = "22.19.0";
+export const MIN_NODE = "22.21.0";
 
 export const SCRIPT_NAMES = ["install-runner.sh", "update-runner.sh", "update-pi.sh"] as const;
 export type ScriptName = (typeof SCRIPT_NAMES)[number];

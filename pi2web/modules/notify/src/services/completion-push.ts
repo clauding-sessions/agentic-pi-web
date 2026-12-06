@@ -4,13 +4,13 @@ import { getState } from "@pi2web/pi-rpc";
 import type { ServerContext, SessionProcess } from "@pi2web/server";
 import type { PushNotifier } from "./push-notifier.ts";
 
-/** Relations whose runs are part of another task: their end is announced there, if at all (as Pi Web). */
+/** Relations whose runs are part of another task: their end is announced there, if at all (ABWEICHUNGEN T10.1/6). */
 const QUIET_RELATIONS = new Set(["side", "subagent", "workflow", "builder"]);
 const NAME_TIMEOUT_MS = 3_000;
 
 /**
  * Whether the end of a run is the end of the user's task: not stopped, not a
- * side chat, subagent or workflow session, and no subagent of the session is
+ * side chat, subagent, workflow or builder session, and no subagent of the session is
  * still at work (each report starts another run; the last one ends the task).
  */
 export function announcesCompletion(ctx: ServerContext, proc: SessionProcess, event: Readonly<Record<string, unknown>>): boolean {

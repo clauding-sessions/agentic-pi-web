@@ -12,6 +12,7 @@ Alle Abweichungen des Neuaufbaus (Pi2Web) vom Plan, von der Task-Beschreibung od
 - **bestätigt (Datum)**: der Nutzer hat zugestimmt.
 - **entschieden (Datum)**: der Nutzer hat es so vorgegeben.
 - **erledigt (Task)**: durch eine spätere Task aufgehoben; bleibt zur Nachverfolgung stehen.
+- **keine Abweichung (Datum)**: bei der Durchsicht als gleiches Verhalten erkannt; zählt wie bestätigt.
 
 Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis dahin standen die Abweichungen nur verstreut bei den Tasks.
 
@@ -36,23 +37,23 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T6.3 | 2 |  |  |
 | T6.4 | 2 |  | 1 |
 | T6.5 | 7 |  |  |
-| T6.6 | 3 |  |  |
+| T6.6 | 1 | 1 | 1 |
 | T7.2 | 1 |  |  |
 | T7.3 | 10 |  | 1 |
 | T7.4 | 7 |  |  |
 | T8.1 | 6 |  | 2 |
 | T9.1 | 7 |  | 2 |
-| T9.2 | 9 |  | 1 |
+| T9.2 | 8 | 1 | 1 |
 | T9.3 | 8 |  | 2 |
 | T9.4 | 7 | 2 |  |
 | T9.5 | 10 |  | 1 |
 | T9.6 | 6 |  |  |
-| T10.1 | 12 |  |  |
+| T10.1 | 11 | 1 |  |
 | T10.2 | 4 |  |  |
-| T11.1 | 6 |  | 1 |
+| T11.1 | 5 | 1 | 1 |
 | T12.0 | 5 | 2 |  |
-| T12.1 | 6 |  | 1 |
-| T12.2 | 10 |  |  |
+| T12.1 | 5 |  | 2 |
+| T12.2 | 9 |  | 1 |
 | T12.3 | 10 |  | 1 |
 | T12.4 | 13 |  |  |
 | T12.5 | 10 |  |  |
@@ -60,7 +61,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T12.7 | 12 |  |  |
 | T12.8 | 7 |  |  |
 | T14.1 | 3 |  |  |
-| **Summe** | **212** | **14** | **16** |
+| T14.2 | 1 |  |  |
+| **Summe** | **206** | **18** | **19** |
 
 ---
 
@@ -153,8 +155,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T6.5/7** · offen · Die Built-in-Schalter (`-builtin:mcp` usw.) werden mit Node-Globs gelesen, nicht mit pi's Resolver.
 
 ### T6.6 Allgemeine Einstellungen, Proxy, Update-Prüfung
-- **T6.6/1** · offen · `httpProxy` wirkt wie in pi auf pi's eigene HTTP-Clients; Pi2Webs eigene Anfragen (models.dev, skills.sh, npm, GitHub) nehmen den Proxy aus der Server-Umgebung (Pi Web setzte ihn auch für den eigenen Prozess).
-- **T6.6/2** · offen · Der npm-Name `pi2web` gehört einem anderen Projekt; die Update-Prüfung fragt erst, wenn das Paket veröffentlicht ist. **Der Paketname muss vor T11.2 entschieden werden.**
+- **T6.6/1** · erledigt (T14.2) · `httpProxy` wirkt wie in pi auf pi's eigene HTTP-Clients; Pi2Webs eigene Anfragen (models.dev, skills.sh, npm, GitHub) nehmen den Proxy aus der Server-Umgebung (Pi Web setzte ihn auch für den eigenen Prozess). Seit T14.2 startet Pi2Web mit einem http(s)-Proxy aus der Einstellung noch einmal mit Node's Proxy-Unterstützung (`NODE_USE_ENV_PROXY`) und `HTTP(S)_PROXY`, Loopback direkt; eine Änderung gilt nach einem Neustart (Hinweis in Settings). Ein SOCKS-Proxy bleibt pi's eigener (T14.2/1).
+- **T6.6/2** · entschieden (2026-12-06) · Der npm-Name `pi2web` gehört einem anderen Projekt; die Update-Prüfung fragt erst, wenn das Paket veröffentlicht ist. **Der Paketname muss vor T11.2 entschieden werden.** Entschieden: Pi2Web wird nicht als npm-Paket veröffentlicht, sondern als Git-Repository verteilt; die Update-Prüfung ist entfernt (T14.2).
 - **T6.6/3** · offen · Live-Hinweise rechnen ab dem, was die Datei beim Start des Prozesses hielt; Cache-Warming-Einträge, die pi während eines Laufs schreibt, zählen erst im Verlauf.
 
 ## Phase 7
@@ -219,9 +221,9 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T9.2/5** · offen · Vertrauen, Agent-Profile und Subagent-Schalter liest die Engine synchron und ohne Lock; eine unlesbare Datei gilt als „nicht vertraut“ bzw. „keine Profile“.
 - **T9.2/6** · offen · Unbekannte Fehler antworten „Internal error“ (500) statt mit ihrer Meldung; ungültige Felder „Invalid field: x“ (400); ein Body ohne JSON-Content-Type 415. Eigene Meldungen behalten nur Engine-Fehler und die bekannten Ablehnungen (Import, `$vars`, Profilspeichern, Backup).
 - **T9.2/7** · offen · Ordner, die der Client nennt, gelten nur im Datei-Scope: Projekt-Agentenprofil speichern (Pi Web prüfte nicht), Profile und Skills für einen Ordner (sonst Home), Projekt-`mcp.json` (sonst nur die globale).
-- **T9.2/8** · offen · `PI_WEB_DISABLE_WORKFLOWS`/`PI_WEB_WORKFLOWS=0` entfällt: der Dienst startet mit dem Server; die Kommandozeile hat kein `--agent-dir` mehr.
+- **T9.2/8** · offen · `PI_WEB_DISABLE_WORKFLOWS`/`PI_WEB_WORKFLOWS=0` heißt jetzt `P2W_WORKFLOWS=0`: der Dienst startet mit dem Server, aber ohne Trigger (Zeitpläne, Webhooks, Formulare, Session- und Datei-Ereignisse). Die Kommandozeile hat kein `--agent-dir` mehr.
 - **T9.2/9** · offen · Der Event-Stream hält die Verbindung mit SSE-Kommentaren alle 15 s statt `{ type: "heartbeat" }` alle 30 s.
-- **T9.2/10** · offen · Ladefehler von Plugins (`registryErrors`) gehen wie in Pi Web an angemeldete Nutzer.
+- **T9.2/10** · keine Abweichung (2026-12-06) · Ladefehler von Plugins (`registryErrors`) gehen wie in Pi Web an angemeldete Nutzer.
 
 ### T9.3 Agent-Node und „Build with pi“ über RPC
 - **T9.3/1** · offen · Builder- und Sub-Workflow-Werkzeuge registriert die Bridge, Definitionen und Ausführung liegen im Server; die Builder-Session lädt keine anderen Extensions.
@@ -271,7 +273,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 
 ### T10.1 Push, PWA, Ton, Debug-Panel
 - **T10.1/1** · offen · Web Push ohne das Paket `web-push`: `modules/notify` verschlüsselt (RFC 8291, aes128gcm) und signiert (RFC 8292, VAPID ES256) mit `node:crypto`, geprüft gegen den Testvektor des RFC. Gesendet wird parallel an alle Browser, ohne Weiterleitungen, mit 10 s Zeitlimit; Header `TTL: 2419200` und `Urgency: high` wie Pi Web.
-- **T10.1/2** · offen · Schlüssel und Abos liegen in Pi2Webs Zustandsordner (`push.json`, 0600) statt in `~/.pi/agent/web-push.json`; Pi Webs Datei wird nicht übernommen, die Browser abonnieren beim nächsten Laden der Seite neu. Eine unlesbare oder kaputte Datei ergibt einen neuen Schlüssel (Warnung im Log), andere Lesefehler brechen ab.
+- **T10.1/2** · entschieden (2026-12-06) · Schlüssel und Abos liegen in Pi2Webs Zustandsordner (`push.json`, 0600) statt in `~/.pi/agent/web-push.json`; Pi Webs Datei wird nicht übernommen, die Browser abonnieren beim nächsten Laden der Seite neu. Eine unlesbare oder kaputte Datei ergibt einen neuen Schlüssel (Warnung im Log), andere Lesefehler brechen ab. Keine Datenmigration von Pi Web (Entscheidung zur Entkopplung).
 - **T10.1/3** · offen · S12: `POST /api/push/subscribe` nimmt nur Endpunkte bekannter Push-Dienste an (FCM, Mozilla, Apple, `*.notify.windows.com`) und Hosts aus der neuen Variable `P2W_PUSH_HOSTS`; nur https, ohne Port und Zugangsdaten, URL ≤ 2048 Zeichen. Die Browser-Schlüssel werden geprüft. Höchstens 20 Abos, das älteste fällt weg. Abgelehnt wird mit 400 und kurzem Text. Pi Web nahm jeden Endpunkt und beliebig viele Abos an.
 - **T10.1/4** · offen · Das VAPID-Subject ist Pi2Webs npm-Seite (`https://www.npmjs.com/package/pi2web`) statt Pi Webs GitHub-Seite; überschreibbar mit `P2W_PUSH_SUBJECT` (statt `PI_WEB_PUSH_SUBJECT`), das beim Start geprüft wird (`mailto:` mit Domain oder https).
 - **T10.1/5** · offen · Die Nachricht passt immer in einen Record (≤ 3993 Byte): Titel auf 200, Text auf 1000 Zeichen gekürzt, danach der Text weiter halbiert. Pi Web kürzte nicht, eine zu lange Workflow-Meldung scheiterte.
@@ -292,7 +294,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 ## Phase 11: Release
 
 ### T11.1 Sicherheits-Review
-- **T11.1/1** · offen · **Zur Entscheidung:** S10 ist nicht zuzuordnen. REVIEW.md liegt nicht im Repository; PLAN §4 fasst S9–S13 mit vier Regeln zusammen, die Code-Kommentare nennen S9 (Schlüssel mit Rotation), S11 (kurze Fehler), S12 (Push) und S13 (Umgebung). S10 ist deshalb nicht geprüft. Bitte den Inhalt von S10 nennen.
+- **T11.1/1** · entschieden (2026-12-06) · **Zur Entscheidung:** S10 ist nicht zuzuordnen. REVIEW.md liegt nicht im Repository; PLAN §4 fasst S9–S13 mit vier Regeln zusammen, die Code-Kommentare nennen S9 (Schlüssel mit Rotation), S11 (kurze Fehler), S12 (Push) und S13 (Umgebung). S10 ist deshalb nicht geprüft. Bitte den Inhalt von S10 nennen. Entschieden: S10 entfällt; threat-model.md vermerkt es als nicht zuordenbar.
 - **T11.1/2** · offen · S4: Bilder von fremden Servern lädt die Seite gar nicht (CSP `img-src 'self' data: blob:`), auch nicht auf Klick. Der Plan sah „Remote-Bilder nur auf Klick“ vor; ein Laden auf Klick gibt es nicht.
 - **T11.1/3** · offen · **W3, zur Entscheidung:** Der Code-Node führt JavaScript weiter in einem Worker-Thread des Servers mit `vm`-Kontext aus, nicht in einem eigenen Prozess. Der `vm`-Kontext ist keine Sicherheitsgrenze: Über den Konstruktor einer Host-Funktion erreicht Code `fs` mit den Rechten des Server-Nutzers (Test in `code-actions.test.mjs`). Umgesetzt ist die zweite Möglichkeit aus PLAN §4, die Kennzeichnung: Beide Felder sagen jetzt wie bei Python „JavaScript runs with the files and network of the Pi2Web user“. Code kommt nur vom Admin. Alternative: ein Kindprozess mit Node's Berechtigungsmodell (kein Lesen des Zustandsordners).
 - **T11.1/4** · offen · `pi2web-runner pair` und `start` verweigern den Start als root, außer mit `P2W_RUNNER_ALLOW_ROOT=1` (wie die Installationsskripte). Bisher lief der Runner auch als root, und die Wartungsskripte überspringen ihre eigene root-Prüfung, wenn der Runner sie startet.
@@ -308,20 +310,20 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T12.0/3** · offen · Eigener Kopplungs-Listener, der nur läuft, solange eine Einladung offen ist. PLAN §7.4.4 lässt den einen Listener auch Kopplungsanfragen annehmen; so lehnt der Haupt-Listener ohne Gerätezertifikat schon im Handshake ab (OpenSSL, `rejectUnauthorized: true`), wie es die Abnahme von T12.2 verlangt.
 - **T12.0/4** · offen · Der Runner heftet den öffentlichen Schlüssel des Listeners an (SHA-256 der SPKI, Server-Zertifikat selbst signiert), nicht nur den Fingerprint der CA (PLAN §7.4.2); die CA signiert nur Gerätezertifikate. Schlüsselwechsel des Listeners wird über den Kontrollkanal angekündigt.
 - **T12.0/5** · offen · Keine Zertifikatsanfrage (CSR): Der Runner sendet seinen öffentlichen Schlüssel und eine Signatur über den TLS-Exporter-Wert der Kopplungsverbindung. Zertifikate schreibt ein eigener DER-Schreiber (Ed25519), ohne Abhängigkeit.
-- **T12.0/6** · offen · Widerruf über die Geräteliste: Nach dem Handshake prüft der Server den Fingerprint des Zertifikats gegen die aktiven Geräte, statt eine Sperrliste (CRL) zu führen. Gerätezertifikate gelten 30 Tage und werden nach zwei Dritteln erneuert.
+- **T12.0/6** · offen · Widerruf über die Geräteliste: Nach dem Handshake sucht der Server den Fingerprint des Zertifikats unter den gespeicherten Zertifikaten der aktiven Geräte (das aktuelle und, bis es abläuft, das vorige), statt eine Sperrliste (CRL) zu führen. Ein widerrufenes Gerät verliert alle Einträge, offene Verbindungen werden getrennt. Gerätezertifikate gelten 30 Tage und werden nach zwei Dritteln über den Kontrollkanal erneuert (PLAN §8 E45).
 - **T12.0/7** · entschieden (2026-12-04, F3) · WireGuard-Schlüssel des Remote-PCs entstehen auf dem Remote-PC, nur öffentliche Schlüssel werden getauscht (PLAN §7.5: der Orchestrator erzeugt sie für beide Seiten). Frage F3.
 
 ### T12.1 Protokoll
 - **T12.1/1** · erledigt (F1, 2026-12-04) · Rahmung nach dem Vorschlag zu F1 (4 Byte Länge, dann UTF-8-JSON), als F1 noch offen war; F1 fiel auf reines TLS, `frame.ts` bleibt. Fällt die Wahl auf WebSocket, entfällt nur `frame.ts`; Nachrichten, Grenzen und Sequenzen bleiben gleich (ein Frame ist dann eine WebSocket-Nachricht).
 - **T12.1/2** · offen · Der Orchestrator spricht zuerst: Beide Seiten senden ein `hello`, erst der Orchestrator (nachdem er das Gerät geprüft hat), dann der Runner mit dem gewünschten Kanal; danach `welcome` oder `refuse`. Das Bedrohungsmodell sah ein `hello` des Runners vor und ließ den Runner bis zum `welcome` schweigen; so kann auch der Runner einen Orchestrator mit fremder Version klar ablehnen, und er sendet trotzdem nichts, bevor sein Zertifikat geprüft ist. `threat-model-remote.md` §5.1 angepasst.
 - **T12.1/3** · offen · Sequenznummern und Bestätigungen nur auf Session- und Transferkanal, nicht auf dem Kontrollkanal (Bedrohungsmodell: „per channel“). Dort sind Anfragen über ihre ID idempotent (der Runner antwortet auf eine wiederholte ID mit derselben Antwort), und nach dem Wiederverbinden kommt der Zustand als vollständiger Status statt als Wiederholung.
-- **T12.1/4** · offen · Der Kontrollkanal kennt erst drei Methoden (`status.get`, `session.start`, `session.stop`). Dateien, Git, Session-Listen, Modelle, Wartung und WireGuard kommen mit ihren Tasks (T12.3–T12.7) als Nebenversion; ein Runner beantwortet eine unbekannte Methode mit `unsupported_method` statt mit einem Protokollfehler. Für Wartung (F2) und WireGuard (F3) gibt es bewusst noch keine Nachrichten.
+- **T12.1/4** · erledigt (T12.3–T12.7) · Der Kontrollkanal kennt erst drei Methoden (`status.get`, `session.start`, `session.stop`). Dateien, Git, Session-Listen, Modelle, Wartung und WireGuard kommen mit ihren Tasks (T12.3–T12.7) als Nebenversion; ein Runner beantwortet eine unbekannte Methode mit `unsupported_method` statt mit einem Protokollfehler. Für Wartung (F2) und WireGuard (F3) gibt es bewusst noch keine Nachrichten.
 - **T12.1/5** · offen · Alle Objekte sind strikt (unbekannte Felder werden abgelehnt), nur der pi-Datensatz in `rpc.frame` wird bis auf `type` unverändert durchgereicht. Neue Felder einer Nebenversion sendet eine Seite nur, wenn die ausgehandelte Nebenversion (die kleinere beider) sie kennt.
 - **T12.1/6** · offen · Rahmengrenzen: Kontrollkanal 1 MiB, Session 64 MiB, Transfer 2 MiB (Stücke von 1 MiB), vor dem `welcome` 16 KiB. Ein pi-Datensatz über 64 MiB kommt als `dropped` (Größe) beim Orchestrator an; lokal liest Pi2Web Zeilen bis 256 MiB. Grund: Ein gekoppeltes, aber übernommenes Gerät soll den Orchestrator nicht mit 256-MiB-Frames belasten können.
-- **T12.1/7** · offen · Der Wiederholungspuffer pro Strom hält 64 MiB im Speicher; was darüber hinaus fehlt, meldet der Sender mit `resync`, und der Orchestrator lädt das Transkript aus der Session-Datei nach (PLAN §7.9). Den Puffer auf der Festplatte (Neustart des Runners) baut T12.3. Ein abgebrochener Transfer wird nicht fortgesetzt, sondern neu begonnen.
+- **T12.1/7** · offen · Der Wiederholungspuffer pro Strom hält 64 MiB im Speicher; was darüber hinaus fehlt, meldet der Sender mit `resync`, und der Orchestrator lädt das Transkript aus der Session-Datei nach (PLAN §7.9). Einen Puffer auf der Festplatte gibt es nicht: Startet der Runner neu, enden seine Läufe mit ihren pi-Prozessen, und die Session geht aus ihrer Datei weiter. Ein abgebrochener Transfer wird nicht fortgesetzt, sondern neu begonnen.
 
 ### T12.2 Kopplung und Sicherheit
-- **T12.2/1** · offen · Die Oberfläche von Settings › Remote (Schalter, Einladung mit QR-Code, Prüfcode bestätigen, Geräteliste) kommt mit T12.4. T12.2 liefert die Routen, die gespeicherte Einstellung und die Einladung als Text; den QR-Code zeichnet die Web-App aus diesem Text.
+- **T12.2/1** · erledigt (T12.4) · Die Oberfläche von Settings › Remote (Schalter, Einladung mit QR-Code, Prüfcode bestätigen, Geräteliste) kommt mit T12.4. T12.2 liefert die Routen, die gespeicherte Einstellung und die Einladung als Text; den QR-Code zeichnet die Web-App aus diesem Text. Umgesetzt ohne QR-Code (T12.4/9).
 - **T12.2/2** · offen · Ein gesperrtes Gerät scheitert nicht im TLS-Handshake selbst (dafür bräuchte es eine CRL), sondern unmittelbar danach an der Geräteliste: Der Orchestrator schließt die Verbindung, bevor er ein Byte liest oder schreibt. Für den Runner sieht das aus wie eine Ablehnung im Handshake (in TLS 1.3 meldet auch OpenSSL ein abgelehntes Client-Zertifikat erst nach dem Handshake des Clients). Nicht eingeladen, abgelaufen, TLS 1.2: Ablehnung durch OpenSSL im Handshake.
 - **T12.2/3** · offen · Einladungen liegen nur im Speicher; ein Neustart des Orchestrators macht offene Einladungen ungültig. Ein falscher Code zählt gegen alle offenen Einladungen, weil er keiner zuzuordnen ist; nach fünf ist jede ungültig. Ein richtiger Code mit falschem Besitznachweis macht die Einladung ebenfalls ungültig.
 - **T12.2/4** · offen · Der Runner vertraut dem Listener nur über den angehefteten Schlüssel: `rejectUnauthorized: false` und eine eigene Prüfung des Schlüssels, bevor er etwas sendet. OpenSSL prüft dabei weiter die Handshake-Signatur, also den Besitz des angehefteten Schlüssels, nur keine Kette. Das Listener-Zertifikat ist selbst signiert und 20 Jahre gültig; seine Laufzeit spielt für Runner keine Rolle. Ein Schlüsselwechsel läuft in zwei Schritten über `listener.pins`; ein Runner nimmt neue Pins nur an, wenn der Schlüssel der laufenden Verbindung darin bleibt.
@@ -354,7 +356,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T12.4/6** · offen · Für Remote-Sessions gibt es nicht: Fork, Klonen, `navigate_tree`, Side-Chat, HTML-Export, Löschen (409 mit Hinweis auf den PC), Fork aus der Sidebar und #-Verweise. Umbenennen geht; eine geschlossene Session wird dafür auf dem PC fortgesetzt.
 - **T12.4/7** · offen · Modelle: Vor dem Start zeigt die Auswahl die Modelle des Orchestrators. Danach stellt `set_model` über RPC das Modell auf dem PC um; pi auf dem PC entscheidet, ob es verfügbar ist. Eigene Zugangsdaten pro Gerät kommen mit T12.6.
 - **T12.4/8** · offen · Verbindungsabbruch: Die Session bleibt offen und ist in der Sidebar als getrennt markiert (`remoteDisconnectedSessionIds`). Solange sie getrennt ist, schließt der Idle-Timer sie nicht. Stoppt der Orchestrator, laufen die Remote-Läufe weiter. Ein `resync` des Stroms wird nur als Problem gemeldet; das Transkript kommt beim nächsten Öffnen aus der Session-Datei des PCs.
-- **T12.4/9** · offen · Einladungen ohne QR-Code (T12.2/1): Settings › Remote zeigt den fertigen Befehl `pi2web-runner pair <Einladung> --folder <Ordner>` mit Kopier-Knopf. Ein QR-Code bräuchte eine Abhängigkeit, und der Runner läuft meist auf einem PC ohne Kamera.
+- **T12.4/9** · offen · Einladungen ohne QR-Code (T12.2/1): Settings › Remote zeigt den fertigen Befehl `printf '%s\n' '<Einladung>' | pi2web-runner pair --folder <Ordner>` mit Kopier-Knopf (die Einladung über stdin, T11.1/7). Ein QR-Code bräuchte eine Abhängigkeit, und der Runner läuft meist auf einem PC ohne Kamera.
 - **T12.4/10** · offen · Benachrichtigungen laufen wie bei lokalen Sessions über `agent_settled` des Servers. Für den Verlust der Verbindung gibt es keine eigene Benachrichtigung, nur die Markierung in der Sidebar.
 - **T12.4/11** · offen · Die Ordnerauswahl zeigt pro verbundenem PC einen Knopf. Die oberste Ebene eines PCs sind seine erlaubten Ordner.
 - **T12.4/12** · offen · Übernahme nach einem Neustart des Orchestrators: Einen Lauf, den der Runner noch hat, öffnet der Orchestrator nach 1 s selbst, damit ein Ende ohne Zuschauer trotzdem benachrichtigt. Befehls-IDs bekommen pro Client ein Präfix, damit die Antwort an einen früheren Client nicht beim neuen landet. Die Antwort auf einen Dialog behält pi's ID. Fortsetzen direkt nach dem Schließen wiederholt `session.start`, solange der Runner `busy` antwortet (20 × 250 ms).
@@ -417,3 +419,6 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T14.1/2** · offen · Außer IMAP und Telegram setzt auch der GitHub-Trigger `publicInput`: Issues, Kommentare und Pull Requests schreiben Fremde. Agenten dahinter arbeiten standardmäßig nur lesend.
 - **T14.1/3** · offen · Projekt-Vorgabe der Sandbox: Die Seite schickt ihre Wahl jetzt immer mit, sobald sie die Vorgabe des Projekts kennt, auch „aus“; vorher nur „an“. Ohne Wahl (anderer Client, oder die Seite konnte die Einstellungen nicht lesen) wendet der Server die Vorgabe an. Ist `sandbox.json` unlesbar, startet die Session mit Sandbox und Netz.
 
+### T14.2 Mindestversionen und Verteilung
+
+- **T14.2/1** · offen · Den Proxy aus pi's `httpProxy` nutzt Pi2Web über einen zweiten Start seiner selbst: Node liest `NODE_USE_ENV_PROXY` nur beim Start eines Prozesses. Der erste Prozess reicht dann nur Signale weiter und gibt den Exit-Code des zweiten zurück. Node unterstützt nur http(s)-Proxys; ein SOCKS-Proxy in der Einstellung gilt weiter nur für pi.

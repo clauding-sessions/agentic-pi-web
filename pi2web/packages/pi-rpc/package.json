@@ -10,6 +10,7 @@
     "./testing": "./src/testing/index.ts"
   },
   "dependencies": {
+    "@pi2web/shared": "0.0.0",
     "zod": "4.6.7"
   }
 }

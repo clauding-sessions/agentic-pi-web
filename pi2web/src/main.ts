@@ -27,8 +27,9 @@ import {
   type Logger,
   type ServerContext,
 } from "@pi2web/server";
-import { builtinSwitches, TrustStore } from "@pi2web/pi-config";
+import { builtinSwitches, globalSettingsPath, parseHttpProxy, proxyLaunchEnv, readSettingsFile, TrustStore, type Settings } from "@pi2web/pi-config";
 import { MODULES } from "./modules.ts";
+import { runWithProxy } from "./proxy-launch.ts";
 import { runWorkflowsCommand } from "./workflow-cli.ts";
 
 const log: Logger = {
@@ -89,6 +90,10 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
       log.error(`Unknown command: ${argv[0]}. Usage: pi2web [rotate-secrets | workflows …]`);
       return 2;
     }
+    // pi's httpProxy for Pi2Web itself: Node applies a proxy only from the start of a process.
+    const settingsProxy = parseHttpProxy((await readSettingsFile(globalSettingsPath(config.piAgentDir)).catch((): Settings => ({}))).httpProxy);
+    const proxied = proxyLaunchEnv(env, settingsProxy);
+    if (proxied) return runWithProxy(proxied);
     const secrets = loadSecrets(config.stateDir);
     const pi = await checkPi(env);
     if (!pi.ok) log.warn(pi.message);

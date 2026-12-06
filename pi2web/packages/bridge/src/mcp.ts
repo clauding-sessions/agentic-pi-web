@@ -9,8 +9,9 @@
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ExtensionApi } from "./pi-api.ts";
+import { importPiSdk } from "./pi-sdk.ts";
 
-/** What the bridge takes from pi's SDK (`@earendil-works/pi-coding-agent`, as pi resolves it for its extensions). */
+/** What the bridge takes from pi's SDK (pi-sdk.ts). */
 export interface PiMcpSdk {
   VERSION: string;
   getPackageDir(): string;
@@ -47,7 +48,7 @@ export function chosenConfig(loaded: LoadedMcpConfig, chosen: readonly string[])
 /** Loads pi's MCP extension limited to `chosen`; with nothing chosen, nothing loads. */
 export async function loadChosenMcp(pi: ExtensionApi, chosen: readonly string[], sdk?: PiMcpSdk): Promise<void> {
   if (chosen.length === 0) return;
-  const piSdk = sdk ?? ((await import("@earendil-works/pi-coding-agent")) as unknown as PiMcpSdk);
+  const piSdk = sdk ?? (await importPiSdk<PiMcpSdk>());
   let load: LoadMcpConfig | undefined;
   try {
     const module = (await import(pathToFileURL(join(piSdk.getPackageDir(), "dist", "extensions", "mcp", "config.js")).href)) as { loadMcpConfig?: unknown };
