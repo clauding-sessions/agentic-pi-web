@@ -2,8 +2,9 @@
 // once for all items or once per item, n8n's programming model. Validation of what the code
 // returned happens here, in the main thread.
 
+import { isRecord } from "@pi2web/shared/is-record";
 import { allowedJsModules, runJavaScript } from "../code/js-runner.ts";
-import { pythonAvailability, runPython } from "../code/py-runner.ts";
+import { runPython } from "../code/py-runner.ts";
 import { WorkflowError } from "../errors.ts";
 import type { ExecuteContext, NodeType } from "../node-types.ts";
 import type { Item } from "../types.ts";
@@ -29,10 +30,6 @@ return _input.all()`;
 // boundary; like Python, the code has the files and network of the server's user.
 const JS_HINT = "JavaScript runs with the files and network of the Pi2Web user";
 const SNAPSHOT_LIMIT_BYTES = 16 * 1024 * 1024;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 function toItem(value: unknown, where: string): Item {
   if (!isRecord(value)) {
@@ -134,8 +131,3 @@ export const codeNode: NodeType = {
     return [list.map((value, index) => toItem(value, `Item ${index}`))];
   },
 };
-
-/** For the NDV: whether Python can run here (04 §4). */
-export function codeLanguages(): { javaScript: true; python: { ok: boolean; version?: string; reason?: string } } {
-  return { javaScript: true, python: pythonAvailability() };
-}

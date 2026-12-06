@@ -2,7 +2,7 @@
 // (`workflow-plugins/`, trusted with the server) and the global packages of Settings › Plugins.
 // A package the user installed there is code they chose to run, as pi runs its extensions; project
 // packages are not loaded here (the engine does not ask for project trust), and every plugin runs
-// in the server's process (W4 is met by that explicit install, see docs/rewrite/ABWEICHUNGEN.md).
+// in the server's process: the explicit install is the decision to trust it.
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

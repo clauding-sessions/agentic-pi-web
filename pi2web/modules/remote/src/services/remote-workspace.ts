@@ -3,7 +3,7 @@
 // (`/@remote/<device>/…`) names the device and the path there; everything the
 // runner sends back is renamed into that namespace. Read only: uploads, new
 // folders, moves, deletes, worktrees and live refresh are refused for a
-// remote folder (ABWEICHUNGEN T12.4).
+// remote folder.
 import { IMAGE_PREVIEW_MAX_BYTES, getImageMime, languageOf, mediaMime } from "@pi2web/files";
 import { methodAvailable, type Method, type MethodParams, type MethodResult } from "@pi2web/remote-protocol";
 import { ServiceError } from "@pi2web/server";

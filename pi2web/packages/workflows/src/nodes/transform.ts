@@ -285,7 +285,7 @@ export const htmlNode = node("html", "HTML", "Extracts content with CSS selector
     return [[{ json: { table: `<table><thead><tr>${columns.map((column) => `<th>${escapeHtml(column)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>` }, pairedItem: items.map((_, index) => ({ item: index })) }]];
   }
   if (operation === "generateHtmlTemplate") {
-    return [items.map((item, itemIndex) => ({ json: { html: String(ctx.getNodeParameter("html", itemIndex, "") ?? "") }, pairedItem: { item: itemIndex } }))];
+    return [items.map((_, itemIndex) => ({ json: { html: String(ctx.getNodeParameter("html", itemIndex, "") ?? "") }, pairedItem: { item: itemIndex } }))];
   }
   const { parse } = await import("node-html-parser");
   const output: Item[] = [];

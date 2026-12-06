@@ -2,7 +2,7 @@
 // this PC. Only the remote PC changes them (`pi2web-runner pair`, `folders`,
 // `pause`), never the orchestrator: the allowed folders, whether sessions run
 // in the sandbox and ask before risky tool calls (both on from the start), and
-// remote maintenance (off from the start, F2; used from T12.7).
+// remote maintenance (off from the start).
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { readJsonFile, writeJsonFile } from "@pi2web/remote-tls";

@@ -1,7 +1,7 @@
 // OAuth2 for workflow credentials (11 §3, P7): authorization code (also with PKCE) and
 // client credentials, token refresh. Tokens live in the credential's internal field
-// `oauthTokenData` (encrypted like every value); the browser part of the flow is in
-// app/api/workflows/oauth2/*.
+// `oauthTokenData` (encrypted like every value); the browser part of the flow is the server's
+// /workflows/oauth2/* routes.
 
 import { createHash, randomBytes } from "node:crypto";
 import { WorkflowError } from "../errors.ts";

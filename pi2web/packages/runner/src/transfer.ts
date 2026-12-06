@@ -1,5 +1,5 @@
 // Receiving one file from the orchestrator on a transfer channel (protocol
-// 1.0, first used by T12.7 for update scripts): numbered chunks, then `end`
+// 1.0, used for update scripts): numbered chunks, then `end`
 // with the size and SHA-256 of the whole. The runner keeps the bytes only if
 // they match `end` and what the control request announced; otherwise it
 // aborts and nothing is kept.

@@ -249,7 +249,3 @@ export function cancelEvaluation(host: EvaluationHost, runId: string): boolean {
   if (state.executionId) host.stop(state.executionId);
   return true;
 }
-
-export function evaluationRunning(runId: string): boolean {
-  return active.has(runId);
-}

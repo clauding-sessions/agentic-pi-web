@@ -1,8 +1,8 @@
 // Pi sessions that run outside Pi2Web (the pi CLI) for the Pi Session Trigger (07 §7).
-// Pi2Web's own wrappers publish their events directly (session-events.ts); a CLI process only
-// writes its session file. This watcher reads what such files append and publishes the same
-// events: a new file is `sessionCreated`, a run that ended (last entry an assistant message with
-// a final stop reason, then quiet for a moment) is `runFinished` or `runFailed`.
+// A CLI process only writes its session file; sessions the server runs itself are left out. This
+// watcher reads what such files append and publishes the trigger's events (session-events.ts):
+// a new file is `sessionCreated`, a run that ended (last entry an assistant message with a final
+// stop reason, then quiet for a moment) is `runFinished` or `runFailed`.
 //
 // One watcher per process, shared by every active trigger that wants CLI sessions (ref-counted).
 
@@ -12,7 +12,7 @@ import { publishSessionEvent, subscribeSessionEvents, type SessionEvent } from "
 
 /** Quiet time after a final assistant message before a run counts as settled. */
 export const CLI_SETTLE_MS = 2000;
-/** A Pi2Web wrapper wrote this file recently: its own events cover it. */
+/** The server published events for this file recently: they cover it. */
 const P2W_GRACE_MS = 60_000;
 const MAX_READ_BYTES = 64 * 1024 * 1024;
 
@@ -146,7 +146,7 @@ function listSessionFiles(root: string): string[] {
 
 export interface CliSessionWatcherOptions {
   sessionsDir: string;
-  /** Whether Pi2Web runs this session itself right now (its wrapper publishes). */
+  /** Whether the server runs this session itself: its file is left out. */
   isPiWebSession?: (sessionId: string) => boolean;
   settleMs?: number;
 }
@@ -171,7 +171,7 @@ export class CliSessionWatcher {
         // gone meanwhile
       }
     }
-    // Pi2Web's own events: their files are left to the wrappers.
+    // Events the server published itself: their files are left to it.
     this.unsubscribe = subscribeSessionEvents((event) => {
       if (event.source !== "cli") this.piWebWrites.set(event.sessionPath, Date.now());
     });

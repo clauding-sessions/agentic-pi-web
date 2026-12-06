@@ -104,7 +104,7 @@ export function untrustedInputIssues(host: WorkflowHost, workflow: WorkflowFile,
 }
 
 /**
- * T12.5: what a remote PC's agent may do is set on that PC, so behind public data a Remote agent
+ * What a remote PC's agent may do is set on that PC, so behind public data a Remote agent
  * runs only when its node says so (an error otherwise), and outside data reaching it is flagged.
  */
 function remoteAgentIssues(workflow: WorkflowFile, untrusted: Set<string>, publicReach: Set<string>): Issue[] {

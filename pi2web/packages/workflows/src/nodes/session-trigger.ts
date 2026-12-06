@@ -8,7 +8,7 @@ import { workflowHost } from "../host.ts";
 import type { NodeType } from "../node-types.ts";
 import type { Item } from "../types.ts";
 import { subscribeSessionEvents, type SessionEvent } from "../triggers/session-events.ts";
-import { WORKFLOW_RUN_META_TYPE } from "../agent/meta.ts";
+import { WORKFLOW_RUN_META_TYPE } from "@pi2web/shared/workflow-session";
 import { listParam } from "../parameters.ts";
 
 /** Header and first entries of a session file: subagent (parentSession) or workflow run. */

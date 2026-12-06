@@ -22,16 +22,6 @@ export interface Installation {
   launcher: string;
 }
 
-/** Where install-runner.sh puts the runner; the scripts use the same rule. */
-export function runnerHome(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
-  const set = env.P2W_RUNNER_HOME?.trim();
-  if (set) return set;
-  const home = env.HOME ?? "/";
-  if (platform === "darwin") return join(home, "Library", "Application Support", "pi2web-runner", "app");
-  const data = env.XDG_DATA_HOME?.startsWith("/") ? env.XDG_DATA_HOME : join(home, ".local", "share");
-  return join(data, "pi2web-runner");
-}
-
 /** The installed copy this command runs from, or undefined (a checkout, a test). */
 export function findInstallation(cli: string = fileURLToPath(new URL("./cli.ts", import.meta.url))): Installation | undefined {
   let real: string;

@@ -4,7 +4,8 @@
 
 import { WorkflowError } from "../errors.ts";
 import { planHash } from "./plan-hash.ts";
-import type { SubagentOverride, SubagentPolicy, WorkflowResourceSnapshot, WorkflowToolSpec } from "./meta.ts";
+import type { SubagentOverride, SubagentPolicy, WorkflowSessionTool } from "@pi2web/shared/workflow-session";
+import type { WorkflowResourceSnapshot } from "./meta.ts";
 
 export const THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 export const FALLBACK_TRIGGERS = ["rate_limit", "overloaded", "provider_error", "context_overflow"] as const;
@@ -99,7 +100,7 @@ export interface AgentPlan {
   resourceSnapshot?: WorkflowResourceSnapshot;
   toolNames?: string[];
   subagentPolicy: SubagentPolicy;
-  workflowTools: WorkflowToolSpec[];
+  workflowTools: WorkflowSessionTool[];
   maxTurns: number;
   isolation: "off" | "worktree";
   outputParser?: OutputParserSpec;
@@ -335,7 +336,7 @@ export function resolveAgentPlan(input: PlanInput, sources: PlanSources): AgentP
   }
 
   // ---- workflow tools (06 §5.3)
-  const workflowTools: WorkflowToolSpec[] = [];
+  const workflowTools: WorkflowSessionTool[] = [];
   for (const node of workflowToolNodes) {
     const name = String(node.get("name", "") ?? "").trim();
     if (!TOOL_NAME.test(name)) invalid(`Workflow tool "${node.name}": the name must match [a-z][a-z0-9_]{0,63}`);

@@ -10,8 +10,6 @@ const Json = z.record(z.string(), z.unknown());
 const VersionId = Text(128);
 const Names = z.array(Text(200)).max(64);
 
-export const WorkflowObject = Json;
-
 export const ListQuery = z.object({
   q: Text(200).optional(),
   tag: Text(200).optional(),
