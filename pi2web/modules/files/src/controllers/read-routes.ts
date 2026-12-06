@@ -21,7 +21,6 @@ import { ReadQuery } from "../models/schemas.ts";
 import { docxToHtml } from "../services/docx-preview.ts";
 import type { FileReadService } from "../services/file-read-service.ts";
 import { docxPreviewPage } from "../views/docx-preview-page.ts";
-import { fileErrors } from "./file-errors.ts";
 
 /** The viewer's watch heartbeat (packages/web/lib/files/file-version.ts: FILE_WATCH_HEARTBEAT_MS). */
 export const FILE_WATCH_HEARTBEAT_MS = 30_000;
@@ -49,24 +48,22 @@ export function filePathOf(c: Context): string {
 export function readRoutes(app: App, files: FileReadService, ancestors: readonly string[]): void {
   app.get("/api/files/*", async (c) => {
     const query = readQuery(c, ReadQuery);
-    return fileErrors(async () => {
-      const filePath = filePathOf(c);
-      if (query.type === "list") {
-        c.header("Cache-Control", "no-store");
-        return c.json(await files.list(filePath, query.hidden === "1"));
-      }
-      if (query.type === "watch") return watch(c, files, filePath, query.holder);
-      const { handle, info } = await files.open(filePath);
-      let handed = false;
-      try {
-        const response = await answer(c, query, filePath, handle, info, ancestors);
-        handed = streamed.has(response);
-        return response;
-      } finally {
-        // A streamed body closes its handle itself when it ends.
-        if (!handed) await handle.close();
-      }
-    });
+    const filePath = filePathOf(c);
+    if (query.type === "list") {
+      c.header("Cache-Control", "no-store");
+      return c.json(await files.list(filePath, query.hidden === "1"));
+    }
+    if (query.type === "watch") return watch(c, files, filePath, query.holder);
+    const { handle, info } = await files.open(filePath);
+    let handed = false;
+    try {
+      const response = await answer(c, query, filePath, handle, info, ancestors);
+      handed = streamed.has(response);
+      return response;
+    } finally {
+      // A streamed body closes its handle itself when it ends.
+      if (!handed) await handle.close();
+    }
   });
 }
 

@@ -5,7 +5,6 @@
 // modules that need it (files, git) build it from the same parts.
 import { isRemotePath } from "@pi2web/shared/remote-ids";
 import { ChosenFolders } from "./chosen-folders.ts";
-import { FileError } from "./paths.ts";
 import { FileScope } from "./scope.ts";
 
 export interface LocalScopeSources {
@@ -31,9 +30,4 @@ export function localFileScope(sources: LocalScopeSources): FileScope {
     },
     { readOutsideRoots: true },
   );
-}
-
-/** A refusal of this package as the status and short text a route answers with. */
-export function fileErrorAnswer(error: unknown): { status: FileError["status"]; message: string } | undefined {
-  return error instanceof FileError ? { status: error.status, message: error.message } : undefined;
 }
