@@ -3,7 +3,7 @@
 
 import type { ButtonHTMLAttributes, ReactNode, RefObject } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import type { ModelEntry, ProviderEntry } from "@/lib/models-json";
+import type { ModelEntry, ProviderEntry } from "@/lib/models-settings/models-json";
 import { modelSidebarLabel, modifierClickSelection } from "@/lib/models-settings/config";
 import type { Selection } from "@/lib/models-settings/view-state";
 import { ConfigSidebarItem, ConfigSidebarText } from "@/components/SettingsUi";

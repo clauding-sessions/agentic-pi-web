@@ -5,8 +5,8 @@ import { useCallback, type Dispatch, type RefObject, type SetStateAction } from 
 import type { SelectSessionOptions } from "@/lib/session-sidebar/control";
 import { listSessions } from "@/lib/api/sessions";
 import { randomId } from "@/lib/random-id";
-import type { AppRouter } from "@/lib/router";
-import { clearTabOpenSession } from "@/lib/tab-session";
+import type { AppRouter } from "@/lib/navigation/router";
+import { clearTabOpenSession } from "@/lib/navigation/tab-session";
 import type { SessionInfo } from "@/lib/types";
 
 export interface SessionLifecycleOptions {

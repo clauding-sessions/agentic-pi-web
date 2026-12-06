@@ -13,7 +13,7 @@ const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { DebugPanelView } = await jiti.import("./DebugPanel.tsx");
 const { EMPTY_DEBUG_SERVER_READING } = await jiti.import("@/lib/debug/poller.ts");
-const { focusIfLost } = await jiti.import("@/lib/stacked-dialog.ts");
+const { focusIfLost } = await jiti.import("@/lib/layout/stacked-dialog.ts");
 const { enLocale } = await jiti.import("@/lib/i18n/messages/en.ts");
 const { zhCNLocale } = await jiti.import("@/lib/i18n/messages/zh-CN.ts");
 const { interpolateMessage } = await jiti.import("@/lib/i18n/format.ts");
@@ -758,7 +758,7 @@ test("Escape with focus in the panel gives it back to the Debug button, after th
   assert.match(debugButtonSource, /<button\s+ref=\{debugButtonRef\}/);
   const close = between(layoutSource, "const closeDebugPanel = useCallback(", "}, []);");
   assert.match(close, /\(restoreFocus: boolean\) => \{\s*setActiveTopPanel\(\(panel\) => panel === "debug" \? null : panel\);\s*if \(restoreFocus\) requestAnimationFrame\(\(\) => focusIfLost\(document, debugButtonRef\.current\)\);/);
-  assert.match(layoutSource, /import \{ focusIfLost \} from "@\/lib\/stacked-dialog";/);
+  assert.match(layoutSource, /import \{ focusIfLost \} from "@\/lib\/layout\/stacked-dialog";/);
   assert.match(dropdownSource, /onClose=\{closeDebugPanel\}/);
 
   // What that frame does: focus that fell to the page goes to the button; focus put elsewhere stays.

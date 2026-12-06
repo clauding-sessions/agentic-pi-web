@@ -13,7 +13,7 @@ import {
   type ProjectSandbox,
   type SandboxSettings,
   type SandboxSettingsResponse,
-} from "@/lib/sandbox";
+} from "@/lib/settings/sandbox";
 import { readSandboxSettings, saveSandboxSettings } from "@/lib/api/sandbox";
 import { ConfigButton, ConfigSwitch } from "./settings-ui/ConfigControls";
 

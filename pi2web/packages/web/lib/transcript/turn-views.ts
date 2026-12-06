@@ -1,4 +1,4 @@
-import type { AssistantContentBlock, AssistantMessage } from "./types";
+import type { AssistantContentBlock, AssistantMessage } from "../types";
 import { getAssistantErrorMessage, isAssistantAborted, isAssistantTruncated, splitFinalAssistantBlocks } from "./message-display";
 import type { WrittenFile } from "./turn-written-files";
 

@@ -12,8 +12,8 @@ import {
   mcpVariableChips,
   mcpVariableReferencesKey,
   revealHiddenCharacters,
-} from "@/lib/mcp-server-display";
-import type { ProjectTrustMcpListing } from "@/lib/project-trust-listing";
+} from "@/lib/mcp-settings/mcp-server-display";
+import type { ProjectTrustMcpListing } from "@/lib/sessions/project-trust-listing";
 export const STATUS_ID = "project-trust-mcp-status";
 
 /** The trust dialog's list of the project's MCP servers; exported for tests. */

@@ -1,7 +1,7 @@
 // An image in the viewer: the picture, its pixel and file size, reloaded when the file changes.
 
 import { useState } from "react";
-import { getFileName, getRelativeFilePath } from "@/lib/file-paths";
+import { getFileName, getRelativeFilePath } from "@/lib/files/file-paths";
 import { useI18n } from "@/hooks/useI18n";
 import { useWatchedPreview } from "@/hooks/file-viewer/useWatchedPreview";
 import { type FileViewerProps } from "@/lib/file-viewer/props";

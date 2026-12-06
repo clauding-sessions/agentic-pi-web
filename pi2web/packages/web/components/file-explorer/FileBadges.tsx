@@ -1,6 +1,6 @@
 // Small markers beside a file tree entry: its git status letter and the
 // outside-link arrow of a link that points out of the project.
-import type { GitFileStatus, GitFileStatusKind } from "@/lib/git-types";
+import type { GitFileStatus, GitFileStatusKind } from "@/lib/files/git-types";
 import type { Translate } from "@/lib/i18n/types";
 
 const GIT_STATUS_KEYS: Record<GitFileStatusKind, string> = {

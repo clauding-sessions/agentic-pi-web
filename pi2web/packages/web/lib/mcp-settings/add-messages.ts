@@ -1,6 +1,6 @@
 // The add pane's words (components/mcp/McpAddServer.tsx): why Add waits and why the route refused the last Add.
 
-import { displayMcpPath, revealHiddenCharacters } from "@/lib/mcp-server-display";
+import { displayMcpPath, revealHiddenCharacters } from "@/lib/mcp-settings/mcp-server-display";
 import type { McpActionFailure } from "@/lib/api/mcp";
 import type { Translate } from "@/lib/i18n/types";
 import type { McpImportField } from "@pi2web/shared/mcp-import-types";

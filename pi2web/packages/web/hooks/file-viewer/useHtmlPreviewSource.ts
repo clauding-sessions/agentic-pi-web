@@ -1,7 +1,7 @@
 // The whole of a large HTML file for its preview, while the source view still holds only its first chunks.
 
 import { useEffect, useState } from "react";
-import { HTML_PREVIEW_MAX_BYTES } from "@/lib/file-types";
+import { HTML_PREVIEW_MAX_BYTES } from "@/lib/files/file-types";
 import { downloadFileText, type FileText } from "@/lib/api/files";
 import type { FileViewerDisplayMode as DisplayMode } from "@/lib/file-viewer/state";
 

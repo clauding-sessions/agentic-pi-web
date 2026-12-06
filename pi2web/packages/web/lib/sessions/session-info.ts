@@ -4,7 +4,7 @@
 import type { ContextUsage, SessionStatsInfo } from "@/lib/pi-types";
 import type { Translate } from "@/lib/i18n/types";
 import type { SessionInfo } from "@/lib/types";
-import { formatActiveDuration, formatCompactCount, formatCostShort } from "@/lib/session-stats-format";
+import { formatActiveDuration, formatCompactCount, formatCostShort } from "@/lib/sessions/session-stats-format";
 
 /** A row of the panel's session or project section that can be copied. */
 export type SessionCopyField = "file" | "id" | "projectDir" | "gitBranch" | "gitWorktree";

@@ -1,5 +1,5 @@
 // pi's answers (a state read, a compaction's result) in the shapes the chat keeps.
-import type { CompactResultInfo, ConcreteThinkingLevel, QueuedMessages } from "@/lib/agent-session-types";
+import type { CompactResultInfo, ConcreteThinkingLevel, QueuedMessages } from "@/lib/agent-session/agent-session-types";
 
 interface CompactCommandResult {
   tokensBefore?: number;

@@ -1,6 +1,6 @@
 // The viewers' Download button.
 
-import { getFileName } from "@/lib/file-paths";
+import { getFileName } from "@/lib/files/file-paths";
 import { fileUrl } from "@/lib/api/files";
 import { useI18n } from "@/hooks/useI18n";
 

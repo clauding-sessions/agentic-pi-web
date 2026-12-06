@@ -1,5 +1,5 @@
 import type { JsonAgentSessionEvent } from "@/lib/pi-sdk-types";
-import type { ToolResultMessage } from "./types";
+import type { ToolResultMessage } from "../types";
 import { withoutContentSignatures, withoutMessageSignatures } from "@pi2web/shared/message-signatures";
 import { isRecord } from "@pi2web/shared/is-record";
 

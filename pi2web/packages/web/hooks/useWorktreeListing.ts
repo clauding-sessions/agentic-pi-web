@@ -5,10 +5,10 @@ import { useCallback, useLayoutEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { WorktreeRemoval } from "@/hooks/useWorktreeMenu";
 import { createWorktree as createWorktreeIn, readWorktrees, removeWorktree as removeWorktreeIn } from "@/lib/api/folders";
-import { shortenPath } from "@/lib/display-path";
-import type { ProjectChoice, WorktreeChoice } from "@/lib/new-session-context";
-import { worktreeCreateFailure } from "@/lib/sidebar-actions";
-import { rememberCwdGitStatus } from "@/lib/sidebar-prefs";
+import { shortenPath } from "@/lib/files/display-path";
+import type { ProjectChoice, WorktreeChoice } from "@/lib/sessions/new-session-context";
+import { worktreeCreateFailure } from "@/lib/session-sidebar/sidebar-actions";
+import { rememberCwdGitStatus } from "@/lib/session-sidebar/sidebar-prefs";
 import { errorMessage } from "@/lib/errors";
 
 /** The worktree listing for the sidebar's cwd. */

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { CodeBlock } from "./CodeBlock";
 import { DiagramZoomDialog, PreviewFrame, PreviewToggleButton, SvgDownloadButton } from "./diagram/DiagramChrome";
-import { downloadSvgFile } from "@/lib/svg-download";
+import { downloadSvgFile } from "@/lib/markdown/svg-download";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 

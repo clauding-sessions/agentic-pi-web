@@ -2,7 +2,7 @@
 // ends, and while a run writes (#1144): at most once a second, after any tool but the read-only ones.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PRESET_READ_ONLY } from "@/lib/tool-presets";
+import { PRESET_READ_ONLY } from "@/lib/tools/tool-presets";
 
 // pi's built-in tools that never change a file; any other tool may (#1144).
 const READ_ONLY_TOOL_NAMES = new Set(PRESET_READ_ONLY);

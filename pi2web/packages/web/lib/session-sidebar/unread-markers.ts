@@ -1,7 +1,7 @@
 // The sidebar's unread markers (#1559). Each browser sets its own: a session
 // that finishes while this browser shows another one gets a dot here, as
 // before. What is shared is a read: when someone actually looking at a page
-// (`lib/user-attention.ts`) has seen a session, the server stamps `readAt` for
+// (`lib/browser/user-attention.ts`) has seen a session, the server stamps `readAt` for
 // it in the ui state, and every browser drops the markers it set before then.
 // A tab merely left open on a session records nothing, so it never clears the
 // dots other devices keep for it (the objection to sharing the set in #1263).

@@ -1,8 +1,8 @@
 import { useState, useCallback, useRef } from "react";
-import type { DroppedItem } from "@/lib/file-upload";
-import { readSessionDrag, SESSION_DRAG_MIME } from "@/lib/session-drag";
-import { FILE_ENTRY_DRAG_MIME, readFileEntryMention } from "@/lib/file-entry-drag";
-import type { SessionReferenceTarget } from "@/lib/session-reference-target";
+import type { DroppedItem } from "@/lib/files/file-upload";
+import { readSessionDrag, SESSION_DRAG_MIME } from "@/lib/chat-input/session-drag";
+import { FILE_ENTRY_DRAG_MIME, readFileEntryMention } from "@/lib/files/file-entry-drag";
+import type { SessionReferenceTarget } from "@/lib/chat-input/session-reference-target";
 
 /** What a drag carries: a dragged sidebar row, an explorer row, or files and folders. */
 function draggedKind(e: React.DragEvent): "session" | "entry" | "files" | null {

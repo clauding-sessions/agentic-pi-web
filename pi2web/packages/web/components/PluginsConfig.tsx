@@ -4,8 +4,8 @@
 import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { useI18n } from "@/hooks/useI18n";
 import { usePlugins } from "@/hooks/usePlugins";
-import { shortenPath } from "@/lib/display-path";
-import { diagnosticText, packageKey, totalsSummary } from "@/lib/plugins";
+import { shortenPath } from "@/lib/files/display-path";
+import { diagnosticText, packageKey, totalsSummary } from "@/lib/settings/plugins";
 import { ConfigDetail, ConfigDetailStack, ConfigEmptyState, ConfigFooter, ConfigPanelShell, ConfigSplitView } from "./SettingsUi";
 import { ConfigButton, ConfigFooterStatus, ConfigTrustNotice } from "./settings-ui/ConfigControls";
 import { AddPluginPanel } from "./plugins/AddPluginPanel";

@@ -1,6 +1,6 @@
 // A rough token count of a streaming reply's blocks, updated from the previous count as the text grows.
 
-import type { AssistantContentBlock } from "./types";
+import type { AssistantContentBlock } from "../types";
 
 // CJK chars ~1 token each (GLM/DeepSeek/GPT-o200k); other chars ~4 chars/token.
 const CJK_PATTERN = /[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{2fa1f}\uac00-\ud7af]/u;

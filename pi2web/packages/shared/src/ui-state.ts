@@ -59,7 +59,7 @@ export interface SessionUiState {
   projectNames?: Record<string, string>;
   /**
    * When the session was last seen by someone actually looking at a page
-   * (the server's epoch ms, keyed by session id; `lib/unread-markers.ts`).
+   * (the server's epoch ms, keyed by session id; `lib/session-sidebar/unread-markers.ts`).
    * Each browser keeps its own unread markers; a read here clears the ones
    * set before it, in every browser. Absent while empty.
    */

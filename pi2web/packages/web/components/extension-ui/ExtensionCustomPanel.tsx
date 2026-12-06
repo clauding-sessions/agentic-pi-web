@@ -1,9 +1,9 @@
 // A pi extension's own panel (ctx.ui.custom): the lines it renders, and the keys it reads while open.
 import { useEffect, useRef, useState } from "react";
-import type { ExtensionUiRequest } from "@/lib/extension-ui-types";
-import { normalizeCustomPanelLines } from "@/lib/custom-panel-lines";
+import type { ExtensionUiRequest } from "@/lib/extensions/extension-ui-types";
+import { normalizeCustomPanelLines } from "@/lib/extensions/custom-panel-lines";
 import { stripAnsi } from "@pi2web/shared/ansi";
-import { asBracketedPaste, toTerminalKeyData } from "@/lib/terminal-input";
+import { asBracketedPaste, toTerminalKeyData } from "@/lib/extensions/terminal-input";
 import { AnsiText } from "../AnsiText";
 import { useI18n } from "@/hooks/useI18n";
 import { ExtensionWaitingCount } from "./ExtensionDialogParts";

@@ -2,13 +2,13 @@
 // how an upload or a move is reported. Nothing here touches React; the explorer's hooks keep the
 // state and components/file-explorer/ draws it.
 import type { DirectoryEntry, UploadResponse } from "@/lib/api/files";
-import { getFileDirectory, getRelativeFilePath, joinFilePath, normalizeFilePathSlashes } from "@/lib/file-paths";
-import { summarizeNames, uploadTopEntries } from "@/lib/file-upload";
-import type { FileTreeHiddenReason } from "@/lib/file-tree-visibility";
-import type { GitFileStatus } from "@/lib/git-types";
+import { getFileDirectory, getRelativeFilePath, joinFilePath, normalizeFilePathSlashes } from "@/lib/files/file-paths";
+import { summarizeNames, uploadTopEntries } from "@/lib/files/file-upload";
+import type { FileTreeHiddenReason } from "@/lib/files/file-tree-visibility";
+import type { GitFileStatus } from "@/lib/files/git-types";
 import type { Translate } from "@/lib/i18n/types";
-import type { SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
-import { buildSearchTree, type SearchTreeNode } from "@/lib/search-tree";
+import type { SidebarMenuAnchor } from "@/lib/session-sidebar/sidebar-menu-placement";
+import { buildSearchTree, type SearchTreeNode } from "@/lib/files/search-tree";
 
 /** Why a listed entry is normally left out; only listings with `hidden=1` report it. */
 export type HiddenReason = Exclude<FileTreeHiddenReason, "always">;

@@ -3,8 +3,8 @@
 import { useMemo, type CSSProperties } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import { isChatOnlyProfile, profileModelBase, profileModelChoice, THINKING_OPTIONS, TOOL_OPTIONS, type EditableProfile } from "@/lib/agent-profiles";
-import type { ModelsData } from "@/lib/models-cache";
+import { isChatOnlyProfile, profileModelBase, profileModelChoice, THINKING_OPTIONS, TOOL_OPTIONS, type EditableProfile } from "@/lib/agents/agent-profiles";
+import type { ModelsData } from "@/lib/models-settings/models-cache";
 import { ModelSelector } from "../ModelSelector";
 import { ConfigField } from "../SettingsUi";
 

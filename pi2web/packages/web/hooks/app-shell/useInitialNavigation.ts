@@ -2,8 +2,8 @@
 // of its last session or composer, and whether that first session has been found yet.
 
 import { useState } from "react";
-import { getInitialNavigation, linkedSessionId, withTabOpen } from "@/lib/initial-navigation";
-import { getTabOpen } from "@/lib/tab-session";
+import { getInitialNavigation, linkedSessionId, withTabOpen } from "@/lib/navigation/initial-navigation";
+import { getTabOpen } from "@/lib/navigation/tab-session";
 
 export function useInitialNavigation(searchParams: URLSearchParams) {
   const [initialNavigation] = useState(() => withTabOpen(getInitialNavigation(searchParams), getTabOpen()));

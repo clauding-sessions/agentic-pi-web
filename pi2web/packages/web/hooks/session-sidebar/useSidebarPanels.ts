@@ -4,7 +4,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type UIEvent as ReactUIEvent } from "react";
 import { useFilesPlacement } from "@/hooks/useFilesPlacement";
 import { archiveViewState, filesFoldState, useSidebarMotion } from "@/hooks/useSidebarMotion";
-import { saveFilesCollapsed, saveSidebarTab, type SidebarTab } from "@/lib/sidebar-prefs";
+import { saveFilesCollapsed, saveSidebarTab, type SidebarTab } from "@/lib/session-sidebar/sidebar-prefs";
 import type { SidebarPrefs } from "./useSidebarPrefs";
 
 export function useSidebarPanels(isMobile: boolean, prefs: SidebarPrefs) {

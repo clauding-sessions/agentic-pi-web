@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { ShellLayout } from "@/hooks/app-shell/useShellLayout";
 import type { ContextUsage, SessionStatsInfo } from "@/lib/pi-types";
-import { formatCompactCount } from "@/lib/session-stats-format";
-import { statsButtonSummary } from "@/lib/session-info";
+import { formatCompactCount } from "@/lib/sessions/session-stats-format";
+import { statsButtonSummary } from "@/lib/sessions/session-info";
 
 const ARROW_UP = <><line x1="5" y1="8.5" x2="5" y2="1.5" /><polyline points="2 4 5 1.5 8 4" /></>;
 const ARROW_DOWN = <><line x1="5" y1="1.5" x2="5" y2="8.5" /><polyline points="2 6 5 8.5 8 6" /></>;

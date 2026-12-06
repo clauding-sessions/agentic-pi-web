@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { errorMessage } from "@/lib/errors";
-import { maintenanceState, type RemoteRunner, type RemoteView } from "@/lib/remote";
+import { maintenanceState, type RemoteRunner, type RemoteView } from "@/lib/settings/remote";
 import { SCRIPT_URL, runPiCommand, updateDevice, type MaintenanceOutput, type PiCommand } from "@/lib/api/remote";
 import { ConfigButton } from "./settings-ui/ConfigControls";
 

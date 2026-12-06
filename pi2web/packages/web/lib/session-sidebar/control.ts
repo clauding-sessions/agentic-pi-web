@@ -1,7 +1,7 @@
 // What the app asks of the session sidebar (components/SessionSidebar.tsx):
 // how a pick opens a session, and the handle the bar above a fresh composer
 // moves it through.
-import type { NewSessionTarget, ProjectChoice } from "@/lib/new-session-context";
+import type { NewSessionTarget, ProjectChoice } from "@/lib/sessions/new-session-context";
 
 /** How a pick in the sidebar opens a session. */
 export interface SelectSessionOptions {

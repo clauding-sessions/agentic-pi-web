@@ -1,7 +1,7 @@
 // Settings › Models cost editing: the four costs as typed, written to the model only once all four parse.
 
 import { useRef, useState } from "react";
-import type { ModelEntry } from "@/lib/models-json";
+import type { ModelEntry } from "@/lib/models-settings/models-json";
 import { type ModelCostDraft, type ModelCostKey, modelCostToDraft, parseCompleteModelCost } from "@/lib/models-settings/config";
 
 export function useModelCostDraft(model: ModelEntry, onChange: (m: ModelEntry) => void) {

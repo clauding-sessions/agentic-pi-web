@@ -10,7 +10,7 @@ import type { InputHistory } from "@/hooks/chat-input/useInputHistory";
 import type { SessionMention } from "@/hooks/chat-input/useSessionMention";
 import type { SlashPalette } from "@/hooks/chat-input/useSlashPalette";
 import { useEnterSendMode } from "@/hooks/useEnterSendMode";
-import type { SlashCommandInfo } from "@/lib/agent-session-types";
+import type { SlashCommandInfo } from "@/lib/agent-session/agent-session-types";
 import { argumentCompletionOwnsEscape, argumentCompletionSnapshotKey, getArgumentCompletionTarget, type ArgumentCompleter } from "@/lib/chat-input/argument-completion";
 import { COMPOSITION_END_ENTER_GRACE_MS, cycleListIndex } from "@/lib/chat-input/composer";
 import { submitsSlashCommandOnEnter } from "@/lib/chat-input/slash-commands";

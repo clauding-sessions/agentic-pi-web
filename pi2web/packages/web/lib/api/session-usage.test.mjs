@@ -4,7 +4,7 @@ import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
 const { readSessionUsage } = await jiti.import("./sessions.ts");
-const { MAX_SESSION_STATS_IDS } = await jiti.import("@/lib/session-stats");
+const { MAX_SESSION_STATS_IDS } = await jiti.import("@/lib/sessions/session-stats");
 
 /** Runs `call` with `route` answering the page's fetch. */
 async function withRoute(route, call) {

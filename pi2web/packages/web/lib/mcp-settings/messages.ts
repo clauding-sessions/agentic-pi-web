@@ -1,6 +1,6 @@
 // Settings › MCP's words for a notice and for a failed load or change (components/mcp/McpConfigView.tsx).
 
-import { displayMcpPath } from "@/lib/mcp-server-display";
+import { displayMcpPath } from "@/lib/mcp-settings/mcp-server-display";
 import type { McpNoticeText } from "@/lib/mcp-settings/groups";
 import type { McpActionFailure, McpLoadFailure } from "@/lib/api/mcp";
 import type { Translate } from "@/lib/i18n/types";

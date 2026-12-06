@@ -5,7 +5,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { readToolSettings, saveToolSettings } from "@/lib/api/general-settings";
 import type { ToolSettingsResponse } from "@/lib/api-types";
 import { errorMessage } from "@/lib/errors";
-import { SETTINGS_BUILTIN_TOOLS } from "@/lib/tool-presets";
+import { SETTINGS_BUILTIN_TOOLS } from "@/lib/tools/tool-presets";
 
 export function BuiltinToolsSection() {
   const { t } = useI18n();

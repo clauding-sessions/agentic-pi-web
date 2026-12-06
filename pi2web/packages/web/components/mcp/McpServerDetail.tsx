@@ -14,7 +14,7 @@ import {
   mcpVariableChips,
   mcpVariableReferencesKey,
   revealHiddenCharacters,
-} from "@/lib/mcp-server-display";
+} from "@/lib/mcp-settings/mcp-server-display";
 import { ConfigButton, ConfigSwitch } from "@/components/settings-ui/ConfigControls";
 import { ConfigDetailActions, ConfigDetailGrid, ConfigDetailGridRow, ConfigDetailHeader, ConfigDetailHeaderInfo, ConfigDetailStack, ConfigDetailTitle } from "@/components/SettingsUi";
 import { ConfigScopeTag } from "@/components/settings-ui/ConfigScope";
@@ -26,7 +26,7 @@ import { type McpRowContext, mcpServerKey, mcpServerRowState } from "@/lib/mcp-s
 import type { McpActionFailure } from "@/lib/api/mcp";
 import { McpSignInRow } from "./McpSignIn";
 import type { McpSignInRun } from "@/lib/mcp-settings/sign-in";
-import { scopeLabel } from "@/lib/settings-ui";
+import { scopeLabel } from "@/lib/settings/settings-ui";
 import { actionFailureText, noticeText } from "@/lib/mcp-settings/messages";
 import { McpFieldChips, McpStatusRow, McpTestButton, McpTestToolList } from "./McpServerStatus";
 

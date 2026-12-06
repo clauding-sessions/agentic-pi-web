@@ -1,7 +1,7 @@
 // Which model and reasoning level the chat shows: a fresh composer's picks and defaults, an open
 // session's live state over what its file says, and a switch still under way.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ConcreteThinkingLevel, NewSessionChoices } from "@/lib/agent-session-types";
+import type { ConcreteThinkingLevel, NewSessionChoices } from "@/lib/agent-session/agent-session-types";
 import { asConcreteThinkingLevel } from "@/lib/agent-session/live-state";
 import type { AgentStateResponse } from "@/lib/api/agent";
 import type { SelectedModel } from "@/lib/api/models";

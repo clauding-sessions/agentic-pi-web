@@ -1,6 +1,6 @@
 // Types only. The server side of this file lives in the sessions module (T4.1); the web app needs just these shapes.
 
-import type { SessionInfo } from "./types";
+import type { SessionInfo } from "../types";
 
 export interface SessionSearchResult {
   session: SessionInfo;

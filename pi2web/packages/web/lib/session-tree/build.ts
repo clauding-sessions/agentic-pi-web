@@ -1,6 +1,6 @@
 // The sidebar's rows: buildSessionTree() for the project groups, pushRecentRows() for the recent list.
 
-import { listSessionFamilies, type SessionFamily } from "../session-family";
+import { listSessionFamilies, type SessionFamily } from "../sessions/session-family";
 import {
   GROUP_VISIBLE_LIMIT,
   isWorkflowFamily,

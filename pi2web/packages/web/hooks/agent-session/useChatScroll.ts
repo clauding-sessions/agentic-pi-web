@@ -6,7 +6,7 @@ import {
   CHAT_SCROLL_TAIL_TOLERANCE,
   getLiveFollowAttached,
   shouldShowScrollToLatest,
-} from "@/lib/chat-lazy-load";
+} from "@/lib/transcript/chat-lazy-load";
 import type { SessionRuntime } from "./useSessionRuntime";
 
 interface Options {

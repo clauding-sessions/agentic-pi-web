@@ -3,8 +3,8 @@
 
 import type { ModelCatalogRecommendation } from "@pi2web/shared/model-catalog";
 import type { DiscoveredModel } from "@pi2web/shared/model-discovery";
-import { getLastSettingsSelection } from "@/lib/settings-navigation";
-import type { ModelsJson, ProviderEntry } from "@/lib/models-json";
+import { getLastSettingsSelection } from "@/lib/settings/settings-navigation";
+import type { ModelsJson, ProviderEntry } from "@/lib/models-settings/models-json";
 import type { ProviderEntryProblem } from "@pi2web/shared/model-provider-check";
 
 export type OAuthLoginState =

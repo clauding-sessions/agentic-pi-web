@@ -3,8 +3,8 @@
 // the version on screen unchanged loads nothing.
 
 import { useEffect, useRef, useState } from "react";
-import { fileVersion, fileVersionChanged } from "@/lib/file-version";
-import { trackEventSource } from "@/lib/page-debug";
+import { fileVersion, fileVersionChanged } from "@/lib/files/file-version";
+import { trackEventSource } from "@/lib/debug/page-debug";
 import { readFileMeta, watchFile } from "@/lib/api/files";
 import { useWatchRecovery } from "./useWatchRecovery";
 

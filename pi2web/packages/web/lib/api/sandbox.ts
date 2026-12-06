@@ -1,6 +1,6 @@
 // Settings › Sandbox's file (GET/PUT /api/sandbox/settings). A session's own
 // choice goes through its agent commands (get_sandbox, set_sandbox).
-import type { SandboxSettings, SandboxSettingsResponse } from "../sandbox";
+import type { SandboxSettings, SandboxSettingsResponse } from "../settings/sandbox";
 import { jsonRequest, readJsonOrThrow } from "./http";
 
 export async function readSandboxSettings(signal?: AbortSignal): Promise<SandboxSettingsResponse> {

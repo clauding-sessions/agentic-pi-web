@@ -7,8 +7,8 @@ import { useEffect, useState } from "react";
 import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { readModelChoices } from "@/lib/api/models";
 import { errorMessage } from "@/lib/errors";
-import type { ModelsData } from "@/lib/models-cache";
-import { projectTrustReloadKey } from "@/lib/settings-ui";
+import type { ModelsData } from "@/lib/models-settings/models-cache";
+import { projectTrustReloadKey } from "@/lib/settings/settings-ui";
 
 export function useModelChoices(cwd: string, trust: ProjectTrustStatus | null | undefined) {
   const [models, setModels] = useState<ModelsData["modelList"]>([]);

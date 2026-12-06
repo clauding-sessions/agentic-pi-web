@@ -1,7 +1,7 @@
 import { useCallback, useState, type RefObject } from "react";
 import { sendAgentCommand } from "@/lib/api/agent";
-import { rekeyDraft, setDraft, type ChatDraft } from "@/lib/draft-store";
-import { forkFailureMessage } from "@/lib/sidebar-actions";
+import { rekeyDraft, setDraft, type ChatDraft } from "@/lib/chat-input/draft-store";
+import { forkFailureMessage } from "@/lib/session-sidebar/sidebar-actions";
 import type { TranslationParams } from "@/lib/i18n/types";
 import type { SessionInfo } from "@/lib/types";
 import { forkSession } from "@/lib/api/sessions";

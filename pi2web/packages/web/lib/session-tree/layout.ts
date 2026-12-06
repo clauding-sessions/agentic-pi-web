@@ -1,7 +1,7 @@
 // The sidebar rows on screen: offsets, a group's rows as one block for drag and drop, the visible window of the
 // virtualizer, and revealing a session's row.
 
-import { getSessionFamily } from "../session-family";
+import { getSessionFamily } from "../sessions/session-family";
 import type { ProjectMovePosition } from "@pi2web/shared/ui-state";
 import {
   type RecentSection,

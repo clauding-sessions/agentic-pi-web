@@ -23,7 +23,7 @@
  * sections, the running families on top (recentSectionOf(), pushRecentRows()).
  */
 
-import type { SessionFamily } from "../session-family";
+import type { SessionFamily } from "../sessions/session-family";
 import type { SessionUiState } from "@pi2web/shared/ui-state";
 import type { SessionInfo } from "../types";
 

@@ -3,7 +3,7 @@
 import { useId } from "react";
 import type { PluginPackageInfo, PluginStandaloneExtensionInfo, PluginUpdateResult } from "@/lib/api-types";
 import { useI18n } from "@/hooks/useI18n";
-import { shortenPath } from "@/lib/display-path";
+import { shortenPath } from "@/lib/files/display-path";
 import {
   ConfigDetailActions,
   ConfigDetailGrid,
@@ -16,8 +16,8 @@ import {
 } from "../SettingsUi";
 import { ConfigButton, ConfigSwitch } from "../settings-ui/ConfigControls";
 import { ConfigScopeTag } from "../settings-ui/ConfigScope";
-import { scopeLabel } from "@/lib/settings-ui";
-import { packageKey, type PluginAction, resourceSummary, statusColor, statusLabel, versionSummary } from "@/lib/plugins";
+import { scopeLabel } from "@/lib/settings/settings-ui";
+import { packageKey, type PluginAction, resourceSummary, statusColor, statusLabel, versionSummary } from "@/lib/settings/plugins";
 
 function ResourceList({ pkg }: { pkg: PluginPackageInfo }) {
   const { t } = useI18n();

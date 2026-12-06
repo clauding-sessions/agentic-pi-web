@@ -1,8 +1,8 @@
 import { memo } from "react";
-import type { FileLinkTarget } from "@/lib/file-links";
-import { haveSameRelevantToolEntries } from "@/lib/message-view";
-import type { ToolClocks } from "@/lib/tool-clock";
-import type { WrittenFile } from "@/lib/turn-written-files";
+import type { FileLinkTarget } from "@/lib/markdown/file-links";
+import { haveSameRelevantToolEntries } from "@/lib/transcript/message-view";
+import type { ToolClocks } from "@/lib/tools/tool-clock";
+import type { WrittenFile } from "@/lib/transcript/turn-written-files";
 import type { AgentMessage, AssistantContentBlock, AssistantMessage, BashExecutionMessage, CustomMessage, ToolResultMessage, UserMessage } from "@/lib/types";
 import { AssistantMessageView } from "./message-view/AssistantMessageView";
 import { BashExecutionView } from "./message-view/BashExecutionView";
@@ -11,7 +11,7 @@ import { CustomMessageView } from "./message-view/CustomMessageView";
 import { UserMessageView } from "./message-view/UserMessageView";
 
 // One transcript message, drawn by the view for its role: components/message-view/ holds them,
-// lib/message-view.ts and lib/tool-call-card.ts their model, hooks/message-view/ their state.
+// lib/transcript/message-view.ts and lib/tools/tool-call-card.ts their model, hooks/message-view/ their state.
 
 interface Props {
   message: AgentMessage;

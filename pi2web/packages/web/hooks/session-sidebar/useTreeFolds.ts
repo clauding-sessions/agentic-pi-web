@@ -5,7 +5,7 @@ import { useCallback } from "react";
 import { isGroupExpanded } from "@/lib/session-tree/families";
 import { showLessFamilies, showMoreFamilies } from "@/lib/session-tree/show-more";
 import { PINNED_MORE_KEY, type RecentSection, type SidebarListMode, type SidebarProject } from "@/lib/session-tree/types";
-import { saveArchiveCollapsed, saveListMode, savePinnedCollapsed, saveRecentCollapsed, withNewestGroupChoices } from "@/lib/sidebar-prefs";
+import { saveArchiveCollapsed, saveListMode, savePinnedCollapsed, saveRecentCollapsed, withNewestGroupChoices } from "@/lib/session-sidebar/sidebar-prefs";
 import type { SidebarPanels } from "./useSidebarPanels";
 import type { SidebarPrefs } from "./useSidebarPrefs";
 import type { SidebarTree } from "./useSidebarTree";

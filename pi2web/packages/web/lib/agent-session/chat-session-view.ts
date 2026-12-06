@@ -1,7 +1,7 @@
 // What the chat derives from its session for display: the composer's history of sent prompts,
 // tool results by call id, what may change in a session, and the keys that tell when the session's
 // numbers changed (the top bar takes them only then).
-import { isHiddenRelation } from "@/lib/session-family";
+import { isHiddenRelation } from "@/lib/sessions/session-family";
 import type { SessionStatsInfo } from "@/lib/pi-types";
 import type { AgentMessage, SessionInfo, ToolResultMessage } from "@/lib/types";
 

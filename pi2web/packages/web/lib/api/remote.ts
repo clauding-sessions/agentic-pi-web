@@ -1,7 +1,7 @@
 // Settings › Remote's requests to /api/remote: the overview, orchestrator
 // settings, invitations, the paired PCs (models, updates, pi commands) and
 // WireGuard, plus the URLs the page links to (scripts, the wg-quick file).
-import type { ModelMode, RemoteSettings, RemoteView, WireGuardPeer, WireGuardSettings } from "../remote";
+import type { ModelMode, RemoteSettings, RemoteView, WireGuardPeer, WireGuardSettings } from "../settings/remote";
 import { jsonRequest, readJsonOrThrow, seg } from "./http";
 
 export type PiCommand = "list" | "install" | "remove" | "update";

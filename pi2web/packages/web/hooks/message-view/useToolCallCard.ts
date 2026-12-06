@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { editPreviewFile } from "@/lib/edit-preview";
-import { parseStreamingJson } from "@/lib/streaming-json";
-import { isToolCallExpanded, setToolCallExpanded } from "@/lib/tool-call-expansion";
-import { singlePatchPath, toolCallCard, toolCallPreview } from "@/lib/tool-call-card";
-import { toolFieldsOfInput } from "@/lib/tool-fields";
+import { editPreviewFile } from "@/lib/tools/edit-preview";
+import { parseStreamingJson } from "@/lib/transcript/streaming-json";
+import { isToolCallExpanded, setToolCallExpanded } from "@/lib/tools/tool-call-expansion";
+import { singlePatchPath, toolCallCard, toolCallPreview } from "@/lib/tools/tool-call-card";
+import { toolFieldsOfInput } from "@/lib/tools/tool-fields";
 import type { ToolCallContent, ToolResultMessage } from "@/lib/types";
 
 /**
@@ -34,7 +34,7 @@ export function useToolCallCard(block: ToolCallContent, result: ToolResultMessag
   }, [editPreviewInput]);
 
   // Flat arguments as rows instead of a JSON blob, unless the card has a view of
-  // its own (a write's file text, codemode, an applied patch). See `lib/tool-fields.ts`.
+  // its own (a write's file text, codemode, an applied patch). See `lib/tools/tool-fields.ts`.
   // Input still streaming goes through pi's own partial parse, the arguments its
   // TUI draws live, so a multi-line command shows its lines before the call ends.
   const toolFields =

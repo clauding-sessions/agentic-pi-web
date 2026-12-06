@@ -3,8 +3,8 @@
 // is there. A search hit to open replaces the saved position.
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { AgentSessionController } from "@/hooks/useAgentSession";
-import { isScrollAtTail, VISIBLE_PAGE_SIZE } from "@/lib/chat-lazy-load";
-import { findChatScrollAnchor, type ChatScrollPosition } from "@/lib/chat-scroll-position";
+import { isScrollAtTail, VISIBLE_PAGE_SIZE } from "@/lib/transcript/chat-lazy-load";
+import { findChatScrollAnchor, type ChatScrollPosition } from "@/lib/transcript/chat-scroll-position";
 import type { HistoryWindow } from "./useHistoryWindow";
 
 type SavedPosition = Extract<ChatScrollPosition, { atBottom: false }>;

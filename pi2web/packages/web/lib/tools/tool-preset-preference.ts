@@ -1,5 +1,5 @@
 import { CONFIGURED_TOOL_PRESET, isToolPreset, type ToolPreset } from "./tool-presets";
-import { getBrowserStorage } from "./browser-storage";
+import { getBrowserStorage } from "../browser/browser-storage";
 
 const STORAGE_KEY = "pi-tool-preset";
 

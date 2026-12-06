@@ -1,6 +1,6 @@
 import { useI18n } from "@/hooks/useI18n";
 import { formatShortRelativeTime } from "@/lib/i18n/format";
-import { isPlainActivation, sessionDeepLink } from "@/lib/session-links";
+import { isPlainActivation, sessionDeepLink } from "@/lib/navigation/session-links";
 import { useOpenSession } from "@/hooks/useOpenSession";
 import { EXPANDABLE_DETAILS_STYLE, EXPANDABLE_TITLE_STYLE, ExpandableBlock } from "./ExpandableBlock";
 import type { SessionReferenceView } from "@pi2web/shared/session-reference-block";

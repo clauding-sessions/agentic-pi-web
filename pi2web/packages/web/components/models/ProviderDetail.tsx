@@ -10,7 +10,7 @@ import { ConfigDetailActions, ConfigDetailHeader, ConfigDetailHeaderInfo, Config
 import type { EnabledModelsController } from "@/hooks/models-settings/useEnabledModels";
 import { EnabledModelsProviderSwitch, EnabledModelsProviderSwitchNote } from "@/components/models/EnabledModelsSwitches";
 import { discoverModels } from "@/lib/api/models-config";
-import type { ProviderEntry } from "@/lib/models-json";
+import type { ProviderEntry } from "@/lib/models-settings/models-json";
 import { errorMessage } from "@/lib/errors";
 import type { ModelDiscoveryState } from "@/lib/models-settings/view-state";
 import { inputStyle, SecretTextInput, SectionTitle, Select, TextInput } from "./ModelsInputs";

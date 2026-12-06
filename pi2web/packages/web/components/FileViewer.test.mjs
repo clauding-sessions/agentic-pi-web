@@ -208,7 +208,7 @@ test("the line-number gutter is pinned only in views of at most SOURCE_HIGHLIGHT
 });
 
 test("the split diff sets each old line beside the line that replaced it", async () => {
-  const { parseUnifiedPatch } = await import("../lib/patch.ts");
+  const { parseUnifiedPatch } = await import("../lib/tools/patch.ts");
   const { outputText } = ts.transpileModule(`
     ${declarations("diffRows", "DIFF_CONTEXT", "collapseDiff", "DIFF_ADDED_BACKGROUND", "DIFF_REMOVED_BACKGROUND", "diffChangeBackground", "diffChangeBorder", "SplitDiffView")}
     return SplitDiffView;

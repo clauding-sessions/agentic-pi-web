@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { searchSessionContents } from "./search.ts";
 
-// Canonical definition: SIDE_BOUNDARY_MESSAGE_TYPE in lib/session-family.ts.
+// Canonical definition: SIDE_BOUNDARY_MESSAGE_TYPE in packages/shared/src/side-chat.ts.
 const SIDE_BOUNDARY_MESSAGE_TYPE = "pi-web:side-boundary";
 
 function fixture(t, entries, overrides = {}) {

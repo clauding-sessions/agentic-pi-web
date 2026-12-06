@@ -5,7 +5,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { setEnterSendMode, useEnterSendMode } from "@/hooks/useEnterSendMode";
 import { readQueueModes, setQueueMode, type QueueMode, type QueueModes } from "@/lib/api/general-settings";
 import { errorMessage } from "@/lib/errors";
-import { isThinkingExpandedByDefault, setThinkingExpandedByDefault } from "@/lib/thinking-expansion-preference";
+import { isThinkingExpandedByDefault, setThinkingExpandedByDefault } from "@/lib/transcript/thinking-expansion-preference";
 import { ConfigSwitch } from "../settings-ui/ConfigControls";
 import { ChoiceRow } from "./ChoiceRow";
 

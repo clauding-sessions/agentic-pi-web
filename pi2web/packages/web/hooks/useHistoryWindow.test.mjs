@@ -4,7 +4,7 @@ import test from "node:test";
 import { Script, createContext } from "node:vm";
 import ts from "typescript";
 
-const { captureScrollDistance, getNextVisibleCount } = await import("../lib/chat-lazy-load.ts");
+const { captureScrollDistance, getNextVisibleCount } = await import("../lib/transcript/chat-lazy-load.ts");
 
 const source = ts.createSourceFile("useHistoryWindow.ts", await readFile(new URL("./useHistoryWindow.ts", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 const nodes = [];

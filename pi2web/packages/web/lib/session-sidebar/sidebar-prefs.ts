@@ -1,5 +1,5 @@
-import { getBrowserStorage } from "./browser-storage";
-import { RECENT_SECTIONS, type RecentSection, type SidebarListMode } from "./session-tree/types";
+import { getBrowserStorage } from "../browser/browser-storage";
+import { RECENT_SECTIONS, type RecentSection, type SidebarListMode } from "../session-tree/types";
 
 /**
  * Per-browser sidebar preferences: the active tab (sessions or files), the

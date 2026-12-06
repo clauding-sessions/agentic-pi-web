@@ -1,15 +1,15 @@
 // This browser's unread markers, each dated on the server's clock
-// (lib/unread-markers.ts): kept in storage, taken over from another tab's
+// (lib/session-sidebar/unread-markers.ts): kept in storage, taken over from another tab's
 // write, and dropped once a read covers them.
 import { useEffect, useMemo, useState } from "react";
 import type { SessionUiState } from "@pi2web/shared/ui-state";
-import { loadUnreadMarks, saveUnreadMarks } from "@/lib/sidebar-storage";
-import { parseUnreadMarks, sameMarksOr, unreadIdsOf, UNREAD_SESSIONS_STORAGE_KEY, withoutReadMarks } from "@/lib/unread-markers";
+import { loadUnreadMarks, saveUnreadMarks } from "@/lib/session-sidebar/sidebar-storage";
+import { parseUnreadMarks, sameMarksOr, unreadIdsOf, UNREAD_SESSIONS_STORAGE_KEY, withoutReadMarks } from "@/lib/session-sidebar/unread-markers";
 
 export function useUnreadMarks(readAt: SessionUiState["readAt"]) {
   const [unreadMarks, setUnreadMarks] = useState<Map<string, number>>(() => loadUnreadMarks());
 
-  // Reads shared across browsers (#1559, lib/unread-markers.ts): the rows
+  // Reads shared across browsers (#1559, lib/session-sidebar/unread-markers.ts): the rows
   // show this browser's markers that no read covers, and covered ones go.
   const unreadSessionIds = useMemo(() => unreadIdsOf(unreadMarks, readAt), [unreadMarks, readAt]);
   useEffect(() => {

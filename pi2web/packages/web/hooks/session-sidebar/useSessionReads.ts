@@ -3,11 +3,11 @@
 // unread marker (and the app's chime), the session on screen is read.
 import { useCallback, useEffect, useRef } from "react";
 import type { SessionUiState, SessionUiStateRequest } from "@pi2web/shared/ui-state";
-import { countFaviconUnread, syncFaviconBadge } from "@/lib/favicon-badge";
-import { isHiddenRelation, type SessionFamily } from "@/lib/session-family";
+import { countFaviconUnread, syncFaviconBadge } from "@/lib/browser/favicon-badge";
+import { isHiddenRelation, type SessionFamily } from "@/lib/sessions/session-family";
 import { familyIds } from "@/lib/session-tree/families";
-import { manualMarkTime, needsRead } from "@/lib/unread-markers";
-import { isPageAttended, subscribePageAttention } from "@/lib/user-attention";
+import { manualMarkTime, needsRead } from "@/lib/session-sidebar/unread-markers";
+import { isPageAttended, subscribePageAttention } from "@/lib/browser/user-attention";
 import { RUNNING_SESSIONS_POLL_MS, type SessionList } from "./useSessionList";
 import type { UnreadMarksState } from "./useUnreadMarks";
 

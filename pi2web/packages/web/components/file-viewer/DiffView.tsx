@@ -4,7 +4,7 @@
 import { memo } from "react";
 import SyntaxHighlighter from "react-syntax-highlighter/dist/esm/prism-light";
 import { vs } from "react-syntax-highlighter/dist/cjs/styles/prism";
-import { diffGapLabel, type SplitDiffCell, type SplitDiffCellType } from "@/lib/patch";
+import { diffGapLabel, type SplitDiffCell, type SplitDiffCellType } from "@/lib/tools/patch";
 import { useI18n } from "@/hooks/useI18n";
 import { collapseDiff, type DiffLine, diffLines, type DiffRow, diffRows } from "@/lib/file-viewer/diff";
 import { FILE_CODE_STYLE, FILE_LINE_NUMBER_STYLE, FILE_PINNED_LINE_NUMBER_STYLE, fileViewerDarkTheme, SOURCE_HIGHLIGHT_MAX_LINES } from "./SourceCode";

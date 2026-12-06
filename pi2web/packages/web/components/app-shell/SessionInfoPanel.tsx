@@ -1,7 +1,7 @@
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { useI18n } from "@/hooks/useI18n";
 import type { ContextUsage, SessionStatsInfo } from "@/lib/pi-types";
-import { COPY_TITLE_KEY, sessionInfoSections, type CopyableRow, type SessionCopyField, type StatRow } from "@/lib/session-info";
+import { COPY_TITLE_KEY, sessionInfoSections, type CopyableRow, type SessionCopyField, type StatRow } from "@/lib/sessions/session-info";
 import type { SessionInfo } from "@/lib/types";
 
 // The session panel under the stats button: the session's file and id, its project, message and

@@ -8,8 +8,8 @@ import { useDragDrop } from "@/hooks/useDragDrop";
 import { useI18n } from "@/hooks/useI18n";
 import { uploadFiles } from "@/lib/api/files";
 import { errorMessage } from "@/lib/errors";
-import { collectDroppedItems, dropMentionText, MAX_UPLOAD_TOTAL_BYTES, splitDroppedItems, summarizeNames, uploadTotalBytes, type DroppedItem } from "@/lib/file-upload";
-import type { SessionReferenceTarget } from "@/lib/session-reference-target";
+import { collectDroppedItems, dropMentionText, MAX_UPLOAD_TOTAL_BYTES, splitDroppedItems, summarizeNames, uploadTotalBytes, type DroppedItem } from "@/lib/files/file-upload";
+import type { SessionReferenceTarget } from "@/lib/chat-input/session-reference-target";
 import { formatImageBytes } from "@pi2web/shared/model-image-limits";
 
 /** What a drop hands to the composer. */

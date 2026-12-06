@@ -4,8 +4,8 @@ import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
 const { formatActiveDuration, formatCompactCount, formatCostShort, formatSessionSummary } = await jiti.import("./session-stats-format.ts");
-const { translateMessage } = await jiti.import("./i18n/format.ts");
-const { getLocalePlugin } = await jiti.import("./i18n/registry.ts");
+const { translateMessage } = await jiti.import("../i18n/format.ts");
+const { getLocalePlugin } = await jiti.import("../i18n/registry.ts");
 const messages = Object.fromEntries(["en", "zh-CN", "zh-TW"].map((locale) => [locale, getLocalePlugin(locale).messages]));
 const translate = (locale) => (key, params) => translateMessage(locale, key, messages, params);
 const t = translate("en");

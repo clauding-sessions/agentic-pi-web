@@ -1,10 +1,10 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useHorizontalStrip } from "@/hooks/useHorizontalStrip";
 import { useI18n } from "@/hooks/useI18n";
-import { sideChatTitle } from "@/lib/session-family";
+import { sideChatTitle } from "@/lib/sessions/session-family";
 import type { SessionInfo } from "@/lib/types";
 import { AgentKindIcon, StatusIcon } from "./agent-switcher/AgentIcons";
-import { subagentTitle } from "@/lib/agent-switcher";
+import { subagentTitle } from "@/lib/agents/agent-switcher";
 import { LockToggle } from "./LockToggle";
 
 interface Props {
@@ -15,7 +15,7 @@ interface Props {
   runningSessionIds: ReadonlySet<string>;
   /** What a row of the Agents switcher does on a click. */
   onSelectSession: (session: SessionInfo) => void;
-  /** Locked, the strip also shows on the main agent (`lib/agent-strip-lock.ts`). */
+  /** Locked, the strip also shows on the main agent (`lib/agents/agent-strip-lock.ts`). */
   locked: boolean;
   onToggleLock: () => void;
 }

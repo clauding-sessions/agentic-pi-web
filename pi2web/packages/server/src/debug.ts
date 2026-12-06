@@ -1,5 +1,5 @@
 // GET /api/agent/debug (T10.1): the Debug panel's read-only snapshot, in the
-// shape of packages/web/lib/debug-types.ts. Pi Web read its in-process
+// shape of packages/web/lib/debug/debug-types.ts. Pi Web read its in-process
 // wrappers; here a session is a pi process, so the snapshot reads the process
 // manager, the open streams and what modules add (debug-registry.ts).
 // Synchronous and read-only: it starts no pi, opens no stream, moves no idle

@@ -4,7 +4,7 @@
 import { useCallback, useRef } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { deleteProjectSessions } from "@/lib/api/sessions";
-import { clearDraft } from "@/lib/draft-store";
+import { clearDraft } from "@/lib/chat-input/draft-store";
 import { archivedFamilyIds, familiesToArchive, familiesToDelete } from "@/lib/session-tree/archive";
 import type { SidebarProject } from "@/lib/session-tree/types";
 import { ARCHIVE_OLDER_THAN_MS, ARCHIVED_DELETE_AFTER_MS, type ArchiveDeleteScope } from "@/lib/session-sidebar/menu";

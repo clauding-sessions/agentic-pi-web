@@ -2,7 +2,7 @@
 // list, one model's test call and the models.dev presets.
 import type { ModelCatalogRecommendation } from "@pi2web/shared/model-catalog";
 import type { DiscoveredModel } from "@pi2web/shared/model-discovery";
-import type { ModelEntry, ModelsJson, ProviderEntry } from "../models-json";
+import type { ModelEntry, ModelsJson, ProviderEntry } from "../models-settings/models-json";
 import { jsonRequest, readAnswer, readJsonOrThrow } from "./http";
 
 export async function readModelsJson(): Promise<ModelsJson> {

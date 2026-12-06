@@ -26,7 +26,7 @@ const source = await readSources(
   "../lib/mcp-settings/messages.ts",
 );
 const helperSource = (await Promise.all(["rows", "groups", "codemode", "switches", "test-runs"].map((name) => readFile(new URL(`../lib/mcp-settings/${name}.ts`, import.meta.url), "utf8")))).join("\n");
-const displaySource = await readFile(new URL("../lib/mcp-server-display.ts", import.meta.url), "utf8");
+const displaySource = await readFile(new URL("../lib/mcp-settings/mcp-server-display.ts", import.meta.url), "utf8");
 // Project trust and MCP types moved to the shared package; read them with the rest.
 const apiTypesSource = (await Promise.all(["../lib/api-types.ts", "../../shared/src/mcp-api-types.ts", "../../shared/src/mcp-api-responses.ts"]
   .map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n");

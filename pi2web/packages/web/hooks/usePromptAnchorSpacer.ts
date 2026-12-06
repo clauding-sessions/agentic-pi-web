@@ -1,7 +1,7 @@
 // While a run answers a new prompt, the prompt stays at the top of the view: a spacer under the
 // transcript adds the room the answer does not fill yet, measured again as the answer grows.
 import { useCallback, useLayoutEffect, useRef, type RefObject } from "react";
-import { getPromptAnchorSpacerHeight } from "@/lib/chat-lazy-load";
+import { getPromptAnchorSpacerHeight } from "@/lib/transcript/chat-lazy-load";
 
 interface Options {
   /** The anchor holds: a run answers the prompt just sent. */

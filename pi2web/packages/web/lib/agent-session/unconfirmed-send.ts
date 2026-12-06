@@ -1,7 +1,7 @@
 // A prompt whose request failed after it left the page, without the server's refusal (#1432):
 // what the page keeps of it, and what a later session read says about it.
-import type { AttachedImage } from "@/lib/agent-session-types";
-import { userMessageKey } from "@/lib/prompt-recovery";
+import type { AttachedImage } from "@/lib/agent-session/agent-session-types";
+import { userMessageKey } from "@/lib/agent-session/prompt-recovery";
 import type { AgentMessage } from "@/lib/types";
 
 /**

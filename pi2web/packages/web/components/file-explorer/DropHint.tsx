@@ -4,7 +4,7 @@
 // last row, moving down as hovered folders opened); sticky keeps it in view below a long one.
 // Drags pass through it to the row it covers.
 import { useI18n } from "@/hooks/useI18n";
-import { getFileName, getRelativeFilePath } from "@/lib/file-paths";
+import { getFileName, getRelativeFilePath } from "@/lib/files/file-paths";
 import { UploadIcon } from "./UploadStatus";
 
 export function DropHint({ cwd, targetPath, moving }: { cwd: string; targetPath: string | null; moving: boolean }) {

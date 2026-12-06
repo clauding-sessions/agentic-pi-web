@@ -1,9 +1,9 @@
 // A `!` command from the composer: its card while it runs (and, beside a run, until pi writes
 // its result once the run ends), the output it streams, and what it gives back on failure.
 import { useCallback, useEffect, type RefObject } from "react";
-import type { PendingBash } from "@/lib/agent-session-types";
+import type { PendingBash } from "@/lib/agent-session/agent-session-types";
 import { AgentCommandError, EXTENSION_REPORTED_CODE, sendAgentCommand } from "@/lib/api/agent";
-import type { NoticeType } from "@/lib/notice-queue";
+import type { NoticeType } from "@/lib/agent-session/notice-queue";
 import type { RunState } from "./useRunState";
 import type { SessionRuntime } from "./useSessionRuntime";
 

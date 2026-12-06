@@ -6,8 +6,8 @@ import { familiesToArchive } from "@/lib/session-tree/archive";
 import type { SidebarProject, SidebarRow } from "@/lib/session-tree/types";
 import { activeMenuRowKey, ARCHIVE_OLDER_THAN_MS, type ArchiveDeleteScope, type SidebarMenuState } from "@/lib/session-sidebar/menu";
 import type { SessionRow } from "@/lib/session-sidebar/types";
-import { elementMenuAnchor, type SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
-import { dispatchSessionRowContextMenu } from "@/lib/session-row-context-menu";
+import { elementMenuAnchor, type SidebarMenuAnchor } from "@/lib/session-sidebar/sidebar-menu-placement";
+import { dispatchSessionRowContextMenu } from "@/lib/session-sidebar/session-row-context-menu";
 import type { LoadSessions } from "./useSessionList";
 import type { SidebarTree } from "./useSidebarTree";
 

@@ -3,8 +3,8 @@
 import { useEffect, useRef } from "react";
 import type { McpConfigFieldRef, McpServerInfo, McpServerStatus, McpSessionStatus } from "@pi2web/shared/mcp-api-types";
 import { useI18n } from "@/hooks/useI18n";
-import { displayMcpPath, mcpFieldLabel, revealHiddenCharacters } from "@/lib/mcp-server-display";
-import { focusIfLost } from "@/lib/stacked-dialog";
+import { displayMcpPath, mcpFieldLabel, revealHiddenCharacters } from "@/lib/mcp-settings/mcp-server-display";
+import { focusIfLost } from "@/lib/layout/stacked-dialog";
 import { ConfigButton } from "@/components/settings-ui/ConfigControls";
 import { ConfigDetailGridRow } from "@/components/SettingsUi";
 import {

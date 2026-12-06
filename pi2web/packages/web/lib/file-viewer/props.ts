@@ -1,6 +1,6 @@
 // What a page passes to the file viewer.
 
-import { type FileLineRange, type FileLinkTarget } from "@/lib/file-links";
+import { type FileLineRange, type FileLinkTarget } from "@/lib/markdown/file-links";
 import { type FileViewerDisplayMode as DisplayMode, type FileViewerState } from "./state";
 
 export interface FileViewerProps {

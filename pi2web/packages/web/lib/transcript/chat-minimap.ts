@@ -4,7 +4,7 @@
 
 import { hasTurnRef, isHiddenCustomMessage } from "@pi2web/shared/message-display";
 import { splitFinalAssistantBlocks } from "./message-display";
-import type { AgentMessage, AssistantMessage, CustomMessage, TextContent, UserMessage } from "./types";
+import type { AgentMessage, AssistantMessage, CustomMessage, TextContent, UserMessage } from "../types";
 
 export const MAX_NODE_GAP = 50;
 export const MINIMAP_PADDING = 12;

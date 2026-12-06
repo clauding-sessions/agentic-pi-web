@@ -5,7 +5,7 @@ import { type CSSProperties } from "react";
 import type { SyntaxHighlighterProps } from "react-syntax-highlighter";
 import renderSyntaxNode from "react-syntax-highlighter/dist/esm/create-element";
 import { vscDarkPlus } from "react-syntax-highlighter/dist/cjs/styles/prism";
-import { type FileLineRange } from "@/lib/file-links";
+import { type FileLineRange } from "@/lib/markdown/file-links";
 import { sourceLineClassName } from "@/lib/file-viewer/source-lines";
 
 export const SOURCE_HIGHLIGHT_MAX_LINES = 1_000;

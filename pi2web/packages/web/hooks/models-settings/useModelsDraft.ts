@@ -11,7 +11,7 @@ import type { DiscoveredModel } from "@pi2web/shared/model-discovery";
 import { ContextWindowError, normalizeContextWindowOverrides, withContextWindowOverride } from "@pi2web/shared/model-context";
 import { checkImageMaxBytes, ImageMaxBytesError } from "@pi2web/shared/model-image-limits";
 import { checkProviderEntries, ProviderEntryError } from "@pi2web/shared/model-provider-check";
-import type { ModelEntry, ModelsJson, ProviderEntry } from "@/lib/models-json";
+import type { ModelEntry, ModelsJson, ProviderEntry } from "@/lib/models-settings/models-json";
 import {
   collectModelRenames,
   deleteProviderEntry,
@@ -30,7 +30,7 @@ import {
   readRememberedSelection,
   type Selection,
 } from "@/lib/models-settings/view-state";
-import { setLastSettingsSelection } from "@/lib/settings-navigation";
+import { setLastSettingsSelection } from "@/lib/settings/settings-navigation";
 
 export interface ModelsDraftInput {
   t: Translate;

@@ -4,9 +4,9 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { sendAgentCommand, startNewSession, type AgentStateResponse } from "@/lib/api/agent";
-import { rekeyDraft, restoreDraftSubmission } from "@/lib/draft-store";
-import type { SandboxChoice } from "@/lib/sandbox";
-import { getToolNamesForPreset, type ToolEntry, type ToolPreset } from "@/lib/tool-presets";
+import { rekeyDraft, restoreDraftSubmission } from "@/lib/chat-input/draft-store";
+import type { SandboxChoice } from "@/lib/settings/sandbox";
+import { getToolNamesForPreset, type ToolEntry, type ToolPreset } from "@/lib/tools/tool-presets";
 import type { SessionInfo } from "@/lib/types";
 import type { ModelSelection } from "./useModelSelection";
 import type { SessionRuntime } from "./useSessionRuntime";

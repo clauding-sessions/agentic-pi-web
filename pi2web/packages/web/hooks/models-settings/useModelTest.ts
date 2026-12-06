@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { testModel } from "@/lib/api/models-config";
 import { errorMessage } from "@/lib/errors";
-import type { ModelEntry, ProviderEntry } from "@/lib/models-json";
+import type { ModelEntry, ProviderEntry } from "@/lib/models-settings/models-json";
 import type { ModelTestState } from "@/lib/models-settings/view-state";
 
 export function useModelTest(providerName: string, provider: ProviderEntry, model: ModelEntry) {

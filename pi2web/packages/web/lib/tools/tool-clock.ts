@@ -1,4 +1,4 @@
-import { recordedMs } from "./turn-duration";
+import { recordedMs } from "../transcript/turn-duration";
 
 /**
  * The time a tool card shows before its result message arrives, as pi's TUI: `Elapsed` while the

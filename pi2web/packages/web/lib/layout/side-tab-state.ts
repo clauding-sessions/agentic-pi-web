@@ -1,5 +1,5 @@
-import { agentTabId } from "./file-tab-state";
-import type { SessionInfo } from "./types";
+import { agentTabId } from "../files/file-tab-state";
+import type { SessionInfo } from "../types";
 
 export interface SideTab {
   sessionId: string;

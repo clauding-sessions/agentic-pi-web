@@ -3,12 +3,12 @@
 
 import { useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { countRunningSubagents, sideChatTitle } from "@/lib/session-family";
-import type { SessionUsageSummary } from "@/lib/session-stats";
+import { countRunningSubagents, sideChatTitle } from "@/lib/sessions/session-family";
+import type { SessionUsageSummary } from "@/lib/sessions/session-stats";
 import type { SessionInfo } from "@/lib/types";
 import { errorMessage } from "@/lib/errors";
 import { useAgentUsage } from "@/hooks/useAgentUsage";
-import { hasUsage, sessionTitle } from "@/lib/agent-switcher";
+import { hasUsage, sessionTitle } from "@/lib/agents/agent-switcher";
 import { AgentRow, UsageLine } from "./agent-switcher/AgentRow";
 
 interface Props {

@@ -1,6 +1,6 @@
 import { SIDE_SESSION_NAME } from "@pi2web/shared/side-chat";
-import type { Translate } from "./i18n/types";
-import type { SessionInfo } from "./types";
+import type { Translate } from "../i18n/types";
+import type { SessionInfo } from "../types";
 
 // Moved to the shared package: the server names and makes side chats with the same rules.
 

@@ -5,7 +5,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useI18n } from "@/hooks/useI18n";
 import { CodeBlock } from "./CodeBlock";
 import { DiagramZoomDialog, PreviewFrame, PreviewToggleButton, SvgDownloadButton } from "./diagram/DiagramChrome";
-import { downloadMermaidSvg } from "@/lib/svg-download";
+import { downloadMermaidSvg } from "@/lib/markdown/svg-download";
 import { randomId } from "@/lib/random-id";
 
 interface MermaidBlockProps {

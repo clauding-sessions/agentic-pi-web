@@ -1,7 +1,7 @@
 // Settings › add panes (skills, plugins, MCP servers): a heading with an optional catalog link, the
 // save target, a source box that takes a pasted line or several, and examples to start from.
 import { type ClipboardEvent, type ReactNode, useEffect, useRef } from "react";
-import { addSourceKeySubmits } from "@/lib/settings-ui";
+import { addSourceKeySubmits } from "@/lib/settings/settings-ui";
 import { ConfigDetailStack, ConfigDetailTitle, ConfigField } from "../SettingsUi";
 
 /** A catalog an add pane installs from: its address, its label, and an optional icon before the label. */

@@ -7,10 +7,10 @@ import { SessionInfoPanel } from "./SessionInfoPanel";
 import { useI18n } from "@/hooks/useI18n";
 import type { ShellLayout } from "@/hooks/app-shell/useShellLayout";
 import type { useSystemInfo } from "@/hooks/app-shell/useSystemInfo";
-import type { DebugClientSession } from "@/lib/debug-types";
+import type { DebugClientSession } from "@/lib/debug/debug-types";
 import type { ContextUsage, SessionStatsInfo } from "@/lib/pi-types";
-import type { SessionFamily } from "@/lib/session-family";
-import { focusIfLost } from "@/lib/stacked-dialog";
+import type { SessionFamily } from "@/lib/sessions/session-family";
+import { focusIfLost } from "@/lib/layout/stacked-dialog";
 import type { SessionInfo } from "@/lib/types";
 
 interface Props {
@@ -30,7 +30,7 @@ interface Props {
   debugSnapshotReaderRef: RefObject<(() => DebugClientSession) | null>;
 }
 
-// The top bar's dropdown: one panel at a time, under the bar (lib/top-panel.ts places it).
+// The top bar's dropdown: one panel at a time, under the bar (lib/layout/top-panel.ts places it).
 export function TopPanelDropdown({
   layout,
   family,

@@ -1,7 +1,7 @@
 // The images attached to a draft: read from a file, kept in the stored draft without their
 // preview URL, restored from a user message being edited, and checked against the model.
-import type { ChatDraftImage } from "@/lib/draft-store";
-import { MAX_ATTACHED_IMAGES, isBase64ImageWithinLimits } from "@/lib/image-attachments";
+import type { ChatDraftImage } from "@/lib/chat-input/draft-store";
+import { MAX_ATTACHED_IMAGES, isBase64ImageWithinLimits } from "@/lib/chat-input/image-attachments";
 import type { TextContent, UserMessage } from "@/lib/types";
 
 export interface AttachedImage {

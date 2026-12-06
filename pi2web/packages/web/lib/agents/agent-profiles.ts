@@ -1,8 +1,8 @@
 // Settings › Agents: a subagent profile as the editor holds it, and the rules
 // the editor applies (which scopes can be written or switched, where a file
 // goes, how a profile's model reference reads).
-import { displayPathWithin, shortenPath } from "@/lib/display-path";
-import type { SubagentProfile, SubagentScope, SubagentWritableScope } from "@/lib/subagents";
+import { displayPathWithin, shortenPath } from "@/lib/files/display-path";
+import type { SubagentProfile, SubagentScope, SubagentWritableScope } from "@/lib/agents/subagents";
 
 export const TOOL_OPTIONS = ["read", "bash", "edit", "write", "grep", "find", "ls"];
 export const THINKING_OPTIONS = ["", "off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;

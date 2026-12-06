@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import { diffGapLabel, parseUnifiedPatch, unifiedDiffLines, type SplitDiffCell, type SplitDiffFile, type SplitDiffGap, type UnifiedDiffLine } from "@/lib/patch";
-import { patchLineKind, stackedFilePath, type PatchLineKind } from "@/lib/tool-call-card";
+import { diffGapLabel, parseUnifiedPatch, unifiedDiffLines, type SplitDiffCell, type SplitDiffFile, type SplitDiffGap, type UnifiedDiffLine } from "@/lib/tools/patch";
+import { patchLineKind, stackedFilePath, type PatchLineKind } from "@/lib/tools/tool-call-card";
 
 /** A unified patch as split columns, or as coloured text when it does not parse. */
 export function SplitPatchView({ text }: { text: string }) {

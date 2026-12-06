@@ -1,7 +1,7 @@
 // The session's slash commands (extensions', prompt templates', skills') for the composer's palette,
 // and the completions of a command's argument.
 import { useCallback, useRef, useState } from "react";
-import type { SlashCommandInfo } from "@/lib/agent-session-types";
+import type { SlashCommandInfo } from "@/lib/agent-session/agent-session-types";
 import { sendAgentCommand } from "@/lib/api/agent";
 import type { SessionRuntime } from "./useSessionRuntime";
 

@@ -4,16 +4,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { setupPushSubscription } from "@/lib/api/push";
-import type { AgentEndInfo } from "@/lib/agent-session-types";
+import type { AgentEndInfo } from "@/lib/agent-session/agent-session-types";
 import {
   claimExtensionAttentionNotification,
   shouldShowBrowserNotification,
   showBrowserNotification,
-} from "@/lib/browser-notifications";
-import { claimDoneChime } from "@/lib/done-chime";
-import type { BlockingExtensionUiRequest } from "@/lib/extension-ui-types";
+} from "@/lib/browser/browser-notifications";
+import { claimDoneChime } from "@/lib/browser/done-chime";
+import type { BlockingExtensionUiRequest } from "@/lib/extensions/extension-ui-types";
 import type { Translate } from "@/lib/i18n/types";
-import { isHiddenRelation } from "@/lib/session-family";
+import { isHiddenRelation } from "@/lib/sessions/session-family";
 import type { SessionInfo } from "@/lib/types";
 
 export interface SessionNotificationsOptions {

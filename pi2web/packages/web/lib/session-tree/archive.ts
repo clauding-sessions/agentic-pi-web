@@ -1,6 +1,6 @@
 // The sidebar's archive view, and which families an archive or delete of a row takes with it.
 
-import { listSessionFamilies, type SessionFamily } from "../session-family";
+import { listSessionFamilies, type SessionFamily } from "../sessions/session-family";
 import type { SessionTreeInput, SidebarRow } from "./types";
 import {
   anyMemberIn,
@@ -20,7 +20,7 @@ import { sessionRow } from "./build";
  * The archive view: archived families of every project, grouped by project.
  * Groups by their newest archivedAt (desc), families by archivedAt (desc).
  * A group is open unless its project key is in `collapsed` (the browser's
- * own choice, lib/sidebar-prefs.ts); folded, only its header shows.
+ * own choice, lib/session-sidebar/sidebar-prefs.ts); folded, only its header shows.
  */
 export function buildArchiveRows(
   input: Pick<SessionTreeInput, "sessions" | "uiState" | "runningIds" | "awaitingIds" | "disconnectedIds" | "unreadIds" | "selectedSessionId" | "currentProject">

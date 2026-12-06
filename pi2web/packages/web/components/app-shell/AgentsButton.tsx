@@ -1,6 +1,6 @@
 import { useI18n } from "@/hooks/useI18n";
 import type { ShellLayout } from "@/hooks/app-shell/useShellLayout";
-import { TOP_BAR_ICON_BUTTON_SIZE } from "@/lib/top-panel";
+import { TOP_BAR_ICON_BUTTON_SIZE } from "@/lib/layout/top-panel";
 
 interface AgentsBadge {
   count: number;

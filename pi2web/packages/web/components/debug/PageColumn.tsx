@@ -1,6 +1,6 @@
 // The debug panel's first column: this page, its streams, their freshness and its lease.
 
-import type { DebugClientSession, DebugEventConnectionSnapshot, DebugSnapshotResponse } from "@/lib/debug-types";
+import type { DebugClientSession, DebugEventConnectionSnapshot, DebugSnapshotResponse } from "@/lib/debug/debug-types";
 import {
   DEBUG_CLOSE_REASON_KEYS,
   DEBUG_LEASE_OUTCOME_KEYS,

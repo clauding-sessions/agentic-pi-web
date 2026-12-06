@@ -7,9 +7,9 @@
  * without a DOM.
  */
 
-import { projectNameOf } from "./session-tree/families";
-import type { SidebarProject } from "./session-tree/types";
-import { workspaceKeyOf } from "./workspace-memory";
+import { projectNameOf } from "../session-tree/families";
+import type { SidebarProject } from "../session-tree/types";
+import { workspaceKeyOf } from "../navigation/workspace-memory";
 
 export interface WorktreeChoice {
   path: string;

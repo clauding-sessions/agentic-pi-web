@@ -19,9 +19,9 @@ import {
   packagesToSwitch,
   type PluginAction,
   type PluginScope,
-} from "@/lib/plugins";
-import { getLastSettingsSelection, setLastSettingsSelection } from "@/lib/settings-navigation";
-import { projectTrustReloadKey } from "@/lib/settings-ui";
+} from "@/lib/settings/plugins";
+import { getLastSettingsSelection, setLastSettingsSelection } from "@/lib/settings/settings-navigation";
+import { projectTrustReloadKey } from "@/lib/settings/settings-ui";
 import { useI18n } from "./useI18n";
 
 /** What the last group switch left undone, shown under that scope's heading. */

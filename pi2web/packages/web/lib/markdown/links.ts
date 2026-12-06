@@ -28,7 +28,7 @@ export function markdownAppUrlTransform(value: string): string | undefined {
 }
 
 // A bare file name with a line suffix (`app.ts:42`): isBareFileLineHref() in
-// lib/file-links.ts, repeated because lib/markdown/ imports nothing outside it
+// lib/markdown/file-links.ts, repeated because lib/markdown/ imports nothing outside it
 // (its tests load it without a bundler).
 export const BARE_FILE_LINE_HREF = /^[^\s/:?#]+\.[a-zA-Z0-9]+:\d+(?:[:-]\d+)?(?:[?#]|$)/;
 

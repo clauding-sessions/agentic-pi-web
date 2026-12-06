@@ -13,10 +13,10 @@ import {
   profileKey,
   type EditableProfile,
   type EditorMode,
-} from "@/lib/agent-profiles";
+} from "@/lib/agents/agent-profiles";
 import { errorMessage } from "@/lib/errors";
-import { getLastSettingsSelection, setLastSettingsSelection } from "@/lib/settings-navigation";
-import type { SubagentProfile, SubagentWritableScope } from "@/lib/subagents";
+import { getLastSettingsSelection, setLastSettingsSelection } from "@/lib/settings/settings-navigation";
+import type { SubagentProfile, SubagentWritableScope } from "@/lib/agents/subagents";
 
 export function useAgentProfiles(cwd: string) {
   const { t } = useI18n();

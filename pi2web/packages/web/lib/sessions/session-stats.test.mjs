@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createJiti } from "jiti";
-import { importSystemPi, skipWithoutPi } from "../test-support/system-pi.mjs";
+import { importSystemPi, skipWithoutPi } from "../../test-support/system-pi.mjs";
 
 const jiti = createJiti(import.meta.url);
 const { computeSessionStats, mergeSessionStats } = await jiti.import("./session-stats.ts");

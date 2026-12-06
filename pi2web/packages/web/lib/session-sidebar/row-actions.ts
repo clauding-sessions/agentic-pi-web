@@ -1,8 +1,8 @@
-// A session row menu's entries (lib/sidebar-actions.ts sessionMenuEntries()),
+// A session row menu's entries (lib/session-sidebar/sidebar-actions.ts sessionMenuEntries()),
 // each to what it does.
-import type { SessionFamily } from "@/lib/session-family";
-import { sessionDeepLink } from "@/lib/session-links";
-import type { SessionMenuActionId } from "@/lib/sidebar-actions";
+import type { SessionFamily } from "@/lib/sessions/session-family";
+import { sessionDeepLink } from "@/lib/navigation/session-links";
+import type { SessionMenuActionId } from "@/lib/session-sidebar/sidebar-actions";
 import type { SessionInfo } from "@/lib/types";
 import type { SessionRow } from "./types";
 

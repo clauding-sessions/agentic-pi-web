@@ -1,5 +1,5 @@
-import { isBlockingExtensionUiRequest } from "./extension-ui-queue";
-import type { BlockingExtensionUiRequest, ExtensionUiRequest } from "@/lib/extension-ui-types";
+import { isBlockingExtensionUiRequest } from "../extensions/extension-ui-queue";
+import type { BlockingExtensionUiRequest, ExtensionUiRequest } from "@/lib/extensions/extension-ui-types";
 
 interface WindowNotificationLike {
   onclick: Notification["onclick"];
@@ -33,7 +33,7 @@ export function shouldShowBrowserNotification(
   return attentionState.visibilityState !== "visible" || !attentionState.hasFocus();
 }
 
-// The classification lives with the request queues (lib/extension-ui-queue.ts),
+// The classification lives with the request queues (lib/extensions/extension-ui-queue.ts),
 // where the server's awaiting-input snapshot shares it.
 
 export function claimExtensionAttentionNotification(

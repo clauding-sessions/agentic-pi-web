@@ -18,14 +18,14 @@ const { RUN_END_CLICK_GUARD_MS, cycleListIndex, isRunEndStrayClick, stacksCompos
 const { autoGrowTextarea, replaceLinksWithMarkdown, replaceTextareaRange, scrollTextareaCaretIntoView } = await jiti.import("@/lib/chat-input/textarea");
 const { canClearBuiltinCommandInput, canRunBuiltinSlashCommandWhileStreaming, isExactSlashCommand, offersBuiltinSlashCommandWhileStreaming, submitsSlashCommandOnEnter } = await jiti.import("@/lib/chat-input/slash-commands");
 const { canRestoreUserMessage, getUserMessageDraftImages, getUserMessageText, modelSupportsImageInput, readImageFile } = await jiti.import("@/lib/chat-input/attachments");
-const { getUpwardMenuMaxHeight } = await jiti.import("@/lib/upward-menu");
-const { isBareMcpCommand } = await jiti.import("@/lib/mcp-command");
-const { withSessionReferences } = await jiti.import("@/lib/session-reference-target");
+const { getUpwardMenuMaxHeight } = await jiti.import("@/lib/chat-input/upward-menu");
+const { isBareMcpCommand } = await jiti.import("@/lib/agent-session/mcp-command");
+const { withSessionReferences } = await jiti.import("@/lib/chat-input/session-reference-target");
 const { ModelSelector } = await jiti.import("./ModelSelector.tsx");
-const { filterModelOptions } = await jiti.import("@/lib/model-options");
-// As the composer's hooks import it: on Windows jiti loads "@/lib/draft-store.ts"
+const { filterModelOptions } = await jiti.import("@/lib/models-settings/model-options");
+// As the composer's hooks import it: on Windows jiti loads "@/lib/chat-input/draft-store.ts"
 // as a second copy, and ChatInput would never see the drafts set here (#1211).
-const { clearDraft, getDraft, mergeRestoredSubmissionDraft, mergeRestoredSubmissionText, rekeyDraft, setDraft } = await jiti.import("@/lib/draft-store");
+const { clearDraft, getDraft, mergeRestoredSubmissionDraft, mergeRestoredSubmissionText, rekeyDraft, setDraft } = await jiti.import("@/lib/chat-input/draft-store");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 // The composer with its hooks, views and model code: the callbacks below are looked up across all of them.
 const chatInputSourceText = await readSources(import.meta.url, "./ChatInput.tsx", "./chat-input/", "../hooks/chat-input/", "../lib/chat-input/");

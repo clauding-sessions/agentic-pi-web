@@ -2,7 +2,7 @@
 // children.
 
 import type { SessionTreeNode } from "@/lib/types";
-import { compressChain, entryLabel, isMessageEntry } from "@/lib/branch-tree";
+import { compressChain, entryLabel, isMessageEntry } from "@/lib/sessions/branch-tree";
 
 interface TreeNodeProps {
   node: SessionTreeNode;

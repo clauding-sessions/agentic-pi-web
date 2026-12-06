@@ -1,5 +1,5 @@
 import type { AgentEventLike } from "./agent-event-wire";
-import type { DebugEventConnectionSnapshot, DebugStreamCloseReason } from "./debug-types";
+import type { DebugEventConnectionSnapshot, DebugStreamCloseReason } from "../debug/debug-types";
 
 export interface AgentEventSourceLike {
   readonly readyState: number;

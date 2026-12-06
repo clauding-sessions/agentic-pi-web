@@ -1,7 +1,7 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import type { SessionTreeNode } from "@/lib/types";
 import { useI18n } from "@/hooks/useI18n";
-import { buildActivePath, hasSessionBranches, selectTopLevelBranches } from "@/lib/branch-tree";
+import { buildActivePath, hasSessionBranches, selectTopLevelBranches } from "@/lib/sessions/branch-tree";
 import { TreeNodeView } from "./branch-navigator/BranchTreeNode";
 
 interface Props {

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createJiti } from "jiti";
-import { enLocale } from "./i18n/messages/en.ts";
-import { zhCNLocale } from "./i18n/messages/zh-CN.ts";
-import { zhTWLocale } from "./i18n/messages/zh-TW.ts";
+import { enLocale } from "../i18n/messages/en.ts";
+import { zhCNLocale } from "../i18n/messages/zh-CN.ts";
+import { zhTWLocale } from "../i18n/messages/zh-TW.ts";
 
 // Through jiti: the module imports values of other modules without extensions.
 const jiti = createJiti(import.meta.url);

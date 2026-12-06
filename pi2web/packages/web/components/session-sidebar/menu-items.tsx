@@ -16,7 +16,7 @@ import { familiesToDelete } from "@/lib/session-tree/archive";
 import { isGroupExpanded } from "@/lib/session-tree/families";
 import { adjacentProjectMove } from "@/lib/session-tree/layout";
 import type { SidebarProject } from "@/lib/session-tree/types";
-import { projectNameMenuEntries, sessionMenuEntries, type SessionMenuActionId } from "@/lib/sidebar-actions";
+import { projectNameMenuEntries, sessionMenuEntries, type SessionMenuActionId } from "@/lib/session-sidebar/sidebar-actions";
 import { SidebarMenuQuestion } from "@/components/SidebarMenu";
 import type { SidebarMenuItem } from "@/components/SidebarMenuSurface";
 import {

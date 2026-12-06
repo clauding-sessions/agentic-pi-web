@@ -3,7 +3,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { useAuthProviders } from "@/hooks/models-settings/useAuthProviders";
 import { useModelMultiSelect } from "@/hooks/models-settings/useModelMultiSelect";
 import { useModelsDraft } from "@/hooks/models-settings/useModelsDraft";
-import type { ProviderEntry } from "@/lib/models-json";
+import type { ProviderEntry } from "@/lib/models-settings/models-json";
 import { providerBadgeLabel } from "@/lib/models-settings/enabled-models-view";
 import { providerRuntimeName, providerSidebarLabel } from "@/lib/models-settings/config";
 import { isOverridesOnly } from "@/lib/models-settings/view-state";

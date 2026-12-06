@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { readWebAuth, signOut } from "@/lib/api/web-auth";
-import { clearStoredDrafts } from "@/lib/draft-store";
+import { clearStoredDrafts } from "@/lib/chat-input/draft-store";
 import { ConfigButton } from "../settings-ui/ConfigControls";
 
 export function SignOutSection() {

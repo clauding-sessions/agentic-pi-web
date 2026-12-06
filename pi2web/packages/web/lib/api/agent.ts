@@ -7,9 +7,9 @@
 // Call sites previously repeated the same 5-line fetch block 13× in
 // hooks/useAgentSession.ts. This helper collapses that down to one line.
 
-import type { SessionLeaseReply } from "../agent-event-connection";
+import type { SessionLeaseReply } from "../agent-session/agent-event-connection";
 import { missingCwdFromBody } from "@pi2web/shared/missing-cwd";
-import type { ExtensionStatusItem, ExtensionWidgetItem } from "@/lib/extension-ui-types";
+import type { ExtensionStatusItem, ExtensionWidgetItem } from "@/lib/extensions/extension-ui-types";
 import { errorText, jsonRequest, readOkJson, seg } from "./http";
 
 /** A session's live state, as GET /api/agent/[id] answers it. */

@@ -5,8 +5,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile, useIsNarrowMobile } from "@/hooks/useIsMobile";
 import { useResizablePanel } from "@/hooks/useResizablePanel";
-import { focusIfLost } from "@/lib/stacked-dialog";
-import { topPanelPosition, type TopPanel, type TopPanelPosition } from "@/lib/top-panel";
+import { focusIfLost } from "@/lib/layout/stacked-dialog";
+import { topPanelPosition, type TopPanel, type TopPanelPosition } from "@/lib/layout/top-panel";
 import {
   getDefaultRightPanelWidth,
   getRightPanelMaxWidth,
@@ -17,7 +17,7 @@ import {
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
-} from "@/lib/panel-layout";
+} from "@/lib/layout/panel-layout";
 
 export function useShellLayout({ sidebarCollapsed }: { sidebarCollapsed: boolean }) {
   const { t: translate } = useI18n();

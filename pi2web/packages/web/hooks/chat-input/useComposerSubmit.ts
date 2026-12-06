@@ -3,12 +3,12 @@
 // back to the textarea it took it from.
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { ComposerDraft } from "@/hooks/chat-input/useComposerDraft";
-import type { BuiltinSlashCommandResult } from "@/lib/agent-session-types";
+import type { BuiltinSlashCommandResult } from "@/lib/agent-session/agent-session-types";
 import type { AttachedImage } from "@/lib/chat-input/attachments";
 import { canClearBuiltinCommandInput, canRunBuiltinSlashCommandWhileStreaming, offersBuiltinSlashCommandWhileStreaming } from "@/lib/chat-input/slash-commands";
-import { holdStoredDraft } from "@/lib/draft-store";
-import { isBareMcpCommand } from "@/lib/mcp-command";
-import { withSessionReferences } from "@/lib/session-reference-target";
+import { holdStoredDraft } from "@/lib/chat-input/draft-store";
+import { isBareMcpCommand } from "@/lib/agent-session/mcp-command";
+import { withSessionReferences } from "@/lib/chat-input/session-reference-target";
 
 export interface ComposerSubmitProps {
   onSend: (message: string, images?: AttachedImage[]) => void;

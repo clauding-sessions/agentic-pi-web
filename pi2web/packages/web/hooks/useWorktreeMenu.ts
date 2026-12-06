@@ -3,8 +3,8 @@
 // the menu that asked.
 
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
-import type { NewSessionTarget, ProjectChoice, WorktreeChoice } from "@/lib/new-session-context";
-import type { SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
+import type { NewSessionTarget, ProjectChoice, WorktreeChoice } from "@/lib/sessions/new-session-context";
+import type { SidebarMenuAnchor } from "@/lib/session-sidebar/sidebar-menu-placement";
 import { errorMessage } from "@/lib/errors";
 
 /** The picker's two controls. A pick names the one it came from. */

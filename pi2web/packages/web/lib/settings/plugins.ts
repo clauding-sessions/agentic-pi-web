@@ -1,8 +1,8 @@
 // Settings › Plugins' model (components/PluginsConfig.tsx): pi packages and standalone extensions,
 // their keys, what a group switch changes, and the texts their rows and details show.
 import type { PluginPackageInfo, PluginsResponse, PluginStandaloneExtensionInfo } from "@/lib/api-types";
-import { shortenPath } from "@/lib/display-path";
-import { itemsToSwitch } from "@/lib/settings-ui";
+import { shortenPath } from "@/lib/files/display-path";
+import { itemsToSwitch } from "@/lib/settings/settings-ui";
 import type { Translate } from "@/lib/i18n/types";
 
 export type PluginScope = PluginPackageInfo["scope"];

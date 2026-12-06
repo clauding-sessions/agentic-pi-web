@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react
 import { useI18n } from "@/hooks/useI18n";
 import { allowOutsideLink, listDirectory } from "@/lib/api/files";
 import { errorMessage } from "@/lib/errors";
-import { fileNodes, type FileNode } from "@/lib/file-explorer";
+import { fileNodes, type FileNode } from "@/lib/files/file-explorer";
 
 interface Options {
   open: boolean;

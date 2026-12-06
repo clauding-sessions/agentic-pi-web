@@ -1,10 +1,10 @@
 // Picking a model or reasoning level, and saving either as the default new sessions start with.
 import { useCallback, type RefObject } from "react";
-import type { ConcreteThinkingLevel, ThinkingLevelOption } from "@/lib/agent-session-types";
+import type { ConcreteThinkingLevel, ThinkingLevelOption } from "@/lib/agent-session/agent-session-types";
 import { asConcreteThinkingLevel } from "@/lib/agent-session/live-state";
 import { readAgentStatus, sendAgentCommand } from "@/lib/api/agent";
 import { saveDefaultModel } from "@/lib/api/models";
-import type { NoticeType } from "@/lib/notice-queue";
+import type { NoticeType } from "@/lib/agent-session/notice-queue";
 import type { SessionInfo } from "@/lib/types";
 import type { ModelSelection } from "./useModelSelection";
 import type { SessionRuntime } from "./useSessionRuntime";

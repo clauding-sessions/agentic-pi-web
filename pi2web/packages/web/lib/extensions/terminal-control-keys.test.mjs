@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { toTerminalKeyData } from "./terminal-input.ts";
-import { importSystemPi, skipWithoutPi } from "../test-support/system-pi.mjs";
+import { importSystemPi, skipWithoutPi } from "../../test-support/system-pi.mjs";
 
 const { parseKey } = (await importSystemPi("@earendil-works/pi-tui")) ?? {};
 

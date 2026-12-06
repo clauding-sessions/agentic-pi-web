@@ -1,8 +1,8 @@
 // Settings › Agents, left: the profiles by scope, and the button that starts a new one.
 import { useI18n } from "@/hooks/useI18n";
-import { profileKey } from "@/lib/agent-profiles";
-import { isSubagentProfileOverridden } from "@/lib/subagent-profile-precedence";
-import type { SubagentProfile } from "@/lib/subagents";
+import { profileKey } from "@/lib/agents/agent-profiles";
+import { isSubagentProfileOverridden } from "@/lib/agents/subagent-profile-precedence";
+import type { SubagentProfile } from "@/lib/agents/subagents";
 import {
   ConfigListAction,
   ConfigSidebar,

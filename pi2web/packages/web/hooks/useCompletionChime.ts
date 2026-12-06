@@ -3,8 +3,8 @@
 // session (#1688), and one sound when an extension's dialog comes up with none on screen. A
 // subagent's or side chat's tab makes no sound.
 import { useCallback, useEffect, useRef } from "react";
-import type { AgentEndInfo } from "@/lib/agent-session-types";
-import { claimDoneChime, DONE_CHIME_SAME_EVENT_MS } from "@/lib/done-chime";
+import type { AgentEndInfo } from "@/lib/agent-session/agent-session-types";
+import { claimDoneChime, DONE_CHIME_SAME_EVENT_MS } from "@/lib/browser/done-chime";
 
 interface Options {
   /** The session makes sounds (not a subagent's or side chat's). */

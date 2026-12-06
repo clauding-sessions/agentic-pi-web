@@ -3,8 +3,8 @@
 // sidebar to load its list again.
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { mergeCatalogRow } from "@/lib/session-catalog";
-import { getSessionFamily } from "@/lib/session-family";
+import { mergeCatalogRow } from "@/lib/sessions/session-catalog";
+import { getSessionFamily } from "@/lib/sessions/session-family";
 import type { SessionInfo } from "@/lib/types";
 
 export function useSessionCatalog() {

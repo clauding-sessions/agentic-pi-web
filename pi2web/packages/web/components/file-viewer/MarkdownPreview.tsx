@@ -3,14 +3,14 @@
 
 import { type MouseEvent, useMemo, useRef } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
-import { getFileDirectory } from "@/lib/file-paths";
-import { type FileLinkTarget, resolveLocalFileHref, resolveLocalFileLink, shouldOpenLocalFileInApp } from "@/lib/file-links";
-import { parseFrontmatter } from "@/lib/frontmatter";
+import { getFileDirectory } from "@/lib/files/file-paths";
+import { type FileLinkTarget, resolveLocalFileHref, resolveLocalFileLink, shouldOpenLocalFileInApp } from "@/lib/markdown/file-links";
+import { parseFrontmatter } from "@/lib/markdown/frontmatter";
 import { isExternalMarkdownHref, jumpToMarkdownFragment, markdownAppUrlTransform, markdownUrlTransform } from "@/lib/markdown/links";
 import { markdownPreviewRehypePlugins } from "@/lib/markdown/rehype";
 import { markdownPreviewRemarkPlugins } from "@/lib/markdown/remark";
 import { normalizeDisplayMath } from "@/lib/markdown/display-math";
-import { isPlantUmlLang } from "@/lib/plantuml";
+import { isPlantUmlLang } from "@/lib/markdown/plantuml";
 import { fileUrl } from "@/lib/api/files";
 import { CodeBlock } from "@/components/CodeBlock";
 import { MermaidBlock } from "@/components/MermaidBlock";

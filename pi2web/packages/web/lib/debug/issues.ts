@@ -1,6 +1,6 @@
 // The issues the debug panel lists, worst first, and the one-line verdict above them.
 
-import type { DebugSessionDetail } from "@/lib/debug-types";
+import type { DebugSessionDetail } from "@/lib/debug/debug-types";
 import { MCP_SESSION_STATE_KEYS } from "@/lib/mcp-settings/groups";
 import type { Translate } from "@/lib/i18n/types";
 import {

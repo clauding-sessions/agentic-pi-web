@@ -6,7 +6,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { triggerRectOf, useTriggerRect } from "@/hooks/useTriggerRect";
 import { ModelSelectorPanel } from "./model-selector/ModelSelectorPanel";
-import { filterModelOptions, groupModelOptions, MODEL_FILTER_THRESHOLD, type ModelSelectorOption } from "@/lib/model-options";
+import { filterModelOptions, groupModelOptions, MODEL_FILTER_THRESHOLD, type ModelSelectorOption } from "@/lib/models-settings/model-options";
 
 interface ModelSelectorProps {
   options: ModelSelectorOption[];

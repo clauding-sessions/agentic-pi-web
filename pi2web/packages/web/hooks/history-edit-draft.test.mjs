@@ -10,7 +10,7 @@ const shimPath = fileURLToPath(new URL("./__fixtures__/react-hook-shim.mjs", imp
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true, alias: { react: shimPath } });
 const { renderHook } = await import(pathToFileURL(shimPath).href);
 const { useAgentSession } = await jiti.import("./useAgentSession.ts");
-const { flushStoredDrafts, setDraft } = await jiti.import("@/lib/draft-store");
+const { flushStoredDrafts, setDraft } = await jiti.import("@/lib/chat-input/draft-store");
 
 const values = new Map();
 const storage = {

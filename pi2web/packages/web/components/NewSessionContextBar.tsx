@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import type { NewSessionContext, NewSessionTarget, ProjectChoice } from "@/lib/new-session-context";
-import { focusIfLost } from "@/lib/stacked-dialog";
+import type { NewSessionContext, NewSessionTarget, ProjectChoice } from "@/lib/sessions/new-session-context";
+import { focusIfLost } from "@/lib/layout/stacked-dialog";
 import { readHome } from "@/lib/api/folders";
 import { ProjectWorktreePicker } from "./ProjectWorktreePicker";
 import type { ProjectWorktreeControl, ProjectWorktreePickerHandle } from "@/hooks/useWorktreeMenu";

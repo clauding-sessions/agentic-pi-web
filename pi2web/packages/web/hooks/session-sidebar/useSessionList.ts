@@ -4,10 +4,10 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { readRunningSessions } from "@/lib/api/agent";
 import { listSessions } from "@/lib/api/sessions";
-import { noteRunningPoll } from "@/lib/page-debug";
+import { noteRunningPoll } from "@/lib/debug/page-debug";
 import { listedUnreadMarks, sameIdsOr } from "@/lib/session-sidebar/running";
 import type { SessionInfo } from "@/lib/types";
-import { createServerClock } from "@/lib/unread-markers";
+import { createServerClock } from "@/lib/session-sidebar/unread-markers";
 
 export const RUNNING_SESSIONS_POLL_MS = 2500;
 const SESSION_DETAILS_HYDRATION_DELAY_MS = 750;

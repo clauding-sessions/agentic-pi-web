@@ -23,7 +23,7 @@ import { useSessionMention } from "@/hooks/chat-input/useSessionMention";
 import { useSlashPalette } from "@/hooks/chat-input/useSlashPalette";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import type { CompactResultInfo, QueuedMessages, SlashCommandInfo } from "@/lib/agent-session-types";
+import type { CompactResultInfo, QueuedMessages, SlashCommandInfo } from "@/lib/agent-session/agent-session-types";
 import type { ArgumentCompleter } from "@/lib/chat-input/argument-completion";
 import { stacksComposerLayout } from "@/lib/chat-input/composer";
 import type { ChatInputHandle } from "@/lib/chat-input/handle";

@@ -3,16 +3,16 @@
 // count, and the project order saved as projects turn up.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MAX_PROJECT_ORDER_KEYS, MAX_SESSION_UI_IDS_PER_REQUEST, type SessionUiState, type SessionUiStateRequest } from "@pi2web/shared/ui-state";
-import { mergeProjectChoices } from "@/lib/new-session-context";
-import { getProjectActivity, getRecentProjects } from "@/lib/project-groups";
-import { listSessionFamilies } from "@/lib/session-family";
+import { mergeProjectChoices } from "@/lib/sessions/new-session-context";
+import { getProjectActivity, getRecentProjects } from "@/lib/sessions/project-groups";
+import { listSessionFamilies } from "@/lib/sessions/session-family";
 import { buildArchiveRows } from "@/lib/session-tree/archive";
 import { buildSessionTree, nextProjectKeysToRecord } from "@/lib/session-tree/build";
 import { effectiveGroupExpansion, familyIds, forgetKeptOpenGroups, isFamilyArchived, keepOutgoingGroupOpen } from "@/lib/session-tree/families";
 import { forgetShownMoreOfFolded } from "@/lib/session-tree/show-more";
 import type { RecentListInput } from "@/lib/session-tree/types";
-import { saveGroupExpansion } from "@/lib/sidebar-prefs";
-import { workspaceKeyOf } from "@/lib/workspace-memory";
+import { saveGroupExpansion } from "@/lib/session-sidebar/sidebar-prefs";
+import { workspaceKeyOf } from "@/lib/navigation/workspace-memory";
 import { useLocalDayStart } from "./useLocalDayStart";
 import type { SessionList } from "./useSessionList";
 import type { SidebarPrefs } from "./useSidebarPrefs";

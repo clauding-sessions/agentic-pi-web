@@ -1,7 +1,7 @@
 // A file opened in the panel: images, audio, video and documents get a preview of their own, every other file the
 // text viewer (components/file-viewer/). A page hidden for a while lets go of the file's watch.
 
-import { isAudioPath, isDocumentPreviewPath, isImagePath, isVideoPath } from "@/lib/file-types";
+import { isAudioPath, isDocumentPreviewPath, isImagePath, isVideoPath } from "@/lib/files/file-types";
 import { HIDDEN_PAGE_GRACE_MS, usePageHiddenFor } from "@/hooks/usePageHidden";
 import { type FileViewerProps } from "@/lib/file-viewer/props";
 import { ImageViewer } from "@/components/file-viewer/ImageViewer";

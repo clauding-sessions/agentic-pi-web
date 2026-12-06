@@ -4,7 +4,7 @@ import { useI18n } from "@/hooks/useI18n";
 import type { useBranchNavigation } from "@/hooks/useBranchNavigation";
 import type { ShellLayout } from "@/hooks/app-shell/useShellLayout";
 import type { useSystemInfo } from "@/hooks/app-shell/useSystemInfo";
-import { TOP_BAR_ICON_BUTTON_SIZE } from "@/lib/top-panel";
+import { TOP_BAR_ICON_BUTTON_SIZE } from "@/lib/layout/top-panel";
 
 interface Props {
   mobile: boolean;

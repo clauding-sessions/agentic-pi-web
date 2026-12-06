@@ -5,8 +5,8 @@ import { animatePhoneLevelChange, usePhoneSettingsLevel } from "@/hooks/usePhone
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
-import { setLastSettingsSection, settingsSectionRequiresProject, type SettingsSection } from "@/lib/settings-navigation";
-import { focusModalPanel, listenForPanelEscape } from "@/lib/stacked-dialog";
+import { setLastSettingsSection, settingsSectionRequiresProject, type SettingsSection } from "@/lib/settings/settings-navigation";
+import { focusModalPanel, listenForPanelEscape } from "@/lib/layout/stacked-dialog";
 import { ModelsConfig } from "./ModelsConfig";
 import { SkillsConfig } from "./SkillsConfig";
 import { AgentsConfig } from "./AgentsConfig";
@@ -53,7 +53,7 @@ export function SettingsPanel({
   const { t } = useI18n();
   const [section, setSection] = useState<SettingsSection>(initialSection);
   const [mountedSections, setMountedSections] = useState<ReadonlySet<SettingsSection>>(() => new Set([section]));
-  // Which sections need a project is decided once, in lib/settings-navigation.ts.
+  // Which sections need a project is decided once, in lib/settings/settings-navigation.ts.
   const sections: { id: SettingsSection; label: string; requiresProject: boolean }[] = ([
     { id: "general", label: t("settings.general") },
     { id: "models", label: t("common.models") },

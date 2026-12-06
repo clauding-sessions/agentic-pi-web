@@ -1,4 +1,4 @@
-import type { SettingsSection } from "@/lib/settings-navigation";
+import type { SettingsSection } from "@/lib/settings/settings-navigation";
 
 /** A Settings section's icon, in the section tabs, the phone's list and the sidebar's shortcuts. */
 export function SettingsSectionIcon({ section, size = 16, strokeWidth = 1.8 }: { section: SettingsSection; size?: number; strokeWidth?: number }) {

@@ -1,7 +1,7 @@
 // The text viewer's toolbar (path, size, live dot, mode switch, mention, wrap, download) and the bar that loads the
 // next chunk of a file read in parts.
 
-import { getRelativeFilePath } from "@/lib/file-paths";
+import { getRelativeFilePath } from "@/lib/files/file-paths";
 import type { FileViewerDisplayMode as DisplayMode } from "@/lib/file-viewer/state";
 import type { SelectedLineRange } from "@/lib/file-viewer/source-lines";
 import { formatSize } from "@/lib/file-viewer/format";

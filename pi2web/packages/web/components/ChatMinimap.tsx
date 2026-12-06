@@ -3,7 +3,7 @@
 // hovering opens the preview (components/chat-minimap/MinimapPreview.tsx)
 // unless its lock keeps it closed.
 import { memo, useCallback, useRef, type MouseEvent as ReactMouseEvent, type RefObject } from "react";
-import { MINIMAP_PADDING } from "@/lib/chat-minimap";
+import { MINIMAP_PADDING } from "@/lib/transcript/chat-minimap";
 import type { AgentMessage } from "@/lib/types";
 import { useI18n } from "@/hooks/useI18n";
 import { useMinimapNodes } from "@/hooks/useMinimapNodes";

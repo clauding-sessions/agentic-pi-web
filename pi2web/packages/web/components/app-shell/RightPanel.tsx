@@ -7,9 +7,9 @@ import type { useAudio } from "@/hooks/useAudio";
 import type { usePanelTabs } from "@/hooks/app-shell/usePanelTabs";
 import type { ShellLayout } from "@/hooks/app-shell/useShellLayout";
 import type { useSideChats } from "@/hooks/app-shell/useSideChats";
-import { getFileName } from "@/lib/file-paths";
-import type { SettingsSection } from "@/lib/settings-navigation";
-import { TOP_BAR_ICON_BUTTON_SIZE } from "@/lib/top-panel";
+import { getFileName } from "@/lib/files/file-paths";
+import type { SettingsSection } from "@/lib/settings/settings-navigation";
+import { TOP_BAR_ICON_BUTTON_SIZE } from "@/lib/layout/top-panel";
 import type { SessionInfo } from "@/lib/types";
 
 interface Props {

@@ -2,15 +2,15 @@
 // command, and a steer or follow-up into a running one. What the server refuses, or may not
 // have got, goes back to the composer.
 import { useCallback, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
-import type { AttachedImage } from "@/lib/agent-session-types";
+import type { AttachedImage } from "@/lib/agent-session/agent-session-types";
 import { countUserMessages, withoutMessage, type UnconfirmedSend } from "@/lib/agent-session/unconfirmed-send";
 import { AgentCommandError, isPromptRejectedError, sendAgentCommand } from "@/lib/api/agent";
 import type { SelectedModel } from "@/lib/api/models";
-import type { DebugStreamCloseReason } from "@/lib/debug-types";
-import { parkedNewSessionDraftKey } from "@/lib/draft-store";
+import type { DebugStreamCloseReason } from "@/lib/debug/debug-types";
+import { parkedNewSessionDraftKey } from "@/lib/chat-input/draft-store";
 import type { TranslationParams } from "@/lib/i18n/types";
-import type { NoticeType } from "@/lib/notice-queue";
-import { userMessageKey } from "@/lib/prompt-recovery";
+import type { NoticeType } from "@/lib/agent-session/notice-queue";
+import { userMessageKey } from "@/lib/agent-session/prompt-recovery";
 import type { AgentMessage, SessionInfo } from "@/lib/types";
 import type { RunState } from "./useRunState";
 import type { SessionRuntime } from "./useSessionRuntime";

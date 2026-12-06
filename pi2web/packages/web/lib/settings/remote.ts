@@ -3,7 +3,7 @@
 // WireGuard, as /api/remote answers them (lib/api/remote.ts), and what the page
 // derives from them. Folders and rights of a PC are set on that PC only
 // (PLAN E48); here they are shown.
-import { formatCostShort } from "./session-stats-format";
+import { formatCostShort } from "../sessions/session-stats-format";
 
 export interface RemoteSettings {
   enabled: boolean;

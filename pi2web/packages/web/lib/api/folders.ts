@@ -1,6 +1,6 @@
 // Folders on the server's machine: the home folder, choosing a working folder
 // (validate, the dated default, browse), Git worktrees, and the OS file manager.
-import type { WorktreeChoice } from "../new-session-context";
+import type { WorktreeChoice } from "../sessions/new-session-context";
 import { jsonRequest, readAnswer, readJsonOrThrow, seg } from "./http";
 
 let homeRequest: Promise<string | undefined> | null = null;

@@ -14,7 +14,7 @@ const { nearestEnabledKey, handOffDisabledKeyFocus } = await jiti.import("@/lib/
 const { sameIdsOr } = await jiti.import("@/lib/session-sidebar/running.ts");
 const { buildSessionTree } = await jiti.import("@/lib/session-tree/build.ts");
 const { getRowOffsets, getVisibleRowIndices } = await jiti.import("@/lib/session-tree/layout.ts");
-const { SIDEBAR_DEFAULT_WIDTH, SIDEBAR_MIN_WIDTH } = await jiti.import("@/lib/panel-layout.ts");
+const { SIDEBAR_DEFAULT_WIDTH, SIDEBAR_MIN_WIDTH } = await jiti.import("@/lib/layout/panel-layout.ts");
 
 // The sidebar's code: the component and its hooks (hooks/session-sidebar/), one file after another.
 const sidebarHooks = new URL("../hooks/session-sidebar/", import.meta.url);
@@ -457,7 +457,7 @@ test("the running poll keeps the same Set while the running ids stay the same", 
 });
 
 test("a read or a mark in another tab reaches this one: the storage handler adopts that tab's write", async () => {
-  const { parseUnreadMarks, sameMarksOr } = await jiti.import("@/lib/unread-markers.ts");
+  const { parseUnreadMarks, sameMarksOr } = await jiti.import("@/lib/session-sidebar/unread-markers.ts");
   const handler = between("const onStorage = (event: StorageEvent) => {", '\n    window.addEventListener("storage", onStorage);');
   const code = ts.transpileModule(handler, {
     compilerOptions: { target: ts.ScriptTarget.ES2020 },

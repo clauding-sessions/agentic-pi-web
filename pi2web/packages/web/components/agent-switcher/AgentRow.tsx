@@ -3,12 +3,12 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { type SessionUsageSummary } from "@/lib/session-stats";
-import { formatActiveDuration, formatCompactCount, formatCostShort } from "@/lib/session-stats-format";
+import { type SessionUsageSummary } from "@/lib/sessions/session-stats";
+import { formatActiveDuration, formatCompactCount, formatCostShort } from "@/lib/sessions/session-stats-format";
 import type { SessionInfo, SubagentSessionStatus } from "@/lib/types";
 import { DeleteConfirm } from "@/components/session-tree/RowEditors";
 import { TrashIcon } from "@/components/SidebarIcons";
-import { formatRelativeTime, hasUsage, sessionTitle, statusColor, subagentTitle, usageTooltip } from "@/lib/agent-switcher";
+import { formatRelativeTime, hasUsage, sessionTitle, statusColor, subagentTitle, usageTooltip } from "@/lib/agents/agent-switcher";
 import { AgentKindIcon, StatusIcon } from "./AgentIcons";
 
 export function UsageLine({ usage, style }: { usage: SessionUsageSummary; style?: React.CSSProperties }) {

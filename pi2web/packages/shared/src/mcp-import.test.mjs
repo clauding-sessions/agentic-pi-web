@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
+import { performance } from "node:perf_hooks";
 import test from "node:test";
 import { createJiti } from "jiti";
 
@@ -1214,7 +1215,7 @@ test("never throws: every prefix of every sample paste parses to a result", () =
 test("every note the importer writes has a code with a severity, and every code is written somewhere", () => {
   assert.ok(MCP_IMPORT_NOTE_CODES.length > 0);
   for (const code of MCP_IMPORT_NOTE_CODES) assert.match(MCP_IMPORT_NOTE_SEVERITY[code], /^(?:error|warning|info)$/);
-  const sharedSrc = new URL("../../shared/src/", import.meta.url);
+  const sharedSrc = new URL("./", import.meta.url);
   const sources = readdirSync(sharedSrc).filter((file) => /^mcp-import.*\.ts$/.test(file))
     .map((file) => readFileSync(new URL(file, sharedSrc), "utf8"))
     .join("\n")

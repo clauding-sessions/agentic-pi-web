@@ -2,7 +2,7 @@
 // transcript, Pin and pin editing, and the items' binary files.
 
 import { itemsLabel, formatMs } from "@/lib/workflows/client/format";
-import { formatBytes } from "@/lib/format-bytes";
+import { formatBytes } from "@/lib/files/format-bytes";
 import { lastRun } from "@/lib/workflows/client/ndv";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ToolEntry } from "@/lib/tool-presets";
+import type { ToolEntry } from "@/lib/tools/tool-presets";
 import type { Translate } from "@/lib/i18n/types";
 
 interface Props {

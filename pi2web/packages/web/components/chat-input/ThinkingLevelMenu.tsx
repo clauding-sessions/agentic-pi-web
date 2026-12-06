@@ -3,7 +3,7 @@
 import { SelectorRow } from "@/components/SelectorRow";
 import type { ComposerControls } from "@/hooks/chat-input/useComposerControls";
 import { useI18n } from "@/hooks/useI18n";
-import type { ConcreteThinkingLevel, ThinkingLevelOption } from "@/lib/agent-session-types";
+import type { ConcreteThinkingLevel, ThinkingLevelOption } from "@/lib/agent-session/agent-session-types";
 import { THINKING_LEVEL_DESC_KEYS, THINKING_LEVELS, thinkingLevelLabel } from "@/lib/chat-input/controls";
 
 export interface ThinkingControlProps {

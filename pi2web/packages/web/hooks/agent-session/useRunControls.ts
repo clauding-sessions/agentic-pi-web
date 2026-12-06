@@ -4,7 +4,7 @@ import { useCallback, type RefObject } from "react";
 import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { readCompactResult } from "@/lib/agent-session/live-state";
 import { sendAgentCommand } from "@/lib/api/agent";
-import type { NoticeType } from "@/lib/notice-queue";
+import type { NoticeType } from "@/lib/agent-session/notice-queue";
 import type { RunState } from "./useRunState";
 import type { SessionRuntime } from "./useSessionRuntime";
 

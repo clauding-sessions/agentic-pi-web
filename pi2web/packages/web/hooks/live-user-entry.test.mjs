@@ -11,8 +11,8 @@ import { readSources } from "../test-support/sources.mjs";
 // the message the transcript shows for it to that id, apart from `entryIds`.
 
 const jiti = createJiti(import.meta.url, { interopDefault: true, alias: { "@": new URL("..", import.meta.url).pathname } });
-const { withLiveUserEntryId } = await jiti.import("../lib/message-keys.ts");
-const { userMessageKey } = await jiti.import("../lib/prompt-recovery.ts");
+const { withLiveUserEntryId } = await jiti.import("../lib/transcript/message-keys.ts");
+const { userMessageKey } = await jiti.import("../lib/agent-session/prompt-recovery.ts");
 
 const source = ts.createSourceFile("useAgentSession.ts", await readSources(import.meta.url, "./useAgentSession.ts", "./agent-session/"), ts.ScriptTarget.Latest, true);
 const nodes = [];

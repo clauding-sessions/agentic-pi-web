@@ -18,8 +18,8 @@ const shimPath = fileURLToPath(new URL("./__fixtures__/react-hook-shim.mjs", imp
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true, alias: { react: shimPath } });
 const { renderHook } = await import(pathToFileURL(shimPath).href);
 const { useAgentSession } = await jiti.import("./useAgentSession.ts");
-const { clearDraft, getDraft, setDraft } = await jiti.import("@/lib/draft-store");
-const { deleteSessionViewSnapshot, getSessionViewSnapshot } = await jiti.import("@/lib/session-view-cache");
+const { clearDraft, getDraft, setDraft } = await jiti.import("@/lib/chat-input/draft-store");
+const { deleteSessionViewSnapshot, getSessionViewSnapshot } = await jiti.import("@/lib/agent-session/session-view-cache");
 
 globalThis.document ??= Object.assign(new EventTarget(), { visibilityState: "visible" });
 globalThis.window ??= new EventTarget();

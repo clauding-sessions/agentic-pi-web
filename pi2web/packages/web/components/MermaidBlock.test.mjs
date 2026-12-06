@@ -10,9 +10,9 @@ const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { MermaidBlock } = await jiti.import("./MermaidBlock.tsx");
 const { CodeBlock } = await jiti.import("./CodeBlock.tsx");
-const { downloadMermaidSvg } = await jiti.import("@/lib/svg-download");
+const { downloadMermaidSvg } = await jiti.import("@/lib/markdown/svg-download");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
-const { loadPrismLanguages } = await jiti.import("@/lib/prism-languages");
+const { loadPrismLanguages } = await jiti.import("@/lib/markdown/prism-languages");
 
 // Simple sequenceDiagram for testing
 const mermaidSrc = `sequenceDiagram

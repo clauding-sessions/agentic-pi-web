@@ -1,8 +1,8 @@
 // Settings › Skills' model (components/SkillsConfig.tsx): a skill's scope and the list's groups,
 // what a group switch changes, update keys, and reading a skill's instructions and the documents they link.
 import type { SkillInfo as Skill, SkillToggleResult } from "@/lib/api-types";
-import { parseFrontmatter } from "@/lib/frontmatter";
-import { itemsToSwitch } from "@/lib/settings-ui";
+import { parseFrontmatter } from "@/lib/markdown/frontmatter";
+import { itemsToSwitch } from "@/lib/settings/settings-ui";
 import type { Translate } from "@/lib/i18n/types";
 
 export type SkillScope = "global" | "project" | "path";

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { readProjectTrust, trustProject } from "@/lib/api/project-trust";
 import { errorMessage } from "@/lib/errors";
-import type { ProjectTrustFailure } from "@/lib/project-trust-listing";
+import type { ProjectTrustFailure } from "@/lib/sessions/project-trust-listing";
 
 export function useProjectTrust(projectTrustCwd: string | null, onTrusted: () => void) {
   const [projectTrust, setProjectTrust] = useState<ProjectTrustStatus | null>(null);

@@ -1,7 +1,7 @@
 // An audio file in the viewer: a player, its size and length, reloaded when the file changes.
 
 import { useState } from "react";
-import { getFileName, getRelativeFilePath } from "@/lib/file-paths";
+import { getFileName, getRelativeFilePath } from "@/lib/files/file-paths";
 import { useI18n } from "@/hooks/useI18n";
 import { useWatchedPreview } from "@/hooks/file-viewer/useWatchedPreview";
 import { type FileViewerProps } from "@/lib/file-viewer/props";

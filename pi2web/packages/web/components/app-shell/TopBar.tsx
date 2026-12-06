@@ -11,7 +11,7 @@ import type { useBranchNavigation } from "@/hooks/useBranchNavigation";
 import type { ShellLayout } from "@/hooks/app-shell/useShellLayout";
 import type { useSystemInfo } from "@/hooks/app-shell/useSystemInfo";
 import type { ContextUsage, SessionStatsInfo } from "@/lib/pi-types";
-import { TOP_BAR_ICON_BUTTON_SIZE } from "@/lib/top-panel";
+import { TOP_BAR_ICON_BUTTON_SIZE } from "@/lib/layout/top-panel";
 
 interface Props {
   layout: ShellLayout;

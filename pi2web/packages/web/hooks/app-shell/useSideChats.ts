@@ -4,12 +4,12 @@
 
 import { useCallback, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { createSideChat, deleteSideChat } from "@/lib/api/side-chat";
-import { clearDraft } from "@/lib/draft-store";
-import { agentTabId } from "@/lib/file-tab-state";
+import { clearDraft } from "@/lib/chat-input/draft-store";
+import { agentTabId } from "@/lib/files/file-tab-state";
 import type { Translate } from "@/lib/i18n/types";
-import { sideChatHit } from "@/lib/session-search-hit";
-import { appendSideTab, sideTabsKey } from "@/lib/side-tab-state";
-import type { TopPanel } from "@/lib/top-panel";
+import { sideChatHit } from "@/lib/sessions/session-search-hit";
+import { appendSideTab, sideTabsKey } from "@/lib/layout/side-tab-state";
+import type { TopPanel } from "@/lib/layout/top-panel";
 import type { SessionInfo } from "@/lib/types";
 import { withoutKey } from "@pi2web/shared/record-keys";
 

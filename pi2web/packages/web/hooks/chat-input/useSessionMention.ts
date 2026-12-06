@@ -5,10 +5,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { ComposerDraft } from "@/hooks/chat-input/useComposerDraft";
 import { listSessions } from "@/lib/api/sessions";
 import { autoGrowTextarea } from "@/lib/chat-input/textarea";
-import { extractHashQuery, filterSessionEntries, HASH_RESULT_LIMIT, type HashQueryMatch } from "@/lib/session-fuzzy";
-import { canAddSessionReference, type SessionReferenceTarget } from "@/lib/session-reference-target";
+import { extractHashQuery, filterSessionEntries, HASH_RESULT_LIMIT, type HashQueryMatch } from "@/lib/chat-input/session-fuzzy";
+import { canAddSessionReference, type SessionReferenceTarget } from "@/lib/chat-input/session-reference-target";
 import type { SessionInfo } from "@/lib/types";
-import { subscribeUpwardMenuMaxHeight } from "@/lib/upward-menu";
+import { subscribeUpwardMenuMaxHeight } from "@/lib/chat-input/upward-menu";
 
 interface Options {
   draft: ComposerDraft;
@@ -33,7 +33,7 @@ export function useSessionMention({ draft, cwd, textareaRef, extensionUiOpen }: 
 
   // A referenced session joins the composer as a chip: its text never enters the
   // textarea, so the draft stays the user's own words and the token is built
-  // when the message is sent (lib/session-reference-target.ts).
+  // when the message is sent (lib/chat-input/session-reference-target.ts).
   const addSessionReference = useCallback((reference: SessionReferenceTarget) => {
     const current = attachedReferencesRef.current;
     const next = canAddSessionReference(current, reference.id) ? [...current, reference] : current;

@@ -1,9 +1,9 @@
 // A message an extension posts while no run goes (`sendMessage({ display: true })` from a timer or
-// a watcher): read from the session and appended after the loaded window (lib/idle-message-read.ts).
+// a watcher): read from the session and appended after the loaded window (lib/agent-session/idle-message-read.ts).
 import { useCallback, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { readSessionContext } from "@/lib/api/sessions";
-import { createIdleMessageReads, entriesAfter } from "@/lib/idle-message-read";
-import { getSessionViewSnapshot, setSessionViewSnapshot } from "@/lib/session-view-cache";
+import { createIdleMessageReads, entriesAfter } from "@/lib/agent-session/idle-message-read";
+import { getSessionViewSnapshot, setSessionViewSnapshot } from "@/lib/agent-session/session-view-cache";
 import type { AgentMessage } from "@/lib/types";
 import type { SessionRuntime } from "./useSessionRuntime";
 import type { SessionView } from "./useSessionView";

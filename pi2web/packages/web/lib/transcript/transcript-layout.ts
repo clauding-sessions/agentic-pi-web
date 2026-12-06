@@ -1,10 +1,10 @@
 // The chat transcript's rows: which message shows where, and how a finished turn folds its steps
 // (thinking, tool calls, extension messages) into "process details" above its final answer. The
 // chat renders these rows; nothing here touches React or the DOM.
-import { collapsesProcessDetails, countToolCallBlocks, findFinalAssistantIndex, getDisplayableAssistantBlocks, hasAssistantAnswer, sumCost } from "@/lib/message-display";
-import { getTurnDurationMs } from "@/lib/turn-duration";
-import { getFinalAnswerViews, keepWrittenFiles, type FinalAnswerViews } from "@/lib/turn-views";
-import { extractTurnWrittenFiles, type WrittenFile } from "@/lib/turn-written-files";
+import { collapsesProcessDetails, countToolCallBlocks, findFinalAssistantIndex, getDisplayableAssistantBlocks, hasAssistantAnswer, sumCost } from "@/lib/transcript/message-display";
+import { getTurnDurationMs } from "@/lib/transcript/turn-duration";
+import { getFinalAnswerViews, keepWrittenFiles, type FinalAnswerViews } from "@/lib/transcript/turn-views";
+import { extractTurnWrittenFiles, type WrittenFile } from "@/lib/transcript/turn-written-files";
 import type { AgentMessage, AssistantContentBlock, AssistantMessage, ToolResultMessage } from "@/lib/types";
 import { hasTurnRef, isHiddenCustomMessage } from "@pi2web/shared/message-display";
 import { getTranscriptNotices, summarizeCacheMisses, type CacheMissSummary } from "@pi2web/shared/transcript-notices";

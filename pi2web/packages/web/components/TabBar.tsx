@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { getFileIcon } from "./FileIcons";
 import { useHorizontalStrip } from "@/hooks/useHorizontalStrip";
 import { useI18n } from "@/hooks/useI18n";
-import type { Tab } from "@/lib/file-tab-state";
+import type { Tab } from "@/lib/files/file-tab-state";
 
 interface Props {
   tabs: Tab[];

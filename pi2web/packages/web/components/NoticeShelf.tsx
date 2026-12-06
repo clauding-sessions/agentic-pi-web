@@ -2,8 +2,8 @@
 // dot, its full text with links and terminal art kept, scrolling past a height limit; hovering one pauses it.
 
 import { Fragment } from "react";
-import { splitNoticeLinks, splitNoticeText } from "@/lib/notice-text";
-import type { NoticeItem } from "@/lib/notice-queue";
+import { splitNoticeLinks, splitNoticeText } from "@/lib/agent-session/notice-text";
+import type { NoticeItem } from "@/lib/agent-session/notice-queue";
 
 // A one-line notice is exactly as tall as its entrance animation pins it, and
 // its line sits dead centre: the two 1px borders, a 21px line box (14px at

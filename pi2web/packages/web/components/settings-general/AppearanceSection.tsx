@@ -1,7 +1,7 @@
 // Settings › General › Appearance: the theme, each shown in its own colours.
 import { useI18n } from "@/hooks/useI18n";
 import { useTheme } from "@/hooks/useTheme";
-import { THEME_OPTIONS } from "@/lib/theme";
+import { THEME_OPTIONS } from "@/lib/appearance/theme";
 
 export function AppearanceSection() {
   const { t } = useI18n();

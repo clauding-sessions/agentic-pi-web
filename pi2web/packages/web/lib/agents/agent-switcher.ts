@@ -1,9 +1,9 @@
 // What the Agents switcher (components/AgentSessionPanel.tsx) and the Agents strip show of a family's sessions:
 // titles, a run's status colour, the usage tooltip and a row's age.
 
-import type { SessionUsageSummary } from "./session-stats";
-import { formatActiveDuration } from "./session-stats-format";
-import type { SessionInfo, SubagentSessionStatus } from "./types";
+import type { SessionUsageSummary } from "../sessions/session-stats";
+import { formatActiveDuration } from "../sessions/session-stats-format";
+import type { SessionInfo, SubagentSessionStatus } from "../types";
 
 export function usageTooltip(usage: SessionUsageSummary, t: (key: string) => string, locale: string): string {
   const { tokens } = usage;

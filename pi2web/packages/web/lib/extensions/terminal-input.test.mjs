@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { importSystemPi, skipWithoutPi } from "../test-support/system-pi.mjs";
+import { importSystemPi, skipWithoutPi } from "../../test-support/system-pi.mjs";
 
 async function loadSubject() {
   return import("./terminal-input.ts");

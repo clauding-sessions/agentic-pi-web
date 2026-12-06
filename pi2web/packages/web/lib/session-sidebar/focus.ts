@@ -1,6 +1,6 @@
 // Where focus goes in the session sidebar when the control that had it is
 // disabled, hidden or covered by a view sliding in.
-import { focusIfLost, type FocusDocument } from "@/lib/stacked-dialog";
+import { focusIfLost, type FocusDocument } from "@/lib/layout/stacked-dialog";
 
 /**
  * focusIfLost, also when focus is still on an element that is no longer

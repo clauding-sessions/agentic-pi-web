@@ -6,7 +6,7 @@ import { errorMessage } from "@/lib/errors";
 import type { SelectSessionOptions } from "@/lib/session-sidebar/control";
 import type { SessionRow } from "@/lib/session-sidebar/types";
 import { sessionRowTitle, toastTitle } from "@/lib/session-tree/title";
-import { forkFailureMessage } from "@/lib/sidebar-actions";
+import { forkFailureMessage } from "@/lib/session-sidebar/sidebar-actions";
 import type { SessionInfo } from "@/lib/types";
 import type { SessionList } from "./useSessionList";
 import type { SidebarFocus } from "./useSidebarFocus";

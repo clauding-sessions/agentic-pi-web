@@ -2,7 +2,7 @@
 // an answer. Nothing here touches React; components/message-view/ draws what these return.
 import { formatNoticeTokens } from "@pi2web/shared/transcript-notices";
 import type { AgentMessage, AssistantMessage, CustomMessage, ImageContent, TextContent, ToolResultMessage, UserMessage } from "@/lib/types";
-import { recordedMs } from "@/lib/turn-duration";
+import { recordedMs } from "@/lib/transcript/turn-duration";
 
 /** Below this a tool card shows no time: it would read 0.0s on every quick read or search. */
 export const TOOL_DURATION_MIN_MS = 100;

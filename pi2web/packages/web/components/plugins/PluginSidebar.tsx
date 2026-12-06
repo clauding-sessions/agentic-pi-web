@@ -2,8 +2,8 @@
 // under a group switch, and the add button below.
 import type { PluginsController } from "@/hooks/usePlugins";
 import { useI18n } from "@/hooks/useI18n";
-import { extensionKey, packageKey, statusColor } from "@/lib/plugins";
-import { scopeLabel } from "@/lib/settings-ui";
+import { extensionKey, packageKey, statusColor } from "@/lib/settings/plugins";
+import { scopeLabel } from "@/lib/settings/settings-ui";
 import {
   ConfigListAction,
   ConfigSidebar,

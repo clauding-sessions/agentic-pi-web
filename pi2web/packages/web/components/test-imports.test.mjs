@@ -8,7 +8,7 @@ import test from "node:test";
 // component through one of these modules (the I18n context, the draft store)
 // must import it as the components do, "@/<path>", or it writes to a copy the
 // component never reads.
-const SHARED_STATE_MODULES = ["hooks/useI18n", "lib/draft-store"];
+const SHARED_STATE_MODULES = ["hooks/useI18n", "lib/chat-input/draft-store"];
 const ROOTS = ["app", "components", "hooks", "lib", "public"];
 
 test("tests import shared-state modules without their extension, as the components do", () => {

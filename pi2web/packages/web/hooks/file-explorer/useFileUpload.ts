@@ -6,9 +6,9 @@ import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "reac
 import { useI18n } from "@/hooks/useI18n";
 import { checkUpload, uploadFiles, type UploadConflictStrategy } from "@/lib/api/files";
 import { errorMessage } from "@/lib/errors";
-import { conflictQuestion, uploadSummary, type FileExplorerToast, type UploadPhase } from "@/lib/file-explorer";
-import { getRelativeFilePath, joinFilePath } from "@/lib/file-paths";
-import { fileUploadItems, MAX_UPLOAD_TOTAL_BYTES, pickedFolderItems, uploadTotalBytes, type CollectedUpload, type UploadItem } from "@/lib/file-upload";
+import { conflictQuestion, uploadSummary, type FileExplorerToast, type UploadPhase } from "@/lib/files/file-explorer";
+import { getRelativeFilePath, joinFilePath } from "@/lib/files/file-paths";
+import { fileUploadItems, MAX_UPLOAD_TOTAL_BYTES, pickedFolderItems, uploadTotalBytes, type CollectedUpload, type UploadItem } from "@/lib/files/file-upload";
 import { formatImageBytes } from "@pi2web/shared/model-image-limits";
 import type { FileTree } from "./useFileTree";
 

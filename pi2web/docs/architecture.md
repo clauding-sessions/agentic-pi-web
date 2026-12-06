@@ -97,6 +97,16 @@ registers every module and wires what modules share.
 | Service | `lib/api/` | The only place that asks the server: `fetch`, `EventSource`, `XMLHttpRequest` (uploads with progress), `sendBeacon`, and the only place that names an `/api/` URL (a link's `href`, `window.open`). One file per API area, typed answers, errors as `ApiError` with the route's message. |
 | Model | `lib/` (rest) | Pure functions and types: parsing, formatting, state reducers. Plain `.ts`: no React, no hook, no component, no `fetch`; from `lib/api/` only types. |
 
+The models in `lib/` sit in one folder per area, named like the hooks and
+views that use them: `agent-session`, `chat-input`, `transcript`, `tools`,
+`markdown`, `files`, `file-viewer`, `sessions`, `session-sidebar`,
+`session-tree`, `group-drag`, `navigation`, `layout`, `settings` (and `mcp-settings`,
+`models-settings`, `agents`), `extensions`, `debug`, `browser`, `appearance`,
+`i18n`, `workflows`. Only the shapes every area reads stay at the top
+(`types.ts`, `pi-types.ts`, `pi-sdk-types.ts`, `api-types.ts`), with a few
+helpers of no area (`errors.ts`, `delay.ts`, `random-id.ts`, `versions.ts`).
+Inside `lib/` a file imports relatively; any other folder imports `@/lib/…`.
+
 What the server and the page share (the shapes of answers, the rules both
 apply) lives in `@pi2web/shared` and is imported from there, not through a web
 file that forwards it. The rule of no forwards holds for the web app too.

@@ -2,7 +2,7 @@
 // preview (hidden a moment after it leaves, so it can cross the gap), never
 // while locked off; the pointer's position along the rail picks the turn.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loadMinimapPreviewLocked, saveMinimapPreviewLocked } from "@/lib/minimap-preview-lock";
+import { loadMinimapPreviewLocked, saveMinimapPreviewLocked } from "@/lib/transcript/minimap-preview-lock";
 
 const PREVIEW_HIDE_DELAY = 250;
 

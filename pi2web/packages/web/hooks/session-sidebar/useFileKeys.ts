@@ -2,9 +2,9 @@
 // state they act on: upload, new folder, refresh, ignored files, the changes
 // view and the file search.
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import type { FileExplorerHandle } from "@/lib/file-explorer";
+import type { FileExplorerHandle } from "@/lib/files/file-explorer";
 import { handOffDisabledKeyFocus } from "@/lib/session-sidebar/focus";
-import { saveShowIgnoredFiles } from "@/lib/sidebar-prefs";
+import { saveShowIgnoredFiles } from "@/lib/session-sidebar/sidebar-prefs";
 import type { SidebarFocus } from "./useSidebarFocus";
 import type { SidebarPanels } from "./useSidebarPanels";
 import type { SidebarPrefs } from "./useSidebarPrefs";

@@ -4,7 +4,7 @@ import { ImagePreview } from "@/components/ImagePreview";
 import { useI18n } from "@/hooks/useI18n";
 import type { AttachedImage } from "@/lib/chat-input/attachments";
 import { formatShortRelativeTime } from "@/lib/i18n/format";
-import { referenceTitle, type SessionReferenceTarget } from "@/lib/session-reference-target";
+import { referenceTitle, type SessionReferenceTarget } from "@/lib/chat-input/session-reference-target";
 
 function RemoveIcon() {
   return (

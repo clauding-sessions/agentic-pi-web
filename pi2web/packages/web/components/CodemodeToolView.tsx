@@ -6,7 +6,7 @@ import {
   formatCodemodeDuration,
   type CodemodeCallStatus,
   type CodemodeCallView,
-} from "@/lib/codemode-view";
+} from "@/lib/tools/codemode-view";
 
 // The tool calls a codemode script made, listed under the script in its card.
 // Those calls never reach the model as tool calls of their own, so they are

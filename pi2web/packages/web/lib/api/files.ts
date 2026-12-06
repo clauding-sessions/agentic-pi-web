@@ -1,10 +1,10 @@
 // Files through /api/files: the viewer's reads and live watch, and the
 // explorer's new folder, move and delete. A path goes into the URL encoded per
-// segment (lib/file-paths.ts); `sessionId` lets a session read the files it
+// segment (lib/files/file-paths.ts); `sessionId` lets a session read the files it
 // was granted outside the allowed folders.
-import { encodeFilePathForApi } from "../file-paths";
-import type { UploadError, UploadItem } from "../file-upload";
-import { pageId } from "../page-debug";
+import { encodeFilePathForApi } from "../files/file-paths";
+import type { UploadError, UploadItem } from "../files/file-upload";
+import { pageId } from "../debug/page-debug";
 import { ensureOk, jsonRequest, readOkJson } from "./http";
 
 export type FileApiType = "read" | "download" | "meta" | "preview" | "watch";
@@ -113,7 +113,7 @@ export async function deleteFileEntry(source: string): Promise<void> {
   await manage(source, "delete", {});
 }
 
-/** Browser side of `POST /api/files/[...path]?type=upload`; mirrors `lib/file-upload.ts`. */
+/** Browser side of `POST /api/files/[...path]?type=upload`; mirrors `lib/files/file-upload.ts`. */
 export type UploadConflictStrategy = "error" | "overwrite" | "skip";
 
 export interface UploadResponse {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { plantUmlSvgUrl } from "@/lib/plantuml";
+import { plantUmlSvgUrl } from "@/lib/markdown/plantuml";
 import { CodeBlock } from "./CodeBlock";
 import { DiagramZoomDialog, PreviewFrame, PreviewToggleButton } from "./diagram/DiagramChrome";
 

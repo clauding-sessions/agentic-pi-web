@@ -7,7 +7,7 @@ import {
   type SplitDiffRow,
   type UnifiedDiffLine,
   unifiedDiffLines,
-} from "@/lib/patch";
+} from "@/lib/tools/patch";
 
 // The same rows the tool card's split diff parses, in one column; see `unifiedDiffLines()`.
 export type DiffLine = UnifiedDiffLine;

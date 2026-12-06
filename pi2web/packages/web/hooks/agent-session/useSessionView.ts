@@ -3,7 +3,7 @@
 // the latest one from callbacks and the unmount cleanup without re-subscribing them.
 import { useMemo, useRef, useState } from "react";
 import type { SessionData } from "@/lib/api/sessions";
-import { messageRenderKeys } from "@/lib/message-keys";
+import { messageRenderKeys } from "@/lib/transcript/message-keys";
 import type { AgentMessage } from "@/lib/types";
 
 export function useSessionView(isNew: boolean) {
@@ -13,7 +13,7 @@ export function useSessionView(isNew: boolean) {
   const [activeLeafId, setActiveLeafId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AgentMessage[]>([]);
   const [entryIds, setEntryIds] = useState<string[]>([]);
-  // Entry ids that took over a run's message keys when the file was read again (lib/message-keys.ts).
+  // Entry ids that took over a run's message keys when the file was read again (lib/transcript/message-keys.ts).
   const [messageKeyAliases, setMessageKeyAliases] = useState<ReadonlyMap<string, string>>(() => new Map());
   // Entry ids of user messages sent during the run, for their "New session" only (withLiveUserEntryId()).
   const [liveUserEntryIds, setLiveUserEntryIds] = useState<ReadonlyMap<AgentMessage, string>>(() => new Map());

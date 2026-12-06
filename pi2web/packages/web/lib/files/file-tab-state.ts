@@ -1,8 +1,8 @@
 // The files panel's tabs: opening one, keeping its viewer's state, following a file that moved or was deleted,
 // and each project's set of tabs parked while another project is shown.
 
-import type { FileLineRange } from "./file-links";
-import type { FileViewerDisplayMode, FileViewerState } from "./file-viewer/state";
+import type { FileLineRange } from "../markdown/file-links";
+import type { FileViewerDisplayMode, FileViewerState } from "../file-viewer/state";
 
 /** A tab of the files panel: a file, or a subagent's or side chat's session. */
 export interface Tab {

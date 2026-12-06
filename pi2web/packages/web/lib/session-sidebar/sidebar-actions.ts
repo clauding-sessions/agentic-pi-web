@@ -13,8 +13,8 @@
  * right after opening would leave the tab.
  */
 
-import { projectNameOf } from "./session-tree/families";
-import type { SidebarFamilyStatus, SidebarProject, SidebarRow } from "./session-tree/types";
+import { projectNameOf } from "../session-tree/families";
+import type { SidebarFamilyStatus, SidebarProject, SidebarRow } from "../session-tree/types";
 import type { SessionUiStateRequest } from "@pi2web/shared/ui-state";
 
 export type SessionMenuActionId =

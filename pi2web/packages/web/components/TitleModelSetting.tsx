@@ -2,7 +2,7 @@
 // message (`/api/sessions/title-settings`); the session's own model when none.
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import type { ModelsData } from "@/lib/models-cache";
+import type { ModelsData } from "@/lib/models-settings/models-cache";
 import { readTitleModel, saveTitleModel, type TitleModel } from "@/lib/api/general-settings";
 import { readModels } from "@/lib/api/models";
 

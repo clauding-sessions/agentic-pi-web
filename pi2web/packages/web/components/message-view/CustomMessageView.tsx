@@ -2,8 +2,8 @@ import { useState } from "react";
 import { MarkdownBody } from "@/components/MarkdownBody";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { useI18n } from "@/hooks/useI18n";
-import type { FileLinkTarget } from "@/lib/file-links";
-import { formatCustomType, formatTime, getMessageImages, getMessageText, safeJson } from "@/lib/message-view";
+import type { FileLinkTarget } from "@/lib/markdown/file-links";
+import { formatCustomType, formatTime, getMessageImages, getMessageText, safeJson } from "@/lib/transcript/message-view";
 import type { CustomMessage } from "@/lib/types";
 import { ImageThumbnails } from "./ImageThumbnails";
 

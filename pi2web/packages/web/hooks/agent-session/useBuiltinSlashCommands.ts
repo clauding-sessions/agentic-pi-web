@@ -2,17 +2,17 @@
 // /name, /session, a bare /mcp, /copy, /clone and /side, and the side chat they and the
 // selected-text popover start.
 import { useCallback, type RefObject } from "react";
-import type { BuiltinSlashCommandResult, SlashCommandInfo } from "@/lib/agent-session-types";
+import type { BuiltinSlashCommandResult, SlashCommandInfo } from "@/lib/agent-session/agent-session-types";
 import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { sendAgentCommand, type AgentStateResponse } from "@/lib/api/agent";
 import { createSideChat, SIDE_REFUSAL_MESSAGES } from "@/lib/api/side-chat";
-import { copyText } from "@/lib/clipboard";
+import { copyText } from "@/lib/browser/clipboard";
 import type { TranslationParams } from "@/lib/i18n/types";
-import { bareMcpOpensSettings } from "@/lib/mcp-command";
-import type { NoticeType } from "@/lib/notice-queue";
+import { bareMcpOpensSettings } from "@/lib/agent-session/mcp-command";
+import type { NoticeType } from "@/lib/agent-session/notice-queue";
 import type { SessionStatsInfo } from "@/lib/pi-types";
-import { formatSessionSummary } from "@/lib/session-stats-format";
-import type { SettingsSection } from "@/lib/settings-navigation";
+import { formatSessionSummary } from "@/lib/sessions/session-stats-format";
+import type { SettingsSection } from "@/lib/settings/settings-navigation";
 import type { SessionInfo } from "@/lib/types";
 import type { RunState } from "./useRunState";
 import type { SessionRuntime } from "./useSessionRuntime";
@@ -166,7 +166,7 @@ export function useBuiltinSlashCommands({
 
         case "mcp": {
           // Only a bare /mcp, and only when pi's built-in MCP extension owns it or
-          // nothing does (lib/mcp-command.ts): another extension's /mcp is sent as
+          // nothing does (lib/agent-session/mcp-command.ts): another extension's /mcp is sent as
           // before, and so is every subcommand, since `/mcp login`, `logout` and
           // `reconnect` act on this session's own connections. Returning before
           // onSend leaves no "/mcp" bubble and no sidebar row for a new chat; a

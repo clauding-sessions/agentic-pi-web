@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { handleGlobalEscape, registerAbortHandler } from "../hooks/useKeyboardShortcuts.ts";
+import { handleGlobalEscape, registerAbortHandler } from "../../hooks/useKeyboardShortcuts.ts";
 import {
   focusAfterChange,
   focusIfLost,

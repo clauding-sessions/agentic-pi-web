@@ -9,9 +9,9 @@ import {
   revokeImagePreview,
   type AttachedImage,
 } from "@/lib/chat-input/attachments";
-import { clearDraft, getDraft, setDraft } from "@/lib/draft-store";
-import { MAX_ATTACHED_IMAGE_BYTES, MAX_ATTACHED_IMAGES } from "@/lib/image-attachments";
-import type { SessionReferenceTarget } from "@/lib/session-reference-target";
+import { clearDraft, getDraft, setDraft } from "@/lib/chat-input/draft-store";
+import { MAX_ATTACHED_IMAGE_BYTES, MAX_ATTACHED_IMAGES } from "@/lib/chat-input/image-attachments";
+import type { SessionReferenceTarget } from "@/lib/chat-input/session-reference-target";
 
 interface Options {
   draftKey: string | undefined;

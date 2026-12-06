@@ -10,7 +10,7 @@ import { createJiti } from "jiti";
 const source = (await Promise.all(["./useWorkspaceNavigation.ts", "./useSessionLifecycle.ts", "./useNewSessionBar.ts"]
   .map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n");
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
-const draftStore = await jiti.import("@/lib/draft-store");
+const draftStore = await jiti.import("@/lib/chat-input/draft-store");
 
 // A callback's source up to the next declaration (`nextName`), or up to a raw anchor (a "\n…").
 function callbackBody(name, nextName) {
@@ -407,7 +407,7 @@ test("the composer's bar moves the fresh composer's draft and model picks instea
 });
 
 test("the bar of the new composer shows the bar's own move until the sidebar reports it", async () => {
-  const { contextForCwd } = await jiti.import("@/lib/new-session-context.ts");
+  const { contextForCwd } = await jiti.import("@/lib/sessions/new-session-context.ts");
   const callbacks = [
     callbackBody("handleSidebarNewSessionContext", "handlePickNewSessionContext"),
     callbackBody("handlePickNewSessionContext", "pickNewSessionContextRef"),

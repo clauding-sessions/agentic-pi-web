@@ -1,16 +1,16 @@
 // What runs in the session now, as the chat shows it: a run and its phase, the streamed reply,
 // running tool calls, a `!` command, a compaction, the retry banner, the queue.
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CompactResultInfo, PendingBash, QueuedMessages } from "@/lib/agent-session-types";
-import type { AgentPhase } from "@/lib/chat-phase-label";
-import { createStreamingStore } from "@/lib/streaming-message";
-import { NO_TOOL_CLOCKS, type ToolClocks } from "@/lib/tool-clock";
+import type { CompactResultInfo, PendingBash, QueuedMessages } from "@/lib/agent-session/agent-session-types";
+import type { AgentPhase } from "@/lib/agent-session/chat-phase-label";
+import { createStreamingStore } from "@/lib/transcript/streaming-message";
+import { NO_TOOL_CLOCKS, type ToolClocks } from "@/lib/tools/tool-clock";
 import type { ToolResultMessage } from "@/lib/types";
 import type { SessionRuntime } from "./useSessionRuntime";
 
 export function useRunState({ agentRunningRef }: Pick<SessionRuntime, "agentRunningRef">) {
   const [activeToolResults, setActiveToolResults] = useState<Map<string, ToolResultMessage>>(new Map());
-  // Running tool calls' clocks, on `performance.now()` (lib/tool-clock.ts).
+  // Running tool calls' clocks, on `performance.now()` (lib/tools/tool-clock.ts).
   const [toolClocks, setToolClocks] = useState<ToolClocks>(NO_TOOL_CLOCKS);
   // Outside React state: a streamed chunk must not re-render the whole chat (see StreamingStore).
   const [streamingStore] = useState(createStreamingStore);

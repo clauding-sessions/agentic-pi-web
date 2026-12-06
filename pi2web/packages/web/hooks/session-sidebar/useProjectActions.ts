@@ -3,8 +3,8 @@
 // files, a new browser tab, the OS file manager).
 import { useCallback } from "react";
 import { MAX_SESSION_UI_IDS_PER_REQUEST, type ProjectMovePosition, type SessionUiStateRequest } from "@pi2web/shared/ui-state";
-import { newSessionTargetForProject } from "@/lib/new-session-context";
-import { newSessionDeepLink } from "@/lib/session-links";
+import { newSessionTargetForProject } from "@/lib/sessions/new-session-context";
+import { newSessionDeepLink } from "@/lib/navigation/session-links";
 import type { SidebarProject } from "@/lib/session-tree/types";
 import type { FileManager } from "./useFileManager";
 import type { FocusAfterCommit } from "./useFocusAfterCommit";

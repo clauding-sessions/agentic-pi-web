@@ -2,13 +2,13 @@
 // that runs no agent, events missed while the stream was down, a page that comes back. The
 // server's state settles the run through the same path as its own events, and only once.
 import { useCallback, useEffect, useRef, type RefObject } from "react";
-import type { AgentEndInfo } from "@/lib/agent-session-types";
+import type { AgentEndInfo } from "@/lib/agent-session/agent-session-types";
 import { normalizeQueuedMessages } from "@/lib/agent-session/live-state";
 import { readAgentState, readAgentStatus, type AgentStateResponse } from "@/lib/api/agent";
 import { ApiError } from "@/lib/api/http";
-import { runStatePhase } from "@/lib/chat-phase-label";
+import { runStatePhase } from "@/lib/agent-session/chat-phase-label";
 import { delay } from "@/lib/delay";
-import type { ExtensionStatusItem, ExtensionWidgetItem } from "@/lib/extension-ui-types";
+import type { ExtensionStatusItem, ExtensionWidgetItem } from "@/lib/extensions/extension-ui-types";
 import type { RunState } from "./useRunState";
 import type { SessionRuntime } from "./useSessionRuntime";
 

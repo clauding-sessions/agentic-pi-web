@@ -4,9 +4,9 @@
 import { useCallback, useRef, useState } from "react";
 import { createDefaultCwd, validateCwd } from "@/lib/api/folders";
 import { errorMessage } from "@/lib/errors";
-import type { NewSessionTarget } from "@/lib/new-session-context";
+import type { NewSessionTarget } from "@/lib/sessions/new-session-context";
 import type { ValidatedProject } from "@/lib/session-sidebar/types";
-import { loadLastCustomCwd, saveLastCustomCwd } from "@/lib/sidebar-storage";
+import { loadLastCustomCwd, saveLastCustomCwd } from "@/lib/session-sidebar/sidebar-storage";
 import type { FocusAfterCommit } from "./useFocusAfterCommit";
 
 /** Who opened the picker: the files tab's project list, or the composer's bar. */

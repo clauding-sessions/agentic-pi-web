@@ -8,7 +8,7 @@ import type {
   DebugTrackedEventSource,
   DebugTrackedEventSourceKind,
   DebugWrapperSnapshot,
-} from "@/lib/debug-types";
+} from "@/lib/debug/debug-types";
 import type { SubagentSessionStatus } from "@/lib/types";
 import type { Translate } from "@/lib/i18n/types";
 import type { DebugPollFailure } from "./poller";

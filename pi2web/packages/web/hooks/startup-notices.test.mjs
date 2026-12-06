@@ -4,7 +4,7 @@ import ts from "typescript";
 
 // TypeScript 6 prefixes its output with "use strict"; the excerpt must stay an expression.
 const USE_STRICT = /^"use strict";\s*/;
-import { createShownNotices, extensionErrorMessage } from "../lib/startup-issues.ts";
+import { createShownNotices, extensionErrorMessage } from "../lib/agent-session/startup-issues.ts";
 import { readSources } from "../test-support/sources.mjs";
 
 // A session's wrapper tells its startup issues to every stream it opens, under the same ids

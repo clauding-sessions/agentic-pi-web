@@ -1,7 +1,7 @@
 // What a running tool call's events change while the run goes: the phase line
-// (lib/chat-phase-label.ts) and the live results of shells and codemode scripts.
-import type { AgentPhase } from "@/lib/chat-phase-label";
-import { CODEMODE_TOOL_NAME } from "@/lib/codemode-view";
+// (lib/agent-session/chat-phase-label.ts) and the live results of shells and codemode scripts.
+import type { AgentPhase } from "@/lib/agent-session/chat-phase-label";
+import { CODEMODE_TOOL_NAME } from "@/lib/tools/codemode-view";
 import type { ToolResultMessage } from "@/lib/types";
 
 /** A call started: it joins the running ones, once. */

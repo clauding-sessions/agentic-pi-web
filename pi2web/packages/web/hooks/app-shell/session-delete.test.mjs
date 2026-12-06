@@ -10,7 +10,7 @@ import { createJiti } from "jiti";
 const lifecycleSource = await readFile(new URL("./useSessionLifecycle.ts", import.meta.url), "utf8");
 const sideChatsSource = await readFile(new URL("./useSideChats.ts", import.meta.url), "utf8");
 const shellSource = await readFile(new URL("../../components/AppShell.tsx", import.meta.url), "utf8");
-const { agentTabId } = await createJiti(import.meta.url, { tsconfigPaths: true }).import("@/lib/file-tab-state.ts");
+const { agentTabId } = await createJiti(import.meta.url, { tsconfigPaths: true }).import("@/lib/files/file-tab-state.ts");
 
 function handleSessionDeletedBody() {
   const start = lifecycleSource.indexOf("  const handleSessionDeleted = useCallback");

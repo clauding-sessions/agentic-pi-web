@@ -1,16 +1,16 @@
 import { createContext, Fragment, memo, useContext, useMemo, useState, type ComponentProps, type MouseEvent, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import { useI18n } from "@/hooks/useI18n";
-import { copyText } from "@/lib/clipboard";
-import { resolveLocalFileHref, resolveLocalFileLink, shouldOpenLocalFileInApp, type FileLinkTarget } from "@/lib/file-links";
+import { copyText } from "@/lib/browser/clipboard";
+import { resolveLocalFileHref, resolveLocalFileLink, shouldOpenLocalFileInApp, type FileLinkTarget } from "@/lib/markdown/file-links";
 import { fileUrl } from "@/lib/api/files";
-import { isAudioPath, isVideoPath } from "@/lib/file-types";
+import { isAudioPath, isVideoPath } from "@/lib/files/file-types";
 import { isExternalMarkdownHref, jumpToMarkdownFragment, markdownAppUrlTransform, markdownUrlTransform } from "@/lib/markdown/links";
 import { markdownDocumentRehypePlugins, markdownRehypePlugins } from "@/lib/markdown/rehype";
 import { markdownRemarkPlugins, markdownTextLayoutRemarkPlugins, markdownUserRemarkPlugins } from "@/lib/markdown/remark";
 import { normalizeDisplayMath } from "@/lib/markdown/display-math";
-import { parseFenceBlock, splitMarkdownBlocks } from "@/lib/markdown-blocks";
-import { isPlantUmlLang } from "@/lib/plantuml";
+import { parseFenceBlock, splitMarkdownBlocks } from "@/lib/markdown/markdown-blocks";
+import { isPlantUmlLang } from "@/lib/markdown/plantuml";
 import { ImagePreview } from "./ImagePreview";
 import { MermaidBlock } from "./MermaidBlock";
 import { CodeBlock } from "./CodeBlock";
@@ -74,7 +74,7 @@ function MathDisplay({ source, children }: { source: string; children: ReactNode
   const [copied, setCopied] = useState(false);
   const copy = () => {
     // A refused copy is silent: no "Copied", and the rejection is handled
-    // so it never surfaces as an unhandled one (lib/clipboard.ts).
+    // so it never surfaces as an unhandled one (lib/browser/clipboard.ts).
     copyText(source).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);

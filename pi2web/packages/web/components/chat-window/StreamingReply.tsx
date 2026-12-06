@@ -1,9 +1,9 @@
 // The reply being streamed: the one part of the chat a chunk re-renders.
 import { memo, useLayoutEffect } from "react";
 import { selectStreamingMessage, useStreamingSelector } from "@/hooks/useStreamingSelector";
-import type { FileLinkTarget } from "@/lib/file-links";
-import { streamRateKey } from "@/lib/stream-token-rate";
-import type { StreamingStore } from "@/lib/streaming-message";
+import type { FileLinkTarget } from "@/lib/markdown/file-links";
+import { streamRateKey } from "@/lib/transcript/stream-token-rate";
+import type { StreamingStore } from "@/lib/transcript/streaming-message";
 import type { ToolResultMessage } from "@/lib/types";
 import { MessageView } from "../MessageView";
 

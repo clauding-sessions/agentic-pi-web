@@ -1,7 +1,7 @@
 // A session row in the debug panel and the details under the chat's own: its listeners, runs, subagents and MCP servers.
 
 import type { ReactNode } from "react";
-import type { DebugSessionDetail, DebugSessionSummary } from "@/lib/debug-types";
+import type { DebugSessionDetail, DebugSessionSummary } from "@/lib/debug/debug-types";
 import type { SubagentSessionStatus } from "@/lib/types";
 import { StatusIcon } from "@/components/agent-switcher/AgentIcons";
 import { MCP_SESSION_STATE_KEYS } from "@/lib/mcp-settings/groups";
@@ -16,7 +16,7 @@ import {
   shortDebugId,
   translateDebugCode,
 } from "@/lib/debug/format";
-import { formatBytes } from "@/lib/format-bytes";
+import { formatBytes } from "@/lib/files/format-bytes";
 import type { DebugPageReading } from "@/lib/debug/poller";
 import {
   barFraction,

@@ -1,7 +1,7 @@
 // Types only. The server side of this file lives in the bridge (T7.3); the web app needs just these shapes.
 
-import type { ThinkingLevel } from "./pi-sdk-types";
-import type { SubagentSessionStatus } from "./types";
+import type { ThinkingLevel } from "../pi-sdk-types";
+import type { SubagentSessionStatus } from "../types";
 
 export type SubagentStatus = SubagentSessionStatus;
 

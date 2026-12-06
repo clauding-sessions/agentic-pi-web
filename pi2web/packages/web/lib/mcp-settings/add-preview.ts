@@ -7,7 +7,7 @@ import type { McpImportFieldValue, McpImportFillResult } from "@pi2web/shared/mc
 import type { McpImportFormat, McpImportServer } from "@pi2web/shared/mcp-import-types";
 import { type McpResolvedConfigValue, resolvedConfigValues } from "@pi2web/shared/mcp-config-values";
 import { SECRET_MASK } from "@pi2web/shared/mcp-secrets";
-import { formatMcpCommandLine, revealHiddenCharacters } from "@/lib/mcp-server-display";
+import { formatMcpCommandLine, revealHiddenCharacters } from "@/lib/mcp-settings/mcp-server-display";
 
 export interface McpAddPreview {
   source: McpImportFormat;

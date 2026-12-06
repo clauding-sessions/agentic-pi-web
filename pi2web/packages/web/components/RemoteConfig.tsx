@@ -8,7 +8,7 @@
 // T12.7); WireGuard has a section of its own (RemoteWireGuard). The view is read again every few seconds while open.
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { copyText } from "@/lib/clipboard";
+import { copyText } from "@/lib/browser/clipboard";
 import { errorMessage } from "@/lib/errors";
 import { formatRelativeTime } from "@/lib/i18n/format";
 import {
@@ -22,7 +22,7 @@ import {
   type ModelMode,
   type RemoteDevice,
   type RemoteView,
-} from "@/lib/remote";
+} from "@/lib/settings/remote";
 import {
   confirmInvitation,
   createInvitation,

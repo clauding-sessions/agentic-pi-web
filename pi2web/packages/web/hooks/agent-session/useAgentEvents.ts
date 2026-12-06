@@ -3,17 +3,17 @@
 // events go to useTranscriptEvents.
 import { useCallback, type RefObject } from "react";
 import { stripAnsi } from "@pi2web/shared/ansi";
-import type { AgentEndInfo } from "@/lib/agent-session-types";
+import type { AgentEndInfo } from "@/lib/agent-session/agent-session-types";
 import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { normalizeQueuedMessages, readCompactResult } from "@/lib/agent-session/live-state";
-import type { AgentEventLike } from "@/lib/agent-event-wire";
+import type { AgentEventLike } from "@/lib/agent-session/agent-event-wire";
 import { readAgentState, type AgentStateResponse } from "@/lib/api/agent";
-import { removeExtensionUiRequest, retainExtensionUiRequests } from "@/lib/extension-ui-queue";
-import type { ExtensionUiRequest } from "@/lib/extension-ui-types";
-import type { NoticeType } from "@/lib/notice-queue";
-import { deleteSessionViewSnapshot } from "@/lib/session-view-cache";
-import { extensionErrorMessage } from "@/lib/startup-issues";
-import { endedToolClocks } from "@/lib/tool-clock";
+import { removeExtensionUiRequest, retainExtensionUiRequests } from "@/lib/extensions/extension-ui-queue";
+import type { ExtensionUiRequest } from "@/lib/extensions/extension-ui-types";
+import type { NoticeType } from "@/lib/agent-session/notice-queue";
+import { deleteSessionViewSnapshot } from "@/lib/agent-session/session-view-cache";
+import { extensionErrorMessage } from "@/lib/agent-session/startup-issues";
+import { endedToolClocks } from "@/lib/tools/tool-clock";
 import type { AgentEventStream } from "./useAgentEventStream";
 import type { ExtensionUi } from "./useExtensionUi";
 import type { RunState } from "./useRunState";

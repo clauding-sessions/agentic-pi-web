@@ -2,7 +2,7 @@
 // watch reports a change. The newest request wins; `gitDiffResolved` says the first read for this file is in.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { GitFileDiffResponse } from "@/lib/git-types";
+import type { GitFileDiffResponse } from "@/lib/files/git-types";
 import { readGitDiff } from "@/lib/api/git";
 
 export function useGitDiff(cwd: string | undefined, filePath: string, sourceSessionId: string | null | undefined, gitRefreshKey: number | undefined) {

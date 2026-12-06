@@ -15,7 +15,7 @@ import {
   type MinimapTarget,
   type NodeInfo,
   type NodeLayout,
-} from "@/lib/chat-minimap";
+} from "@/lib/transcript/chat-minimap";
 import type { AgentMessage } from "@/lib/types";
 
 const MEASURE_THROTTLE_MS = 150;

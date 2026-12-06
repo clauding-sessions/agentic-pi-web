@@ -13,10 +13,10 @@ const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
 const { ProjectTrustDialog, ProjectTrustDialogView } = await jiti.import("./ProjectTrustDialog.tsx");
 const { ProjectTrustMcpSection } = await jiti.import("./project-trust/ProjectTrustMcpSection.tsx");
-const { projectTrustListingFrom } = await jiti.import("../lib/project-trust-listing.ts");
+const { projectTrustListingFrom } = await jiti.import("../lib/sessions/project-trust-listing.ts");
 const { enLocale } = await jiti.import("@/lib/i18n/messages/en.ts");
 // The dialog with its MCP section, its listing model and the hook that reads it.
-const source = await readSources(import.meta.url, "./ProjectTrustDialog.tsx", "./project-trust/", "../lib/project-trust-listing.ts", "../hooks/useProjectTrustListing.ts");
+const source = await readSources(import.meta.url, "./ProjectTrustDialog.tsx", "./project-trust/", "../lib/sessions/project-trust-listing.ts", "../hooks/useProjectTrustListing.ts");
 // Project trust and MCP types moved to the shared package; read them with the rest.
 const apiTypesSource = (await Promise.all(["../lib/api-types.ts", "../../shared/src/mcp-api-types.ts", "../../shared/src/mcp-api-responses.ts"]
   .map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n");
@@ -319,7 +319,7 @@ test("every string the dialog shows is translated", async () => {
   const literalKeys = [...source.matchAll(/\bt\("([^"]+)"/g)].map((match) => match[1]);
   const ternaryKeys = [...source.matchAll(/\? "([a-z]+\.[\w.-]+)" : "([a-z]+\.[\w.-]+)"/g)].flatMap((match) => [match[1], match[2]]);
   const returnedKeys = [...source.matchAll(/return "([a-z]+\.[\w.-]+)";/g)].map((match) => match[1]);
-  const helperSource = await readFile(new URL("../lib/mcp-server-display.ts", import.meta.url), "utf8");
+  const helperSource = await readFile(new URL("../lib/mcp-settings/mcp-server-display.ts", import.meta.url), "utf8");
   const helperKeys = [...helperSource.matchAll(/"(mcp\.[\w.-]+)"/g)].map((match) => match[1]);
   const reasonCodes = [...apiTypesSource.slice(
     apiTypesSource.indexOf("export type McpRefusalReason"),

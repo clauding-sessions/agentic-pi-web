@@ -37,11 +37,11 @@ function useStorage(initial) {
 const stored = (storage, key) => JSON.parse(storage.getItem(`pi-web:draft:${key}`) ?? "null");
 
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
-const store = await jiti.import("@/lib/draft-store");
+const store = await jiti.import("@/lib/chat-input/draft-store");
 
 /** A reload: a fresh copy of the module, with empty memory, over the same storage. */
 async function reload() {
-  return createJiti(import.meta.url, { tsconfigPaths: true, moduleCache: false }).import("@/lib/draft-store");
+  return createJiti(import.meta.url, { tsconfigPaths: true, moduleCache: false }).import("@/lib/chat-input/draft-store");
 }
 
 test("a session's draft text comes back after a reload, without its images", async () => {

@@ -170,7 +170,7 @@ What the composer sends is mostly pi's own: a steer or a follow-up is a
   transcript, read from its file (`readSessionFile`, no SDK). Prompts reach pi
   in the order they were sent, however long a quote takes to read; a later
   one never overtakes it. The browser keeps only the token format and the tag
-  name (`lib/session-reference-target.ts`).
+  name (`lib/chat-input/session-reference-target.ts`).
 - **`!` commands**: pi's `bash`. No prompt starts while one runs ("Cannot send
   a prompt while a shell command is running"); a steer or follow-up still
   joins a running reply, as in pi's TUI. Output reaches the page as

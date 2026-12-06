@@ -36,16 +36,16 @@ import { useShellLayout, useShellLayoutFollowsChat } from "@/hooks/app-shell/use
 import { useSideChats } from "@/hooks/app-shell/useSideChats";
 import { useSystemInfo } from "@/hooks/app-shell/useSystemInfo";
 import { useWorkspaceNavigation } from "@/hooks/app-shell/useWorkspaceNavigation";
-import { getFileName } from "@/lib/file-paths";
-import { startPageVisibilityTracking } from "@/lib/page-debug";
-import type { DebugClientSession } from "@/lib/debug-types";
-import type { ChatScrollPosition } from "@/lib/chat-scroll-position";
+import { getFileName } from "@/lib/files/file-paths";
+import { startPageVisibilityTracking } from "@/lib/debug/page-debug";
+import type { DebugClientSession } from "@/lib/debug/debug-types";
+import type { ChatScrollPosition } from "@/lib/transcript/chat-scroll-position";
 import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import type { SessionSidebarControl } from "@/lib/session-sidebar/control";
-import type { AgentEndInfo } from "@/lib/agent-session-types";
+import type { AgentEndInfo } from "@/lib/agent-session/agent-session-types";
 import type { ContextUsage, SessionStatsInfo } from "@/lib/pi-types";
 import { sessionExportUrl } from "@/lib/api/sessions";
-import { agentsButtonState } from "@/lib/session-family";
+import { agentsButtonState } from "@/lib/sessions/session-family";
 
 // The page: the session sidebar, the chat with its top bar, the right panel, and Settings. The
 // state lives in the hooks of hooks/app-shell; this file wires them together.

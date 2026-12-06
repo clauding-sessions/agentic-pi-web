@@ -5,12 +5,12 @@
 import { memo, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { formatRelativeTime, formatShortRelativeTime } from "@/lib/i18n/format";
-import { isImeKey } from "@/lib/ime";
-import { writeSessionDrag } from "@/lib/session-drag";
-import { isPlainActivation, sessionDeepLink } from "@/lib/session-links";
+import { isImeKey } from "@/lib/browser/ime";
+import { writeSessionDrag } from "@/lib/chat-input/session-drag";
+import { isPlainActivation, sessionDeepLink } from "@/lib/navigation/session-links";
 import { deleteConfirmTitle, sessionRowTitle } from "@/lib/session-tree/title";
 import type { SidebarLayout, SidebarRow } from "@/lib/session-tree/types";
-import { elementMenuAnchor } from "@/lib/sidebar-menu-placement";
+import { elementMenuAnchor } from "@/lib/session-sidebar/sidebar-menu-placement";
 import { splitForkSuffix } from "@pi2web/shared/session-fork-name";
 import type { SessionTreeHandlers } from "../SessionTree";
 import { ArchiveIcon, BranchIcon, MoreIcon, RestoreIcon, SpinnerIcon } from "../SidebarIcons";

@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import { useProjectTrustListing } from "@/hooks/useProjectTrustListing";
 import { useI18n } from "@/hooks/useI18n";
 import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
-import { revealHiddenCharacters } from "@/lib/mcp-server-display";
-import { openStackedDialog } from "@/lib/stacked-dialog";
-import { type ProjectTrustFailure, type ProjectTrustMcpListing, settledTrustNotice } from "@/lib/project-trust-listing";
+import { revealHiddenCharacters } from "@/lib/mcp-settings/mcp-server-display";
+import { openStackedDialog } from "@/lib/layout/stacked-dialog";
+import { type ProjectTrustFailure, type ProjectTrustMcpListing, settledTrustNotice } from "@/lib/sessions/project-trust-listing";
 import { ProjectTrustMcpSection, STATUS_ID } from "./project-trust/ProjectTrustMcpSection";
 
 const NOTICE_ID = "project-trust-notice";

@@ -6,7 +6,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { DEFAULT_IMAGE_MAX_BYTES, formatImageBytes, imageMaxBytes, parseImageMaxBytes, withImageMaxBytes } from "@pi2web/shared/model-image-limits";
 import { setCompatBool, setCompatFlag } from "@/lib/models-settings/config";
 import { ConfigField } from "@/components/SettingsUi";
-import type { ModelEntry, ProviderEntry } from "@/lib/models-json";
+import type { ModelEntry, ProviderEntry } from "@/lib/models-settings/models-json";
 import { effectiveCompat, hasDeepseekCompat, setDeepseekCompat } from "@/lib/models-settings/compat";
 import { Check, NumInput, SectionTitle, Select, TextInput } from "./ModelsInputs";
 import { API_OPTIONS } from "./ProviderDetail";

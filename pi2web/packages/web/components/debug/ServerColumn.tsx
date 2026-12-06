@@ -1,7 +1,7 @@
 // The debug panel's server columns: totals in the head, the pages it serves and its sessions, grouped like the sidebar.
 
 import { Fragment, type ReactNode } from "react";
-import type { DebugSessionDetail, DebugSnapshotResponse } from "@/lib/debug-types";
+import type { DebugSessionDetail, DebugSnapshotResponse } from "@/lib/debug/debug-types";
 import { FolderIcon } from "@/components/SidebarIcons";
 import {
   DEBUG_SOURCE_KIND_KEYS,

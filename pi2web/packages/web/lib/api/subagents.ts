@@ -1,6 +1,6 @@
 // Settings › Agents: subagent profiles and the built-in subagent switch.
 import type { SubagentProfilesResponse, SubagentSettingsResponse } from "../api-types";
-import type { SubagentProfile, SubagentScope, SubagentWritableScope } from "../subagents";
+import type { SubagentProfile, SubagentScope, SubagentWritableScope } from "../agents/subagents";
 import { jsonRequest, readJsonOrThrow } from "./http";
 
 export async function readProfiles(cwd: string): Promise<SubagentProfile[]> {

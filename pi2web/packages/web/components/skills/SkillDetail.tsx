@@ -2,7 +2,7 @@
 // its skills.sh source and version with the update check, and its instructions.
 import { useI18n } from "@/hooks/useI18n";
 import type { SkillInfo as Skill, SkillUpdateResult } from "@/lib/api-types";
-import { displayPathWithin, shortenPath } from "@/lib/display-path";
+import { displayPathWithin, shortenPath } from "@/lib/files/display-path";
 import {
   ConfigDetailActions,
   ConfigDetailHeader,
@@ -14,7 +14,7 @@ import { ConfigButton, ConfigSwitch } from "../settings-ui/ConfigControls";
 import { ConfigScopeTag } from "../settings-ui/ConfigScope";
 import { MarkdownBody } from "../MarkdownBody";
 import { useSkillDocument } from "@/hooks/useSkillDocument";
-import { shortVersion, skillScope, skillScopeLabel } from "@/lib/skills";
+import { shortVersion, skillScope, skillScopeLabel } from "@/lib/settings/skills";
 
 export function SkillDetail({
   skill,

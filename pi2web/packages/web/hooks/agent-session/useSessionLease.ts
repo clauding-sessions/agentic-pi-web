@@ -6,9 +6,9 @@ import {
   SESSION_LEASE_TIMEOUT_MS,
   sessionLeaseShowsActivity,
   type SessionLeaseReply,
-} from "@/lib/agent-event-connection";
+} from "@/lib/agent-session/agent-event-connection";
 import { renewSessionLease } from "@/lib/api/agent";
-import type { DebugClientLease, DebugClientSession, DebugStreamCloseReason } from "@/lib/debug-types";
+import type { DebugClientLease, DebugClientSession, DebugStreamCloseReason } from "@/lib/debug/debug-types";
 import { HIDDEN_PAGE_GRACE_MS } from "@/hooks/usePageHidden";
 import type { SessionRuntime } from "./useSessionRuntime";
 

@@ -6,7 +6,7 @@ const jiti = createJiti(import.meta.url, {
   jsx: { runtime: "automatic" },
   tsconfigPaths: true,
 });
-const { orderSkillsByDormancy } = await jiti.import("../lib/skills.ts");
+const { orderSkillsByDormancy } = await jiti.import("../lib/settings/skills.ts");
 
 test("lists active skills before dormant skills while preserving their order", () => {
   const skills = [

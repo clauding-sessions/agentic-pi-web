@@ -10,7 +10,7 @@ import { useFileTree } from "@/hooks/file-explorer/useFileTree";
 import { useFileUpload } from "@/hooks/file-explorer/useFileUpload";
 import { useGitChanges } from "@/hooks/file-explorer/useGitChanges";
 import { useI18n } from "@/hooks/useI18n";
-import type { FileExplorerHandle, FileExplorerToast, OpenFileHandler } from "@/lib/file-explorer";
+import type { FileExplorerHandle, FileExplorerToast, OpenFileHandler } from "@/lib/files/file-explorer";
 import { ChangesSection } from "./file-explorer/ChangesSection";
 import { DropHint } from "./file-explorer/DropHint";
 import { FileRowMenu } from "./file-explorer/FileRowMenu";

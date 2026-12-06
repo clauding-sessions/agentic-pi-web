@@ -3,7 +3,7 @@
 import type { SkillsController } from "@/hooks/useSkills";
 import { useI18n } from "@/hooks/useI18n";
 import type { SkillInfo as Skill } from "@/lib/api-types";
-import { orderSkillsByDormancy, skillGroups, skillUpdateKey } from "@/lib/skills";
+import { orderSkillsByDormancy, skillGroups, skillUpdateKey } from "@/lib/settings/skills";
 import {
   ConfigListAction,
   ConfigSidebar,

@@ -2,7 +2,7 @@
 // (debounced), its matches as a tree whose folders open, the user's own collapses kept as they type.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { searchFileIndex } from "@/lib/api/file-index";
-import { matchDirectories, searchResultNodes, withPath, withPaths } from "@/lib/file-explorer";
+import { matchDirectories, searchResultNodes, withPath, withPaths } from "@/lib/files/file-explorer";
 
 const SEARCH_DEBOUNCE_MS = 150;
 

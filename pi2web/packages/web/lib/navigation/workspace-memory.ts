@@ -1,4 +1,4 @@
-import { getBrowserStorage } from "./browser-storage";
+import { getBrowserStorage } from "../browser/browser-storage";
 import { withoutKey } from "@pi2web/shared/record-keys";
 
 /**

@@ -6,7 +6,7 @@ const jiti = createJiti(import.meta.url, {
   jsx: { runtime: "automatic" },
   tsconfigPaths: true,
 });
-const { applySkillToggleResults, skillsToSwitch } = await jiti.import("../lib/skills.ts");
+const { applySkillToggleResults, skillsToSwitch } = await jiti.import("../lib/settings/skills.ts");
 
 const skills = [
   { name: "a", filePath: "/skills/a/SKILL.md", disableModelInvocation: false },

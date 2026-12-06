@@ -2,7 +2,7 @@
 // the chat. Only while the Source view shows and the page can take a line mention.
 
 import { type RefObject, useCallback, useEffect, useState } from "react";
-import { getRelativeFilePath } from "@/lib/file-paths";
+import { getRelativeFilePath } from "@/lib/files/file-paths";
 import type { FileViewerDisplayMode as DisplayMode } from "@/lib/file-viewer/state";
 import { getSelectedSourceLineRange, type SelectedLineRange } from "@/lib/file-viewer/source-lines";
 

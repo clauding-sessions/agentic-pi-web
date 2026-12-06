@@ -15,13 +15,13 @@ const { AssistantMessageHeader } = await jiti.import("./message-view/AssistantMe
 const { CompactionSummaryDetails } = await jiti.import("./message-view/CompactionMessageView.tsx");
 const { PatchDiffFiles } = await jiti.import("./message-view/PatchDiff.tsx");
 const { ThinkingBlock } = await jiti.import("./message-view/ThinkingBlock.tsx");
-const { formatToolDuration, getModelDisplayName, replaceUserMessageText } = await jiti.import("@/lib/message-view");
-const { getToolCallInputText, readImageUnsupportedModel } = await jiti.import("@/lib/tool-call-card");
+const { formatToolDuration, getModelDisplayName, replaceUserMessageText } = await jiti.import("@/lib/transcript/message-view");
+const { getToolCallInputText, readImageUnsupportedModel } = await jiti.import("@/lib/tools/tool-call-card");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
-const { splitFinalAssistantBlocks } = await jiti.import("@/lib/message-display");
-const { clearExpandedToolCalls, setToolCallExpanded } = await jiti.import("@/lib/tool-call-expansion");
-const { parseUnifiedPatch } = await jiti.import("@/lib/patch");
-const { getTokenEstimateText } = await jiti.import("@/lib/token-estimate");
+const { splitFinalAssistantBlocks } = await jiti.import("@/lib/transcript/message-display");
+const { clearExpandedToolCalls, setToolCallExpanded } = await jiti.import("@/lib/tools/tool-call-expansion");
+const { parseUnifiedPatch } = await jiti.import("@/lib/tools/patch");
+const { getTokenEstimateText } = await jiti.import("@/lib/transcript/token-estimate");
 
 function renderMessage(message, props = {}) {
   return renderToStaticMarkup(
@@ -444,7 +444,7 @@ test("a pending edit with no edits to preview shows its input instead of nothing
 
 test("a read, a subagent and a flat MCP call show one row per argument", (t) => {
   const cases = [
-    { id: "call-read-rows", toolName: "read", input: { path: "lib/tool-fields.ts", offset: 120, limit: 80 }, expect: [">path</td>", "lib/tool-fields.ts", ">120</td>"] },
+    { id: "call-read-rows", toolName: "read", input: { path: "lib/tools/tool-fields.ts", offset: 120, limit: 80 }, expect: [">path</td>", "lib/tools/tool-fields.ts", ">120</td>"] },
     { id: "call-agent-rows", toolName: "Agent", input: { subagent_type: "Explore", prompt: "Find the parser" }, expect: [">subagent_type</td>", "Find the parser"] },
     { id: "call-mcp-flat-rows", toolName: "mcp__issues__search", input: { query: "open bugs", limit: 10 }, expect: [">query</td>", "open bugs", ">10</td>"] },
   ];

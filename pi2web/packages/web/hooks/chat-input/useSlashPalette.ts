@@ -3,11 +3,11 @@
 // arrow keys move through, and completes the chosen one to "/name ".
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import type { SlashCommandInfo } from "@/lib/agent-session-types";
+import type { SlashCommandInfo } from "@/lib/agent-session/agent-session-types";
 import { readSkills } from "@/lib/api/skills";
 import { BUILTIN_SLASH_COMMANDS, buildSlashCommandLayout, filterSlashCommands, type SlashCommandPaletteItem } from "@/lib/chat-input/slash-commands";
 import { autoGrowTextarea } from "@/lib/chat-input/textarea";
-import { subscribeUpwardMenuMaxHeight } from "@/lib/upward-menu";
+import { subscribeUpwardMenuMaxHeight } from "@/lib/chat-input/upward-menu";
 
 interface Options {
   value: string;

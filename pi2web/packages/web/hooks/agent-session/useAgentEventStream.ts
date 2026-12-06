@@ -3,11 +3,11 @@
 // session_start may show a dialog.
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { openAgentEvents, readAgentStatus, type AgentStateResponse } from "@/lib/api/agent";
-import { AgentEventConnection } from "@/lib/agent-event-connection";
-import { AGENT_EVENT_HEARTBEAT_MS, type AgentEventLike } from "@/lib/agent-event-wire";
-import { runStatePhase } from "@/lib/chat-phase-label";
-import type { DebugStreamCloseReason } from "@/lib/debug-types";
-import { pageId, trackEventSource } from "@/lib/page-debug";
+import { AgentEventConnection } from "@/lib/agent-session/agent-event-connection";
+import { AGENT_EVENT_HEARTBEAT_MS, type AgentEventLike } from "@/lib/agent-session/agent-event-wire";
+import { runStatePhase } from "@/lib/agent-session/chat-phase-label";
+import type { DebugStreamCloseReason } from "@/lib/debug/debug-types";
+import { pageId, trackEventSource } from "@/lib/debug/page-debug";
 import type { RunState } from "./useRunState";
 import { PROMPT_SETTLE_POLL_MS } from "./useRunSettlement";
 import type { SessionRuntime } from "./useSessionRuntime";

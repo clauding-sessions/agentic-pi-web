@@ -4,7 +4,7 @@ import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
 const { liveToolResult, withToolEnded, withToolProgress, withToolResult, withToolStarted } = await jiti.import("./tool-events.ts");
-const { CODEMODE_TOOL_NAME } = await jiti.import("@/lib/codemode-view");
+const { CODEMODE_TOOL_NAME } = await jiti.import("@/lib/tools/codemode-view");
 
 test("a started call joins the running ones once, from any other phase", () => {
   const first = withToolStarted({ kind: "waiting_model" }, "t1", "read");

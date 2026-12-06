@@ -2,7 +2,7 @@
 // filter for long lists, and a question that asks before a step is taken.
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { placeSidebarMenu, type SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
+import { placeSidebarMenu, type SidebarMenuAnchor } from "@/lib/session-sidebar/sidebar-menu-placement";
 import {
   enabledItems,
   FILTER_SELECTOR,
@@ -13,7 +13,7 @@ import {
   menuFocusReturnTarget,
   swallowNextClickOn,
   tabLeavesSurface,
-} from "@/lib/sidebar-menu-focus";
+} from "@/lib/session-sidebar/sidebar-menu-focus";
 import {
   findSidebarMenuShortcut,
   hasCustomMenuBody,

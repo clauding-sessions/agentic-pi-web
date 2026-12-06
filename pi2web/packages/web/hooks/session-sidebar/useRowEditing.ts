@@ -4,11 +4,11 @@
 import { useCallback, useState } from "react";
 import type { SessionUiStateRequest } from "@pi2web/shared/ui-state";
 import { deleteSession, renameSession } from "@/lib/api/sessions";
-import { clearDraft } from "@/lib/draft-store";
-import type { SessionFamily } from "@/lib/session-family";
+import { clearDraft } from "@/lib/chat-input/draft-store";
+import type { SessionFamily } from "@/lib/sessions/session-family";
 import { sessionRowTitle } from "@/lib/session-tree/title";
 import type { SidebarProject } from "@/lib/session-tree/types";
-import { projectRenameRequest } from "@/lib/sidebar-actions";
+import { projectRenameRequest } from "@/lib/session-sidebar/sidebar-actions";
 import type { FocusAfterCommit } from "./useFocusAfterCommit";
 import type { SidebarFocus } from "./useSidebarFocus";
 import type { LoadSessions } from "./useSessionList";

@@ -21,7 +21,7 @@ const jiti = createJiti(import.meta.url, {
   tsconfigPaths: true,
 });
 const { AssistantOutline } = await jiti.import("./chat-minimap/AssistantOutline.tsx");
-const { countToolCalls } = await jiti.import("@/lib/chat-minimap");
+const { countToolCalls } = await jiti.import("@/lib/transcript/chat-minimap");
 
 test("renders math in headings without disabling heading navigation", () => {
   const html = renderToStaticMarkup(

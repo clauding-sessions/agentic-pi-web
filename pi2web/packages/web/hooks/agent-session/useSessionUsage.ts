@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readAgentStatus, type AgentStateResponse } from "@/lib/api/agent";
 import type { SessionData } from "@/lib/api/sessions";
 import type { SessionStatsInfo } from "@/lib/pi-types";
-import { mergeSessionStats } from "@/lib/session-stats";
+import { mergeSessionStats } from "@/lib/sessions/session-stats";
 import type { AgentMessage, SessionInfo } from "@/lib/types";
 import type { SessionRuntime } from "./useSessionRuntime";
 

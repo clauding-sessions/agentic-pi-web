@@ -2,8 +2,8 @@
 // folders folded in the tree. Folders stay open unless folded here, so a refresh or a newly
 // changed folder never folds them.
 import { useCallback, useEffect, useState } from "react";
-import { withPath } from "@/lib/file-explorer";
-import { loadChangesViewMode, saveChangesViewMode, type ChangesViewMode } from "@/lib/sidebar-prefs";
+import { withPath } from "@/lib/files/file-explorer";
+import { loadChangesViewMode, saveChangesViewMode, type ChangesViewMode } from "@/lib/session-sidebar/sidebar-prefs";
 
 export function useChangesView() {
   const [mode, setMode] = useState<ChangesViewMode>("list");

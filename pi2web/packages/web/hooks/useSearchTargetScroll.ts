@@ -2,7 +2,7 @@
 // not among the loaded ones), the window widened to it, then it scrolls into view and flashes.
 import { useEffect, useLayoutEffect, useState, type RefObject } from "react";
 import type { AgentSessionController } from "@/hooks/useAgentSession";
-import { captureScrollDistance } from "@/lib/chat-lazy-load";
+import { captureScrollDistance } from "@/lib/transcript/chat-lazy-load";
 import type { AgentMessage } from "@/lib/types";
 import type { HistoryWindow } from "./useHistoryWindow";
 

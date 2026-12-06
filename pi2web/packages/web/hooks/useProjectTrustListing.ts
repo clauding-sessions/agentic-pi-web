@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { readProjectTrustListing } from "@/lib/api/project-trust";
 import { errorMessage } from "@/lib/errors";
-import { MCP_LISTING_TIMEOUT_MS, projectTrustListingFrom, type ProjectTrustMcpListing } from "@/lib/project-trust-listing";
+import { MCP_LISTING_TIMEOUT_MS, projectTrustListingFrom, type ProjectTrustMcpListing } from "@/lib/sessions/project-trust-listing";
 
 export function useProjectTrustListing(cwd: string, onStatus: ((status: ProjectTrustStatus) => void) | undefined): ProjectTrustMcpListing {
   const [listing, setListing] = useState<ProjectTrustMcpListing>({ state: "loading" });

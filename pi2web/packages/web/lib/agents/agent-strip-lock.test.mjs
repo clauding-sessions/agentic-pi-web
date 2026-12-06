@@ -4,7 +4,7 @@ import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
 const { loadAgentStripLocked, saveAgentStripLocked } = await jiti.import("./agent-strip-lock.ts");
-const { loadMinimapPreviewLocked, saveMinimapPreviewLocked } = await jiti.import("./minimap-preview-lock.ts");
+const { loadMinimapPreviewLocked, saveMinimapPreviewLocked } = await jiti.import("../transcript/minimap-preview-lock.ts");
 
 function memoryStorage() {
   const store = new Map();

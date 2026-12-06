@@ -1,7 +1,7 @@
 // The session sidebar's one popup menu: what it is open for, and the ages
 // its archive and delete entries count by.
 import type { SidebarProject } from "@/lib/session-tree/types";
-import type { SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
+import type { SidebarMenuAnchor } from "@/lib/session-sidebar/sidebar-menu-placement";
 import type { SessionRow } from "./types";
 
 /**

@@ -1,5 +1,5 @@
 // File kinds by extension: preview MIME types and the source view's Prism language.
-// The web app keeps its own copy of the MIME tables (packages/web/lib/file-types.ts).
+// The web app keeps its own copy of the MIME tables (packages/web/lib/files/file-types.ts).
 import { basename } from "node:path";
 
 export const TEXT_PREVIEW_MAX_BYTES = 256 * 1024;

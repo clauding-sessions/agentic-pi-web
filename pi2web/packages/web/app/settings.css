@@ -2931,7 +2931,7 @@ select.mcp-add-input {
 }
 
 /* Repository text is shown with its hidden characters escaped
-   (lib/mcp-server-display.ts) and with ordinary white space collapsing: a run
+   (lib/mcp-settings/mcp-server-display.ts) and with ordinary white space collapsing: a run
    of spaces or a newline must not push the rest of a value out of view. */
 .project-trust-mcp-detail {
   display: block;

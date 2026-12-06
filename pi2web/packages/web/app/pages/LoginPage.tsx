@@ -1,7 +1,7 @@
 // The password and access-token login page.
 import { useEffect, useState, type FormEvent } from "react";
 import { I18nProvider, useI18n } from "@/hooks/useI18n";
-import { safeLoginDestination } from "@/lib/login-destination";
+import { safeLoginDestination } from "@/lib/navigation/login-destination";
 import { readWebAuth, signIn } from "@/lib/api/web-auth";
 
 function safeDestination(): string {

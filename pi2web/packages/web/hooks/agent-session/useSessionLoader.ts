@@ -3,18 +3,18 @@
 import { useCallback, useRef, type RefObject } from "react";
 import { asConcreteThinkingLevel, normalizeQueuedMessages } from "@/lib/agent-session/live-state";
 import type { ReadContext } from "@/lib/agent-session/unconfirmed-send";
-import type { AgentEventConnection } from "@/lib/agent-event-connection";
+import type { AgentEventConnection } from "@/lib/agent-session/agent-event-connection";
 import type { AgentStateResponse } from "@/lib/api/agent";
 import { readSession, readSessionContext, readSessionState } from "@/lib/api/sessions";
-import type { ExtensionStatusItem, ExtensionWidgetItem } from "@/lib/extension-ui-types";
-import { carryMessageKeys } from "@/lib/message-keys";
-import type { SandboxChoice } from "@/lib/sandbox";
+import type { ExtensionStatusItem, ExtensionWidgetItem } from "@/lib/extensions/extension-ui-types";
+import { carryMessageKeys } from "@/lib/transcript/message-keys";
+import type { SandboxChoice } from "@/lib/settings/sandbox";
 import {
   deleteSessionViewSnapshot,
   getSessionViewSnapshot,
   setSessionViewSnapshot,
-} from "@/lib/session-view-cache";
-import { CONFIGURED_TOOL_PRESET, getPresetFromToolNames, type ToolPreset } from "@/lib/tool-presets";
+} from "@/lib/agent-session/session-view-cache";
+import { CONFIGURED_TOOL_PRESET, getPresetFromToolNames, type ToolPreset } from "@/lib/tools/tool-presets";
 import type { ModelSelection } from "./useModelSelection";
 import type { RunState } from "./useRunState";
 import type { SessionRuntime } from "./useSessionRuntime";

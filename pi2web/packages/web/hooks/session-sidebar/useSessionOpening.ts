@@ -2,9 +2,9 @@
 // "+", the toolbar's New, the files' picker, and through the handle the bar
 // above a fresh composer moves the sidebar with (SessionSidebarControl).
 import { useCallback, useImperativeHandle, useRef, type Ref } from "react";
-import { newSessionTargetForProject, type NewSessionOptions, type NewSessionTarget } from "@/lib/new-session-context";
+import { newSessionTargetForProject, type NewSessionOptions, type NewSessionTarget } from "@/lib/sessions/new-session-context";
 import { randomId } from "@/lib/random-id";
-import type { SessionFamily } from "@/lib/session-family";
+import type { SessionFamily } from "@/lib/sessions/session-family";
 import type { SelectSessionOptions, SessionSidebarControl } from "@/lib/session-sidebar/control";
 import type { SidebarProject } from "@/lib/session-tree/types";
 import type { SessionInfo } from "@/lib/types";

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { readFileIndex, searchFileIndex } from "@/lib/api/file-index";
 import { replaceTextareaRange } from "@/lib/chat-input/textarea";
-import { subscribeUpwardMenuMaxHeight } from "@/lib/upward-menu";
+import { subscribeUpwardMenuMaxHeight } from "@/lib/chat-input/upward-menu";
 import { buildAtInsertText, buildEntriesFromFiles, extractAtQuery, filterFileEntries, type AtQueryMatch, type FileIndexEntry } from "@pi2web/shared/file-fuzzy";
 
 export type FileMention = ReturnType<typeof useFileMention>;

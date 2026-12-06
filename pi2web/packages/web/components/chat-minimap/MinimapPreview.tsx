@@ -2,7 +2,7 @@
 // and its answers' outlines, each a button that scrolls the chat there. The
 // turn the pointer is at on the rail is marked and kept in the middle.
 import { useEffect, useRef } from "react";
-import { getUserPreview, type MinimapTarget, type NodeInfo } from "@/lib/chat-minimap";
+import { getUserPreview, type MinimapTarget, type NodeInfo } from "@/lib/transcript/chat-minimap";
 import { isHiddenCustomMessage } from "@pi2web/shared/message-display";
 import type { CustomMessage } from "@/lib/types";
 import { useI18n } from "@/hooks/useI18n";

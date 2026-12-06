@@ -6,7 +6,7 @@ import type { ComposerControls } from "@/hooks/chat-input/useComposerControls";
 import { useI18n } from "@/hooks/useI18n";
 import type { SandboxControlState } from "@/hooks/useSessionSandbox";
 import { modelSelectorOptions, type ComposerModel } from "@/lib/chat-input/controls";
-import type { ToolPreset } from "@/lib/tool-presets";
+import type { ToolPreset } from "@/lib/tools/tool-presets";
 import { RunControls, type RunControlProps } from "./RunControls";
 import { ThinkingLevelMenu, type ThinkingControlProps } from "./ThinkingLevelMenu";
 import { ToolPresetMenu } from "./ToolPresetMenu";

@@ -5,10 +5,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useWorktreeListing } from "@/hooks/useWorktreeListing";
 import { readHome } from "@/lib/api/folders";
-import { projectForCwd } from "@/lib/new-session-context";
-import { getRecentProjects } from "@/lib/project-groups";
+import { projectForCwd } from "@/lib/sessions/new-session-context";
+import { getRecentProjects } from "@/lib/sessions/project-groups";
 import type { ValidatedProject } from "@/lib/session-sidebar/types";
-import { loadNonGitCwds } from "@/lib/sidebar-prefs";
+import { loadNonGitCwds } from "@/lib/session-sidebar/sidebar-prefs";
 import type { SessionInfo } from "@/lib/types";
 import type { ShowToast } from "./useSidebarToasts";
 

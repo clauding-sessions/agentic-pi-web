@@ -24,7 +24,7 @@ const {
   ...(await jiti.import("./settings-ui/ConfigScope.tsx")),
   ...(await jiti.import("./settings-ui/ConfigAddSource.tsx")),
   ...(await jiti.import("./settings-ui/ConfigControls.tsx")),
-  ...(await jiti.import("../lib/settings-ui.ts")),
+  ...(await jiti.import("../lib/settings/settings-ui.ts")),
 };
 
 const h = React.createElement;

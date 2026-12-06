@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import type { FileManage } from "@/hooks/file-explorer/useFileManage";
 import { useI18n } from "@/hooks/useI18n";
 import { fileUrl } from "@/lib/api/files";
-import { getRelativeFilePath } from "@/lib/file-paths";
+import { getRelativeFilePath } from "@/lib/files/file-paths";
 import { DownloadIcon, FolderOpenIcon, FolderPlusIcon, MentionIcon, PencilIcon, TrashIcon } from "../SidebarIcons";
 import { SidebarMenu, SidebarMenuQuestion } from "../SidebarMenu";
 import type { SidebarMenuItem } from "../SidebarMenuSurface";

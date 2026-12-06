@@ -4,7 +4,7 @@ import type { Ref } from "react";
 import type { McpCodemodeInfo } from "@pi2web/shared/mcp-api-responses";
 import type { McpScope, McpServerInfo } from "@pi2web/shared/mcp-api-types";
 import { useI18n } from "@/hooks/useI18n";
-import { revealHiddenCharacters } from "@/lib/mcp-server-display";
+import { revealHiddenCharacters } from "@/lib/mcp-settings/mcp-server-display";
 import { ConfigSidebarGroupLabel, ConfigSidebarGroupStatus, ConfigSidebarGroupSwitch, ConfigSidebarItem, ConfigSidebarText, ConfigStatusDot } from "@/components/SettingsUi";
 import { mcpGroupSwitchChecked, type McpWriteBlock } from "@/lib/mcp-settings/switches";
 import { MCP_CODEMODE_STATE_KEYS, mcpCodemodeRowState, mcpCodemodeTone } from "@/lib/mcp-settings/codemode";
@@ -19,7 +19,7 @@ import {
   mcpServerRowState,
   mcpStatusDot,
 } from "@/lib/mcp-settings/rows";
-import { scopeLabel } from "@/lib/settings-ui";
+import { scopeLabel } from "@/lib/settings/settings-ui";
 import type { Translate } from "@/lib/i18n/types";
 import type { McpGroupStatus } from "@/lib/mcp-settings/view-state";
 import { actionFailureText } from "@/lib/mcp-settings/messages";

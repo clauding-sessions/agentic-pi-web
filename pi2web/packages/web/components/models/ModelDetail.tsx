@@ -5,7 +5,7 @@ import { useCallback } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { ConfigButton } from "@/components/settings-ui/ConfigControls";
 import { ConfigDetailActions, ConfigDetailHeader, ConfigDetailHeaderInfo, ConfigField } from "@/components/SettingsUi";
-import type { ModelEntry, ProviderEntry } from "@/lib/models-json";
+import type { ModelEntry, ProviderEntry } from "@/lib/models-settings/models-json";
 import { modelCatalogStatus, modelTestSummary } from "@/lib/models-settings/model-summaries";
 import { useModelCatalogFill } from "@/hooks/models-settings/useModelCatalogFill";
 import { useModelCostDraft } from "@/hooks/models-settings/useModelCostDraft";

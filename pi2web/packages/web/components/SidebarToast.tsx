@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { SidebarToastData } from "@/lib/sidebar-toast";
+import type { SidebarToastData } from "@/lib/session-sidebar/sidebar-toast";
 import { CloseIcon } from "./SidebarIcons";
 
 /**

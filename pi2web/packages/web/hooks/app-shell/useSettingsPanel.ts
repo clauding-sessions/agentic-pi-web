@@ -2,7 +2,7 @@
 // sections. Closing it reloads the model lists, which Settings may have changed.
 
 import { useCallback, useState } from "react";
-import { getLastSettingsSection, type SettingsSection } from "@/lib/settings-navigation";
+import { getLastSettingsSection, type SettingsSection } from "@/lib/settings/settings-navigation";
 
 export function useSettingsPanel() {
   const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(null);

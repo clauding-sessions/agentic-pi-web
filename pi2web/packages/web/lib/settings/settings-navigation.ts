@@ -1,4 +1,4 @@
-import { getBrowserStorage } from "./browser-storage";
+import { getBrowserStorage } from "../browser/browser-storage";
 
 export const SETTINGS_SECTION_VALUES = [
   "general",

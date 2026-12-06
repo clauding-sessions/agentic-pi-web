@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { findCatalogPreset } from "@/lib/api/models-config";
 import { errorMessage } from "@/lib/errors";
-import type { ModelEntry } from "@/lib/models-json";
+import type { ModelEntry } from "@/lib/models-settings/models-json";
 import { fillEmptyModelFields } from "@/lib/models-settings/compat";
 import type { ModelCatalogState } from "@/lib/models-settings/view-state";
 

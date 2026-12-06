@@ -2,7 +2,7 @@
 // took, and, folded, what it cost and the cache misses inside. A search hit inside opens it.
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { formatTurnDuration } from "@/lib/turn-duration";
+import { formatTurnDuration } from "@/lib/transcript/turn-duration";
 import type { CacheMissSummary } from "@pi2web/shared/transcript-notices";
 import { cacheMissSummaryText, TRANSCRIPT_NOTICE_WARNING_COLOR } from "../TranscriptNotices";
 

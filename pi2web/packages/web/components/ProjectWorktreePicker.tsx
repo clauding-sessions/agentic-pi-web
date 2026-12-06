@@ -14,8 +14,8 @@ import {
   type NewSessionTarget,
   type ProjectChoice,
   type ProjectWorktreeContext,
-} from "@/lib/new-session-context";
-import { pathWithHome } from "@/lib/display-path";
+} from "@/lib/sessions/new-session-context";
+import { pathWithHome } from "@/lib/files/display-path";
 import { projectNameOf } from "@/lib/session-tree/families";
 import { ActivitySummary } from "./SessionTreeBadges";
 import { SidebarMenu } from "./SidebarMenu";

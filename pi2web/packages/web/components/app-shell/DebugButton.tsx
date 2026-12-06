@@ -1,6 +1,6 @@
 import { useI18n } from "@/hooks/useI18n";
 import type { ShellLayout } from "@/hooks/app-shell/useShellLayout";
-import { TOP_BAR_ICON_BUTTON_SIZE } from "@/lib/top-panel";
+import { TOP_BAR_ICON_BUTTON_SIZE } from "@/lib/layout/top-panel";
 
 // Icon only, right of the chat's actions; on a desktop it takes the bar's free space, so it
 // sits left of the session stats. It only opens or closes its panel: nothing is loaded here.

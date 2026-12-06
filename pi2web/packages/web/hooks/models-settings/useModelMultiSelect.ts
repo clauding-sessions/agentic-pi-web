@@ -2,7 +2,7 @@
 // model row by native drag and drop within its provider.
 
 import { type ButtonHTMLAttributes, type DragEvent, useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
-import type { ModelsJson } from "@/lib/models-json";
+import type { ModelsJson } from "@/lib/models-settings/models-json";
 import { extendModelSelection, modelDropIndex, removeModelEntries, toggleModelSelection } from "@/lib/models-settings/config";
 import type { Selection } from "@/lib/models-settings/view-state";
 

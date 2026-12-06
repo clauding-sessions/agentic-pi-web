@@ -4,7 +4,7 @@
 import { useI18n } from "@/hooks/useI18n";
 import { hasModelCostDraftValue, type ModelCostDraft, type ModelCostKey, parseCompleteModelCost } from "@/lib/models-settings/config";
 import { ConfigField } from "@/components/SettingsUi";
-import type { ModelEntry } from "@/lib/models-json";
+import type { ModelEntry } from "@/lib/models-settings/models-json";
 import { NumInput, SectionTitle } from "./ModelsInputs";
 
 export function ModelSpecs({ model, onChange, costEditing, costDraft, onCostChange, onToggleCostEditing }: {

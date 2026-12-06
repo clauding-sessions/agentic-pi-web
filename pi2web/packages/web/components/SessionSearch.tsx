@@ -2,10 +2,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { formatRelativeTime } from "@/lib/i18n/format";
 import { projectNameOf } from "@/lib/session-tree/families";
-import { sideChatHit } from "@/lib/session-search-hit";
+import { sideChatHit } from "@/lib/sessions/session-search-hit";
 import type { SessionInfo } from "@/lib/types";
-import { workspaceKeyOf } from "@/lib/workspace-memory";
-import type { SessionSearchResponse } from "@/lib/session-search";
+import { workspaceKeyOf } from "@/lib/navigation/workspace-memory";
+import type { SessionSearchResponse } from "@/lib/sessions/session-search";
 import { searchSessions } from "@/lib/api/sessions";
 
 export function SessionSearch({ open, query, children, selectedSessionId, onSelectSession, onSelectSideChat, sessions, archivedSessionIds, projectNames }: {

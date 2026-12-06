@@ -1,14 +1,14 @@
-import type { AssistantContentBlock, ToolResultMessage } from "./types";
-import { resolveLocalFilePath } from "./file-links";
-import { isApplyPatchToolName, isEditToolName, isWriteToolName } from "./tool-names";
+import type { AssistantContentBlock, ToolResultMessage } from "../types";
+import { resolveLocalFilePath } from "../markdown/file-links";
+import { isApplyPatchToolName, isEditToolName, isWriteToolName } from "../tools/tool-names";
 import {
   applyPatchPreviewToFiles,
   applyPatchResultHasFailures,
   getApplyPatchAppliedFiles,
   getApplyPatchInputText,
   parseApplyPatchInput,
-} from "./apply-patch";
-import type { SplitDiffFile } from "./patch";
+} from "../tools/apply-patch";
+import type { SplitDiffFile } from "../tools/patch";
 
 export interface WrittenFile {
   /** Resolved absolute path of a file this turn wrote. */

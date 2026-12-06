@@ -6,7 +6,7 @@ import vm from "node:vm";
 import { createJiti } from "jiti";
 
 const source = await readFile(new URL("./useSessionNotifications.ts", import.meta.url), "utf8");
-const { isHiddenRelation } = await createJiti(import.meta.url).import("../../lib/session-family.ts");
+const { isHiddenRelation } = await createJiti(import.meta.url).import("../../lib/sessions/session-family.ts");
 
 function callbackBody(name, endAnchor) {
   const start = source.indexOf(`const ${name} = useCallback`);

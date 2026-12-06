@@ -1,5 +1,5 @@
 import { useI18n } from "@/hooks/useI18n";
-import { tokenRateColor } from "@/lib/message-view";
+import { tokenRateColor } from "@/lib/transcript/message-view";
 
 /** The line over an answer: its model, and while it streams the tokens so far and their rate. */
 export function AssistantMessageHeader({ modelName, estimatedTokens = 0, tps = null }: {

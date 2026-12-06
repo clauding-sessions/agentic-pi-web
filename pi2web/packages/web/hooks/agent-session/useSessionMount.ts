@@ -2,14 +2,14 @@
 // unmount (a session switch), the settled view kept for coming back, and everything let go.
 import { useEffect, type RefObject } from "react";
 import type { SessionData } from "@/lib/api/sessions";
-import { clearDraft } from "@/lib/draft-store";
+import { clearDraft } from "@/lib/chat-input/draft-store";
 import {
   deleteSessionViewSnapshot,
   getSessionViewSnapshot,
   setSessionViewSnapshot,
   snapshotCoversLoadedEntries,
-} from "@/lib/session-view-cache";
-import type { DebugStreamCloseReason } from "@/lib/debug-types";
+} from "@/lib/agent-session/session-view-cache";
+import type { DebugStreamCloseReason } from "@/lib/debug/debug-types";
 import type { SessionInfo } from "@/lib/types";
 import type { SessionRuntime } from "./useSessionRuntime";
 import type { SessionView } from "./useSessionView";

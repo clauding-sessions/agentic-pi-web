@@ -1,7 +1,7 @@
 // What the chat composer lets its page do from outside: insert, replace and restore its draft,
 // add images and session chips, move the draft to another key, and focus it.
-import type { ChatDraftImage } from "@/lib/draft-store";
-import type { SessionReferenceTarget } from "@/lib/session-reference-target";
+import type { ChatDraftImage } from "@/lib/chat-input/draft-store";
+import type { SessionReferenceTarget } from "@/lib/chat-input/session-reference-target";
 import type { UserMessage } from "@/lib/types";
 
 export interface ChatInputHandle {

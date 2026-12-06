@@ -3,8 +3,8 @@ import { useI18n } from "@/hooks/useI18n";
 import { ConfigButton } from "../settings-ui/ConfigControls";
 import { ConfigAddSourcePanel } from "../settings-ui/ConfigAddSource";
 import { ConfigSaveTarget } from "../settings-ui/ConfigScope";
-import { scopeLabel } from "@/lib/settings-ui";
-import { installLocation, normalizePluginSourceInput, PLUGIN_SOURCE_EXAMPLES, type PluginScope } from "@/lib/plugins";
+import { scopeLabel } from "@/lib/settings/settings-ui";
+import { installLocation, normalizePluginSourceInput, PLUGIN_SOURCE_EXAMPLES, type PluginScope } from "@/lib/settings/plugins";
 
 export function AddPluginPanel({
   cwd,

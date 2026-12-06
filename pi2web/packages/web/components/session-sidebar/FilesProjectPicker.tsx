@@ -3,7 +3,7 @@ import type { SidebarCwd } from "@/hooks/session-sidebar/useSidebarCwd";
 import type { SidebarFocus } from "@/hooks/session-sidebar/useSidebarFocus";
 import type { SidebarTree } from "@/hooks/session-sidebar/useSidebarTree";
 import { useI18n } from "@/hooks/useI18n";
-import type { NewSessionContext, NewSessionTarget } from "@/lib/new-session-context";
+import type { NewSessionContext, NewSessionTarget } from "@/lib/sessions/new-session-context";
 import { ProjectWorktreePicker } from "@/components/ProjectWorktreePicker";
 
 interface Props {

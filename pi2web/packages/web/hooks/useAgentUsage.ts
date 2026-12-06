@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { readSessionUsage } from "@/lib/api/sessions";
-import type { SessionUsageSummary } from "@/lib/session-stats";
+import type { SessionUsageSummary } from "@/lib/sessions/session-stats";
 
 const STATS_POLL_MS = 3000;
 

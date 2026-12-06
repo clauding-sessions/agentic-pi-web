@@ -1,7 +1,7 @@
 import { useId, useMemo } from "react";
 import type { McpResponse } from "@pi2web/shared/mcp-api-responses";
 import { useI18n } from "@/hooks/useI18n";
-import { displayMcpPath, mcpFieldLabel, mcpVariableChips, revealHiddenCharacters } from "@/lib/mcp-server-display";
+import { displayMcpPath, mcpFieldLabel, mcpVariableChips, revealHiddenCharacters } from "@/lib/mcp-settings/mcp-server-display";
 import { ConfigAddSourcePanel, type ConfigAddSourceCatalog } from "@/components/settings-ui/ConfigAddSource";
 import { ConfigButton } from "@/components/settings-ui/ConfigControls";
 import { ConfigDetailGrid, ConfigDetailGridRow, ConfigField, ConfigSectionTitle } from "@/components/SettingsUi";
@@ -11,7 +11,7 @@ import { type McpAddDraft, mcpAddDraftWithPaste, mcpAddOffersRawPi } from "@/lib
 import { mcpFieldSuggestedVariableName, mcpSuggestedVariableName } from "@/lib/mcp-settings/add-fields";
 import { MCP_ADD_EXAMPLES, MCP_IMPORT_SOURCE_KEYS } from "@/lib/mcp-settings/add-notes";
 import type { McpActionFailure } from "@/lib/api/mcp";
-import { scopeLabel } from "@/lib/settings-ui";
+import { scopeLabel } from "@/lib/settings/settings-ui";
 import { addFailureText, submitBlockText } from "@/lib/mcp-settings/add-messages";
 import {
   McpAddFieldInput,

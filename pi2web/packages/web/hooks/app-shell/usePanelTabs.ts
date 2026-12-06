@@ -3,8 +3,8 @@
 // follow their main session and are kept per main session in sessionStorage.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import type { FileLinkTarget } from "@/lib/file-links";
-import { getFileName } from "@/lib/file-paths";
+import type { FileLinkTarget } from "@/lib/markdown/file-links";
+import { getFileName } from "@/lib/files/file-paths";
 import {
   agentTabId,
   dropDeletedFileTabs,
@@ -18,13 +18,13 @@ import {
   switchFileWorkspace,
   type ParkedFileWorkspace,
   type Tab,
-} from "@/lib/file-tab-state";
+} from "@/lib/files/file-tab-state";
 import type { FileViewerState } from "@/lib/file-viewer/state";
 import type { Translate } from "@/lib/i18n/types";
-import { movePanelTab, orderPanelTabs } from "@/lib/panel-tab-order";
-import { sideChatTitle, type SessionFamily } from "@/lib/session-family";
-import { restoreSideTabs, sideTabsKey } from "@/lib/side-tab-state";
-import type { TopPanel } from "@/lib/top-panel";
+import { movePanelTab, orderPanelTabs } from "@/lib/layout/panel-tab-order";
+import { sideChatTitle, type SessionFamily } from "@/lib/sessions/session-family";
+import { restoreSideTabs, sideTabsKey } from "@/lib/layout/side-tab-state";
+import type { TopPanel } from "@/lib/layout/top-panel";
 import type { SessionInfo } from "@/lib/types";
 
 export interface AgentTab {

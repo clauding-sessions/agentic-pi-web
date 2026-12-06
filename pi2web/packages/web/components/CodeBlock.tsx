@@ -9,9 +9,9 @@ import { vscDarkPlus } from "react-syntax-highlighter/dist/cjs/styles/prism";
 import { useTheme } from "@/hooks/useTheme";
 import { useI18n } from "@/hooks/useI18n";
 import { usePrismLanguages } from "@/hooks/usePrismLanguages";
-import { copyText } from "@/lib/clipboard";
-import { takeHighlightBudget, waitForHighlight } from "@/lib/highlight-queue";
-import { prismLanguagesLoaded } from "@/lib/prism-languages";
+import { copyText } from "@/lib/browser/clipboard";
+import { takeHighlightBudget, waitForHighlight } from "@/lib/markdown/highlight-queue";
+import { prismLanguagesLoaded } from "@/lib/markdown/prism-languages";
 
 interface CodeBlockProps {
   code: string;
@@ -111,8 +111,8 @@ function StreamingCodeChunks({ code }: { code: string }) {
  * While the owning message is still streaming, the block renders as plain
  * monospace text — highlighting a growing block re-tokenizes all of it on
  * every chunk, which is the single most expensive part of streamed rendering.
- * A finished block past this task's highlight budget (lib/highlight-queue.ts),
- * or mounted before the Prism languages have loaded (lib/prism-languages.ts),
+ * A finished block past this task's highlight budget (lib/markdown/highlight-queue.ts),
+ * or mounted before the Prism languages have loaded (lib/markdown/prism-languages.ts),
  * renders through the same highlighter as `text` (same lines, numbers and
  * box, no tokens) until an idle slice lets it take its language.
  */
@@ -134,7 +134,7 @@ export const CodeBlock = memo(function CodeBlock({ code, lang, headerAction, isS
 
   const copy = () => {
     // A refused copy is silent: no "Copied", and the rejection is handled
-    // so it never surfaces as an unhandled one (lib/clipboard.ts).
+    // so it never surfaces as an unhandled one (lib/browser/clipboard.ts).
     copyText(code).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);

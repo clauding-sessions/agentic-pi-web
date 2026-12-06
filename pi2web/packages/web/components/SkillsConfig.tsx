@@ -5,8 +5,8 @@
 import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { useI18n } from "@/hooks/useI18n";
 import { useSkills } from "@/hooks/useSkills";
-import { shortenPath } from "@/lib/display-path";
-import { skillUpdateKey } from "@/lib/skills";
+import { shortenPath } from "@/lib/files/display-path";
+import { skillUpdateKey } from "@/lib/settings/skills";
 import { ConfigDetail, ConfigDetailStack, ConfigEmptyState, ConfigFooter, ConfigPanelShell, ConfigSplitView } from "./SettingsUi";
 import { ConfigButton, ConfigTrustNotice } from "./settings-ui/ConfigControls";
 import { AddSkillPanel } from "./skills/AddSkillPanel";

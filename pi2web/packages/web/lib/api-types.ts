@@ -1,6 +1,6 @@
 import type { ResourceDiagnostic } from "@/lib/pi-sdk-types";
 import type { CodemodeInlineBudgetSetting, CodemodeModeSetting, McpCodemodePreference } from "@pi2web/shared/mcp-api-types";
-import type { SubagentProfile } from "./subagents";
+import type { SubagentProfile } from "./agents/subagents";
 
 // Project trust and Settings › MCP live in the shared package (the server answers with them).
 

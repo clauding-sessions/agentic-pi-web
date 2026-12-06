@@ -4,7 +4,7 @@ import { fillMcpImportFields, type McpImportFieldValue } from "@pi2web/shared/mc
 import { isResolvedPath, pathLabel } from "@pi2web/shared/mcp-import-values";
 import type { McpImportField, McpImportServer } from "@pi2web/shared/mcp-import-types";
 import { WEB_PASSWORD_VARIABLE } from "@pi2web/shared/mcp-config-values";
-import { revealHiddenCharacters } from "@/lib/mcp-server-display";
+import { revealHiddenCharacters } from "@/lib/mcp-settings/mcp-server-display";
 import type { McpAddDraft } from "./add-draft";
 
 /**

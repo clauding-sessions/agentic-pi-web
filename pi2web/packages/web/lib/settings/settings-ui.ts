@@ -1,5 +1,5 @@
 import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
-import type { Translate } from "./i18n/types";
+import type { Translate } from "../i18n/types";
 
 /**
  * The rows a group switch would change: those not already in the requested

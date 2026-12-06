@@ -1,6 +1,6 @@
 // What the sidebar keeps of the server's session list and running sets
 // (hooks/session-sidebar/useSessionList.ts).
-import { isHiddenRelation } from "@/lib/session-family";
+import { isHiddenRelation } from "@/lib/sessions/session-family";
 import type { SessionInfo } from "@/lib/types";
 
 /**

@@ -1,5 +1,5 @@
 import { Fragment, type CSSProperties } from "react";
-import type { StatPart } from "@/lib/message-view";
+import type { StatPart } from "@/lib/transcript/message-view";
 
 const STAT_ICON_PATHS = {
   up: "M6 10.5V1.5M2.5 5 6 1.5 9.5 5",

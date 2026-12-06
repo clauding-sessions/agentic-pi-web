@@ -22,7 +22,7 @@ export interface CodemodeCallView {
 
 export interface CodemodeCalls {
   calls: CodemodeCallView[];
-  /** Earlier calls a progress snapshot left out (`omittedCalls`, see lib/agent-event-wire.ts). */
+  /** Earlier calls a progress snapshot left out (`omittedCalls`, see lib/agent-session/agent-event-wire.ts). */
   omitted: number;
 }
 

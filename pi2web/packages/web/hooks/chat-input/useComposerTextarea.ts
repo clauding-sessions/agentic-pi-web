@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, type RefObject } from "react";
 import { useChatAppearance } from "@/hooks/useChatAppearance";
 import { useFontPreferences } from "@/hooks/useFontPreferences";
 import { autoGrowTextarea } from "@/lib/chat-input/textarea";
-import { getMarkdownListContinuation } from "@/lib/markdown-list-continuation";
+import { getMarkdownListContinuation } from "@/lib/chat-input/markdown-list-continuation";
 
 export function useComposerTextarea(textareaRef: RefObject<HTMLTextAreaElement | null>, value: string) {
   const { fontSize } = useChatAppearance();

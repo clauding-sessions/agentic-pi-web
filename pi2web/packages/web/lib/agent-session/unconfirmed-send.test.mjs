@@ -4,7 +4,7 @@ import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
 const { countUserMessages, unconfirmedSendOutcome, withoutMessage } = await jiti.import("./unconfirmed-send.ts");
-const { userMessageKey } = await jiti.import("@/lib/prompt-recovery");
+const { userMessageKey } = await jiti.import("@/lib/agent-session/prompt-recovery");
 
 const user = (content) => ({ role: "user", content, timestamp: 1 });
 const assistant = (text) => ({ role: "assistant", content: [{ type: "text", text }], timestamp: 1 });

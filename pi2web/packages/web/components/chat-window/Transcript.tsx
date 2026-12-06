@@ -1,13 +1,13 @@
-// The chat's transcript: the rows lib/transcript-layout.ts lays out, the newest `visibleCount` of
+// The chat's transcript: the rows lib/transcript/transcript-layout.ts lays out, the newest `visibleCount` of
 // them, under a "load earlier" sentinel while older rows or pages remain. Each row that starts a
 // turn or holds an assistant message carries the minimap's ref.
 import { Fragment, useMemo, type ReactNode, type RefObject } from "react";
 import type { AgentSessionController } from "@/hooks/useAgentSession";
 import { useI18n } from "@/hooks/useI18n";
-import { getVisibleRenderWindow } from "@/lib/chat-lazy-load";
-import type { FileLinkTarget } from "@/lib/file-links";
-import { layoutTranscript, lastUserIndex, showsTimestamp, turnRefIndices, type MessageRowOptions, type TranscriptRow } from "@/lib/transcript-layout";
-import type { FinalAnswerViews } from "@/lib/turn-views";
+import { getVisibleRenderWindow } from "@/lib/transcript/chat-lazy-load";
+import type { FileLinkTarget } from "@/lib/markdown/file-links";
+import { layoutTranscript, lastUserIndex, showsTimestamp, turnRefIndices, type MessageRowOptions, type TranscriptRow } from "@/lib/transcript/transcript-layout";
+import type { FinalAnswerViews } from "@/lib/transcript/turn-views";
 import type { AgentMessage, AssistantContentBlock, AssistantMessage, SessionInfo, ToolResultMessage, UserMessage } from "@/lib/types";
 import { isHiddenCustomMessage, hasTurnRef } from "@pi2web/shared/message-display";
 import { SIDE_BOUNDARY_MESSAGE_TYPE } from "@pi2web/shared/side-chat";

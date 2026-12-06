@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { readThinking } from "@/lib/api/sessions";
 import { errorMessage } from "@/lib/errors";
-import { isThinkingExpandedByDefault, THINKING_EXPANDED_EVENT } from "@/lib/thinking-expansion-preference";
+import { isThinkingExpandedByDefault, THINKING_EXPANDED_EVENT } from "@/lib/transcript/thinking-expansion-preference";
 import type { ThinkingContent } from "@/lib/types";
 
 const MAX_THINKING_CACHE_ENTRIES = 100;

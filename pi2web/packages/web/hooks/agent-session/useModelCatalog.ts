@@ -5,7 +5,7 @@ import { asConcreteThinkingLevel } from "@/lib/agent-session/live-state";
 import { ApiError } from "@/lib/api/http";
 import { readAllModels, readModels, type ModelEntry, type ModelsResponse } from "@/lib/api/models";
 import { delay } from "@/lib/delay";
-import type { NoticeType } from "@/lib/notice-queue";
+import type { NoticeType } from "@/lib/agent-session/notice-queue";
 import type { SessionInfo } from "@/lib/types";
 import { missingCwdFromBody } from "@pi2web/shared/missing-cwd";
 import type { ModelSelection } from "./useModelSelection";

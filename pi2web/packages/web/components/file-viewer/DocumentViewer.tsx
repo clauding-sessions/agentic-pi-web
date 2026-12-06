@@ -1,7 +1,7 @@
 // A PDF (at the page a link named) or a DOCX preview in the viewer, reloaded when the file changes.
 
-import { DOCX_PREVIEW_MAX_BYTES, getFileExt } from "@/lib/file-types";
-import { getFileName, getRelativeFilePath } from "@/lib/file-paths";
+import { DOCX_PREVIEW_MAX_BYTES, getFileExt } from "@/lib/files/file-types";
+import { getFileName, getRelativeFilePath } from "@/lib/files/file-paths";
 import { useI18n } from "@/hooks/useI18n";
 import { useWatchedPreview } from "@/hooks/file-viewer/useWatchedPreview";
 import { type FileViewerProps } from "@/lib/file-viewer/props";

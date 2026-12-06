@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sendAgentCommand } from "@/lib/api/agent";
 import { errorMessage } from "@/lib/errors";
-import { projectSandbox, SANDBOX_OFF, withProjectSandbox, type SandboxChoice, type SandboxStatus } from "@/lib/sandbox";
+import { projectSandbox, SANDBOX_OFF, withProjectSandbox, type SandboxChoice, type SandboxStatus } from "@/lib/settings/sandbox";
 import { readSandboxSettings, saveSandboxSettings } from "@/lib/api/sandbox";
 
 interface Options {

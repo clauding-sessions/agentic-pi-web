@@ -1,7 +1,7 @@
 // What takes a row's place while it is edited: a name field (a session's
 // title, a project's display name) and a delete confirmation.
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { isImeKey } from "@/lib/ime";
+import { isImeKey } from "@/lib/browser/ime";
 import { TrashIcon } from "../SidebarIcons";
 
 /** Enter or blur saves the raw text; Escape cancels. */

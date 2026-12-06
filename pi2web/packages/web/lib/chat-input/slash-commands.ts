@@ -1,7 +1,7 @@
 // The composer's `/` palette: its built-in commands, which of them may run while a run streams,
 // what Enter does on an entry, how a query ranks commands, and how they group by source.
-import type { SlashCommandInfo } from "@/lib/agent-session-types";
-import { isBareMcpCommand, isBuiltinMcpCommand } from "@/lib/mcp-command";
+import type { SlashCommandInfo } from "@/lib/agent-session/agent-session-types";
+import { isBareMcpCommand, isBuiltinMcpCommand } from "@/lib/agent-session/mcp-command";
 
 export type BuiltinSlashCommand = {
   name: string;

@@ -9,11 +9,11 @@ import {
   isBlockingExtensionUiRequest,
   removeExtensionUiRequest,
   upsertExtensionUiRequest,
-} from "@/lib/extension-ui-queue";
-import type { BlockingExtensionUiRequest, ExtensionStatusItem, ExtensionUiRequest, ExtensionWidgetItem } from "@/lib/extension-ui-types";
-import { updateExtensionWidgets } from "@/lib/extension-widgets";
-import type { NoticeType } from "@/lib/notice-queue";
-import { createShownNotices } from "@/lib/startup-issues";
+} from "@/lib/extensions/extension-ui-queue";
+import type { BlockingExtensionUiRequest, ExtensionStatusItem, ExtensionUiRequest, ExtensionWidgetItem } from "@/lib/extensions/extension-ui-types";
+import { updateExtensionWidgets } from "@/lib/extensions/extension-widgets";
+import type { NoticeType } from "@/lib/agent-session/notice-queue";
+import { createShownNotices } from "@/lib/agent-session/startup-issues";
 import type { ModelSelection } from "./useModelSelection";
 import type { SessionRuntime } from "./useSessionRuntime";
 

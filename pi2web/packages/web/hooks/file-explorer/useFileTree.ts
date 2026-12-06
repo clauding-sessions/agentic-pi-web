@@ -4,8 +4,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage } from "@/lib/errors";
 import { listDirectory } from "@/lib/api/files";
-import { fileNodes, remapPaths, withPath, type FileNode } from "@/lib/file-explorer";
-import { createExpandedPathsMemory } from "@/lib/file-tree-expansion";
+import { fileNodes, remapPaths, withPath, type FileNode } from "@/lib/files/file-explorer";
+import { createExpandedPathsMemory } from "@/lib/files/file-tree-expansion";
 
 const expandedPathsByCwd = createExpandedPathsMemory();
 

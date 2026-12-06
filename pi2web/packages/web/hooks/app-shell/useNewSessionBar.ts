@@ -5,7 +5,7 @@
 
 import { useCallback, useRef, useState, type RefObject } from "react";
 import type { ProjectWorktreeControl } from "@/hooks/useWorktreeMenu";
-import { contextForCwd, type NewSessionContext, type NewSessionMove, type NewSessionTarget, type ProjectChoice } from "@/lib/new-session-context";
+import { contextForCwd, type NewSessionContext, type NewSessionMove, type NewSessionTarget, type ProjectChoice } from "@/lib/sessions/new-session-context";
 import type { SessionSidebarControl } from "@/lib/session-sidebar/control";
 
 export function useNewSessionBar({

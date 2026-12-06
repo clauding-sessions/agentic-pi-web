@@ -1,9 +1,9 @@
 // The server's sessions in the debug panel, grouped like the sidebar: by project, subagents under their parent.
 
-import type { DebugSessionSummary } from "@/lib/debug-types";
+import type { DebugSessionSummary } from "@/lib/debug/debug-types";
 import { projectNameOf } from "@/lib/session-tree/families";
 import type { SessionInfo } from "@/lib/types";
-import { workspaceKeyOf } from "@/lib/workspace-memory";
+import { workspaceKeyOf } from "@/lib/navigation/workspace-memory";
 import type { Translate } from "@/lib/i18n/types";
 import { DEBUG_SESSION_STATE_KEYS, formatShortDebugDuration, shortDebugId } from "./format";
 

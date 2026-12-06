@@ -23,7 +23,7 @@ import type { FileReadService } from "../services/file-read-service.ts";
 import { docxPreviewPage } from "../views/docx-preview-page.ts";
 import { fileErrors } from "./file-errors.ts";
 
-/** The viewer's watch heartbeat (packages/web/lib/file-version.ts: FILE_WATCH_HEARTBEAT_MS). */
+/** The viewer's watch heartbeat (packages/web/lib/files/file-version.ts: FILE_WATCH_HEARTBEAT_MS). */
 export const FILE_WATCH_HEARTBEAT_MS = 30_000;
 
 // Every API answer gets `frame-ancestors 'none'; sandbox` unless it sets its
@@ -74,7 +74,7 @@ async function answer(c: Context, query: { type: string; offset?: string | undef
   if (query.type === "meta") {
     return c.json({
       size: info.size,
-      // The watch's `change` events carry the same pair (lib/file-version.ts).
+      // The watch's `change` events carry the same pair (lib/files/file-version.ts).
       mtime: info.mtime.toISOString(),
       language: languageOf(filePath),
       mime: mediaMime(filePath) ?? "text/plain",

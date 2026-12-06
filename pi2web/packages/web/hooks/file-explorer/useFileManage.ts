@@ -5,9 +5,9 @@ import { createContext, useCallback, useEffect, useMemo, useRef, useState } from
 import { useI18n } from "@/hooks/useI18n";
 import { createFolder, deleteFileEntry, moveFileEntry } from "@/lib/api/files";
 import { errorMessage } from "@/lib/errors";
-import { canMoveInto, type FileExplorerToast, type FileNode } from "@/lib/file-explorer";
-import { getFileDirectory, getFileName, getRelativeFilePath, joinFilePath } from "@/lib/file-paths";
-import type { SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
+import { canMoveInto, type FileExplorerToast, type FileNode } from "@/lib/files/file-explorer";
+import { getFileDirectory, getFileName, getRelativeFilePath, joinFilePath } from "@/lib/files/file-paths";
+import type { SidebarMenuAnchor } from "@/lib/session-sidebar/sidebar-menu-placement";
 import type { DropZone } from "./useExplorerDrop";
 import type { FileTree } from "./useFileTree";
 

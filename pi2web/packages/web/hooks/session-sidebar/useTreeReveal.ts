@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SessionUiState } from "@pi2web/shared/ui-state";
 import { locateSessionRow } from "@/lib/session-tree/layout";
 import type { SessionTreeReveal } from "@/lib/session-tree/types";
-import { savePinnedCollapsed, saveRecentCollapsed, withNewestGroupChoices, type SidebarTab } from "@/lib/sidebar-prefs";
+import { savePinnedCollapsed, saveRecentCollapsed, withNewestGroupChoices, type SidebarTab } from "@/lib/session-sidebar/sidebar-prefs";
 import type { SessionList } from "./useSessionList";
 import type { SidebarPrefs } from "./useSidebarPrefs";
 import type { SidebarTree } from "./useSidebarTree";

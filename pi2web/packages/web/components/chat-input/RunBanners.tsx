@@ -2,7 +2,7 @@
 // messages (delivered by pi on upcoming turns), a retry in progress, and how a compaction ended.
 import { DismissButton } from "@/components/DismissButton";
 import { useI18n } from "@/hooks/useI18n";
-import type { CompactResultInfo, QueuedMessages } from "@/lib/agent-session-types";
+import type { CompactResultInfo, QueuedMessages } from "@/lib/agent-session/agent-session-types";
 import { compactResultText } from "@/lib/chat-input/controls";
 
 function QueuedMessageRow({ kind, text }: { kind: "steer" | "follow-up"; text: string }) {

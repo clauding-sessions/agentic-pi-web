@@ -2,8 +2,8 @@
 // command's card, and its last output lines as pi's TUI previews them.
 import type { AgentSessionController } from "@/hooks/useAgentSession";
 import { useI18n } from "@/hooks/useI18n";
-import { phaseLabel } from "@/lib/chat-phase-label";
-import { liveOutputPreview, LIVE_OUTPUT_PREVIEW_LINES } from "@/lib/message-display";
+import { phaseLabel } from "@/lib/agent-session/chat-phase-label";
+import { liveOutputPreview, LIVE_OUTPUT_PREVIEW_LINES } from "@/lib/transcript/message-display";
 import type { BashExecutionMessage } from "@/lib/types";
 import { MessageView } from "../MessageView";
 

@@ -1,6 +1,6 @@
 import { SettingsSectionIcon } from "@/components/SettingsSectionIcon";
 import { useI18n } from "@/hooks/useI18n";
-import { settingsSectionRequiresProject, type SettingsSection } from "@/lib/settings-navigation";
+import { settingsSectionRequiresProject, type SettingsSection } from "@/lib/settings/settings-navigation";
 
 const FOOTER_SECTIONS = [
   ["models", "common.models"],

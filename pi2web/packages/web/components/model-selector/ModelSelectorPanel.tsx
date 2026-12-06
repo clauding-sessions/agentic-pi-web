@@ -5,7 +5,7 @@ import type { CSSProperties, RefObject } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import type { TriggerRect } from "@/hooks/useTriggerRect";
-import type { ModelSelectorGroup, ModelSelectorOption } from "@/lib/model-options";
+import type { ModelSelectorGroup, ModelSelectorOption } from "@/lib/models-settings/model-options";
 import { SelectorRow } from "@/components/SelectorRow";
 
 type ModelRef = { provider: string; modelId: string };

@@ -2,7 +2,7 @@
 
 import type { ModelCatalogPreset } from "@pi2web/shared/model-catalog";
 import { modelCostToDraft, parseCompleteModelCost } from "@/lib/models-settings/config";
-import type { ModelEntry, ProviderEntry } from "@/lib/models-json";
+import type { ModelEntry, ProviderEntry } from "@/lib/models-settings/models-json";
 
 const DEEPSEEK_COMPAT = {
   thinkingFormat: "deepseek",

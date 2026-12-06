@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { ImagePreview } from "@/components/ImagePreview";
-import { imageSource } from "@/lib/message-view";
+import { imageSource } from "@/lib/transcript/message-view";
 import type { ImageContent } from "@/lib/types";
 
 /** A message's images as small thumbnails, each opening its preview. */

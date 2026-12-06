@@ -6,20 +6,20 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import { useGlobalKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import type { ProjectWorktreeControl } from "@/hooks/useWorktreeMenu";
-import type { NewSessionChoices } from "@/lib/agent-session-types";
+import type { NewSessionChoices } from "@/lib/agent-session/agent-session-types";
 import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { listSessions } from "@/lib/api/sessions";
 import { validateCwd } from "@/lib/api/folders";
-import { getDraft, parkedNewSessionDraftKey, rekeyDraft } from "@/lib/draft-store";
+import { getDraft, parkedNewSessionDraftKey, rekeyDraft } from "@/lib/chat-input/draft-store";
 import { errorMessage } from "@/lib/errors";
-import type { InitialNavigation } from "@/lib/initial-navigation";
-import type { NewSessionOptions } from "@/lib/new-session-context";
+import type { InitialNavigation } from "@/lib/navigation/initial-navigation";
+import type { NewSessionOptions } from "@/lib/sessions/new-session-context";
 import type { SelectSessionOptions } from "@/lib/session-sidebar/control";
 import { randomId } from "@/lib/random-id";
-import type { AppRouter } from "@/lib/router";
-import { setTabOpenNewSession, setTabOpenSession } from "@/lib/tab-session";
+import type { AppRouter } from "@/lib/navigation/router";
+import { setTabOpenNewSession, setTabOpenSession } from "@/lib/navigation/tab-session";
 import type { SessionInfo } from "@/lib/types";
-import { clearLastOpen, getLastOpenSession, setLastOpenSession, workspaceKeyOf } from "@/lib/workspace-memory";
+import { clearLastOpen, getLastOpenSession, setLastOpenSession, workspaceKeyOf } from "@/lib/navigation/workspace-memory";
 
 export interface WorkspaceNavigationOptions {
   router: AppRouter;

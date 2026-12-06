@@ -5,7 +5,7 @@ import { getThinkingPreview } from "@pi2web/shared/message-display";
 import { ThinkingIcon } from "@/components/ThinkingIcon";
 import { useThinkingBlock } from "@/hooks/message-view/useThinkingBlock";
 import { useI18n } from "@/hooks/useI18n";
-import { splitThinkingPieces } from "@/lib/message-display";
+import { splitThinkingPieces } from "@/lib/transcript/message-display";
 import type { ThinkingContent } from "@/lib/types";
 
 /** A thinking block: its first line while closed, all of it while open, and the time it took. */

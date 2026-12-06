@@ -12,14 +12,14 @@ of the files Pi Web's pages import, at the commit in
 
 | Pi Web | Here |
 | --- | --- |
-| `next/navigation`, `next/link` | `lib/router.ts` (the History API), `hooks/useRouter.ts`, `components/Link.tsx`: same calls |
+| `next/navigation`, `next/link` | `lib/navigation/router.ts` (the History API), `hooks/useRouter.ts`, `components/Link.tsx`: same calls |
 | `next/dynamic` | `components/LazyComponent.tsx` (`React.lazy` in `Suspense`) |
 | `next/image` | `<img>` |
 | `next/font/google` | `app/fonts.css` and the font files in `app/fonts/` (SIL OFL) |
 | `app/layout.tsx`, `app/page.tsx`, `app/login`, `app/workflows` | `index.html`, `app/main.tsx`, `app/pages/` |
 | `process.env.NEXT_PUBLIC_*` | `lib/versions.ts`; pi's version comes from `/api/status` (`lib/api/status.ts`, `hooks/usePiVersion.ts`) |
 | Type imports from pi packages | `lib/pi-sdk-types.ts` |
-| `parseStreamingJson` from pi-ai | `lib/streaming-json.ts`, own code |
+| `parseStreamingJson` from pi-ai | `lib/transcript/streaming-json.ts`, own code |
 | Server files imported only for types | the same paths, holding just those types |
 | `lib/gfm-autolink-email-loader.cjs` | `build/gfm-autolink-email.ts` (Vite plugin) |
 

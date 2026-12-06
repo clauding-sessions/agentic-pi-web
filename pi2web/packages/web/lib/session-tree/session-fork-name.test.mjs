@@ -5,7 +5,7 @@ import { createJiti } from "jiti";
 // The copy's name starts from the title the sidebar row shows for its source.
 const jiti = createJiti(import.meta.url, { jsx: { runtime: "automatic" }, alias: { "@": process.cwd() } });
 const { sessionDisplayTitle } = await jiti.import("@pi2web/shared/session-fork-name");
-const { sessionRowTitle } = await jiti.import("./session-tree/title.ts");
+const { sessionRowTitle } = await jiti.import("./title.ts");
 
 test("the source's title follows the sidebar row's rule", () => {
   const row = (id, rest) => ({ id, path: "", cwd: "", created: "", modified: "", messageCount: 1, firstMessage: "(no messages)", ...rest });

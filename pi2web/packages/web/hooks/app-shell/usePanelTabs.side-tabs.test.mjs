@@ -11,9 +11,9 @@ const end = source.indexOf("  const handleOpenFile = useCallback(", start);
 assert.ok(start !== -1 && end > start);
 const effect = stripTypeScriptTypes(source.slice(start, end));
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
-const { restoreSideTabs, sideTabsKey } = await jiti.import("@/lib/side-tab-state.ts");
-const { agentTabId, isAgentTabId } = await jiti.import("@/lib/file-tab-state.ts");
-const { sideChatTitle } = await jiti.import("@/lib/session-family.ts");
+const { restoreSideTabs, sideTabsKey } = await jiti.import("@/lib/layout/side-tab-state.ts");
+const { agentTabId, isAgentTabId } = await jiti.import("@/lib/files/file-tab-state.ts");
+const { sideChatTitle } = await jiti.import("@/lib/sessions/session-family.ts");
 
 const sessions = [
   { id: "side-a", relation: { kind: "side", parentSessionId: "main-a" } },

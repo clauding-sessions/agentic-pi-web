@@ -1,7 +1,7 @@
 import type { CSSProperties, Ref } from "react";
 import type { SessionInfo } from "@/lib/types";
-import type { SessionFamily } from "@/lib/session-family";
-import type { NewSessionContext, NewSessionOptions } from "@/lib/new-session-context";
+import type { SessionFamily } from "@/lib/sessions/session-family";
+import type { NewSessionContext, NewSessionOptions } from "@/lib/sessions/new-session-context";
 import type { SelectSessionOptions, SessionSidebarControl } from "@/lib/session-sidebar/control";
 import type { SessionRowHandlers } from "@/lib/session-sidebar/row-actions";
 import { useI18n } from "@/hooks/useI18n";

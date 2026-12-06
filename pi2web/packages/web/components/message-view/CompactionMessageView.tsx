@@ -3,8 +3,8 @@ import { getTranscriptNotices } from "@pi2web/shared/transcript-notices";
 import { MarkdownBody } from "@/components/MarkdownBody";
 import { TRANSCRIPT_NOTICE_WARNING_COLOR, transcriptNoticeText } from "@/components/TranscriptNotices";
 import { useI18n } from "@/hooks/useI18n";
-import { parseCompactionSummary } from "@/lib/compaction-summary";
-import { formatTime, getMessageText } from "@/lib/message-view";
+import { parseCompactionSummary } from "@/lib/transcript/compaction-summary";
+import { formatTime, getMessageText } from "@/lib/transcript/message-view";
 import type { CustomMessage } from "@/lib/types";
 
 /** A compaction: what it shrank the context from and what it cost, its summary on request. */

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { newSessionContextKey, withProjectAlias, type NewSessionContext, type ProjectChoice } from "@/lib/new-session-context";
+import { newSessionContextKey, withProjectAlias, type NewSessionContext, type ProjectChoice } from "@/lib/sessions/new-session-context";
 import type { SidebarCwd } from "./useSidebarCwd";
 
 /**

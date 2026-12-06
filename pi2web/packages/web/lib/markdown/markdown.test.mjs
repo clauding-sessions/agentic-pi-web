@@ -469,7 +469,7 @@ describe("app link schemes (#1108)", () => {
   });
 
   it("keeps the same bare file links that resolveLocalFileHref() opens", async () => {
-    const { isBareFileLineHref } = await jiti.import("../file-links.ts");
+    const { isBareFileLineHref } = await jiti.import("./file-links.ts");
     for (const href of ["README.md:10", "a.ts:1:2", "a.ts:1-9", "a.ts:1#x", "a.ts:", "a:1", "a.ts:1/b", "x.y:z", "a b.ts:1"]) {
       assert.equal(markdownUrlTransform(href) === href, isBareFileLineHref(href), href);
     }

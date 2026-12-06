@@ -16,7 +16,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import type { SessionFamily } from "@/lib/session-family";
+import type { SessionFamily } from "@/lib/sessions/session-family";
 import type { ProjectMovePosition } from "@pi2web/shared/ui-state";
 import { getRowOffsets, getVisibleRowIndices } from "@/lib/session-tree/layout";
 import type { RecentSection, SessionTreeReveal, SidebarLayout, SidebarProject, SidebarRow } from "@/lib/session-tree/types";
@@ -26,7 +26,7 @@ import { useNow } from "@/hooks/useNow";
 import { useScrollbarVisibility } from "@/hooks/useScrollbarVisibility";
 import { useRowFocusRequest, useSessionTreeReveal } from "@/hooks/useSessionTreeReveal";
 import { useSessionTreeViewport } from "@/hooks/useSessionTreeViewport";
-import type { SidebarMenuAnchor } from "@/lib/sidebar-menu-placement";
+import type { SidebarMenuAnchor } from "@/lib/session-sidebar/sidebar-menu-placement";
 import { ChevronIcon, PinIcon } from "./SidebarIcons";
 import { ArchiveGroupRowView, GroupRowView } from "./session-tree/GroupRowViews";
 import { PlainRowView } from "./session-tree/PlainRowView";

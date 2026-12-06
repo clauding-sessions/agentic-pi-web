@@ -2,7 +2,7 @@
 
 import type { McpAvailability, McpRefusalReason, McpResponse } from "@pi2web/shared/mcp-api-responses";
 import type { McpOverrideKey, McpScope, McpServerInfo } from "@pi2web/shared/mcp-api-types";
-import { itemsToSwitch } from "@/lib/settings-ui";
+import { itemsToSwitch } from "@/lib/settings/settings-ui";
 import { mcpProjectServersLoad, mcpServerKey } from "./rows";
 
 /**

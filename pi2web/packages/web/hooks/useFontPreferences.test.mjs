@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { Script } from "node:vm";
 import ts from "typescript";
-import * as fonts from "../lib/font-preferences.ts";
+import * as fonts from "../lib/appearance/font-preferences.ts";
 
 const source = readFileSync(new URL("./useFontPreferences.ts", import.meta.url), "utf8");
 const script = new Script(ts.transpileModule(source, {
@@ -23,7 +23,7 @@ function fixture({ initial = {}, blocked = false, server = false } = {}) {
   script.runInNewContext({
     exports,
     require(id) {
-      if (id === "@/lib/font-preferences") return fonts;
+      if (id === "@/lib/appearance/font-preferences") return fonts;
       if (id === "react") return { useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot() };
       throw new Error(`Unexpected import ${id}`);
     },

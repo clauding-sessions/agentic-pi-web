@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { SkillInfo as Skill } from "@/lib/api-types";
 import { readSkillContent } from "@/lib/api/skills";
 import { errorMessage } from "@/lib/errors";
-import { resolveSkillLink, skillInstructionsBody } from "@/lib/skills";
+import { resolveSkillLink, skillInstructionsBody } from "@/lib/settings/skills";
 
 export function useSkillDocument(cwd: string, skill: Pick<Skill, "filePath" | "name">) {
   const [instructions, setInstructions] = useState<string | null>(null);

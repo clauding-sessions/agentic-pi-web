@@ -2,8 +2,8 @@
 // how to load them (ChatWindow); opening either panel loads them once at a time.
 
 import { useCallback, useRef, useState } from "react";
-import type { ToolEntry } from "@/lib/tool-presets";
-import type { TopPanel } from "@/lib/top-panel";
+import type { ToolEntry } from "@/lib/tools/tool-presets";
+import type { TopPanel } from "@/lib/layout/top-panel";
 
 export function useSystemInfo(
   activeTopPanel: TopPanel | null,

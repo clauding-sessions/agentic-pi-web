@@ -4,9 +4,9 @@
 // otherwise the button opens and closes the switcher there as before.
 
 import { useCallback, useMemo, useState, type RefObject } from "react";
-import { loadAgentStripLocked, saveAgentStripLocked } from "@/lib/agent-strip-lock";
-import { getAgentStripMembers, type SessionFamily } from "@/lib/session-family";
-import { focusIfLost } from "@/lib/stacked-dialog";
+import { loadAgentStripLocked, saveAgentStripLocked } from "@/lib/agents/agent-strip-lock";
+import { getAgentStripMembers, type SessionFamily } from "@/lib/sessions/session-family";
+import { focusIfLost } from "@/lib/layout/stacked-dialog";
 
 export function useAgentStrip(
   activeSessionFamily: SessionFamily | null,

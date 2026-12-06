@@ -2,7 +2,7 @@
 // autocomplete (@pi2web/shared/file-fuzzy): a `#` at line start or after whitespace
 // opens the picker, entries are ranked by name / first message / cwd, and
 // picking one adds a session reference to the composer
-// (lib/session-reference-target.ts), which the server quotes at send time.
+// (lib/chat-input/session-reference-target.ts), which the server quotes at send time.
 
 import type { SessionInfo } from "@/lib/types";
 

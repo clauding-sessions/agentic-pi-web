@@ -2,7 +2,7 @@ import {
   MAX_ATTACHED_IMAGES,
   isBase64ImageWithinLimits,
 } from "./image-attachments";
-import { getBrowserStorage } from "./browser-storage";
+import { getBrowserStorage } from "../browser/browser-storage";
 import type { SessionReferenceTarget } from "./session-reference-target";
 
 export interface ChatDraftImage {

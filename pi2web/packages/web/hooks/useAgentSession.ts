@@ -4,13 +4,13 @@
 // read, the event stream, the lease and the mount's session read go out in that order, and
 // the model list after them.
 import { useCallback, useRef } from "react";
-import type { AgentEndInfo, NewSessionChoices, ThinkingLevelOption } from "@/lib/agent-session-types";
+import type { AgentEndInfo, NewSessionChoices, ThinkingLevelOption } from "@/lib/agent-session/agent-session-types";
 import type { ChatInputHandle } from "@/lib/chat-input/handle";
-import type { DebugClientSession } from "@/lib/debug-types";
-import type { BlockingExtensionUiRequest } from "@/lib/extension-ui-types";
+import type { DebugClientSession } from "@/lib/debug/debug-types";
+import type { BlockingExtensionUiRequest } from "@/lib/extensions/extension-ui-types";
 import type { TranslationParams } from "@/lib/i18n/types";
-import type { SettingsSection } from "@/lib/settings-navigation";
-import type { ToolEntry, ToolPreset } from "@/lib/tool-presets";
+import type { SettingsSection } from "@/lib/settings/settings-navigation";
+import type { ToolEntry, ToolPreset } from "@/lib/tools/tool-presets";
 import type { SessionInfo, SessionTreeNode } from "@/lib/types";
 import { useSessionFork } from "@/hooks/useSessionFork";
 import { useSessionSandbox } from "@/hooks/useSessionSandbox";

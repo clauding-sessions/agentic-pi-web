@@ -3,7 +3,7 @@
 // (text, caret, key): anything that moves on from it drops it, and Escape keeps it closed for
 // that snapshot.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
-import type { SlashCommandInfo } from "@/lib/agent-session-types";
+import type { SlashCommandInfo } from "@/lib/agent-session/agent-session-types";
 import {
   argumentCompletionIsSuppressed,
   argumentCompletionSnapshotIsCurrent,
@@ -15,7 +15,7 @@ import {
   type ArgumentCompletionItem,
 } from "@/lib/chat-input/argument-completion";
 import { autoGrowTextarea } from "@/lib/chat-input/textarea";
-import { subscribeUpwardMenuMaxHeight } from "@/lib/upward-menu";
+import { subscribeUpwardMenuMaxHeight } from "@/lib/chat-input/upward-menu";
 
 interface Options {
   value: string;

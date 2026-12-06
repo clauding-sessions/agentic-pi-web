@@ -1,5 +1,5 @@
 // Git of a folder: changed files and one file's diff.
-import type { GitFileDiffResponse, GitStatusResponse } from "../git-types";
+import type { GitFileDiffResponse, GitStatusResponse } from "../files/git-types";
 import { readOkJson } from "./http";
 
 /** The folder's changed files. */

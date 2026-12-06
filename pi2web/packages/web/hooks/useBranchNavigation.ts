@@ -4,7 +4,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { SessionTreeNode } from "@/lib/types";
-import { hasSessionBranches } from "@/lib/branch-tree";
+import { hasSessionBranches } from "@/lib/sessions/branch-tree";
 
 export function useBranchNavigation() {
   const [branchTree, setBranchTree] = useState<SessionTreeNode[]>([]);

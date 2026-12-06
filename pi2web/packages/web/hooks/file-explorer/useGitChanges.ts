@@ -2,9 +2,9 @@
 // removed, and the folders holding changes (their rows are marked). Read again on each refresh.
 import { useEffect, useMemo, useState } from "react";
 import { readGitStatus } from "@/lib/api/git";
-import { changedDirectories } from "@/lib/file-explorer";
-import { normalizeFilePathSlashes } from "@/lib/file-paths";
-import type { GitFileStatus } from "@/lib/git-types";
+import { changedDirectories } from "@/lib/files/file-explorer";
+import { normalizeFilePathSlashes } from "@/lib/files/file-paths";
+import type { GitFileStatus } from "@/lib/files/git-types";
 
 const NO_LINES = { additions: 0, deletions: 0 };
 

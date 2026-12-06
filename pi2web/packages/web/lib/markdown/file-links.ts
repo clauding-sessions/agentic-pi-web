@@ -3,7 +3,7 @@
 
 import { isApiPath } from "@pi2web/shared/api-path";
 import { safeDecode } from "@pi2web/shared/safe-decode";
-import { normalizeFilePathSlashes } from "./file-paths";
+import { normalizeFilePathSlashes } from "../files/file-paths";
 
 interface LocalFileClickEvent {
   defaultPrevented: boolean;

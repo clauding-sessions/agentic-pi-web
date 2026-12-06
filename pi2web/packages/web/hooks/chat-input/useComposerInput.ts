@@ -10,7 +10,7 @@ import type { FileMention } from "@/hooks/chat-input/useFileMention";
 import type { InputHistory } from "@/hooks/chat-input/useInputHistory";
 import type { SessionMention } from "@/hooks/chat-input/useSessionMention";
 import type { SlashPalette } from "@/hooks/chat-input/useSlashPalette";
-import type { SlashCommandInfo } from "@/lib/agent-session-types";
+import type { SlashCommandInfo } from "@/lib/agent-session/agent-session-types";
 import type { ArgumentCompleter } from "@/lib/chat-input/argument-completion";
 import { autoGrowTextarea, replaceLinksWithMarkdown, replaceTextareaRange, scrollTextareaCaretIntoView } from "@/lib/chat-input/textarea";
 

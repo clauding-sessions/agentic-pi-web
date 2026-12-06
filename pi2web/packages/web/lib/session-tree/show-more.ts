@@ -1,6 +1,6 @@
 // How many families a sidebar group shows, and Show more / Show less.
 
-import type { SessionFamily } from "../session-family";
+import type { SessionFamily } from "../sessions/session-family";
 import { SHOW_MORE_STEP } from "./types";
 import { type FamilyFlagsInput, familyStatus } from "./families";
 import { withoutKey } from "@pi2web/shared/record-keys";

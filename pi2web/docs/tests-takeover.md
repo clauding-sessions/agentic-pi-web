@@ -201,7 +201,7 @@ Not taken over:
 | `lib/text-preview.test.mjs`, `lib/text-preview-utf16.test.mjs` | `packages/files/src/text-preview*.test.mjs`, unchanged but for reading through an open handle |
 | `lib/bounded-form-data.test.mjs` | Hono's body limit on `/api/files/` (`write-routes.test.ts`: two files over 100 MB are refused before anything is written) |
 | `app/api/file-index/route.test.mjs` | `read-routes.test.ts` (the index, a search, refusals); the merge-conflict case is `git ls-files` and moves with T5.2 |
-| `lib/search-tree.test.mjs` | `packages/web/lib/search-tree.test.mjs` (browser code) |
+| `lib/search-tree.test.mjs` | `packages/web/lib/files/search-tree.test.mjs` (browser code) |
 | (new) | `src/files.e2e.test.ts`: the explorer in the real UI (list, open a folder and a file, upload, new folder) |
 | (new) | `scope.test.ts`: the chosen folders (`file-roots.json`: 0600, limits, a broken or linked file) |
 
@@ -223,7 +223,7 @@ Not taken over:
 
 | Pi Web | Pi2Web |
 | --- | --- |
-| `lib/session-fork.test.mjs`: naming | `packages/shared/src/session-fork-name.test.ts` (shortening, suffixes, the source's title); `packages/web/lib/session-fork-name.test.mjs` (the title equals the sidebar row's); `modules/sessions/src/controllers/fork-routes.test.ts` (`forkName`: no title, blank title, a fork's suffix) |
+| `lib/session-fork.test.mjs`: naming | `packages/shared/src/session-fork-name.test.ts` (shortening, suffixes, the source's title); `packages/web/lib/session-tree/session-fork-name.test.mjs` (the title equals the sidebar row's); `modules/sessions/src/controllers/fork-routes.test.ts` (`forkName`: no title, blank title, a fork's suffix) |
 | `lib/session-fork.test.mjs`: the copy, refusals, Fork into another folder | `src/fork.integration.test.ts` against the real pi (pi makes every copy now); `modules/sessions/src/controllers/fork-routes.test.ts` (refusals and their codes on the fake pi) |
 | `app/api/sessions/fork-route.test.mjs` | `modules/sessions/src/controllers/fork-routes.test.ts`, `src/fork.integration.test.ts` (the copy's row, its origin, a source left as it was, `{ cwd }`) |
 | `lib/rpc-manager.test.mjs`: fork, clone, `session_before_fork` | `modules/chat/src/services/fork.test.ts` (the process follows pi, pages reconnect, refusals) and `src/fork.integration.test.ts` (fork, clone, a handler that cancels) |
@@ -262,7 +262,7 @@ Taken over as `.test.mjs` next to the ported code, as in T2.3, or rewritten:
 | `lib/session-reader.test.mjs` | `packages/session-files/src/context.test.mjs` (the history builder); `catalog.test.ts` (the list's reuse, stale answers, a change during a scan, membership, the cache's count and byte bounds); `files.test.ts` (bounded header, lookup by the checked header); `routes.test.ts` (relations, a parent only from the list) |
 | `lib/session-reader.pagination.test.mjs` | `packages/session-files/src/context.pagination.test.mjs` |
 | `lib/project-tree.test.mjs` | `packages/session-files/src/tree.test.mjs` |
-| `lib/message-keys.test.mjs` | `packages/web/lib/message-keys.test.mjs`, against the new reader (`@pi2web/session-files/context`) |
+| `lib/message-keys.test.mjs` | `packages/web/lib/transcript/message-keys.test.mjs`, against the new reader (`@pi2web/session-files/context`) |
 | `lib/session-reader-entry.test.mjs`, `lib/session-entry-read.test.mjs` | `files.test.ts` (one entry by id, a line across reads, an id only mentioned elsewhere); `routes.test.ts` (deferred bodies); a running session's unwritten entry comes from pi (`live.ts`) |
 | `lib/session-membership*.test.mjs` | `routes.test.ts` (a version that follows the files) and the scanner's own tests |
 | `app/api/sessions/tool-result-image-route.test.mjs` | `routes.test.ts` (served, cached for good, no SVG) |
@@ -400,7 +400,7 @@ No Pi Web test covers it; new: `modules/permissions/src/rules.test.ts` (command 
 
 ### T8.1 (session sandbox, new)
 
-No Pi Web test covers it; new: `packages/sandbox/src/sandbox.test.ts` (the policy, pi's file tools, granted and protected folders, the macOS profile, the environment, quoting, with real bubblewrap), `packages/bridge/src/sandbox.test.ts` (refusal, unavailable blocks the tools, a recorded sandbox starts sandboxed, the server's folder list and its refresh), `modules/sandbox/src/sandbox.test.ts` (the settings route and file), `packages/web/lib/sandbox.test.mjs` (a project's choice, folder warnings), `src/sandbox.integration.test.ts` (real pi and bwrap: `~/.ssh` and pi's folder out of reach, the choice across a restart, a granted folder in a running session) and `src/sandbox.e2e.test.ts` (real UI: Settings › Sandbox, a sandboxed new session, switched off in the composer).
+No Pi Web test covers it; new: `packages/sandbox/src/sandbox.test.ts` (the policy, pi's file tools, granted and protected folders, the macOS profile, the environment, quoting, with real bubblewrap), `packages/bridge/src/sandbox.test.ts` (refusal, unavailable blocks the tools, a recorded sandbox starts sandboxed, the server's folder list and its refresh), `modules/sandbox/src/sandbox.test.ts` (the settings route and file), `packages/web/lib/settings/sandbox.test.mjs` (a project's choice, folder warnings), `src/sandbox.integration.test.ts` (real pi and bwrap: `~/.ssh` and pi's folder out of reach, the choice across a restart, a granted folder in a running session) and `src/sandbox.e2e.test.ts` (real UI: Settings › Sandbox, a sandboxed new session, switched off in the composer).
 
 ### T9.1 (workflow engine, done)
 

@@ -2,8 +2,8 @@
 // System and Tools panels show.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { sendAgentCommand } from "@/lib/api/agent";
-import { getPreferredToolPreset } from "@/lib/tool-preset-preference";
-import { CONFIGURED_TOOL_PRESET, getPresetFromTools, type ToolEntry, type ToolPreset } from "@/lib/tool-presets";
+import { getPreferredToolPreset } from "@/lib/tools/tool-preset-preference";
+import { CONFIGURED_TOOL_PRESET, getPresetFromTools, type ToolEntry, type ToolPreset } from "@/lib/tools/tool-presets";
 import type { SessionRuntime } from "./useSessionRuntime";
 
 interface Options {

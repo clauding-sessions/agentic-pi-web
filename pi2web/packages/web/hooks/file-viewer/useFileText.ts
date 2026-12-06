@@ -2,8 +2,8 @@
 // reconnect that finds the file changed, reads it again and asks for the diff again through `refreshDiff`.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fileVersion, fileVersionChanged } from "@/lib/file-version";
-import { trackEventSource } from "@/lib/page-debug";
+import { fileVersion, fileVersionChanged } from "@/lib/files/file-version";
+import { trackEventSource } from "@/lib/debug/page-debug";
 import { type FileText, readFileMeta, readFileText, watchFile } from "@/lib/api/files";
 import { useWatchRecovery } from "./useWatchRecovery";
 

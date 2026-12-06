@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { focusIfLost } from "@/lib/stacked-dialog";
+import { focusIfLost } from "@/lib/layout/stacked-dialog";
 
 /**
  * Focus to settle once a change is on the page, after the control that had

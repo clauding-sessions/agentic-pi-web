@@ -3,8 +3,8 @@
 // cover; the panel takes what falls past them.
 import { useCallback, useRef, useState, type DragEvent } from "react";
 import { droppedItems } from "@/hooks/useDragDrop";
-import { FILE_ENTRY_DRAG_MIME } from "@/lib/file-entry-drag";
-import { collectDroppedItems, type DroppedItem } from "@/lib/file-upload";
+import { FILE_ENTRY_DRAG_MIME } from "@/lib/files/file-entry-drag";
+import { collectDroppedItems, type DroppedItem } from "@/lib/files/file-upload";
 import type { FileManageApi } from "./useFileManage";
 import type { FileUpload } from "./useFileUpload";
 

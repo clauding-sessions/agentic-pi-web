@@ -1,7 +1,7 @@
 import { Component, type ReactNode, type Ref, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
-import { copyText } from "@/lib/clipboard";
-import type { DebugClientSession } from "@/lib/debug-types";
+import { copyText } from "@/lib/browser/clipboard";
+import type { DebugClientSession } from "@/lib/debug/debug-types";
 import type { SessionInfo } from "@/lib/types";
 import { sessionRowTitle } from "@/lib/session-tree/title";
 import { debugServerClock } from "@/lib/debug/format";
@@ -39,7 +39,7 @@ import { PageList, ServerHead, SessionList } from "./debug/ServerColumn";
  * The top bar's Debug panel: how this page talks to the server (its event stream, its lease, the
  * other streams it holds) and what the server holds for the selected session and overall. It only
  * reads: the chat's snapshot through a reader that reads refs, page-level bookkeeping
- * (lib/page-debug.ts), and `GET /api/agent/debug` every 2 s, which starts, renews and reconnects
+ * (lib/debug/page-debug.ts), and `GET /api/agent/debug` every 2 s, which starts, renews and reconnects
  * nothing. Its clocks live here, not in AppShell, so a tick renders the panel alone. The sidebar
  * shows nothing: the panel lists the server's sessions itself.
  */

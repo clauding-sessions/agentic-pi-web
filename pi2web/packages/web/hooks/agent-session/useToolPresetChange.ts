@@ -2,9 +2,9 @@
 // loadout follows settings.json again. The server may rebuild the session to apply it.
 import { useCallback, type RefObject } from "react";
 import { sendAgentCommand, type AgentStateResponse } from "@/lib/api/agent";
-import type { DebugStreamCloseReason } from "@/lib/debug-types";
-import { setPreferredToolPreset } from "@/lib/tool-preset-preference";
-import { getToolNamesForPreset, type ToolPreset } from "@/lib/tool-presets";
+import type { DebugStreamCloseReason } from "@/lib/debug/debug-types";
+import { setPreferredToolPreset } from "@/lib/tools/tool-preset-preference";
+import { getToolNamesForPreset, type ToolPreset } from "@/lib/tools/tool-presets";
 import type { ExtensionUi } from "./useExtensionUi";
 import type { SessionRuntime } from "./useSessionRuntime";
 

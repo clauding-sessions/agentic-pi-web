@@ -76,9 +76,9 @@ Not packages, on purpose:
 - Fonts: the five font files Pi Web loaded through `next/font` lie in
   `app/fonts/` with their licenses.
 - `parseStreamingJson` (pi-ai, with `partial-json`): own code in
-  `lib/streaming-json.ts`.
+  `lib/transcript/streaming-json.ts`.
 - pi's types: written out in `lib/pi-sdk-types.ts`.
-- Routing: `lib/router.ts` on the History API instead of a router package (hooks in `hooks/useRouter.ts`).
+- Routing: `lib/navigation/router.ts` on the History API instead of a router package (hooks in `hooks/useRouter.ts`).
 
 ## Tooling (repository root of Pi2Web)
 

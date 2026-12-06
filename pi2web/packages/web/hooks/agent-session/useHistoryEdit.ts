@@ -2,7 +2,7 @@
 // so cancelling or reloading never hides the rest of the conversation.
 import { useCallback, useState, type RefObject } from "react";
 import type { ChatInputHandle } from "@/lib/chat-input/handle";
-import { getDraft, holdStoredDraft } from "@/lib/draft-store";
+import { getDraft, holdStoredDraft } from "@/lib/chat-input/draft-store";
 import type { UserMessage } from "@/lib/types";
 
 // Session id -> user entry being edited. ChatWindow remounts per session, so a

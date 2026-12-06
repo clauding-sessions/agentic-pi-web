@@ -8,10 +8,10 @@ import {
   type ReadContext,
   type UnconfirmedSend,
 } from "@/lib/agent-session/unconfirmed-send";
-import { restoreDraftSubmission } from "@/lib/draft-store";
+import { restoreDraftSubmission } from "@/lib/chat-input/draft-store";
 import type { TranslationParams } from "@/lib/i18n/types";
-import type { NoticeType } from "@/lib/notice-queue";
-import { getSessionViewSnapshot, setSessionViewSnapshot } from "@/lib/session-view-cache";
+import type { NoticeType } from "@/lib/agent-session/notice-queue";
+import { getSessionViewSnapshot, setSessionViewSnapshot } from "@/lib/agent-session/session-view-cache";
 import type { AgentMessage } from "@/lib/types";
 import type { SessionRuntime } from "./useSessionRuntime";
 

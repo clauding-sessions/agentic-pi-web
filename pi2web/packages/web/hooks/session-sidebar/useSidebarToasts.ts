@@ -2,8 +2,8 @@
 // failed save) at the bottom of the sidebar, and the file explorer's at the
 // bottom of the files. One id counter for both.
 import { useCallback, useRef, useState } from "react";
-import type { FileExplorerToast } from "@/lib/file-explorer";
-import type { SidebarToastAction, SidebarToastData } from "@/lib/sidebar-toast";
+import type { FileExplorerToast } from "@/lib/files/file-explorer";
+import type { SidebarToastAction, SidebarToastData } from "@/lib/session-sidebar/sidebar-toast";
 
 export function useSidebarToasts() {
   const [toast, setToast] = useState<SidebarToastData | null>(null);

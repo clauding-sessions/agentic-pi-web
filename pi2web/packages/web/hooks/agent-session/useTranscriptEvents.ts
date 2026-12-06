@@ -10,13 +10,13 @@ import {
   toolResultFromExecutionEnd,
   type AgentEventLike,
   type ClientAssistantMessageEvent,
-} from "@/lib/agent-event-wire";
+} from "@/lib/agent-session/agent-event-wire";
 import { liveToolResult, withToolEnded, withToolProgress, withToolResult, withToolStarted } from "@/lib/agent-session/tool-events";
-import { CODEMODE_TOOL_NAME, getCodemodeProgress } from "@/lib/codemode-view";
-import { withLiveUserEntryId, type DeliveredUserMessage } from "@/lib/message-keys";
-import { userMessageKey } from "@/lib/prompt-recovery";
-import { applyToolClockEvent, withoutToolClock } from "@/lib/tool-clock";
-import { getToolExecutionProgress } from "@/lib/tool-execution-progress";
+import { CODEMODE_TOOL_NAME, getCodemodeProgress } from "@/lib/tools/codemode-view";
+import { withLiveUserEntryId, type DeliveredUserMessage } from "@/lib/transcript/message-keys";
+import { userMessageKey } from "@/lib/agent-session/prompt-recovery";
+import { applyToolClockEvent, withoutToolClock } from "@/lib/tools/tool-clock";
+import { getToolExecutionProgress } from "@/lib/tools/tool-execution-progress";
 import type { AgentMessage, ToolResultMessage } from "@/lib/types";
 import type { RunState } from "./useRunState";
 import type { SessionRuntime } from "./useSessionRuntime";

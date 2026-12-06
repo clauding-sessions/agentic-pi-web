@@ -1,7 +1,7 @@
 import { useState, type ComponentProps } from "react";
 import { MarkdownBody } from "@/components/MarkdownBody";
 import { useI18n } from "@/hooks/useI18n";
-import { formatMessageBytes } from "@/lib/message-view";
+import { formatMessageBytes } from "@/lib/transcript/message-view";
 
 // Messages larger than this skip markdown rendering entirely. react-markdown +
 // KaTeX + syntax highlighting on multi-hundred-KB payloads (e.g. pasted HAR or

@@ -3,7 +3,7 @@
 import type { ComposerControls } from "@/hooks/chat-input/useComposerControls";
 import { useI18n } from "@/hooks/useI18n";
 import { TOOL_PRESET_MAP, TOOL_PRESETS, toolPresetDescription, toolPresetLabel } from "@/lib/chat-input/controls";
-import type { ToolPreset } from "@/lib/tool-presets";
+import type { ToolPreset } from "@/lib/tools/tool-presets";
 
 interface Props {
   toolPreset?: ToolPreset;

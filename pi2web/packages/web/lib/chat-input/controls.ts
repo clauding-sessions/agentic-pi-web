@@ -1,10 +1,10 @@
 // What the controls row under the composer shows: the model choices, the reasoning level and the
 // tool preset as labelled, and the line a finished compaction leaves above the draft.
-import type { CompactResultInfo, ThinkingLevelOption } from "@/lib/agent-session-types";
+import type { CompactResultInfo, ThinkingLevelOption } from "@/lib/agent-session/agent-session-types";
 import type { Translate } from "@/lib/i18n/types";
-import type { ModelSelectorOption } from "@/lib/model-options";
-import { formatCompactCount } from "@/lib/session-stats-format";
-import type { ToolPreset } from "@/lib/tool-presets";
+import type { ModelSelectorOption } from "@/lib/models-settings/model-options";
+import { formatCompactCount } from "@/lib/sessions/session-stats-format";
+import type { ToolPreset } from "@/lib/tools/tool-presets";
 
 /** A model as the session lists it; `input` names the modalities it accepts, when known. */
 export interface ComposerModel {

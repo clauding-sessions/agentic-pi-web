@@ -8,8 +8,8 @@ import type {
   DebugRunningPoll,
   DebugSnapshotResponse,
   DebugTrackedEventSource,
-} from "@/lib/debug-types";
-import { listTrackedEventSources, readHttpProtocol, readPageVisibility, readRunningPoll } from "@/lib/page-debug";
+} from "@/lib/debug/debug-types";
+import { listTrackedEventSources, readHttpProtocol, readPageVisibility, readRunningPoll } from "@/lib/debug/page-debug";
 import { isRecord } from "@pi2web/shared/is-record";
 
 

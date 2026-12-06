@@ -1,6 +1,6 @@
 // What a run is doing now (hooks/useAgentSession.ts keeps it), and the chat's line for it.
 
-import type { Translate } from "./i18n/types";
+import type { Translate } from "../i18n/types";
 
 /** Waiting for the model, running a `!` command, or running tool calls; null between runs. */
 export type AgentPhase =

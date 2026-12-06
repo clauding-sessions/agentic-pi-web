@@ -3,9 +3,9 @@
 // has no tool switches and no side chat of its own.
 import { useCallback, useMemo, type RefObject } from "react";
 import type { AgentSessionController } from "@/hooks/useAgentSession";
-import { modelKey, recentUserInputs, toolsEditable } from "@/lib/chat-session-view";
+import { modelKey, recentUserInputs, toolsEditable } from "@/lib/agent-session/chat-session-view";
 import { errorMessage } from "@/lib/errors";
-import { isHiddenRelation } from "@/lib/session-family";
+import { isHiddenRelation } from "@/lib/sessions/session-family";
 import type { SessionInfo } from "@/lib/types";
 import { ChatInput } from "@/components/ChatInput";
 import type { ChatInputHandle } from "@/lib/chat-input/handle";

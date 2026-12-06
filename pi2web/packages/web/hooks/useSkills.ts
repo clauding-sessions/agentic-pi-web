@@ -6,9 +6,9 @@ import type { SkillInfo as Skill, SkillUpdateResult } from "@/lib/api-types";
 import { checkSkillUpdates, readSkills, setSkillModelInvocation, setSkillsModelInvocation, updateSkill } from "@/lib/api/skills";
 import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { errorMessage } from "@/lib/errors";
-import { getLastSettingsSelection, setLastSettingsSelection } from "@/lib/settings-navigation";
-import { projectTrustReloadKey } from "@/lib/settings-ui";
-import { applySkillToggleResults, initialSkillPath, installedPackages, installUpdateKey, skillsToSwitch, skillUpdateKey } from "@/lib/skills";
+import { getLastSettingsSelection, setLastSettingsSelection } from "@/lib/settings/settings-navigation";
+import { projectTrustReloadKey } from "@/lib/settings/settings-ui";
+import { applySkillToggleResults, initialSkillPath, installedPackages, installUpdateKey, skillsToSwitch, skillUpdateKey } from "@/lib/settings/skills";
 import { useI18n } from "./useI18n";
 
 const without = (set: ReadonlySet<string>, keys: readonly string[]) => {

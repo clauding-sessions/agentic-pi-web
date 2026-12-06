@@ -1,4 +1,4 @@
-// The sidebar's view choices this browser keeps (lib/sidebar-prefs.ts): the
+// The sidebar's view choices this browser keeps (lib/session-sidebar/sidebar-prefs.ts): the
 // tab, the folded files section, the ignored files, the groups' and
 // sections' folds, the list's order. Each is read from browser storage as the sidebar mounts.
 import { useCallback, useEffect, useState } from "react";
@@ -14,8 +14,8 @@ import {
   loadShowIgnoredFiles,
   loadSidebarTab,
   type SidebarTab,
-} from "@/lib/sidebar-prefs";
-import { loadWorkflowRunsExpanded, saveWorkflowRunsExpanded } from "@/lib/sidebar-storage";
+} from "@/lib/session-sidebar/sidebar-prefs";
+import { loadWorkflowRunsExpanded, saveWorkflowRunsExpanded } from "@/lib/session-sidebar/sidebar-storage";
 
 export function useSidebarPrefs() {
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>(() => loadSidebarTab());
@@ -28,7 +28,7 @@ export function useSidebarPrefs() {
   // sections folded there; both per browser.
   const [listMode, setListMode] = useState<SidebarListMode>(() => loadListMode());
   const [recentCollapsed, setRecentCollapsed] = useState<readonly RecentSection[]>(() => loadRecentCollapsed());
-  // The archive view's folded projects, per browser (lib/sidebar-prefs.ts).
+  // The archive view's folded projects, per browser (lib/session-sidebar/sidebar-prefs.ts).
   const [archiveCollapsed, setArchiveCollapsed] = useState<readonly string[]>(() => loadArchiveCollapsed());
 
   // The group choices above have loaded, so the old keys have moved to v2: they can go.

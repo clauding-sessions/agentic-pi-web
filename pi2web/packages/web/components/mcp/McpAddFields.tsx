@@ -6,7 +6,7 @@ import type { McpServerConfig } from "@pi2web/shared/mcp-types";
 import { useI18n } from "@/hooks/useI18n";
 import type { McpImportField, McpImportNote } from "@pi2web/shared/mcp-import-types";
 import { isReferenceOnly } from "@pi2web/shared/mcp-secrets";
-import { revealHiddenCharacters } from "@/lib/mcp-server-display";
+import { revealHiddenCharacters } from "@/lib/mcp-settings/mcp-server-display";
 import { ConfigField } from "@/components/SettingsUi";
 import type { McpAddDraft } from "@/lib/mcp-settings/add-draft";
 import { mcpFieldOptionalHeader, mcpFieldStoredAs, mcpFieldTakesVariable } from "@/lib/mcp-settings/add-fields";

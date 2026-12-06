@@ -1,7 +1,7 @@
 // The Debug panel's reader of this page's stream and lease, registered with the page.
 import { useCallback, useEffect, type RefObject } from "react";
-import type { DebugClientSession, DebugEventConnectionSnapshot } from "@/lib/debug-types";
-import { peekPageId } from "@/lib/page-debug";
+import type { DebugClientSession, DebugEventConnectionSnapshot } from "@/lib/debug/debug-types";
+import { peekPageId } from "@/lib/debug/page-debug";
 import { HIDDEN_PAGE_GRACE_MS } from "@/hooks/usePageHidden";
 import type { AgentEventStream } from "./useAgentEventStream";
 import type { SessionRuntime } from "./useSessionRuntime";

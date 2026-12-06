@@ -1,9 +1,9 @@
 // A pi extension asks in a dialog over the chat: a choice, a yes or no, a line or a longer text
 // (ctx.ui.select / confirm / input / editor), as pi's TUI asks it in the terminal.
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import type { ExtensionUiRequest } from "@/lib/extension-ui-types";
+import type { ExtensionUiRequest } from "@/lib/extensions/extension-ui-types";
 import { stripAnsi } from "@pi2web/shared/ansi";
-import { EXTENSION_DIALOG_BASE_WIDTH, fitExtensionDialogWidth } from "@/lib/extension-dialog-fit";
+import { EXTENSION_DIALOG_BASE_WIDTH, fitExtensionDialogWidth } from "@/lib/extensions/extension-dialog-fit";
 import { MarkdownBody } from "../MarkdownBody";
 import { useI18n } from "@/hooks/useI18n";
 import { useNow } from "@/hooks/useNow";

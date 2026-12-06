@@ -4,7 +4,7 @@ import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
 const { activeNodeAt, isTargetRendered, layoutNodes, minimapTargetTop, nearestNodeAt } = await jiti.import("./chat-minimap.ts");
-const { previewHeadingIndex } = await jiti.import("./markdown/preview-outline.ts");
+const { previewHeadingIndex } = await jiti.import("../markdown/preview-outline.ts");
 
 const turn = (scrollTop, elements = []) => ({
   userMessage: { role: "user", content: "q" },

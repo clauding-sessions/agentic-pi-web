@@ -3,7 +3,7 @@
 // show, while the scroll position stays where it was.
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { AgentSessionController } from "@/hooks/useAgentSession";
-import { captureScrollDistance, getNextVisibleCount, restoreScrollTop, VISIBLE_PAGE_SIZE } from "@/lib/chat-lazy-load";
+import { captureScrollDistance, getNextVisibleCount, restoreScrollTop, VISIBLE_PAGE_SIZE } from "@/lib/transcript/chat-lazy-load";
 import type { SessionInfo } from "@/lib/types";
 
 interface Options {

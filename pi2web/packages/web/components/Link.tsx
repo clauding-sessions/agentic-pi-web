@@ -1,8 +1,8 @@
-// An anchor that navigates inside the app on a plain click (lib/router.ts) and stays a real link otherwise, as
+// An anchor that navigates inside the app on a plain click (lib/navigation/router.ts) and stays a real link otherwise, as
 // next/link did.
 
 import { forwardRef, type AnchorHTMLAttributes, type MouseEvent } from "react";
-import { navigate } from "@/lib/router";
+import { navigate } from "@/lib/navigation/router";
 
 type LinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & { href: string };
 

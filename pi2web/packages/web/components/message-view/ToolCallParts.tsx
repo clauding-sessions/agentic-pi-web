@@ -2,9 +2,9 @@ import type { CSSProperties } from "react";
 import { ImagePreview } from "@/components/ImagePreview";
 import { TRANSCRIPT_NOTICE_WARNING_COLOR } from "@/components/TranscriptNotices";
 import { useI18n } from "@/hooks/useI18n";
-import { imageSource } from "@/lib/message-view";
-import type { ResultDiff } from "@/lib/tool-call-card";
-import type { ToolField } from "@/lib/tool-fields";
+import { imageSource } from "@/lib/transcript/message-view";
+import type { ResultDiff } from "@/lib/tools/tool-call-card";
+import type { ToolField } from "@/lib/tools/tool-fields";
 import type { ImageContent } from "@/lib/types";
 import { SplitPatchView } from "./PatchDiff";
 

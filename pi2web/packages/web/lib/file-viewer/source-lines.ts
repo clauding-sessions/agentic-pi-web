@@ -1,6 +1,6 @@
 // The Source view's rows in the page: the lines a link marked, scrolling to them, and the lines a selection covers.
 
-import { type FileLineRange } from "@/lib/file-links";
+import { type FileLineRange } from "@/lib/markdown/file-links";
 
 /** The class of a source row: a row among the lines a link pointed at is marked. */
 export function sourceLineClassName(lineNumber: number, targetLines: FileLineRange | undefined): string {

@@ -2,7 +2,7 @@
 // the examples it offers.
 
 import { MCP_IMPORT_NOTE_SEVERITY, type McpImportField, type McpImportFormat, type McpImportNote, type McpImportNoteSeverity } from "@pi2web/shared/mcp-import-types";
-import { revealHiddenCharacters } from "@/lib/mcp-server-display";
+import { revealHiddenCharacters } from "@/lib/mcp-settings/mcp-server-display";
 import type { Translate } from "@/lib/i18n/types";
 
 /** The i18n key of each importer note; some codes pick a variant by a parameter. */

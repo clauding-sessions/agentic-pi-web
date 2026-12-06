@@ -1,4 +1,4 @@
-import type { ExtensionWidgetItem } from "@/lib/extension-ui-types";
+import type { ExtensionWidgetItem } from "@/lib/extensions/extension-ui-types";
 
 export function updateExtensionWidgets(
   widgets: ExtensionWidgetItem[],

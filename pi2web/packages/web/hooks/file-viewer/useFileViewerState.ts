@@ -2,7 +2,7 @@
 // or requested mode, else a rendered preview for Markdown, HTML and tables, and Diff only while there is one.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { HTML_PREVIEW_MAX_BYTES } from "@/lib/file-types";
+import { HTML_PREVIEW_MAX_BYTES } from "@/lib/files/file-types";
 import type { FileText } from "@/lib/api/files";
 import {
   resolveInitialFileDisplayMode,

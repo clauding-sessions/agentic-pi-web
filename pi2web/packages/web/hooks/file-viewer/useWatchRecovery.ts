@@ -1,7 +1,7 @@
 // Reopens a viewer's file watch when the browser gave up on it or it went quiet.
 
 import { useCallback, useRef, useState } from "react";
-import { FILE_WATCH_HEARTBEAT_MS } from "@/lib/file-version";
+import { FILE_WATCH_HEARTBEAT_MS } from "@/lib/files/file-version";
 
 /**
  * Keeps a viewer's file watch alive. The browser never retries an EventSource

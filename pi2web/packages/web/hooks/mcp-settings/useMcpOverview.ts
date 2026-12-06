@@ -7,8 +7,8 @@ import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { loadMcpOverview } from "@/lib/api/mcp";
 import { mcpServerGroups, pickMcpSelection } from "@/lib/mcp-settings/groups";
 import type { McpConfigLoad } from "@/lib/mcp-settings/view-state";
-import { getLastSettingsSelection, setLastSettingsSelection } from "@/lib/settings-navigation";
-import { projectTrustReloadKey } from "@/lib/settings-ui";
+import { getLastSettingsSelection, setLastSettingsSelection } from "@/lib/settings/settings-navigation";
+import { projectTrustReloadKey } from "@/lib/settings/settings-ui";
 
 export interface McpOverview {
   load: McpConfigLoad;

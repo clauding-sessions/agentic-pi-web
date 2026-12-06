@@ -12,10 +12,10 @@ import {
 } from "@/lib/chat-input/attachments";
 import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { autoGrowTextarea, replaceTextareaRange, scrollTextareaCaretIntoView } from "@/lib/chat-input/textarea";
-import { getDraft, mergeRestoredSubmissionDraft, mergeRestoredSubmissionText, rekeyDraft as rekeyStoredDraft, setDraft, type ChatDraftImage } from "@/lib/draft-store";
-import { MAX_ATTACHED_IMAGES } from "@/lib/image-attachments";
-import { quoteSeparator } from "@/lib/quoted-selection";
-import type { SessionReferenceTarget } from "@/lib/session-reference-target";
+import { getDraft, mergeRestoredSubmissionDraft, mergeRestoredSubmissionText, rekeyDraft as rekeyStoredDraft, setDraft, type ChatDraftImage } from "@/lib/chat-input/draft-store";
+import { MAX_ATTACHED_IMAGES } from "@/lib/chat-input/image-attachments";
+import { quoteSeparator } from "@/lib/chat-input/quoted-selection";
+import type { SessionReferenceTarget } from "@/lib/chat-input/session-reference-target";
 import type { UserMessage } from "@/lib/types";
 
 interface Options {

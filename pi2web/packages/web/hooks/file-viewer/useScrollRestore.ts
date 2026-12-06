@@ -2,7 +2,7 @@
 // at the scroll the tab saved. Once per opening, after the content and a restored Diff mode are in place.
 
 import { type RefObject, useEffect } from "react";
-import type { FileLineRange } from "@/lib/file-links";
+import type { FileLineRange } from "@/lib/markdown/file-links";
 import type { FileText } from "@/lib/api/files";
 import type { FileViewerDisplayMode as DisplayMode, FileViewerState } from "@/lib/file-viewer/state";
 import { scrollToSourceLines } from "@/lib/file-viewer/source-lines";
