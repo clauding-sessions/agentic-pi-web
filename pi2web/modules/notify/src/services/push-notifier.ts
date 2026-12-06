@@ -6,7 +6,7 @@ import { checkEndpoint } from "./push-endpoints.ts";
 import { PUSH_TEXTS, pushLocale, type PushLocale } from "../views/push-texts.ts";
 import { MAX_SUBSCRIPTIONS, PushStore, type StoredSubscription } from "../models/push-store.ts";
 import { MAX_PLAINTEXT_BYTES, encryptPayload, isSubscriptionKeys, vapidAuthorization, type SubscriptionKeys, type VapidKeys } from "../models/web-push.ts";
-import type { ServerContext } from "@pi2web/server";
+import { ServiceError, type ServerContext } from "@pi2web/server";
 
 /** What the service worker shows (`public/sw.js`): title, body, the page to open, and a tag that replaces an earlier one. */
 export interface PushPayload {
@@ -24,8 +24,6 @@ const TTL_SECONDS = 2_419_200;
 const SEND_TIMEOUT_MS = 10_000;
 const MAX_TITLE = 200;
 const MAX_BODY = 1_000;
-
-export class PushRefusal extends Error {}
 
 export interface NotifierOptions {
   stateDir: string;
@@ -56,8 +54,8 @@ export class PushNotifier {
   /** Adds or renews a browser's subscription (by endpoint); refused for an endpoint outside S12's limits or keys that are not a key. */
   async subscribe(subscription: { endpoint: string; keys: SubscriptionKeys; locale?: string | undefined }): Promise<void> {
     const verdict = checkEndpoint(subscription.endpoint, this.options.extraHosts);
-    if (!verdict.ok) throw new PushRefusal("This push service is not allowed.");
-    if (!isSubscriptionKeys(subscription.keys)) throw new PushRefusal("Invalid push subscription.");
+    if (!verdict.ok) throw new ServiceError("invalid", "This push service is not allowed.");
+    if (!isSubscriptionKeys(subscription.keys)) throw new ServiceError("invalid", "Invalid push subscription.");
     const entry: StoredSubscription = {
       endpoint: verdict.url.href,
       keys: { p256dh: subscription.keys.p256dh, auth: subscription.keys.auth },

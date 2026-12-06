@@ -8,8 +8,7 @@ import { pushOnCompletion } from "./services/completion-push.ts";
 import { pushNotifier, type PushSender } from "./services/push-notifier.ts";
 
 export { announcesCompletion } from "./services/completion-push.ts";
-export { checkEndpoint } from "./services/push-endpoints.ts";
-export { PushNotifier, PushRefusal, fitPayload, pushNotifier, type PushPayload, type PushSender } from "./services/push-notifier.ts";
+export { pushNotifier, type PushSender } from "./services/push-notifier.ts";
 
 export function createNotifyModule(options: { send?: PushSender } = {}): P2wModule {
   return {
