@@ -4,7 +4,7 @@
 import type { SessionState } from "@pi2web/pi-rpc";
 import type { SubagentResourceSnapshot } from "@pi2web/shared/subagent";
 import { THINKING_LEVELS } from "@pi2web/pi-config";
-import type { SubagentProfile } from "./profiles.ts";
+import { isThinkingLevel, type SubagentProfile } from "./profiles.ts";
 
 const DEFAULT_TYPE = "general-purpose";
 
@@ -62,5 +62,5 @@ export function modelArgs(requested: string | undefined, profile: SubagentProfil
   const args = model ? ["--model", model] : [];
   if (requested?.trim() && LEVEL_SUFFIX.test(requested.trim())) return args;
   const thinking = profile.thinking ?? parent?.thinkingLevel;
-  return thinking && (THINKING_LEVELS as readonly string[]).includes(thinking) ? [...args, "--thinking", thinking] : args;
+  return isThinkingLevel(thinking) ? [...args, "--thinking", thinking] : args;
 }

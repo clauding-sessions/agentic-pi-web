@@ -14,8 +14,6 @@ import { listProfileSources, listProfilesSync, type SubagentProfile, type Subage
 import { SubagentRuns } from "./services/runs.ts";
 import { SubagentTools } from "./services/tool-calls.ts";
 
-export { SubagentRuns } from "./services/runs.ts";
-export type { ProfileInput, SubagentProfile, SubagentWritableScope };
 export { ProfileError } from "./services/profile-save.ts";
 
 /**

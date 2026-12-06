@@ -4,8 +4,7 @@
 // asks, and a call reaches only that session's own children.
 import { stat } from "node:fs/promises";
 import { BridgeError } from "@pi2web/bridge/channel";
-import { readSubagentSettings } from "@pi2web/pi-config";
-import { THINKING_LEVELS, TrustStore } from "@pi2web/pi-config";
+import { readSubagentSettings, TrustStore } from "@pi2web/pi-config";
 import { getState } from "@pi2web/pi-rpc";
 import type { ServerContext, SessionProcess } from "@pi2web/server";
 import { findSessionFile, SessionCatalog, sessionsDir } from "@pi2web/session-files";
@@ -14,7 +13,7 @@ import { allowedSubagentProfiles, type SubagentPolicy } from "@pi2web/shared/wor
 import { z } from "zod";
 import { createChildFile, readChildFile } from "./child-file.ts";
 import { profileSource } from "./profile-service.ts";
-import { listProfiles, type SubagentProfile } from "./profiles.ts";
+import { isThinkingLevel, listProfiles, type SubagentProfile } from "./profiles.ts";
 import { backgroundText, finalText, notFoundText, runDetails, TERMINAL, waitTimeoutText, type RunInfo } from "./run-text.ts";
 import { newChildId, type Run, type SubagentRuns } from "./runs.ts";
 import { agentDescription, launchOf, modelArgs, typeDescription } from "./tool-setup.ts";
@@ -136,7 +135,8 @@ export class SubagentTools {
       if (!found) return error(named ? `Unknown subagent type: ${named}. Available types: ${available}.` : `subagent_type is required: general-purpose is not enabled. Available types: ${available}.`);
       // A workflow agent's node may set the model, thinking and background mode per profile (06 §5.2); its model beats the call's.
       const override = policyOf(proc)?.overrides[found.name];
-      const profile = override?.thinking && isThinking(override.thinking) ? { ...found, thinking: override.thinking } : found;
+      const thinking = override?.thinking;
+      const profile = isThinkingLevel(thinking) ? { ...found, thinking } : found;
       if (override?.model) args.model = override.model;
       if (override?.runInBackground !== undefined) args.run_in_background = override.runInBackground;
       const state = await getState(proc.client, { timeoutMs: 5_000 }).catch(() => undefined);
@@ -255,8 +255,6 @@ export class SubagentTools {
 function policyOf(proc: SessionProcess): SubagentPolicy | undefined {
   return proc.workflow?.kind === "workflow" ? proc.workflow.policy : undefined;
 }
-
-const isThinking = (level: string): level is (typeof THINKING_LEVELS)[number] => (THINKING_LEVELS as readonly string[]).includes(level);
 
 function notAllowedText(profile: string, allowed: readonly SubagentProfile[]): string {
   return `This workflow agent may not start "${profile}". ${allowed.length > 0 ? `Allowed: ${allowed.map((p) => p.name).join(", ")}.` : "It may start no subagents."}`;
