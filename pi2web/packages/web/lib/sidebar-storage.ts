@@ -1,5 +1,5 @@
-// What the sidebar keeps in this browser: the last folder picked by hand and
-// the unread markers. Best effort: storage that is full, blocked or missing
+// What the sidebar keeps in this browser: the last folder picked by hand, the
+// unfolded workflow runs and the unread markers. Best effort: storage that is full, blocked or missing
 // (server rendering) reads as empty and writes nothing.
 import { UNREAD_SESSIONS_STORAGE_KEY, parseUnreadMarks, serializeUnreadMarks } from "./unread-markers";
 
@@ -20,6 +20,28 @@ export function saveLastCustomCwd(cwd: string): void {
     window.localStorage.setItem(LAST_CUSTOM_CWD_STORAGE_KEY, cwd);
   } catch {
     // Persistence is best-effort.
+  }
+}
+
+// [agentic-fork] Projects whose "Workflow runs" are unfolded (folded by default).
+const WORKFLOW_RUNS_KEY = "pi-web:workflow-runs-expanded";
+
+/** The projects whose "Workflow runs" this browser keeps unfolded; null when nothing usable is stored. */
+export function loadWorkflowRunsExpanded(): string[] | null {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(WORKFLOW_RUNS_KEY) ?? "[]") as unknown;
+    return Array.isArray(saved) ? saved.filter((key): key is string => typeof key === "string") : null;
+  } catch {
+    // no storage: folded
+    return null;
+  }
+}
+
+export function saveWorkflowRunsExpanded(projectKeys: ReadonlySet<string>): void {
+  try {
+    window.localStorage.setItem(WORKFLOW_RUNS_KEY, JSON.stringify([...projectKeys]));
+  } catch {
+    // kept for this page only
   }
 }
 

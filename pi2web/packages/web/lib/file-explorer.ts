@@ -28,6 +28,14 @@ export interface FileNode {
 export type OpenFileOptions = { sourceSessionId?: string | null; modeHint?: "diff" };
 export type OpenFileHandler = (filePath: string, fileName: string, options?: OpenFileOptions) => void;
 
+/** What the sidebar's file keys ask of the explorer (components/FileExplorer.tsx). */
+export interface FileExplorerHandle {
+  /** Files, or one folder with its subfolders. */
+  openUploadPicker: (kind: "files" | "folder") => void;
+  /** Starts naming a new folder at the top of the tree. */
+  createFolder: () => void;
+}
+
 /** A notice for the sidebar's toast. */
 export interface FileExplorerToast {
   message: string;

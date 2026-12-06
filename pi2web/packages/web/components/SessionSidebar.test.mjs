@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import { createJiti } from "jiti";
 import ts from "typescript";
@@ -9,12 +9,19 @@ const jiti = createJiti(import.meta.url, { jsx: { runtime: "automatic" }, tsconf
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
-const { SessionSidebar, nearestEnabledKey, handOffDisabledKeyFocus, sameIdsOr } = await jiti.import("./SessionSidebar.tsx");
+const { SessionSidebar } = await jiti.import("./SessionSidebar.tsx");
+const { nearestEnabledKey, handOffDisabledKeyFocus } = await jiti.import("@/lib/session-sidebar/focus.ts");
+const { sameIdsOr } = await jiti.import("@/lib/session-sidebar/running.ts");
 const { buildSessionTree } = await jiti.import("@/lib/session-tree/build.ts");
 const { getRowOffsets, getVisibleRowIndices } = await jiti.import("@/lib/session-tree/layout.ts");
 const { SIDEBAR_DEFAULT_WIDTH, SIDEBAR_MIN_WIDTH } = await jiti.import("@/lib/panel-layout.ts");
 
-const source = await readFile(new URL("./SessionSidebar.tsx", import.meta.url), "utf8");
+// The sidebar's code: the component and its hooks (hooks/session-sidebar/), one file after another.
+const sidebarHooks = new URL("../hooks/session-sidebar/", import.meta.url);
+const source = (await Promise.all([
+  new URL("./SessionSidebar.tsx", import.meta.url),
+  ...(await readdir(sidebarHooks)).filter((name) => name.endsWith(".ts")).sort().map((name) => new URL(name, sidebarHooks)),
+].map((url) => readFile(url, "utf8")))).join("\n");
 const globalStyles = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
 const sidebarStyles = await readFile(new URL("../app/sidebar.css", import.meta.url), "utf8");
 const explorerSource = await readFile(new URL("./FileExplorer.tsx", import.meta.url), "utf8");
@@ -507,7 +514,7 @@ test("the favicon counts sessions that finished while the tab was hidden (#1484)
 });
 
 test("every way of opening a session reveals its row through one effect keyed on the selected id (#1595)", () => {
-  const effect = between("const mainTreeShown = ", "\n  // Fork (the row menu's F)");
+  const effect = between("const mainTreeShown = ", "\n  // The open session's row once more");
   // The tree is on the page: its tab (or no tabs), no archive view and no search results over it.
   assert.match(effect, /\(stacked \|\| sidebarTab === "sessions"\)\s+&& !archiveView\s+&& !\(sessionSearchOpen && sessionSearchQuery\.trim\(\) !== ""\)/);
   // A new selection is noted once, and revealed once when the tree can show it.

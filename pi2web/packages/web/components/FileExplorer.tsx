@@ -10,7 +10,7 @@ import { useFileTree } from "@/hooks/file-explorer/useFileTree";
 import { useFileUpload } from "@/hooks/file-explorer/useFileUpload";
 import { useGitChanges } from "@/hooks/file-explorer/useGitChanges";
 import { useI18n } from "@/hooks/useI18n";
-import type { FileExplorerToast, OpenFileHandler } from "@/lib/file-explorer";
+import type { FileExplorerHandle, FileExplorerToast, OpenFileHandler } from "@/lib/file-explorer";
 import { ChangesSection } from "./file-explorer/ChangesSection";
 import { DropHint } from "./file-explorer/DropHint";
 import { FileRowMenu } from "./file-explorer/FileRowMenu";
@@ -46,13 +46,6 @@ interface Props {
   /** An entry moved or was renamed here, so open tabs of it can follow. */
   onEntryMoved?: (from: string, to: string) => void;
   onEntryDeleted?: (path: string) => void;
-}
-
-export interface FileExplorerHandle {
-  /** Files, or one folder with its subfolders. */
-  openUploadPicker: (kind: "files" | "folder") => void;
-  /** Starts naming a new folder at the top of the tree. */
-  createFolder: () => void;
 }
 
 // React's types lack the folder picker's attribute.

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import type { SidebarToastData } from "@/lib/sidebar-toast";
 import { CloseIcon } from "./SidebarIcons";
 
 /**
@@ -8,26 +9,6 @@ import { CloseIcon } from "./SidebarIcons";
  * `position: relative`), not portaled: it belongs to the sidebar and closes
  * with the mobile drawer.
  */
-
-export interface SidebarToastAction {
-  id: string;
-  label: string;
-  onClick: () => void;
-}
-
-export interface SidebarToastData {
-  id: number;
-  message: string;
-  /**
-   * Text after `message` that stays in view when the line is too long: only
-   * `message` is cut (a fork's name before its suffix, "Forked “PR#1030 状态…"
-   * then " · 3f9a”").
-   */
-  tail?: string;
-  actions: SidebarToastAction[];
-  /** Stays until answered or dismissed: a question (an upload's Replace or Skip), not a notice. */
-  sticky?: boolean;
-}
 
 export interface SidebarToastProps {
   toast: SidebarToastData | null;

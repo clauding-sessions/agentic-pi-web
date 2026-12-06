@@ -1316,7 +1316,7 @@ a.session-tree-main {
 }
 
 /* The files below the sessions: the sessions fill what the files leave and
-   keep a few rows (SESSIONS_SECTION_MIN_HEIGHT in SessionSidebar.tsx); the
+   keep a few rows (SESSIONS_SECTION_MIN_HEIGHT in useFilesSectionHeight.ts); the
    files section is as tall as the separator sets (--sidebar-files-height, on
    the root), its top border the line between them. A sidebar too short for
    both (a landscape phone, a short window) shrinks the files, never past
@@ -1346,7 +1346,7 @@ a.session-tree-main {
    moves the files' height between the separator's and the header row's,
    the sessions growing or shrinking to match, and the toast above them
    with it. The body shows from the start of an unfold and stays, inert,
-   to the end of a fold (SessionSidebar.tsx). */
+   to the end of a fold (session-sidebar/FilesPanel.tsx). */
 .session-sidebar.is-files-below.is-files-folding .sidebar-files-panel {
   transition: height 180ms ease-out;
 }

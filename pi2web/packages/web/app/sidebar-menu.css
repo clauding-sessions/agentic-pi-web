@@ -823,7 +823,7 @@ html[data-keyboard-open] .sidebar-sheet {
 }
 
 /* A project menu's "Delete all sessions" question (a custom menu body;
-   components/SessionSidebar.tsx): what goes, then Delete and Cancel. */
+   components/session-sidebar/menu-items.tsx): what goes, then Delete and Cancel. */
 .sidebar-menu-question {
   padding: 2px 4px 4px;
 }
