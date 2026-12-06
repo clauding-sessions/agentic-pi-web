@@ -1,77 +1,38 @@
-// The packages pi loads for a folder. pi names them and where they are
-// installed (`pi list`); their entries (filters, disabled) come from the
-// settings files; what each holds is counted from its files
-// (plugin-resources.ts). Project packages count only in a folder pi trusts.
+// The packages pi loads for a folder, as pi's own resolver finds them (T14.5,
+// T6.4/1): `DefaultPackageManager` in the control process's bridge names the
+// configured packages, where each is installed and every resource it holds,
+// each on or off by the settings' filters (piResources). The settings files
+// add only what the resolver does not say: entries pi cannot use and Pi Web's
+// off switch (all four lists empty). Project packages count only in a folder pi trusts.
 import { constants } from "node:fs";
 import { open, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import type { ResolvedResourceView } from "@pi2web/bridge";
 import { globalSettingsPath, projectSettingsPath, readSettingsFile, TrustStore, type Settings } from "@pi2web/pi-config";
-import type { ServerContext } from "@pi2web/server";
+import { piResources, type ServerContext } from "@pi2web/server";
 import { isRecord } from "@pi2web/shared/is-record";
-import { packageResources, RESOURCE_TYPES, resourceInfo, topLevelExtensions, type PackageFilter } from "./plugin-resources.ts";
-import { configuredVersion, isSourceCheckable, packageIdentity } from "./plugin-source.ts";
+import { RESOURCE_TYPES, resourceInfo } from "./plugin-resources.ts";
+import { configuredVersion, isSourceCheckable } from "./plugin-source.ts";
 import type { PluginDiagnostic, PluginPackageInfo, PluginResourceCounts, PluginScope, PluginsResponse } from "../models/plugin-types.ts";
-
-/** A package entry of one settings file. */
-export interface PackageEntry {
-  source: string;
-  scope: PluginScope;
-  /** The entry's object form, when it is one. */
-  filter?: PackageFilter;
-}
-
-interface ListedPackage {
-  display: string;
-  installedPath?: string;
-}
 
 const CONTROL = /\p{Cc}/u;
 const emptyCounts = (): PluginResourceCounts => ({ extensions: 0, skills: 0, prompts: 0, themes: 0 });
-
-/** `pi list`'s text: "User packages:" / "Project packages:", a source line (2 spaces), its path (4 spaces). */
-export function parsePiList(stdout: string): Record<PluginScope, ListedPackage[]> {
-  const out: Record<PluginScope, ListedPackage[]> = { global: [], project: [] };
-  let section: ListedPackage[] | undefined;
-  for (const line of stdout.split("\n")) {
-    if (line === "User packages:") section = out.global;
-    else if (line === "Project packages:") section = out.project;
-    else if (section && /^ {4}\S/.test(line)) {
-      const last = section.at(-1);
-      if (last && last.installedPath === undefined) last.installedPath = line.slice(4);
-    } else if (section && /^ {2}\S/.test(line)) section.push({ display: line.slice(2) });
-  }
-  return out;
-}
-
-/** The `packages` list of a settings object, checked; entries pi could not use are reported. */
-export function packageEntries(settings: Settings, scope: PluginScope, diagnostics: PluginDiagnostic[]): PackageEntry[] {
-  const list = Array.isArray(settings.packages) ? (settings.packages as unknown[]) : [];
-  const entries: PackageEntry[] = [];
-  for (const item of list) {
-    const source = typeof item === "string" ? item : isRecord(item) && typeof item.source === "string" ? item.source : undefined;
-    if (source === undefined || source === "" || CONTROL.test(source)) {
-      diagnostics.push({ type: "warning", message: `A ${scope} package entry is not a usable source.` });
-      continue;
-    }
-    if (typeof item === "string") {
-      entries.push({ source, scope });
-      continue;
-    }
-    const filter: PackageFilter = {};
-    const record = item as Record<string, unknown>;
-    for (const type of RESOURCE_TYPES) {
-      const value = record[type];
-      if (Array.isArray(value)) filter[type] = value.filter((v): v is string => typeof v === "string");
-    }
-    if (record.autoload === false) filter.autoload = false;
-    entries.push({ source, scope, filter });
-  }
-  return entries;
-}
+const scopeOf = (scope: string): PluginScope => (scope === "project" ? "project" : "global");
+const key = (scope: PluginScope, source: string) => `${scope}\0${source}`;
 
 /** An entry turned off by Pi Web's switch (and pi config's "none"): all four lists empty. */
 export function isDisabledEntry(entry: unknown): boolean {
   return isRecord(entry) && RESOURCE_TYPES.every((type) => Array.isArray(entry[type]) && (entry[type] as unknown[]).length === 0);
+}
+
+/** The switched-off entries of a settings object by source; an entry pi could not use is reported. */
+function disabledEntries(settings: Settings, scope: PluginScope, diagnostics: PluginDiagnostic[], into: Set<string>): void {
+  for (const item of Array.isArray(settings.packages) ? (settings.packages as unknown[]) : []) {
+    const source = typeof item === "string" ? item : isRecord(item) && typeof item.source === "string" ? item.source : undefined;
+    if (source === undefined || source === "" || CONTROL.test(source)) {
+      diagnostics.push({ type: "warning", message: `A ${scope} package entry is not a usable source.` });
+    } else if (isDisabledEntry(item)) into.add(key(scope, source));
+  }
 }
 
 async function readPackageJson(installedPath: string): Promise<{ packageName?: string; version?: string; description?: string }> {
@@ -120,88 +81,58 @@ export class PluginLister {
     const { config, processes } = this.ctx;
     const trusted = await this.trusted(cwd);
     const diagnostics: PluginDiagnostic[] = [];
-    const globalSettings = await this.settings(globalSettingsPath(config.piAgentDir), diagnostics);
-    const projectSettings = trusted ? await this.settings(projectSettingsPath(cwd), diagnostics) : {};
-    const entries = [...packageEntries(globalSettings, "global", diagnostics), ...packageEntries(projectSettings, "project", diagnostics)];
+    const disabled = new Set<string>();
+    disabledEntries(await this.settings(globalSettingsPath(config.piAgentDir), diagnostics), "global", diagnostics, disabled);
+    if (trusted) disabledEntries(await this.settings(projectSettingsPath(cwd), diagnostics), "project", diagnostics, disabled);
+    const resolved = await piResources(processes, { cwd, trusted });
 
-    const listed = await processes
-      .cli(["list", trusted ? "--approve" : "--no-approve"], { cwd, timeoutMs: 30_000, maxOutputBytes: 1024 * 1024, env: { FORCE_COLOR: "0", NO_COLOR: "1" } })
-      .then((r) => (r.code === 0 ? parsePiList(r.stdout) : undefined), () => undefined);
-    if (!listed) diagnostics.push({ type: "error", message: "pi could not list the packages." });
-    const installed = new Map<PackageEntry, string>();
-    for (const scope of ["global", "project"] as const) {
-      const mine = entries.filter((e) => e.scope === scope);
-      const theirs = listed?.[scope] ?? [];
-      // pi lists the entries in the settings' order; anything else and its paths are not trusted.
-      const matches = theirs.length === mine.length && mine.every((e, i) => theirs[i]?.display === (e.filter ? `${e.source} (filtered)` : e.source));
-      if (listed && !matches) diagnostics.push({ type: "warning", message: `pi listed other ${scope} packages than the settings name; reload the list.` });
-      if (matches) mine.forEach((e, i) => {
-        const path = theirs[i]?.installedPath;
-        if (path?.startsWith("/")) installed.set(e, path);
-      });
+    const byPackage = new Map<string, ResolvedResourceView[]>();
+    for (const resource of resolved.resources) {
+      if (resource.origin !== "package" || !resource.enabled) continue;
+      const k = key(scopeOf(resource.scope), resource.source);
+      byPackage.set(k, [...(byPackage.get(k) ?? []), resource]);
     }
-
-    // Who owns a resource, as pi decides: a project entry replaces the global
-    // one of the same package, unless it is an `autoload: false` delta; the
-    // first entry that names a file keeps it.
-    const home = config.home;
-    const baseDir = (e: PackageEntry) => (e.scope === "global" ? config.piAgentDir : join(cwd, ".pi"));
-    const projectIds = new Map(entries.filter((e) => e.scope === "project").map((e) => [packageIdentity(e.source, baseDir(e), home), e]));
-    const claimed = new Set<string>();
     const totals = emptyCounts();
-    const ordered = [...entries.filter((e) => e.scope === "project"), ...entries.filter((e) => e.scope === "global")];
-    const infos = new Map<PackageEntry, PluginPackageInfo>();
-    for (const entry of ordered) {
-      const path = installed.get(entry);
+    const packages: PluginPackageInfo[] = [];
+    for (const entry of resolved.packages) {
+      const scope = scopeOf(entry.scope);
+      const path = entry.installedPath;
       const counts = emptyCounts();
       const resources = [];
-      const projectEntry = entry.scope === "global" ? projectIds.get(packageIdentity(entry.source, baseDir(entry), home)) : undefined;
-      const replaced = projectEntry !== undefined && projectEntry.filter?.autoload !== false;
-      if (path && !replaced) {
-        const found = packageResources(path, entry.filter);
-        const root = (await stat(path).then((s) => s.isDirectory(), () => false)) ? path : dirname(path);
-        for (const type of RESOURCE_TYPES) {
-          for (const resource of found[type]) {
-            if (claimed.has(resource.path)) continue;
-            claimed.add(resource.path);
-            if (!resource.enabled) continue;
-            counts[type] += 1;
-            totals[type] += 1;
-            resources.push(resourceInfo(resource.path, type, root));
-          }
-        }
+      const root = path && (await stat(path).then((s) => s.isDirectory(), () => false)) ? path : path && dirname(path);
+      for (const resource of byPackage.get(key(scope, entry.source)) ?? []) {
+        counts[resource.type] += 1;
+        totals[resource.type] += 1;
+        resources.push(resourceInfo(resource.path, resource.type, root || dirname(resource.path)));
       }
       if (!path) diagnostics.push({ type: "warning", source: entry.source, message: "Configured package path was not found." });
-      const disabled = entry.filter !== undefined && isDisabledEntry(entry.filter);
+      const off = disabled.has(key(scope, entry.source));
       const total = counts.extensions + counts.skills + counts.prompts + counts.themes;
-      infos.set(entry, {
+      packages.push({
         source: entry.source,
-        scope: entry.scope,
+        scope,
         canCheckForUpdates: isSourceCheckable(entry.source),
-        filtered: entry.filter !== undefined,
-        disabled,
+        filtered: entry.filtered,
+        disabled: off,
         ...(path ? { installedPath: path } : {}),
         ...(path ? await readPackageJson(path) : {}),
         ...(configuredVersion(entry.source) ? { configuredVersion: configuredVersion(entry.source) } : {}),
         counts,
         resources,
-        status: disabled ? "disabled" : total > 0 ? "loaded" : path ? "installed" : "missing",
+        status: off ? "disabled" : total > 0 ? "loaded" : path ? "installed" : "missing",
       });
     }
 
-    const stringsOf = (s: Settings) => (Array.isArray(s.extensions) ? s.extensions.filter((v): v is string => typeof v === "string") : []);
-    const standalone = [
-      ...topLevelExtensions(config.piAgentDir, stringsOf(globalSettings), home).map((r) => ({ ...r, scope: "global" as const, base: config.piAgentDir })),
-      ...(trusted ? topLevelExtensions(join(cwd, ".pi"), stringsOf(projectSettings), home).map((r) => ({ ...r, scope: "project" as const, base: join(cwd, ".pi") })) : []),
-    ].map(({ path, enabled, scope, base }) => ({ ...resourceInfo(path, "extensions", base), kind: "extension" as const, scope, enabled }));
+    // Top-level extensions: discovered in the extensions folders or listed in the settings (built-ins are not files).
+    const standalone = resolved.resources
+      .filter((r) => r.type === "extensions" && r.origin === "top-level" && r.source !== "builtin" && r.scope !== "temporary")
+      .map((r) => {
+        const scope = scopeOf(r.scope);
+        const base = scope === "global" ? config.piAgentDir : join(cwd, ".pi");
+        return { ...resourceInfo(r.path, "extensions", base), kind: "extension" as const, scope, enabled: r.enabled };
+      });
     totals.extensions += standalone.filter((e) => e.enabled).length;
 
-    return {
-      packages: entries.map((e) => infos.get(e)).filter((p): p is PluginPackageInfo => p !== undefined),
-      standaloneExtensions: standalone,
-      totals,
-      diagnostics,
-      projectResourcesLoaded: trusted,
-    };
+    return { packages, standaloneExtensions: standalone, totals, diagnostics, projectResourcesLoaded: trusted };
   }
 }

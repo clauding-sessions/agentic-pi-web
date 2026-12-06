@@ -1,7 +1,6 @@
 // pi's package sources (docs/packages.md): `npm:<name>[@version]`, git
 // (`git:host/path[@ref]`, `https://…`, `ssh://…`, `git@host:path`) and local
 // paths. Pure string rules, as pi reads them.
-import { isAbsolute, resolve } from "node:path";
 
 export interface NpmSource {
   name: string;
@@ -49,21 +48,6 @@ export function configuredVersion(source: string): string | undefined {
   const npm = parseNpmSource(source);
   if (npm) return npm.version;
   return isGitSource(source) ? splitGitRef(source).ref : undefined;
-}
-
-/**
- * pi's package identity: npm by name, git by host and path, local by its
- * resolved path (relative to the settings file's folder).
- */
-export function packageIdentity(source: string, baseDir: string, home: string): string {
-  const npm = parseNpmSource(source);
-  if (npm) return `npm:${npm.name}`;
-  if (isGitSource(source)) {
-    const repo = splitGitRef(source).repo.replace(/^[a-z]+:\/\/(?:[^@/]+@)?/i, "").replace(/^git@([^:]+):/, "$1/");
-    return `git:${repo.replace(/\.git$/, "").replace(/\/+$/, "").toLowerCase()}`;
-  }
-  const path = source === "~" ? home : source.startsWith("~/") ? resolve(home, source.slice(2)) : isAbsolute(source) ? source : resolve(baseDir, source);
-  return `local:${path}`;
 }
 
 /** A sortable semver triple plus prerelease; undefined for anything else. */

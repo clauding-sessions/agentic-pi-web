@@ -99,6 +99,12 @@ export const TO_BRIDGE = {
   modelsReload: "models.reload",
   /** SessionCopyRequest → SessionCopyAnswer: one branch of a session file copied into a new session (session-copy.ts). */
   sessionCopy: "session.copy",
+  /** ResourcesRequest → ResourcesAnswer: what pi's resolver loads in a folder, each resource on or off (resources.ts). */
+  resourcesResolve: "resources.resolve",
+  /** ResourcesRequest → SkillsAnswer: the skills pi loads in a folder, with pi's diagnostics (resources.ts). */
+  skillsList: "skills.list",
+  /** McpTestRequest → McpTestAnswer: pi connects one MCP server once and reports it (mcp-test.ts). */
+  mcpTest: "mcp.test",
   /**
    * `{ action: "navigate_tree", targetId }` → `{ token }`: a session action pi gives only to commands, prepared to run
    * when the server sends the prompt `/${BRIDGE_COMMAND} <token>` (commands.ts).
@@ -249,6 +255,8 @@ export interface SessionCopyAnswer {
   file: string;
   text?: string;
 }
+
+export type { McpTestAnswer, McpTestRequest, ResolvedResourceView, ResourcesAnswer, ResourcesRequest, SkillsAnswer } from "./settings-protocol.ts";
 
 export interface ModelsRefreshAnswer {
   aborted: boolean;

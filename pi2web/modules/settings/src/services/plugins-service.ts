@@ -4,7 +4,8 @@
 // pi installs, removes and updates; Pi2Web never touches a package's files.
 // The control process starts afresh after a change (a package can add a
 // provider); open sessions see a change after /reload, as in pi. One change
-// runs at a time: two npm installs into pi's package folder would race.
+// runs at a time: two npm installs into pi's package folder would race. After
+// a change `onChanged` tells whoever loads packages too (workflow plugins, T9.5/4).
 import { globalSettingsPath, mergeSettings, projectSettingsPath, readSettingsLenient } from "@pi2web/pi-config";
 import { childEnv, ServiceError, type ServerContext } from "@pi2web/server";
 import { isOffline } from "../models/offline.ts";
@@ -23,6 +24,8 @@ export type PluginAction = "install" | "remove" | "update" | "enable" | "disable
 export interface PluginsServiceOptions {
   /** The npm command of the update check; tests answer it. */
   runCommand?: RunCommand;
+  /** A package was installed, removed, updated or switched. */
+  onChanged?: () => void;
 }
 
 export class PluginsService {
@@ -46,6 +49,7 @@ export class PluginsService {
     const target = await this.#target(cwd);
     const unique = [...new Map(packages.map((p) => [`${p.scope}\0${p.source}`, p])).values()];
     const results = await this.#serial(() => setPackagesDisabled(target, unique, !enabled, true));
+    if (results.some((r) => !r.error)) this.#options.onChanged?.();
     return { ...(await this.#lister.list(cwd)), results };
   }
 
@@ -58,6 +62,7 @@ export class PluginsService {
     if (action === "enable" || action === "disable") {
       const [result] = await this.#serial(() => setPackagesDisabled(target, [{ source: source as string, scope }], action === "disable", false));
       if (result?.error) throw new ServiceError(result.error === "Package is not configured" ? "not_found" : "failed", result.error);
+      this.#options.onChanged?.();
       return this.#lister.list(cwd);
     }
 
@@ -80,6 +85,7 @@ export class PluginsService {
     }).catch(() => undefined);
     if (!run) throw new ServiceError("failed", `pi could not ${action} the package`);
     if (run.code !== 0) throw new ServiceError("failed", piReason(run.stderr, run.stdout, `pi could not ${action} the package`));
+    this.#options.onChanged?.();
     return this.#lister.list(cwd);
   }
 

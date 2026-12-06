@@ -60,7 +60,7 @@ test("the CLI is pinned to one version and gets none of Pi2Web's settings", () =
   assert.deepEqual(Object.keys(env).sort(), ["FORCE_COLOR", "NO_COLOR", "OPENAI_API_KEY", "PATH", "npm_config_yes"]);
 });
 
-test("search asks skills.sh and sorts by installs; an unreachable one is a short 502", async (t) => {
+test("search asks skills.sh and sorts by installs; then the skills CLI's find; with neither a short 502", async (t) => {
   let asked = "";
   const ok = await setup(t, async () => ({ code: 0, output: "" }), (async (url: string | URL) => {
     asked = String(url);
@@ -72,15 +72,16 @@ test("search asks skills.sh and sorts by installs; an unreachable one is a short
     { package: "o/r@b", installs: "1.5K installs", url: "https://skills.sh/o/r/b" },
     { package: "o/r@a", installs: "5 installs", url: "https://skills.sh/o/r/a" },
   ]);
-  const down = await setup(t, async () => ({ code: 0, output: "" }), (async () => { throw new Error("offline"); }) as typeof fetch);
+  const offline = (async () => { throw new Error("offline"); }) as typeof fetch;
+  let findArgs: readonly string[] = [];
+  const cli = await setup(t, async (args) => {
+    findArgs = args;
+    return { code: 0, output: "\nowner/repo@pdf-tools 12.5K installs\n└ https://skills.sh/owner/repo/pdf-tools\n\nother/x@y 3 installs\n" };
+  }, offline);
+  assert.deepEqual((await cli.json(cli.call("/api/skills/search", { query: "-pdf", limit: 1 }))).body.results, [{ package: "owner/repo@pdf-tools", installs: "12.5K installs", url: "https://skills.sh/owner/repo/pdf-tools" }]);
+  assert.deepEqual(findArgs, ["find", "--", "-pdf"], "the query after --");
+  const down = await setup(t, async () => ({ code: 0, output: "No skills found for \"x\"" }), offline);
   assert.deepEqual(await down.json(down.call("/api/skills/search", { query: "x" })), { status: 502, body: { error: "skills.sh could not be reached" } });
   assert.equal((await down.call("/api/skills/search", { query: " " })).status, 400);
 });
 
-test("check and update name only installed skills (the fake pi lists none)", async (t) => {
-  const { project, call, json } = await setup(t, async () => ({ code: 0, output: "" }));
-  assert.deepEqual((await json(call("/api/skills/check", { cwd: project }))).body, { updates: [] });
-  assert.equal((await call("/api/skills/check", { cwd: project, package: "o/r@s" })).status, 400);
-  assert.equal((await call("/api/skills/check", { cwd: project, package: "o/r@s", scope: "global" })).status, 404);
-  assert.equal((await call("/api/skills/update", { cwd: project, package: "o/r@s", scope: "global" })).status, 404);
-});

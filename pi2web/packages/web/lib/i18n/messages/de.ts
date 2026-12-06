@@ -1281,7 +1281,6 @@ export const deLocale: LocalePlugin = {
     "mcp.codemode.sandbox": "Sandbox",
     "mcp.codemode.sandbox.available": "Verfügbar.",
     "mcp.codemode.sandbox.unavailable": "Kann auf diesem Pi2Web-Server nicht laufen, daher bietet keine Session den Code-Modus an:",
-    "mcp.codemode.sandbox.not-checked": "Noch nicht geprüft: Der Selbsttest läuft, wenn nach dem Start von Pi2Web die erste Session startet.",
     "mcp.codemode.builtin": "Erweiterung",
     "mcp.codemode.builtinDisabled": "Ausgeschaltet durch -builtin:codemode in {path}.",
     "mcp.codemode.builtinDisabledUnknown": "Ausgeschaltet durch -builtin:codemode in einer extensions-Einstellung.",

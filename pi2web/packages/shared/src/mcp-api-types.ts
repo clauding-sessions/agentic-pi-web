@@ -213,7 +213,7 @@ export interface McpServerInfo {
   commandFields: McpConfigFieldRef[];
   /** Values that read the host's environment variables on every connection; a `!command` is in `commandFields` instead. */
   variableReferences: McpVariableReference[];
-  /** The value that references `PI_WEB_PASSWORD`; Pi Web refuses to connect such an entry. */
+  /** The value that references `P2W_PASSWORD`; Pi2Web refuses to connect such an entry. */
   webPasswordField?: McpConfigFieldRef;
   /** Some of `command`, `args` or `url` was masked. */
   masked: boolean;

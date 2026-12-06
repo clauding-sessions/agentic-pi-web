@@ -7,6 +7,8 @@ import { connect } from "node:net";
 import { listProviders, queryUsage } from "./auth.ts";
 import { AuthFlows } from "./auth-login.ts";
 import { fetchCatalogs, providerNames, reloadModels } from "./models-catalog.ts";
+import { testMcpServer } from "./mcp-test.ts";
+import { listSkills, resolveResources } from "./resources.ts";
 import { copySessionBranch } from "./session-copy.ts";
 import { knownProviderIds, piDeviceId, piRuntime } from "./pi-runtime.ts";
 import { BridgeError, Peer } from "./channel.ts";
@@ -66,6 +68,9 @@ export default async function bridge(pi: ExtensionApi): Promise<void> {
       channel.handle(TO_BRIDGE.modelsFetch, (params) => fetchCatalogs(ctx.modelRegistry, params));
       channel.handle(TO_BRIDGE.modelsReload, () => reloadModels(ctx.modelRegistry));
       channel.handle(TO_BRIDGE.sessionCopy, (params) => copySessionBranch(params));
+      channel.handle(TO_BRIDGE.resourcesResolve, (params) => resolveResources(params));
+      channel.handle(TO_BRIDGE.skillsList, (params) => listSkills(params));
+      channel.handle(TO_BRIDGE.mcpTest, (params) => testMcpServer(params));
       // Logins run in the control process; their credential stays in pi (auth-login.ts).
       let deviceId = "";
       const logins = new AuthFlows({

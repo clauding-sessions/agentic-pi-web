@@ -71,3 +71,25 @@ test("real pi: the switch edits listed skill files only; documents stay in the s
   assert.equal((await content("&document=SKILL.txt")).status, 415);
   assert.equal((await json(call(`/api/skills/content?cwd=${cwd}&filePath=${encodeURIComponent(join(home, "secret.md"))}`))).status, 404);
 });
+
+test("real pi: a package's skills, pi's diagnostics, a package not installed yet; check and update name installed skills only", { skip, timeout: 90_000 }, async (t) => {
+  const { home, agentDir, project, call, json } = await setup(t);
+  const cwd = encodeURIComponent(project);
+  skill(join(home, "pkg", "skills", "from-package"), "from-package");
+  mkdirSync(join(agentDir, "skills", "no-description"), { recursive: true });
+  writeFileSync(join(agentDir, "skills", "no-description", "SKILL.md"), "---\nname: no-description\n---\nbody\n");
+  // The control process starts before the settings name a package it would install.
+  assert.equal((await call(`/api/skills?cwd=${cwd}`)).status, 200);
+  writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ packages: ["../pkg", "npm:p2w-never-installed"] }));
+
+  const listed = (await json(call(`/api/skills?cwd=${cwd}`))).body;
+  const fromPackage = listed.skills.find((s: any) => s.name === "from-package");
+  assert.deepEqual([fromPackage.filePath, fromPackage.sourceInfo], [join(home, "pkg", "skills", "from-package", "SKILL.md"), { source: "../pkg", scope: "user" }]);
+  assert.ok(listed.diagnostics.some((d: any) => d.type === "warning" && /description is required/.test(d.message) && d.path === join(agentDir, "skills", "no-description", "SKILL.md")), JSON.stringify(listed.diagnostics));
+  assert.ok(listed.diagnostics.some((d: any) => /package npm:p2w-never-installed is not installed/.test(d.message)), JSON.stringify(listed.diagnostics));
+
+  assert.deepEqual((await json(call("/api/skills/check", { cwd: project }))).body, { updates: [] });
+  assert.equal((await call("/api/skills/check", { cwd: project, package: "o/r@s" })).status, 400);
+  assert.equal((await call("/api/skills/check", { cwd: project, package: "o/r@s", scope: "global" })).status, 404);
+  assert.equal((await call("/api/skills/update", { cwd: project, package: "o/r@s", scope: "global" })).status, 404);
+});

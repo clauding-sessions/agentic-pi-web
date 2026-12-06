@@ -467,14 +467,14 @@ test("the Code mode pane offers Automatic and Always on, and says once when its 
   })).match(/sessions started afterwards/g).length, 1);
   assert.doesNotMatch(automatic, /role="alert"/);
 
-  // A self-test nobody has run yet leaves Always on available and has its own wording.
+  // A self-test nobody has run leaves Always on available and shows no sandbox row (Pi2Web runs none).
   const always = codemodeView({ sandbox: { state: "not-checked" }, builtinDisabled: false, preference: "always" });
   assert.deepEqual(codemodeOptions(always).map(({ label, pressed, disabled }) => [label, pressed, disabled]), [
     ["Automatic", false, false],
     ["Always on", true, false],
   ]);
-  assert.match(text(always),
-    /Sessions start with Code mode on\. Sandbox Not checked yet: the self-test runs when the first session starts after Pi2Web does\./);
+  assert.match(text(always), /Sessions start with Code mode on\./);
+  assert.doesNotMatch(text(always), /Sandbox/);
 
   // While a save is on its way both options wait, and the pane says it is saving.
   const saving = codemodeView({ sandbox: { state: "available" }, builtinDisabled: false, preference: "automatic" }, {

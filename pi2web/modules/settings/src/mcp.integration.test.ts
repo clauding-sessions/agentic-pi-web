@@ -28,13 +28,13 @@ async function setup(t: { after(fn: () => unknown): void }) {
   mkdirSync(join(project, ".pi"), { recursive: true });
   writeFileSync(join(project, ".pi", "settings.json"), "{}\n");
   await ChosenFolders.at(join(home, ".p2w-state")).add(project);
-  const { call } = realPiTestApp(t, [createSettingsModule()], home, agentDir);
+  const { call, processes } = realPiTestApp(t, [createSettingsModule()], home, agentDir);
   const json = async (res: Response | Promise<Response>) => {
     const r = await res;
     return { status: r.status, body: (await r.json()) as any };
   };
   const post = (body: Record<string, unknown>) => json(call("/api/mcp", { cwd: project, ...body }));
-  return { home, agentDir, project, call, json, post };
+  return { home, agentDir, project, call, json, post, processes };
 }
 
 test("real pi: add from a paste, list, test, switch, exposure, remove and undo", { skip, timeout: 120_000 }, async (t) => {
@@ -49,7 +49,8 @@ test("real pi: add from a paste, list, test, switch, exposure, remove and undo",
   const tested = await json(call("/api/mcp/test", { scope: "global", name: "echo", cwd: project }));
   assert.equal(tested.status, 200, JSON.stringify(tested.body));
   assert.equal(tested.body.result.state, "connected");
-  assert.deepEqual(tested.body.result.tools.map((tool: any) => [tool.name, tool.exposure]), [["echo", "codemode"]]);
+  // pi's connection keeps each tool's description and read-only hint (T6.5/3).
+  assert.deepEqual(tested.body.result.tools, [{ name: "echo", description: "Echo the text", readOnly: true, exposure: "codemode" }]);
   assert.equal(tested.body.result.cwd, project);
   // The status belongs to the entry as the file holds it.
   const listed = await json(call(`/api/mcp?cwd=${encodeURIComponent(project)}`));
@@ -126,6 +127,39 @@ test("real pi: project servers only in a folder a decision trusts; an override s
   const override = inProject.body.servers.find((s: any) => s.scope === "project" && s.name === "shared");
   assert.deepEqual([override.override, override.enabled, override.command], [{ keys: ["enabled"] }, false, "node"]);
   assert.equal(inProject.body.servers.find((s: any) => s.scope === "global").overriddenByProject, true);
+});
+
+test("real pi: the built-ins' switches as pi's resolver reads the extensions settings, a trusted project's on top", { skip, timeout: 120_000 }, async (t) => {
+  const { agentDir, project, call, json } = await setup(t);
+  const overview = async () => (await json(call(`/api/mcp?cwd=${encodeURIComponent(project)}`))).body;
+  writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ extensions: ["!builtin:*", "+builtin:codemode"] }));
+  const off = await overview();
+  assert.deepEqual(off.mcp, { available: false, reason: "builtin-disabled", error: "the extensions setting turns builtin:mcp off", settingsPath: join(agentDir, "settings.json") });
+  assert.deepEqual(off.toolSearchDisabled, { settingsPath: join(agentDir, "settings.json") });
+  assert.equal(off.codemode.builtinDisabled, false);
+  // The project's own list wins once pi trusts the folder; the global switch is still named.
+  writeFileSync(join(project, ".pi", "settings.json"), JSON.stringify({ extensions: ["+builtin:mcp"] }));
+  assert.equal((await overview()).mcp.available, false, "an untrusted project's settings are not read");
+  writeFileSync(join(agentDir, "trust.json"), JSON.stringify({ [project]: true }));
+  const trusted = await overview();
+  assert.deepEqual(trusted.mcp, { available: true });
+  assert.ok(trusted.toolSearchDisabled);
+});
+
+test("real pi: an open session whose /mcp comes from another extension is named (hostInactive)", { skip, timeout: 120_000 }, async (t) => {
+  const { agentDir, project, call, json, processes } = await setup(t);
+  const overview = async () => (await json(call(`/api/mcp?cwd=${encodeURIComponent(project)}`))).body;
+  const session = await processes.open({ cwd: project });
+  assert.equal((await overview()).hostInactive, undefined, "pi's own /mcp");
+  await processes.close(session.sessionId);
+
+  mkdirSync(join(agentDir, "extensions"), { recursive: true });
+  const extension = join(agentDir, "extensions", "other-mcp.ts");
+  writeFileSync(extension, "export default function (pi) { pi.registerCommand(\"mcp\", { description: \"Other MCP\", handler: async () => {} }); }\n");
+  writeFileSync(join(agentDir, "settings.json"), JSON.stringify({ extensions: ["-builtin:mcp"] }));
+  await processes.open({ cwd: project });
+  const inactive = (await overview()).hostInactive;
+  assert.deepEqual([inactive?.owner, inactive?.cwd], [extension, project], JSON.stringify(inactive));
 });
 
 test("real pi: sign in through a pasted redirect address, then sign out", { skip, timeout: 120_000 }, async (t) => {

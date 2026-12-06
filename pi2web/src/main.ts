@@ -20,6 +20,7 @@ import {
   hasPublicRoutes,
   publicListenerUrl,
   isLoopbackHost,
+  piResources,
   loadConfig,
   loadSecrets,
   rotateSecrets,
@@ -106,15 +107,20 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
 
     // Every pi gets the bridge extension and its own key (PLAN §8 E29).
     const bridge = new BridgeHost({ log });
-    const processes = new ProcessManager({
+    const processes: ProcessManager = new ProcessManager({
       piPath: pi.ok ? pi.path : undefined,
       bridge,
       // A subagent without extensions loads built-in MCP only where the settings leave it on (a trusted project's included).
-      builtins: async (cwd) => {
+      // pi's resolver answers in the control process; without it neither loads (fail closed).
+      builtins: async (cwd): Promise<{ mcp: boolean; toolSearch: boolean }> => {
         const home = env.HOME ?? "/";
         const trusted = await new TrustStore(config.piAgentDir).status(cwd, home).then((s) => s.trusted, () => false);
-        const switches = await builtinSwitches(config.piAgentDir, cwd, trusted);
-        return { mcp: switches.mcp.enabled, toolSearch: switches["tool-search"].enabled };
+        const resolve = async (dir: string, trust: boolean) => (await piResources(processes, { cwd: dir, trusted: trust })).resources;
+        const switches = await builtinSwitches(config.piAgentDir, cwd, trusted, resolve).catch((error: unknown) => {
+          log.warn(`pi's resolver did not answer; the subagent starts without built-in MCP and tool search: ${error instanceof Error ? error.message : String(error)}`);
+          return undefined;
+        });
+        return { mcp: switches?.mcp.enabled ?? false, toolSearch: switches?.["tool-search"].enabled ?? false };
       },
       env: childEnv(env),
       idleTimeoutMs: config.idleTimeoutMs,

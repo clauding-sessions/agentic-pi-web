@@ -25,7 +25,8 @@ async function sessions(): Promise<Row[]> {
 }
 
 async function until<T>(read: () => Promise<T>, ok: (value: T) => boolean, what: string): Promise<T> {
-  for (let i = 0; i < 150; i++) {
+  // Up to 30 s: under a full test run a copy's pi can take that long to start.
+  for (let i = 0; i < 300; i++) {
     const value = await read();
     if (ok(value)) return value;
     await new Promise((r) => setTimeout(r, 100));

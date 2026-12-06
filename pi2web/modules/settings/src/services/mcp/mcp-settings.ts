@@ -3,7 +3,7 @@
 // `Refusal` (request.ts); a bulk switch answers each server's refusal as its
 // result instead. Open sessions apply a change after /reload, as with `pi mcp add`.
 import type { FileScope } from "@pi2web/files";
-import { childEnv, type ServerContext } from "@pi2web/server";
+import { childEnv, piResources, type ServerContext } from "@pi2web/server";
 import type { McpActionItemResult, McpActionResponse, McpServerRef } from "@pi2web/shared/mcp-api-responses";
 import type { McpScope } from "@pi2web/shared/mcp-api-types";
 import { findWebPasswordField } from "@pi2web/shared/mcp-config-values";
@@ -11,6 +11,7 @@ import { suggestFreeName } from "@pi2web/shared/mcp-import-names";
 import { prepareMcpAdd, type McpAddRequest } from "./add.ts";
 import { insertMcpServer, McpConfigWriteError, removeMcpServer, setMcpServerEnabledInProject, setMcpServerExposure, setMcpServersEnabled, type McpEnabledOutcome } from "./config-file.ts";
 import { describeConfigs, readMcpServerDefinition } from "./describe.ts";
+import { mcpHostInactive } from "./host-inactive.ts";
 import { readMcpOverview } from "./overview.ts";
 import { must, Refusal, validateProject, writeRefusal, writeTarget, type McpProject } from "./request.ts";
 import { signOutMcpServer } from "./sign-out.ts";
@@ -39,9 +40,14 @@ export class McpSettings {
     return cwd === undefined || cwd === null ? undefined : must(await validateProject(cwd, this.#scope));
   }
 
-  /** The overview, read from files only; `extra` says what a change did. */
+  /** The overview, read from files and pi's resolver (nothing runs); `extra` says what a change did. */
   async overview(project: McpProject | undefined, extra: Partial<McpActionResponse> = {}): Promise<Overview> {
-    return { ...(await readMcpOverview({ agentDir: this.#agentDir, home: this.#home, ...(project ? { project } : {}) })), ...extra };
+    const resolve = async (cwd: string, trusted: boolean) => (await piResources(this.#ctx.processes, { cwd, trusted })).resources.filter((r) => r.type === "extensions");
+    const [overview, hostInactive] = await Promise.all([
+      readMcpOverview({ agentDir: this.#agentDir, home: this.#home, resolve, ...(project ? { project } : {}) }),
+      mcpHostInactive(this.#ctx, project?.cwd),
+    ]);
+    return { ...overview, ...(hostInactive ? { hostInactive } : {}), ...extra };
   }
 
   /** One server on or off: refused as a whole. */

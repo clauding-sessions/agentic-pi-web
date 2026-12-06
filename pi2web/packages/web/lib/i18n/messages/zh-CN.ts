@@ -1281,7 +1281,6 @@ export const zhCNLocale: LocalePlugin = {
     "mcp.codemode.sandbox": "沙箱",
     "mcp.codemode.sandbox.available": "可用。",
     "mcp.codemode.sandbox.unavailable": "无法在此 Pi2Web 服务器上运行，因此没有会话提供代码模式：",
-    "mcp.codemode.sandbox.not-checked": "尚未检查：Pi2Web 启动后的第一个会话开始时才会运行自检。",
     "mcp.codemode.builtin": "扩展",
     "mcp.codemode.builtinDisabled": "已被 {path} 中的 -builtin:codemode 关闭。",
     "mcp.codemode.builtinDisabledUnknown": "已被某个 extensions 设置中的 -builtin:codemode 关闭。",

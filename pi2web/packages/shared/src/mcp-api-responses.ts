@@ -175,7 +175,7 @@ export type McpRefusalReason =
   | "session-busy"
   /** The body is not a request the route can act on. */
   | "invalid-request"
-  /** MCP is off on this server (`PI_WEB_DISABLE_MCP`, or the SDK's MCP modules cannot load), so Pi Web neither writes `mcp.json` nor connects a server. */
+  /** MCP is off on this server (pi's resolver did not answer, or the SDK's MCP modules cannot load), so Pi2Web neither writes `mcp.json` nor connects a server. */
   | "mcp-off"
   /** A project entry, and no decision trusts the project, so its `.pi/mcp.json` is neither written nor connected. */
   | "project-untrusted"
@@ -187,7 +187,7 @@ export type McpRefusalReason =
   | "server-missing"
   /** The entry is not a JSON object, so it cannot be switched on or off, only removed (`path`, `name`). */
   | "entry-not-object"
-  /** The entry references `PI_WEB_PASSWORD`, so Pi Web does not turn it on, add, test or sign in to it (`name`). */
+  /** The entry references `P2W_PASSWORD`, so Pi2Web does not turn it on, add, test or sign in to it (`name`). */
   | "web-password"
   /** The SDK's validator refuses the entry (`name`; `error` is the validator's message, which names fields, never values). */
   | "server-invalid"

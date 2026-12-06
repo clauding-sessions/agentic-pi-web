@@ -74,10 +74,10 @@ workflow endpoints and the web manifest.
 | `/api/git/status` | GET | `cwd` | git | git CLI (hardened) | T5.2 | Built (PLAN §8 E19); submodules are not entered |
 | `/api/home` | GET |  | files | File / OS | T5.4 | Built |
 | `/api/http-proxy` | GET, PUT |  | settings | File `settings.json` (pi-config) | T6.6 | Built: pi's `httpProxy`, which pi applies to its own HTTP clients; Pi2Web's own few requests use the server's environment |
-| `/api/mcp` | GET, POST | `cwd` | settings | Files `mcp.json` (read and written as pi does), CLI `pi mcp logout` | T6.5 | Built (PLAN §8 E27); statuses come from Test and sign-in only (no session reports until T7.1); Code mode sandbox always `not-checked`; never `mcp-off` (no operator switch) |
+| `/api/mcp` | GET, POST | `cwd` | settings | Files `mcp.json` (read and written as pi does), CLI `pi mcp logout`, bridge `resources.resolve` (built-in switches), open sessions' `get_commands` (`hostInactive`) | T6.5 | Built (PLAN §8 E27). Since T14.5 the built-in switches come from pi's resolver (unknown and `internals-unavailable` when it cannot answer) and `hostInactive` names an extension that owns `/mcp` in an open session; Code mode's sandbox row is hidden while `not-checked`; never `mcp-off` (no operator switch) |
 | `/api/mcp/sign-in` | POST |  | settings | CLI `pi mcp login` | T6.5 | Built; never `queue-timed-out` |
 | `/api/mcp/sign-in/:flowId` | GET, POST, DELETE |  | settings | `pi mcp login`, its loopback callback | T6.5 | Built; a pasted address goes only to pi's own callback |
-| `/api/mcp/test` | POST |  | settings | CLI `pi mcp list --json` in a private agent dir | T6.5 | Built; tools without description, `readOnly` false, no `serverInfo` (pi does not report them) |
+| `/api/mcp/test` | POST |  | settings | Bridge `mcp.test`: pi's `McpServerConnection` in pi's agent dir (T14.5) | T6.5 | Built; each tool with `description` (first line, masked) and `readOnly` (the server's `readOnlyHint`); no `serverInfo` (pi does not keep it) |
 | `/api/models` | GET | `cwd`, `scope` | chat | RPC `get_available_models`, file `settings.json` | T3.5 | Built with T3.5 (the chat's selectors need it); T6.1 added models.json's provider names, T14.3 pi's display names through the bridge (`auth.providerNames`), a trusted project's settings and models.json's load error (`modelError`). A `cwd` that is gone answers 400 `{ reason: "cwd-missing", cwd }` (T4.3), as Pi Web |
 | `/api/models-config` | GET, PUT |  | settings | File `models.json` (pi-config) | T6.1 | Built. After a save every local pi reads it again (bridge `models.reload`, T14.3) |
 | `/api/models-config/catalog` | GET | `q`, `provider`, `baseUrl`, `limit` | settings | models.dev, cached an hour | T6.1 | Built; 502 with a short reason when models.dev is unreachable |
@@ -88,7 +88,7 @@ workflow endpoints and the web manifest.
 | `/api/models/refresh` | POST | `{ provider? }` | settings | Bridge `models.fetch` in the control process (pi's ModelRegistry.refresh with the network), then `models.reload` in every other local pi | T6.1, T14.3 | Built |
 | `/api/notices` | GET, PUT |  | settings | File `settings.json` (pi-config) | T6.6 | Built; the history and the live stream carry the notices again (`transcriptNotices`) |
 | `/api/open-in-explorer` | GET, POST |  | files | File / OS | T5.4 | Built: only while the server listens on loopback and the request names a loopback host; only folders in the file scope |
-| `/api/plugins` | GET, POST | `cwd` | settings | CLI `pi list/install/remove/update`, file `settings.json` (switches, pi-config) | T6.4 | Built (PLAN §8 E26); what a package holds is counted from its files by pi's package format; no `workflowNodes` until T9.2 |
+| `/api/plugins` | GET, POST | `cwd` | settings | CLI `pi install/remove/update`, bridge `resources.resolve` (pi's resolver), file `settings.json` (switches, pi-config) | T6.4 | Built (PLAN §8 E26); since T14.5 packages and what they hold come from pi's resolver; a change reloads the workflow plugins |
 | `/api/plugins/check` | POST |  | settings | pi's `npmCommand` (`npm view`), hardened git in pi's clone | T6.4 | Built; pinned and local packages are `unsupported` |
 | `/api/project-trust` | GET, POST | `cwd` | settings | pi trust files | T5.4 | Built (PLAN §8 E20): pi's `trust.json` with pi's lock; the MCP listing is Settings › MCP's (T6.5) |
 | `/api/provider-usage/query` | POST |  | settings | Bridge `auth.usage`: the request runs inside pi with pi's credential, the server normalizes the answer | T6.2 |  |
@@ -108,11 +108,11 @@ workflow endpoints and the web manifest.
 | `/api/sessions/stats` | POST |  | sessions | File, RPC `get_entries` while pi runs it | T4.2 |  |
 | `/api/sessions/title-settings` | GET, PUT |  | sessions | Pi2Web state file | T4.2 | New: `{ model: { provider, modelId } \| null }`, the model of automatic titles (null: the session's own) |
 | `/api/sessions/ui-state` | GET, POST |  | sessions | Pi2Web state file (`session-ui-state.json`) | T4.2 | Refusals are `{ error }` (no `reason`; the client reads only `error`) |
-| `/api/skills` | GET, PATCH | `cwd` | settings | GET: RPC `get_commands` of a short-lived pi in the folder; PATCH: the listed SKILL.md | T6.3 | Built. `diagnostics` stays empty (RPC does not report them); PATCH edits only files a listing named |
-| `/api/skills/check` | POST |  | settings | GitHub, skills.sh | T6.3 | Built; a GitHub rate limit is reported (no git fallback) |
+| `/api/skills` | GET, PATCH | `cwd` | settings | GET: bridge `skills.list` (pi's resolver and `loadSkills()`); PATCH: the listed SKILL.md | T6.3 | Built. Since T14.5 `diagnostics` carries pi's load errors and packages that are not installed; PATCH edits only files a listing named |
+| `/api/skills/check` | POST |  | settings | GitHub, skills.sh, git (https to github.com) | T6.3 | Built; on 401/403/429 the tree hash comes from a blobless git fetch (T14.5, PLAN §8 E58) |
 | `/api/skills/content` | GET | `cwd`, `filePath`, `document` | settings | A listed skill's file | T6.3 | Built |
 | `/api/skills/install` | POST |  | settings | `npx skills@1.9.0` | T6.3 | Built. S8: pinned version, `--` before the source |
-| `/api/skills/search` | POST |  | settings | skills.sh API | T6.3 | Built; no `npx skills find` fallback |
+| `/api/skills/search` | POST |  | settings | skills.sh API, `npx skills@1.9.0 find` | T6.3 | Built; the CLI answers when skills.sh does not (T14.5), 502 when neither does |
 | `/api/skills/update` | POST |  | settings | `npx skills@1.9.0` | T6.3 | Built; source after `--` |
 | `/api/subagents/:id` | GET, POST |  | — | — | dropped | No client calls it; a child's chat uses `/api/agent/:id` (TASKS T7.3, offen zur Bestätigung) |
 | `/api/subagents/profiles` | GET, PUT, PATCH, DELETE | `cwd` | subagents | Files `<agent dir>/agents/*.md`, `<cwd>/.pi/agents/*.md` (trusted folders), built-ins switched in `agents/settings.json` | T7.3 | Built. A save is a minimal edit (foreign keys and `ext:` selectors kept, a broken frontmatter refused), files 0600 |

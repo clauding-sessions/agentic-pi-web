@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
-import { THEME_OPTIONS } from "../../packages/web/lib/theme.ts";
+import { THEME_OPTIONS } from "../../packages/web/lib/appearance/theme.ts";
 
 // Playwright as src/e2e-support.ts finds it (installed globally, not a dependency).
 const { chromium } = createRequire(import.meta.url)("playwright");

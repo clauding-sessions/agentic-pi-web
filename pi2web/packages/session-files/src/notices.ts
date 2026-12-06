@@ -232,6 +232,14 @@ export class NoticeTracker {
     this.lastDropped = getDroppedReasoning(message);
   }
 
+  /**
+   * An entry pi appended while the session runs (`entry_appended`): cache warming primes the scan, a compaction or
+   * branch summary resets it. A message entry is left out: its `message_end` came first and moved the scan past it.
+   */
+  appended(entry: SessionEntry): void {
+    if (entry.type !== "message") this.noteEntry(entry);
+  }
+
   /** A compaction ended: the next prompt is new content. */
   compacted(): void {
     this.prev = undefined;

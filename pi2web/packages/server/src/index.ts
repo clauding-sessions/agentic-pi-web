@@ -16,6 +16,7 @@ export { sse, type SseOptions, type SseSink } from "./sse.ts";
 export { BridgeError, BridgeHost, BridgeLink, type BridgeHostOptions } from "@pi2web/bridge/host";
 export { BridgeActionError, runBridgeAction } from "./bridge-action.ts";
 export { copySessionBranch } from "./session-copy.ts";
+export { piResources, piSkills } from "./pi-resources.ts";
 export { sessionRelation, type RelationKind, type SessionRelation } from "./session-relation.ts";
 export { PUBLIC_DEFAULT_CSP, createPublicApp, hasPublicRoutes, publicListenerUrl, withoutCookies, type PublicApp } from "./public-app.ts";
 export { DebugRegistry, type DebugRunExtras, type DebugSource, type DebugStream, type DebugSubagentRun, type DebugWorkflows } from "./debug-registry.ts";

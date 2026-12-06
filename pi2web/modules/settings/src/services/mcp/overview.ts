@@ -1,11 +1,11 @@
-// Everything Settings › MCP shows, from files only (Pi Web's
+// Everything Settings › MCP shows, from files and pi's resolver (Pi Web's
 // readMcpOverview()): whether pi's built-in MCP, Code mode and tool search are
-// switched on in the `extensions` settings, the Code mode choices, the servers
+// switched on in the `extensions` settings (as pi's resolver decides, T6.5/7), the Code mode choices, the servers
 // of both files with the last known status of each, and the project's trust.
 // A project nobody trusts is listed too, with the commands its entries would
 // run: that is what someone checks before trusting it.
 import type { FileScope } from "@pi2web/files";
-import { builtinSwitches, globalSettingsPath, TrustStore, type BuiltinSwitch, type TrustStatus } from "@pi2web/pi-config";
+import { builtinSwitches, globalSettingsPath, TrustStore, type BuiltinName, type BuiltinSwitch, type ResolveExtensions, type TrustStatus } from "@pi2web/pi-config";
 import type { CodemodeSandboxStatus, McpCodemodeInfo, McpProjectInfo, McpResponse } from "@pi2web/shared/mcp-api-responses";
 import { CODEMODE_INLINE_BUDGET_DEFAULT, CODEMODE_INLINE_BUDGET_MAX, readCodemodeGlobal, readProjectCodemode } from "../codemode-settings.ts";
 import { describeConfigs } from "./describe.ts";
@@ -43,10 +43,15 @@ export interface McpOverviewOptions {
   agentDir: string;
   home: string;
   project?: { cwd: string; scope: FileScope };
+  /** pi's resolver, which says how the `extensions` settings switch the built-ins. */
+  resolve: ResolveExtensions;
 }
 
+/** Without pi's resolver the switches are unknown: shown as on, with built-in MCP said to be unavailable. */
+const UNKNOWN_SWITCHES: Record<BuiltinName, BuiltinSwitch> = { codemode: { enabled: true }, "tool-search": { enabled: true }, mcp: { enabled: true } };
+
 export async function readMcpOverview(options: McpOverviewOptions): Promise<McpResponse> {
-  const { agentDir, home, project } = options;
+  const { agentDir, home, project, resolve } = options;
   const store = new TrustStore(agentDir);
   let projectInfo: McpProjectInfo | undefined;
   let trust: TrustStatus | undefined;
@@ -69,16 +74,20 @@ export async function readMcpOverview(options: McpOverviewOptions): Promise<McpR
     }
   }
   const projectSettingsLoad = trust?.trusted === true;
-  const switches = await builtinSwitches(agentDir, project?.cwd, projectSettingsLoad);
+  const switches = await builtinSwitches(agentDir, project?.cwd, projectSettingsLoad, resolve).catch(() => undefined);
   const { files, described } = await describeConfigs({ agentDir, ...(project ? { project } : {}), projectUntrusted: trust?.decision !== true });
   const listedFiles = files.filter((f) => !f.problems.some((p) => p.reason !== "auto-enable-codemode-invalid"));
-  const mcp = switches.mcp;
+  const { mcp, codemode, "tool-search": toolSearch } = switches ?? UNKNOWN_SWITCHES;
   return {
-    mcp: mcp.enabled ? { available: true } : { available: false, reason: "builtin-disabled", error: "the extensions setting turns builtin:mcp off", ...(mcp.settingsPath ? { settingsPath: mcp.settingsPath } : {}) },
-    codemode: await codemodeInfo(agentDir, switches.codemode, project && projectSettingsLoad ? project.cwd : undefined),
+    mcp: !switches
+      ? { available: false, reason: "internals-unavailable", error: "pi's resolver did not answer: its bridge is not connected" }
+      : mcp.enabled
+        ? { available: true }
+        : { available: false, reason: "builtin-disabled", error: "the extensions setting turns builtin:mcp off", ...(mcp.settingsPath ? { settingsPath: mcp.settingsPath } : {}) },
+    codemode: await codemodeInfo(agentDir, codemode, project && projectSettingsLoad ? project.cwd : undefined),
     files,
     servers: withMcpStatuses(described.map((d) => d.info), listedFiles),
-    ...(switches["tool-search"].enabled ? {} : { toolSearchDisabled: switches["tool-search"].settingsPath ? { settingsPath: switches["tool-search"].settingsPath } : {} }),
+    ...(toolSearch.enabled ? {} : { toolSearchDisabled: toolSearch.settingsPath ? { settingsPath: toolSearch.settingsPath } : {} }),
     ...(projectInfo ? { project: projectInfo } : {}),
   };
 }

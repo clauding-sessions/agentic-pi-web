@@ -6,9 +6,9 @@ import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { useI18n } from "@/hooks/useI18n";
 import { useSkills } from "@/hooks/useSkills";
 import { shortenPath } from "@/lib/files/display-path";
-import { skillUpdateKey } from "@/lib/settings/skills";
+import { skillDiagnosticText, skillUpdateKey } from "@/lib/settings/skills";
 import { ConfigDetail, ConfigDetailStack, ConfigEmptyState, ConfigFooter, ConfigPanelShell, ConfigSplitView } from "./SettingsUi";
-import { ConfigButton, ConfigTrustNotice } from "./settings-ui/ConfigControls";
+import { ConfigButton, ConfigFooterStatus, ConfigTrustNotice } from "./settings-ui/ConfigControls";
 import { AddSkillPanel } from "./skills/AddSkillPanel";
 import { SkillDetail } from "./skills/SkillDetail";
 import { SkillSidebar } from "./skills/SkillSidebar";
@@ -67,11 +67,17 @@ export function SkillsConfig({
         </ConfigDetail>
       </ConfigSplitView>
 
-      <ConfigFooter status={availableUpdateCount > 0 && (
+      <ConfigFooter status={availableUpdateCount > 0 ? (
         <span style={{ fontSize: 12, color: "var(--warning)" }}>
           {availableUpdateCount}{" "}
           {availableUpdateCount === 1 ? t("i18n.update") : t("i18n.updates")}
         </span>
+      ) : skills.diagnostics.length > 0 && (
+        <ConfigFooterStatus
+          tone={skills.diagnostics.some((d) => d.type === "error") ? "error" : "warning"}
+          summary={skills.diagnostics.length === 1 ? t("plugins.diagnostic") : t("plugins.diagnostics", { count: skills.diagnostics.length })}
+          details={skills.diagnostics.map(skillDiagnosticText)}
+        />
       )}>
         {!embedded && <ConfigButton onClick={onClose}>{t("i18n.close")}</ConfigButton>}
         {skills.skills.some((skill) => Boolean(skill.install)) && (

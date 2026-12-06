@@ -55,6 +55,8 @@ export interface WorkflowsModuleDeps {
   notify?(ctx: ServerContext): NonNullable<WorkflowHost["notify"]>;
   /** Global plugin packages of Settings › Plugins: their installed folders (T9.5). */
   packages?(ctx: ServerContext): Promise<{ dir: string; source?: string }[]>;
+  /** Registers `listener` for a change in Settings › Plugins: the plugins load again (T9.5/4). */
+  onPackagesChanged?(ctx: ServerContext, listener: () => void): void;
   /** Running executions get this long to finish when the server stops; then they are canceled. */
   shutdownGraceMs?: number;
 }
@@ -165,6 +167,10 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
         proc.bridge?.handle(TO_SERVER.workflowCall, (params) => toolCalls.call(proc, params));
         proc.bridge?.handle(TO_SERVER.workflowConfirm, (params) => toolCalls.confirm(proc, params));
         proc.bridge?.handle(TO_SERVER.workflowCancel, (params) => toolCalls.cancel(proc, params));
+      });
+      // A package installed, removed or switched in Settings › Plugins: an open service loads its plugins again.
+      deps.onPackagesChanged?.(ctx, () => {
+        service?.syncPlugins().catch((error: unknown) => ctx.log.warn(`Workflows: plugins not reloaded: ${error instanceof Error ? error.message : String(error)}`));
       });
       // The Debug panel's workflow line; it never starts the service.
       ctx.debug.add({ workflows: () => (service ? workflowDebug(service) : null) });

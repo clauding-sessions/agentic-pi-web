@@ -1,9 +1,10 @@
 // Whether an installed skill has a newer version, and the skills CLI arguments
 // that update it (Pi Web's lib/skill-updates.ts). A global skill compares its
 // folder's Git tree hash with GitHub's; a project skill its hash with skills.sh.
-// Pi Web fell back to a git fetch when GitHub limited the API; here a limit is
-// reported with how to lift it (GITHUB_TOKEN), so no git runs for a check.
+// When GitHub limits the API, the hash comes from a git fetch, as in Pi Web
+// (skill-git-check.ts); if that fails too, the limit is reported with how to lift it (GITHUB_TOKEN).
 import type { SkillInstallInfo, SkillUpdateResult } from "../models/skill-types.ts";
+import { gitTreeHash } from "./skill-git-check.ts";
 
 const CHECK_TIMEOUT_MS = 15_000;
 export const SKILLS_SH = "https://skills.sh";
@@ -14,6 +15,8 @@ interface CheckOptions {
   fetcher?: Fetcher;
   skillsApiBase?: string;
   githubToken?: string;
+  /** The tree hash through git when GitHub limits its API; tests answer it. */
+  gitTreeHash?: (source: string, ref: string, folder: string) => Promise<string>;
 }
 
 interface GitHubTreeEntry {
@@ -129,10 +132,9 @@ async function checkGlobalSkill(
       if (entry && typeof entry.sha === "string") latestVersion = entry.sha;
     }
   } catch (error) {
-    if (error instanceof HttpError && [401, 403, 429].includes(error.status)) {
-      return result(install, "error", undefined, "GitHub limited the check; set GITHUB_TOKEN for Pi2Web to raise the limit.");
-    }
-    throw error;
+    if (!(error instanceof HttpError) || ![401, 403, 429].includes(error.status)) throw error;
+    latestVersion = await (options.gitTreeHash ?? gitTreeHash)(install.source, ref, folder).catch(() => undefined);
+    if (!latestVersion) return result(install, "error", undefined, "GitHub limited the check; set GITHUB_TOKEN for Pi2Web to raise the limit.");
   }
 
   if (!latestVersion) {

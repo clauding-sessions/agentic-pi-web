@@ -36,16 +36,17 @@ async function setup(t: { after(fn: () => unknown): void }) {
   mkdirSync(join(project, ".pi"), { recursive: true });
   writeFileSync(join(project, ".pi", "settings.json"), "{}\n");
   await ChosenFolders.at(join(home, ".p2w-state")).add(project);
-  const { call } = realPiTestApp(t, [createSettingsModule()], home, agentDir);
+  const changes: string[] = [];
+  const { call } = realPiTestApp(t, [createSettingsModule({ packagesChanged: () => changes.push("changed") })], home, agentDir);
   const json = async (res: Response | Promise<Response>) => {
     const r = await res;
     return { status: r.status, body: (await r.json()) as any };
   };
-  return { home, agentDir, pkg, project, call, json };
+  return { home, agentDir, pkg, project, call, json, changes };
 }
 
 test("real pi: install a package, list what it holds, switch it off and on, remove it", { skip, timeout: 120_000 }, async (t) => {
-  const { agentDir, pkg, project, call, json } = await setup(t);
+  const { agentDir, pkg, project, call, json, changes } = await setup(t);
   const cwd = encodeURIComponent(project);
   const empty = await json(call(`/api/plugins?cwd=${cwd}`));
   assert.equal(empty.status, 200);
@@ -84,6 +85,8 @@ test("real pi: install a package, list what it holds, switch it off and on, remo
   const missing = await json(call("/api/plugins", { action: "remove", source: pkg, cwd: project }));
   assert.equal(missing.status, 500);
   assert.match(missing.body.error, /No matching package/);
+  // Install, off, on and remove told the workflow plugins (T9.5/4); the failed remove did not.
+  assert.equal(changes.length, 4);
 });
 
 test("real pi: a filtered entry counts what it lets through; project packages only once trusted", { skip, timeout: 120_000 }, async (t) => {

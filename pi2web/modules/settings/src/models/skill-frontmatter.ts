@@ -35,7 +35,7 @@ function findBlock(content: string): FrontmatterBlock | undefined {
 }
 
 /** The frontmatter as an object; `{}` without one or when it is not a mapping. */
-export function readFrontmatter(content: string): Record<string, unknown> {
+function readFrontmatter(content: string): Record<string, unknown> {
   const block = findBlock(content);
   if (!block) return {};
   try {
@@ -44,10 +44,6 @@ export function readFrontmatter(content: string): Record<string, unknown> {
   } catch {
     return {};
   }
-}
-
-export function isModelInvocationDisabled(content: string): boolean {
-  return readFrontmatter(content)[KEY] === true;
 }
 
 /**

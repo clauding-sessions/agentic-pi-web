@@ -8,7 +8,7 @@ import { notifyModule, pushNotifier } from "@pi2web/module-notify";
 import { permissionsModule } from "@pi2web/module-permissions";
 import { remoteModule } from "@pi2web/module-remote";
 import { projectSandboxDefault, sandboxModule } from "@pi2web/module-sandbox";
-import { settingsModule } from "@pi2web/module-settings";
+import { createSettingsModule } from "@pi2web/module-settings";
 import { PluginLister } from "@pi2web/module-settings/plugin-list";
 import { SkillLister } from "@pi2web/module-settings/skill-list";
 import { sessionOperations, sessionsModule } from "@pi2web/module-sessions";
@@ -36,7 +36,17 @@ function agentProfiles(ctx: ServerContext): AgentProfiles {
   };
 }
 
+/** Settings › Plugins tells the workflows module of a package change, per server (T9.5/4). */
+const packageListeners = new WeakMap<ServerContext, Set<() => void>>();
+const listenersOf = (ctx: ServerContext) => {
+  let set = packageListeners.get(ctx);
+  if (!set) packageListeners.set(ctx, (set = new Set()));
+  return set;
+};
+const settingsModule = createSettingsModule({ packagesChanged: (ctx) => listenersOf(ctx).forEach((listener) => listener()) });
+
 const workflowsModule = createWorkflowsModule({
+  onPackagesChanged: (ctx, listener) => listenersOf(ctx).add(listener),
   agentProfiles,
   skills: (ctx) => {
     const lister = new SkillLister(ctx);

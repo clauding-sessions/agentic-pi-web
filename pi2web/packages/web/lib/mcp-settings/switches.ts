@@ -7,8 +7,8 @@ import { mcpProjectServersLoad, mcpServerKey } from "./rows";
 
 /**
  * Whether MCP being off leaves the panel read-only, as `POST /api/mcp`
- * decides: the operator turned it off (`PI_WEB_DISABLE_MCP`), or the SDK's
- * MCP modules cannot load, so nothing could be checked. `-builtin:mcp` does
+ * decides: pi's resolver did not answer, or the SDK's MCP modules cannot
+ * load, so nothing could be checked. `-builtin:mcp` does
  * not: a project can turn it back on, and whether a global switch works must
  * not depend on the folder Settings was opened from.
  */

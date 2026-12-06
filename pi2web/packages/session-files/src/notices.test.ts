@@ -64,3 +64,17 @@ test("the settings pick which notices show; they land on their messages; the liv
   const tracker = new NoticeTracker(entries.slice(0, 3));
   assert.deepEqual(tracker.assistantEnded(entries[3]?.message), collectTranscriptNotices(entries).get("a2"));
 });
+
+test("cache warming pi appends during a run moves the live scan as the file's does (T6.6/3)", () => {
+  const first = assistant("a1", "u1", usage(100, 0, 60_000));
+  const warm: SessionEntry = { type: "usage", kind: "cache_warm", id: "w1", parentId: "a1", provider: "anthropic", model: "claude", timestamp: new Date(clock + 5 * 60_000).toISOString(), usage: usage(0, 60_000) };
+  const entries: SessionEntry[] = [user("u1", null), first, warm, user("u2", "w1"), assistant("a2", "u2", usage(62_000, 0), {}, 8 * 60_000)];
+  const expected = collectTranscriptNotices(entries).get("a2");
+  assert.equal(expected?.[0]?.kind === "cache_miss" ? expected[0].idleMinutes : "none", undefined, "warmed three minutes before: no idle cause");
+  const live = new NoticeTracker(entries.slice(0, 2));
+  live.appended(warm);
+  live.appended(entries[3] as SessionEntry);
+  assert.deepEqual(live.assistantEnded(entries[4]?.message), expected);
+  const unwarmed = new NoticeTracker(entries.slice(0, 2)).assistantEnded(entries[4]?.message);
+  assert.equal(unwarmed[0]?.kind === "cache_miss" ? unwarmed[0].idleMinutes : undefined, 8);
+});

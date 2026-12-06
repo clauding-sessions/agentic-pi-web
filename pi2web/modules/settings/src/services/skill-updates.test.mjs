@@ -1,6 +1,7 @@
 // Taken over from Pi Web (lib/skill-updates.test.mjs); no git fallback, the source after `--`.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gitTreeHash } from "./skill-git-check.ts";
 import { buildSkillUpdateArgs, checkSkillUpdate, checkSkillUpdates } from "./skill-updates.ts";
 
 function install(overrides = {}) {
@@ -97,10 +98,23 @@ test("returns a scoped error when the remote check fails", async () => {
   assert.equal(result.message, "The check answered HTTP 503.");
 });
 
-test("a GitHub rate limit is reported with how to lift it; no git runs", async () => {
-  const result = await checkSkillUpdate(install(), { fetcher: async () => jsonResponse({}, 403) });
+test("a GitHub rate limit falls back to git; if git fails too, the limit is reported with how to lift it", async () => {
+  const asked = [];
+  const viaGit = await checkSkillUpdate(install({ ref: "main" }), {
+    fetcher: async () => jsonResponse({}, 403),
+    gitTreeHash: async (...args) => (asked.push(args), "new-hash"),
+  });
+  assert.deepEqual(asked, [["owner/repo", "main", "skills/example-skill"]]);
+  assert.deepEqual([viaGit.state, viaGit.latestVersion], ["update-available", "new-hash"]);
+  const result = await checkSkillUpdate(install(), { fetcher: async () => jsonResponse({}, 429), gitTreeHash: async () => { throw new Error("offline"); } });
   assert.equal(result.state, "error");
   assert.match(result.message, /GITHUB_TOKEN/);
+});
+
+test("the git fallback refuses a source or ref git could read otherwise, before git runs", async () => {
+  for (const [source, ref] of [["ext::sh -c x", "HEAD"], ["../../x/y", "HEAD"], ["owner/repo", "--upload-pack=x"], ["owner/repo", "a..b"]]) {
+    await assert.rejects(gitTreeHash(source, ref, ""), /Not a (GitHub repository|Git ref)/);
+  }
 });
 
 test("builds Pi-only update commands for each scope, the source after --", () => {

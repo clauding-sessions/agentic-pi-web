@@ -1,4 +1,4 @@
-import type { P2wModule } from "@pi2web/server";
+import type { P2wModule, ServerContext } from "@pi2web/server";
 import { authRoutes } from "./controllers/auth-routes.ts";
 import { cwdChecker } from "./services/cwd.ts";
 import { generalRoutes } from "./controllers/general-routes.ts";
@@ -26,6 +26,8 @@ export interface SettingsModuleOptions extends ModelsConfigOptions {
   runSkillsCli?: RunSkillsCli;
   /** The plugin update check's npm command; tests answer it. */
   runPluginCommand?: RunCommand;
+  /** Settings › Plugins changed a package (the workflow plugins load again, T9.5/4). */
+  packagesChanged?(ctx: ServerContext): void;
 }
 
 export function createSettingsModule(options: SettingsModuleOptions = {}): P2wModule {
@@ -41,7 +43,9 @@ export function createSettingsModule(options: SettingsModuleOptions = {}): P2wMo
       authRoutes(app, new ProviderAccounts(ctx));
       mcpRoutes(app, new McpSettings(ctx, cwds));
       mcpConnectRoutes(app, new McpConnections(ctx, cwds));
-      pluginRoutes(app, new PluginsService(ctx, options.runPluginCommand ? { runCommand: options.runPluginCommand } : {}), cwds);
+      const { runPluginCommand, packagesChanged } = options;
+      const plugins = new PluginsService(ctx, { ...(runPluginCommand ? { runCommand: runPluginCommand } : {}), ...(packagesChanged ? { onChanged: () => packagesChanged(ctx) } : {}) });
+      pluginRoutes(app, plugins, cwds);
     },
   };
 }

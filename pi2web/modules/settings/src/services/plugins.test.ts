@@ -1,14 +1,11 @@
-// The Plugins panel's rules without pi: what a package holds (manifest,
-// conventional folders, settings filters), pi's source rules, the update
+// The Plugins panel's rules without pi: pi's source rules, the update
 // check (npm range, git remote, pinned, offline), the switches' settings writes.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { parsePiList } from "./plugin-list.ts";
-import { packageResources, topLevelExtensions } from "./plugin-resources.ts";
-import { compareVersions, configuredVersion, isSourceCheckable, packageIdentity } from "./plugin-source.ts";
+import { compareVersions, configuredVersion, isSourceCheckable } from "./plugin-source.ts";
 import { setPackagesDisabled } from "./plugin-toggle.ts";
 import { checkPluginUpdates, newestVersion } from "./plugin-updates.ts";
 
@@ -25,68 +22,7 @@ function files(root: string, entries: Record<string, string>) {
   }
 }
 
-const names = (found: { path: string; enabled: boolean }[], root: string) => found.filter((r) => r.enabled).map((r) => r.path.slice(root.length + 1)).sort();
-
-test("conventional folders: extension files and index folders, skill folders, prompts and themes", (t) => {
-  const root = tempDir(t);
-  files(root, {
-    "package.json": JSON.stringify({ name: "p" }),
-    "extensions/a.ts": "", "extensions/b/index.ts": "", "extensions/c/helper.ts": "", "extensions/.hidden.ts": "",
-    "skills/one/SKILL.md": "", "skills/one/nested/SKILL.md": "", "skills/two/deep/SKILL.md": "", "skills/top.md": "",
-    "prompts/x.md": "", "prompts/sub/y.md": "", "prompts/node_modules/z.md": "",
-    "themes/t.json": "",
-  });
-  const found = packageResources(root);
-  assert.deepEqual(names(found.extensions, root), ["extensions/a.ts", "extensions/b/index.ts"]);
-  assert.deepEqual(names(found.skills, root), ["skills/one/SKILL.md", "skills/top.md", "skills/two/deep/SKILL.md"]);
-  assert.deepEqual(names(found.prompts, root), ["prompts/sub/y.md", "prompts/x.md"]);
-  assert.deepEqual(names(found.themes, root), ["themes/t.json"]);
-});
-
-test("a pi manifest replaces the folders: globs, exclusions, types it leaves out are empty", (t) => {
-  const root = tempDir(t);
-  files(root, {
-    "package.json": JSON.stringify({ pi: { extensions: ["./src/ext.ts"], prompts: ["./res/*.md", "!./res/old.md"] } }),
-    "src/ext.ts": "", "res/a.md": "", "res/old.md": "", "skills/s/SKILL.md": "", "extensions/ignored.ts": "",
-  });
-  const found = packageResources(root);
-  assert.deepEqual(names(found.extensions, root), ["src/ext.ts"]);
-  assert.deepEqual(names(found.prompts, root), ["res/a.md"]);
-  assert.deepEqual(found.skills, []);
-});
-
-test("settings filters: [] none, plain and ! globs, + and - exact paths; autoload false names only its own", (t) => {
-  const root = tempDir(t);
-  files(root, { "extensions/a.ts": "", "extensions/b.ts": "", "extensions/legacy.ts": "", "skills/s/SKILL.md": "", "prompts/p.md": "" });
-  const found = packageResources(root, { extensions: ["extensions/*.ts", "!extensions/legacy.ts", "-extensions/b.ts"], skills: [] });
-  assert.deepEqual(names(found.extensions, root), ["extensions/a.ts"]);
-  assert.equal(found.extensions.length, 3);
-  assert.deepEqual(names(found.skills, root), []);
-  assert.deepEqual(names(found.prompts, root), ["prompts/p.md"]);
-  const forced = packageResources(root, { extensions: ["!*.ts", "+extensions/legacy.ts"] });
-  assert.deepEqual(names(forced.extensions, root), ["extensions/legacy.ts"]);
-  const delta = packageResources(root, { autoload: false, extensions: ["-extensions/a.ts"] });
-  assert.deepEqual(delta.extensions.map((r) => [r.path.slice(root.length + 1), r.enabled]), [["extensions/a.ts", false]]);
-  assert.deepEqual(delta.prompts, []);
-});
-
-test("top-level extensions: discovered, listed paths, switched by the settings' overrides", (t) => {
-  const base = tempDir(t);
-  files(base, { "extensions/a.ts": "", "extensions/b.ts": "", "elsewhere/c.ts": "" });
-  const found = topLevelExtensions(base, ["-extensions/b.ts", "elsewhere/c.ts", "builtin:mcp"], base);
-  assert.deepEqual(found.map((r) => [r.path.slice(base.length + 1), r.enabled]).sort(), [["elsewhere/c.ts", true], ["extensions/a.ts", true], ["extensions/b.ts", false]]);
-});
-
-test("pi list's text: sections, sources, installed paths; a missing install has no path", () => {
-  const out = "User packages:\n  ../pkg (filtered)\n    /a/pkg\n  npm:gone@1.0.0\n\nProject packages:\n  ../../pkg\n    /a/pkg\n";
-  assert.deepEqual(parsePiList(out), {
-    global: [{ display: "../pkg (filtered)", installedPath: "/a/pkg" }, { display: "npm:gone@1.0.0" }],
-    project: [{ display: "../../pkg", installedPath: "/a/pkg" }],
-  });
-  assert.deepEqual(parsePiList("No packages installed.\n"), { global: [], project: [] });
-});
-
-test("sources: pinned npm versions and git refs are not checked; identity as pi has it", () => {
+test("sources: pinned npm versions and git refs are not checked", () => {
   assert.equal(isSourceCheckable("npm:foo"), true);
   assert.equal(isSourceCheckable("npm:foo@^1.2.0"), true);
   assert.equal(isSourceCheckable("npm:@scope/foo@1.2.3"), false);
@@ -97,10 +33,6 @@ test("sources: pinned npm versions and git refs are not checked; identity as pi 
   assert.equal(isSourceCheckable("./local"), false);
   assert.equal(configuredVersion("npm:@scope/foo@1.2.3"), "1.2.3");
   assert.equal(configuredVersion("git:github.com/a/b@v1"), "v1");
-  assert.equal(packageIdentity("npm:foo@1", "/x", "/h"), packageIdentity("npm:foo", "/y", "/h"));
-  assert.equal(packageIdentity("git:github.com/a/b@v1", "/x", "/h"), packageIdentity("https://github.com/a/b.git", "/y", "/h"));
-  assert.equal(packageIdentity("git@github.com:a/b", "/x", "/h"), packageIdentity("ssh://git@github.com/a/b", "/y", "/h"));
-  assert.equal(packageIdentity("../pkg", "/a/agent", "/h"), packageIdentity("../../pkg", "/a/project/.pi", "/h"));
 });
 
 test("versions compare as semver; npm view's answer gives the newest", () => {

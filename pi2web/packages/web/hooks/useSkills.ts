@@ -2,7 +2,7 @@
 // the prompt switches (one skill or a whole group), and update checks and
 // updates of skills installed from skills.sh.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { SkillInfo as Skill, SkillUpdateResult } from "@/lib/api-types";
+import type { SkillInfo as Skill, SkillsResponse, SkillUpdateResult } from "@/lib/api-types";
 import { checkSkillUpdates, readSkills, setSkillModelInvocation, setSkillsModelInvocation, updateSkill } from "@/lib/api/skills";
 import type { ProjectTrustStatus } from "@pi2web/shared/mcp-api-types";
 import { errorMessage } from "@/lib/errors";
@@ -40,6 +40,7 @@ export function useSkills({ cwd, trust }: {
   const [updatingSkill, setUpdatingSkill] = useState<string | null>(null);
   const [updateError, setUpdateError] = useState<string | null>(null);
   const [projectResourcesLoaded, setProjectResourcesLoaded] = useState(true);
+  const [diagnostics, setDiagnostics] = useState<SkillsResponse["diagnostics"]>([]);
 
   const loadSkills = useCallback(async () => {
     setLoading(true);
@@ -49,6 +50,7 @@ export function useSkills({ cwd, trust }: {
       const list = data.skills ?? [];
       setSkills(list);
       setProjectResourcesLoaded(data.projectResourcesLoaded ?? true);
+      setDiagnostics(data.diagnostics ?? []);
       setSelected((current) => (current && list.some((skill) => skill.filePath === current) ? current : initialSkillPath(list)));
     } catch (cause) {
       setError(String(cause));
@@ -207,6 +209,8 @@ export function useSkills({ cwd, trust }: {
     updatingSkill,
     updateError,
     projectResourcesLoaded,
+    /** pi's diagnostics of the skill files, and packages not installed yet. */
+    diagnostics,
     /** The packages each scope's skills came from (the add pane marks them installed). */
     installedPackages: installed,
     select,

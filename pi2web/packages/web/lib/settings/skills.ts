@@ -1,6 +1,7 @@
 // Settings › Skills' model (components/SkillsConfig.tsx): a skill's scope and the list's groups,
 // what a group switch changes, update keys, and reading a skill's instructions and the documents they link.
 import type { SkillInfo as Skill, SkillToggleResult } from "@/lib/api-types";
+import type { ResourceDiagnostic } from "@/lib/pi-sdk-types";
 import { parseFrontmatter } from "@/lib/markdown/frontmatter";
 import { itemsToSwitch } from "@/lib/settings/settings-ui";
 import type { Translate } from "@/lib/i18n/types";
@@ -132,4 +133,9 @@ export function splitSkillPackage(pkg: string): { repo: string; skill: string | 
 /** Where skills.sh installs into for a scope (the add pane's save target). */
 export function skillInstallPath(scope: "global" | "project", cwd: string, shorten: (path: string) => string): string {
   return scope === "global" ? "~/.pi/agent/skills/" : `${shorten(cwd)}/.pi/skills/`;
+}
+
+/** One of pi's skill diagnostics as the footer lists it: its kind, pi's message and the file it is about. */
+export function skillDiagnosticText(diagnostic: ResourceDiagnostic): string {
+  return `${diagnostic.type}: ${diagnostic.message}${diagnostic.path ? ` (${diagnostic.path})` : ""}`;
 }

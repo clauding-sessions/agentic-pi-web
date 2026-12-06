@@ -59,7 +59,8 @@ export function BranchNavigator({ tree, activeLeafId, onLeafChange, inline, cont
   const selectBranch = locked ? undefined : handleSelect;
 
   const [summarize, setSummarize] = useState(summarizeLeftBranch);
-  const summaryToggle = (
+  // Only while a branch can be chosen: a locked navigator offers no switch to summarize.
+  const summaryToggle = !locked && (
     <label style={{ display: "flex", alignItems: "center", gap: 6, padding: "4px 0 2px", fontSize: 11, color: "var(--text-muted)", cursor: "pointer" }}>
       <input
         type="checkbox"

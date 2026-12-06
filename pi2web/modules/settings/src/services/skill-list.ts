@@ -1,20 +1,18 @@
-// The skills pi loads for a folder, as pi itself finds them: a short-lived pi
-// in the folder (`--no-session`, without extensions, MCP and context files)
-// answers `get_commands`, whose `skill:` entries name each skill's file and
-// scope. Extensions add skills only at session start, which a listing never
-// runs (as in Pi Web, #1226). Project skills load only in a folder pi trusts.
-// The files a listing named are the only ones the panel may edit.
+// The skills pi loads for a folder, as pi itself finds them (T14.5, T6.3/1):
+// pi's resolver and skill loader in the control process's bridge, packages'
+// skills included, with pi's diagnostics (an invalid name, a collision) and
+// the packages not installed yet. Extensions add skills only at session start,
+// which a listing never runs (as in Pi Web, #1226). Project skills load only
+// in a folder pi trusts. The files a listing named are the only ones the panel may edit.
 import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
-import { getCommands } from "@pi2web/pi-rpc";
+import { join } from "node:path";
 import { TrustStore } from "@pi2web/pi-config";
-import { ServiceError, type ServerContext } from "@pi2web/server";
-import { isRecord } from "@pi2web/shared/is-record";
-import { isModelInvocationDisabled, readFrontmatter } from "../models/skill-frontmatter.ts";
+import { piSkills, ServiceError, type ServerContext } from "@pi2web/server";
 import { annotateSkillsWithInstallInfo } from "../models/skill-lock.ts";
 import type { SkillInfo } from "../models/skill-types.ts";
+import type { SkillsAnswer } from "@pi2web/bridge";
 
 const SKILL_FILE_MAX_BYTES = 1024 * 1024;
 
@@ -38,7 +36,7 @@ export async function readRegularText(path: string): Promise<string | undefined>
 
 export interface SkillsListing {
   skills: SkillInfo[];
-  diagnostics: never[];
+  diagnostics: SkillsAnswer["diagnostics"];
   projectResourcesLoaded: boolean;
 }
 
@@ -54,33 +52,19 @@ export class SkillLister {
   async list(cwd: string): Promise<SkillsListing> {
     const { config, processes } = this.ctx;
     const trusted = await new TrustStore(config.piAgentDir).status(cwd, config.home).then((s) => s.trusted, () => false);
-    const args = ["--no-extensions", "--no-mcp", "--no-context-files", "--no-themes", ...(trusted ? [] : ["--no-approve"])];
-    const commands = await processes.inspect(cwd, args, (client) => getCommands(client, { timeoutMs: 30_000 }));
-    const skills: SkillInfo[] = [];
-    for (const command of commands) {
-      const info = isRecord(command.sourceInfo) ? command.sourceInfo : {};
-      if (command.source !== "skill" || typeof info.path !== "string" || !info.path.startsWith("/")) continue;
-      const text = await readRegularText(info.path).catch(() => undefined);
-      const frontmatter = text === undefined ? {} : readFrontmatter(text);
-      skills.push({
-        name: command.name.replace(/^skill:/, ""),
-        description: command.description ?? (typeof frontmatter.description === "string" ? frontmatter.description : ""),
-        filePath: info.path,
-        baseDir: dirname(info.path),
-        disableModelInvocation: text !== undefined && isModelInvocationDisabled(text),
-        sourceInfo: {
-          ...(typeof info.source === "string" ? { source: info.source } : {}),
-          ...(typeof info.scope === "string" ? { scope: info.scope } : {}),
-        },
-      });
-      this.known.add(info.path);
-    }
+    const listed = await piSkills(processes, { cwd, trusted });
+    const skills: SkillInfo[] = listed.skills.filter((skill) => skill.filePath.startsWith("/"));
+    for (const skill of skills) this.known.add(skill.filePath);
+    const diagnostics = [
+      ...listed.diagnostics,
+      ...listed.missing.map((source) => ({ type: "warning" as const, message: `The package ${source} is not installed; its skills are not listed.` })),
+    ];
     const annotated = annotateSkillsWithInstallInfo(skills, {
       cwd,
       agentDir: config.piAgentDir,
       homeDir: config.home || homedir(),
       projectLockPath: join(cwd, "skills-lock.json"),
     });
-    return { skills: annotated, diagnostics: [], projectResourcesLoaded: trusted };
+    return { skills: annotated, diagnostics, projectResourcesLoaded: trusted };
   }
 }

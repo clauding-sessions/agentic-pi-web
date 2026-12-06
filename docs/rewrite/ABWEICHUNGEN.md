@@ -34,10 +34,10 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T5.4 | 1 | 2 |  |
 | T6.1 | 1 |  | 4 |
 | T6.2 |  |  | 5 |
-| T6.3 | 2 |  |  |
-| T6.4 | 2 |  | 1 |
-| T6.5 | 7 |  |  |
-| T6.6 | 1 | 1 | 1 |
+| T6.3 |  |  | 2 |
+| T6.4 | 1 |  | 2 |
+| T6.5 | 1 |  | 6 |
+| T6.6 |  | 1 | 2 |
 | T7.2 |  |  | 1 |
 | T7.3 | 9 |  | 2 |
 | T7.4 | 7 |  |  |
@@ -46,7 +46,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T9.2 | 8 | 1 | 1 |
 | T9.3 | 7 |  | 3 |
 | T9.4 | 7 | 2 |  |
-| T9.5 | 10 |  | 1 |
+| T9.5 | 9 |  | 2 |
 | T9.6 | 6 |  |  |
 | T10.1 | 9 | 1 | 2 |
 | T10.2 | 4 |  |  |
@@ -64,7 +64,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.2 | 1 |  |  |
 | T14.3 | 2 |  |  |
 | T14.4 | 3 | 1 |  |
-| **Summe** | **193** | **19** | **37** |
+| T14.5 | 6 |  |  |
+| **Summe** | **188** | **19** | **48** |
 
 ---
 
@@ -139,27 +140,27 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T6.2/5** · erledigt (T14.3) · Brauchte `script` auf dem Server; der Login läuft ohne Terminal.
 
 ### T6.3 Skills
-- **T6.3/1** · offen · `diagnostics` bleibt leer (RPC meldet pi's Ladefehler von Skills nicht).
-- **T6.3/2** · offen · Kein Fallback auf `npx skills find`, wenn skills.sh nicht antwortet, und kein git-Fallback bei einem GitHub-Rate-Limit: beides wird gemeldet (mit Hinweis auf `GITHUB_TOKEN`).
+- **T6.3/1** · erledigt (T14.5) · `diagnostics` blieb leer (RPC meldet pi's Ladefehler von Skills nicht). Seit T14.5 lädt die Bridge die Skills mit pi's `loadSkills()` über die Pfade aus pi's Resolver, Paket-Skills eingeschlossen; Ladefehler und nicht installierte Pakete stehen in `diagnostics`.
+- **T6.3/2** · erledigt (T14.5) · Kein Fallback auf `npx skills find` und kein git-Fallback bei einem GitHub-Rate-Limit. Seit T14.5 sucht der Server über die gepinnte CLI, wenn skills.sh nicht antwortet, und holt bei 401/403/429 den Tree-Hash über das gehärtete git (PLAN §8 E58).
 
 ### T6.4 Plugins (Pakete)
-- **T6.4/1** · offen · Die Zählung folgt pi's Paketformat, ist aber nicht pi's Resolver: Globs über Node (`path.matchesGlob`, `fs.globSync`) statt minimatch, `.gitignore`/`.ignore` in Paketordnern unbeachtet, höchstens 20 000 Verzeichniseinträge je Paket. Nur die Anzeige kann in Randfällen abweichen.
+- **T6.4/1** · erledigt (T14.5) · Die Zählung folgt pi's Paketformat, ist aber nicht pi's Resolver: Globs über Node (`path.matchesGlob`, `fs.globSync`) statt minimatch, `.gitignore`/`.ignore` in Paketordnern unbeachtet, höchstens 20 000 Verzeichniseinträge je Paket. Nur die Anzeige konnte in Randfällen abweichen. Seit T14.5 kommen Pakete, Zählung und Ressourcen aus pi's `DefaultPackageManager.resolve()` in der Bridge.
 - **T6.4/2** · offen · Aktualisieren eines Pakets nach Quelle aktualisiert es in beiden Scopes, wenn es dort gleich heißt (pi's Verhalten).
 - **T6.4/3** · erledigt (T9.2) · Workflow-Knoten in Paketen (`workflowNodes`) kamen erst mit T9.2.
 
 ### T6.5 Settings › MCP
-- **T6.5/1** · offen · Status nur aus Test und Anmeldung; `hostInactive` fehlt (was offene Sessions sehen, kommt über die Bridge).
-- **T6.5/2** · offen · Code modes Sandbox-Status ist immer „nicht geprüft“.
-- **T6.5/3** · offen · Der Test nennt Tools ohne Beschreibung, `readOnly` und `serverInfo` (pi meldet sie nicht).
-- **T6.5/4** · offen · Die Variable, die nie in einen Eintrag darf, ist `P2W_PASSWORD` statt `PI_WEB_PASSWORD`; einen Betreiber-Schalter `PI_WEB_DISABLE_MCP` gibt es nicht.
+- **T6.5/1** · erledigt (T14.5) · `hostInactive` fehlte. Seit T14.5 fragt die Übersicht die offenen lokalen Sessions nach ihrem `/mcp`; kommt er nicht von pi's eingebauter Extension, meldet die Seite den Besitzer (siehe T14.5/3).
+- **T6.5/2** · erledigt (T14.5) · Code modes Sandbox-Status war immer „nicht geprüft“; die Zeile ist seit T14.5 ausgeblendet, solange nichts geprüft ist.
+- **T6.5/3** · erledigt (T14.5) · Der Test nannte Tools ohne Beschreibung und `readOnly`. Seit T14.5 verbindet pi's eigene MCP-Verbindung (T14.5/1) und liefert beides; `serverInfo` bleibt unerreichbar (T14.5/2).
+- **T6.5/4** · erledigt (T14.5) · Die Variable, die nie in einen Eintrag darf, ist `P2W_PASSWORD` statt `PI_WEB_PASSWORD`; einen Betreiber-Schalter `PI_WEB_DISABLE_MCP` gibt es nicht. Seit T14.5 nennen auch die Kommentare `P2W_PASSWORD` und Pi2Web.
 - **T6.5/5** · offen · Keine Warteschlange für Tests mit `!command`, höchstens 4 gleichzeitig.
-- **T6.5/6** · offen · Beim Test liegt pi's Sperre für den Token-Refresh im temporären Agent-Ordner.
-- **T6.5/7** · offen · Die Built-in-Schalter (`-builtin:mcp` usw.) werden mit Node-Globs gelesen, nicht mit pi's Resolver.
+- **T6.5/6** · erledigt (T14.5) · Beim Test lag pi's Sperre für den Token-Refresh im temporären Agent-Ordner. Seit T14.5 testet pi im echten Agent-Ordner, unter pi's eigener Sperre.
+- **T6.5/7** · erledigt (T14.5) · Die Built-in-Schalter (`-builtin:mcp` usw.) wurden mit Node-Globs gelesen; seit T14.5 entscheidet pi's Resolver (siehe T14.5/4).
 
 ### T6.6 Allgemeine Einstellungen, Proxy, Update-Prüfung
 - **T6.6/1** · erledigt (T14.2) · `httpProxy` wirkt wie in pi auf pi's eigene HTTP-Clients; Pi2Webs eigene Anfragen (models.dev, skills.sh, npm, GitHub) nehmen den Proxy aus der Server-Umgebung (Pi Web setzte ihn auch für den eigenen Prozess). Seit T14.2 startet Pi2Web mit einem http(s)-Proxy aus der Einstellung noch einmal mit Node's Proxy-Unterstützung (`NODE_USE_ENV_PROXY`) und `HTTP(S)_PROXY`, Loopback direkt; eine Änderung gilt nach einem Neustart (Hinweis in Settings). Ein SOCKS-Proxy bleibt pi's eigener (T14.2/1).
 - **T6.6/2** · entschieden (2026-12-06) · Der npm-Name `pi2web` gehört einem anderen Projekt; die Update-Prüfung fragt erst, wenn das Paket veröffentlicht ist. **Der Paketname muss vor T11.2 entschieden werden.** Entschieden: Pi2Web wird nicht als npm-Paket veröffentlicht, sondern als Git-Repository verteilt; die Update-Prüfung ist entfernt (T14.2).
-- **T6.6/3** · offen · Live-Hinweise rechnen ab dem, was die Datei beim Start des Prozesses hielt; Cache-Warming-Einträge, die pi während eines Laufs schreibt, zählen erst im Verlauf.
+- **T6.6/3** · erledigt (T14.5) · Live-Hinweise rechnen ab dem, was die Datei beim Start des Prozesses hielt; Cache-Warming-Einträge, die pi während eines Laufs schreibt, zählten erst im Verlauf. Seit T14.5 zählen sie live über `entry_appended`.
 
 ## Phase 7
 
@@ -254,7 +255,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T9.5/1** · offen · Die gebündelten Plugins (HTTP, E-Mail, GitHub, Telegram) liegen in `pi2web/workflow-plugins/` (kopiert aus `workflow-plugins/`, das für Pi Web bestehen bleibt), damit nichts außerhalb von `pi2web/` zur Laufzeit oder in Tests gebraucht wird. Ihre Tests (9) laufen aus dem Quellbaum und stehen im Testskript.
 - **T9.5/2** · offen · Das SDK (`packages/workflow-sdk`) kommt aus dem alten Projekt und heißt `@pi2web/workflow-sdk` (vorher `@agentic-pi-web/workflow-sdk`). Seine Kompatibilitätsprüfung (`test/compat.ts`) vergleicht jetzt mit den Typen von `packages/workflows` statt mit dem alten `lib/workflows`. Importe tragen `.ts`, und die Parameter-Property von `WaitSignal` ist ausgeschrieben (`erasableSyntaxOnly`). Die Datei `types.ts` (528 Zeilen) steht mit ihrer übernommenen Länge in `tools/loc-baseline.json`.
 - **T9.5/3** · offen · **W4, zur Entscheidung:** Plugin-Pakete aus Settings › Plugins (nur Geltungsbereich global, nicht deaktiviert, nicht fehlend) laufen im Serverprozess, nicht in einem eigenen Prozess. Die Installation durch den Nutzer gilt als ausdrückliche Vertrauensentscheidung, wie pi seine Pakete behandelt. Projekt-Pakete lädt die Engine nicht (sie fragt keine Projekt-Vertrauensentscheidung ab). Ein Prozess je Plugin hätte eine eigene Protokollschicht gebraucht; das ist nicht umgesetzt.
-- **T9.5/4** · offen · Hot-Reload ist kein automatisches Nachladen: Die Plugins laden beim Start und auf Anfrage (`POST /api/workflows/plugins`). Installieren oder Entfernen in Settings › Plugins stößt keinen Neuladevorgang an. Laufende Ausführungen behalten ihre Registry; Workflows mit geänderten Plugin-Typen werden neu aktiviert oder schlagen mit Platzhaltern fehl (wie geplant).
+- **T9.5/4** · erledigt (T14.5) · Hot-Reload ist kein automatisches Nachladen: Die Plugins laden beim Start und auf Anfrage (`POST /api/workflows/plugins`). Installieren oder Entfernen in Settings › Plugins stößt keinen Neuladevorgang an. Laufende Ausführungen behalten ihre Registry; Workflows mit geänderten Plugin-Typen werden neu aktiviert oder schlagen mit Platzhaltern fehl (wie geplant). Seit T14.5 lädt ein erfolgreiches Installieren, Aktualisieren oder Entfernen in Settings › Plugins die Workflow-Plugins neu.
 - **T9.5/5** · offen · Der Pi-Session-Node: Das Transkript als Markdown schreibt ein eigener Konverter (`session-markdown.ts`). Er nimmt den aktiven Zweig, nur Nutzer- und Assistententext, Werkzeugaufrufe nur mit dem Namen; Werkzeugergebnisse, Denken und Bilder fehlen. Ohne „vollständig“ stehen nur die letzten 200 Nachrichten da, die Antwort nennt die Zahl der ausgelassenen. Umbenennen, Anheften und Archivieren laufen über dieselben Operationen wie die Oberfläche, Export als HTML über pi wie im Export-Endpunkt.
 - **T9.5/6** · offen · Ablehnungen des Sessions-Moduls, die für den Nutzer geschrieben sind (z. B. ein Sessionordner, den es nicht mehr gibt), kommen als Engine-Fehler `session_failed` mit diesem Text an. Alle anderen Fehler bleiben intern (`Internal error`). Eine nicht vorhandene Session ist `not_found`.
 - **T9.5/7** · offen · „Server-Session“ für den Session-Trigger heißt: seit dem Start dieses Serverprozesses geöffnet oder gerade laufend. Eine Session, die ein früherer Lauf geöffnet hatte und die danach nur noch in pi's CLI weitergeschrieben wird, zählt als CLI-Session. Die Liste liegt im Speicher und überlebt keinen Neustart.
@@ -436,3 +437,12 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T14.4/2** · offen · Ein Fork ab der ersten Nachricht legt die Datei der Kopie sofort an (Kopfzeile und die Einträge davor, etwa der Modellwechsel); pi schriebe sie erst mit ihrer ersten Nachricht. Bleibt die Kopie unbenutzt, steht sie als leere Session in der Liste.
 - **T14.4/3** · offen · Die Zusammenfassung beim Zweigwechsel ist ein Schalter im Zweig-Navigator, pro Browser gespeichert und standardmäßig aus; pi's `/tree` fragt jedes Mal und bietet eigene Anweisungen für die Zusammenfassung an, Pi2Web nicht.
 - **T14.4/4** · offen · Debug-Panel: Der letzte Befehl zählt nur, was die Session ändert; reine Status-Lesebefehle (`get_state`, `get_session_stats`, `get_messages` …), die Seiten und das Panel abfragen, zählen nicht (aus T10.1/10).
+
+### T14.5 Skills, Plugins, MCP
+
+- **T14.5/1** · offen · Der MCP-Test läuft nicht als kurzer pi-Prozess mit `getAllTools()` (so entschieden), sondern in der Bridge des Kontrollprozesses mit pi's eigener `McpServerConnection` (pi's Transporte, OAuth-Speicher, Provider-Tokens), wie `pi mcp list` einen Server verbindet: Ein eigener pi-Prozess je Test brächte keine weiteren Angaben, kostet aber einen Start. pi exportiert die MCP-Laufzeit nicht; sie wird wie der Konfigurationslader aus pi's Paket gelesen. Fehlt sie, scheitert der Test mit diesem Grund.
+- **T14.5/2** · offen · `serverInfo` bleibt unerreichbar: pi's Verbindung behält es nicht.
+- **T14.5/3** · offen · `hostInactive` kennt nur, was offene lokale Sessions melden (`get_commands`, je 2 s); ohne offene Session gibt es keine Angabe. Sessions im Ordner des Panels gehen vor, sonst die zuletzt gestartete.
+- **T14.5/4** · offen · Ist pi's Resolver nicht erreichbar (Bridge fehlt, Fehler), zeigt Settings › MCP die Built-in-Schalter als unbekannt und meldet MCP als „internals-unavailable“; Subagents starten dann ohne MCP und Tool-Suche (fail closed).
+- **T14.5/5** · offen · Ein nicht installiertes Paket erkennt Pi2Web daran, dass pi's `listConfiguredPackages()` keinen `installedPath` nennt (pi installiert beim Auflisten nichts nach); seine Skills fehlen dann mit einem Hinweis.
+- **T14.5/6** · offen · Findet die CLI-Suche (`npx skills find`) nichts Lesbares, antwortet `/api/skills/search` mit 502 „skills.sh could not be reached“ statt einer leeren Liste.

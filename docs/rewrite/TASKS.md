@@ -994,8 +994,9 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
 - [x] **T14.4 Sessions**
   - T4.3/1–3 (Kopie über eine eigene `SessionManager`-Instanz), T7.3/1, T7.2/1 Zweig-Zusammenfassung, T10.1/10–11.
   - **Ergebnis:** Neue Bridge-Anfrage `session.copy` (`packages/bridge/src/session-copy.ts`, Server: `copySessionBranch`): Fork ab Nachricht, `/clone` (jeder Zweig), Sidebar-Fork und Side-Chat kopieren nur den Zweig, auch während eines Laufs, ohne den pi der Quelle; `--fork`, `replaceSession` und `detachPages` sind entfallen. Zweigwechsel mit Zusammenfassung (Schalter im Zweig-Navigator, `navigate_tree { summarize }`). Debug-Panel: „fork“/„clone“ während einer Kopie, die Start-Historie vergisst keine laufende Session. Abweichungen: T14.4/1–4; Sicherheit: PLAN §8 E57.
-- [ ] **T14.5 Skills, Plugins, MCP**
+- [x] **T14.5 Skills, Plugins, MCP**
   - T6.3/1–2, T6.4/1, T6.5/1–4, T6.5/6–7 (MCP-Test als kurzer pi-Prozess mit Bridge), T6.6/3, T9.5/4.
+  - **Ergebnis:** Neue Bridge-Anfragen im Kontrollprozess: `resources.resolve` (pi's `DefaultPackageManager.resolve()`, `listConfiguredPackages()`), `skills.list` (pi's `loadSkills()` über die Pfade des Resolvers, mit Diagnosen) und `mcp.test` (pi's `McpServerConnection` im echten Agent-Ordner); Server: `piResources`, `piSkills`, `processes.inspect()` entfällt. Settings › Plugins zählt über den Resolver, Settings › Skills zeigt pi's Ladefehler und fehlende Pakete, die Built-in-Schalter kommen aus dem Resolver (Subagents fail closed). MCP-Test mit Beschreibung und `readOnly`, `hostInactive` aus den offenen Sessions, Sandbox-Zeile ausgeblendet. Skills: CLI-Suche und git-Fallback (`skill-git-check.ts`). Live-Warming-Hinweise über `entry_appended`; Workflow-Plugins laden nach einer Paketänderung neu. Abweichungen: T14.5/1–6; Sicherheit: PLAN §8 E58.
 - [ ] **T14.6 Subagents**
   - T7.3/4 (mit Worktree und `extensions:`), T7.3/5, T7.3/8, T7.3/9, T7.3/11, `appendUsage` (T12.5/9).
 - [ ] **T14.7 Freigaben und Sandbox**

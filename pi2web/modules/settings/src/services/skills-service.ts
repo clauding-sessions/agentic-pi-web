@@ -9,7 +9,7 @@ import { ServiceError, type ServerContext } from "@pi2web/server";
 import { setDisableModelInvocation } from "../models/skill-frontmatter.ts";
 import type { SkillInfo } from "../models/skill-types.ts";
 import { SkillLister, readRegularText } from "./skill-list.ts";
-import { searchSkills } from "./skill-search.ts";
+import { searchSkills, searchWithCli } from "./skill-search.ts";
 import { SKILLS_SH, buildSkillUpdateArgs, checkSkillUpdates } from "./skill-updates.ts";
 import type { RunSkillsCli } from "./skills-cli.ts";
 
@@ -109,7 +109,10 @@ export class SkillsService {
     try {
       return await searchSkills(this.#options.fetch, query, limit);
     } catch {
-      throw new ServiceError("upstream", "skills.sh could not be reached");
+      // As Pi Web: the skills CLI asks on its own way; an empty or unreadable answer still means skills.sh is down.
+      return searchWithCli(this.#options.runCli, query, limit, this.#ctx.config.home).catch(() => {
+        throw new ServiceError("upstream", "skills.sh could not be reached");
+      });
     }
   }
 

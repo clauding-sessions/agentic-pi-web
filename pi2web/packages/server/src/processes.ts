@@ -160,18 +160,6 @@ export class ProcessManager {
     return spawnPiCli(this.stopped ? undefined : this.options.piPath, { ...this.options.env, ...options.env }, args, options.cwd);
   }
 
-  /** A short-lived pi in `cwd` for one question (`--no-session`; e.g. the skills a folder loads); not counted against the limit. */
-  async inspect<T>(cwd: string, args: readonly string[], work: (client: RpcClient) => Promise<T>): Promise<T> {
-    const { piPath, createClient = (o: RpcClientOptions) => new RpcClient(o) } = this.options;
-    if (!piPath || this.stopped) throw new ProcessError("pi is not available.");
-    const client = createClient({ command: piPath, args: ["--mode", "rpc", "--no-session", ...args], cwd, env: this.options.env, processGroup: true });
-    try {
-      return await work(client);
-    } finally {
-      await client.close(1_000);
-    }
-  }
-
   /** The session's live process; never the control process. */
   get(sessionId: string): SessionProcess | undefined {
     if (sessionId === CONTROL_ID) return undefined;

@@ -144,18 +144,19 @@ export function McpCodemodeDetail({
             </span>
           </ConfigDetailGridRow>
         )}
-        <ConfigDetailGridRow label={t("mcp.codemode.sandbox")} tone="plain">
-          {sandbox.state === "unavailable" ? (
-            <span className="mcp-config-line is-warning">
-              {t("mcp.codemode.sandbox.unavailable")}{" "}
-              <code className="mcp-config-chip">{revealHiddenCharacters(sandbox.error)}</code>
-            </span>
-          ) : (
-            <span className="mcp-config-line">
-              {t(sandbox.state === "available" ? "mcp.codemode.sandbox.available" : "mcp.codemode.sandbox.not-checked")}
-            </span>
-          )}
-        </ConfigDetailGridRow>
+        {/* Pi2Web runs no self-test of its own: a sandbox nobody checked has no row (T6.5/2). */}
+        {sandbox.state !== "not-checked" && (
+          <ConfigDetailGridRow label={t("mcp.codemode.sandbox")} tone="plain">
+            {sandbox.state === "unavailable" ? (
+              <span className="mcp-config-line is-warning">
+                {t("mcp.codemode.sandbox.unavailable")}{" "}
+                <code className="mcp-config-chip">{revealHiddenCharacters(sandbox.error)}</code>
+              </span>
+            ) : (
+              <span className="mcp-config-line">{t("mcp.codemode.sandbox.available")}</span>
+            )}
+          </ConfigDetailGridRow>
+        )}
         {builtinNotice && (
           <ConfigDetailGridRow label={t("mcp.codemode.builtin")} tone="error">
             {noticeText(builtinNotice, t)}
