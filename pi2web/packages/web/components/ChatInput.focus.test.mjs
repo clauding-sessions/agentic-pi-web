@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import ts from "typescript";
+import { readSources } from "../test-support/sources.mjs";
 
-const source = ts.createSourceFile("ChatInput.tsx", readFileSync(new URL("./ChatInput.tsx", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+// The composer with its hooks: the built-in command and its focus effect live in hooks/chat-input/.
+const source = ts.createSourceFile("ChatInput.tsx", await readSources(import.meta.url, "./ChatInput.tsx", "./chat-input/", "../hooks/chat-input/", "../lib/chat-input/"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 let command;
 let focusEffect;
 function visit(node) {

@@ -4,6 +4,7 @@ import test from "node:test";
 import { Script } from "node:vm";
 import { createJiti } from "jiti";
 import ts from "typescript";
+import { readSources } from "../test-support/sources.mjs";
 
 const jiti = createJiti(import.meta.url, {
   jsx: { runtime: "automatic" },
@@ -11,16 +12,23 @@ const jiti = createJiti(import.meta.url, {
 });
 const React = await jiti.import("react");
 const { renderToStaticMarkup } = await jiti.import("react-dom/server");
-const { ChatInput, ModelErrorBanner, ModelScopeWarningBanner, RUN_END_CLICK_GUARD_MS, autoGrowTextarea, scrollTextareaCaretIntoView, canClearBuiltinCommandInput, canRestoreUserMessage, canRunBuiltinSlashCommandWhileStreaming, cycleListIndex, getUserMessageText, getUserMessageDraftImages, isExactSlashCommand, isRunEndStrayClick, modelSupportsImageInput, offersBuiltinSlashCommandWhileStreaming, replaceLinksWithMarkdown, readImageFile, replaceTextareaRange, stacksComposerLayout, submitsSlashCommandOnEnter } = await jiti.import("./ChatInput.tsx");
+const { ChatInput } = await jiti.import("./ChatInput.tsx");
+const { ModelErrorBanner, ModelScopeWarningBanner } = await jiti.import("@/components/chat-input/NoticeBanners");
+const { RUN_END_CLICK_GUARD_MS, cycleListIndex, isRunEndStrayClick, stacksComposerLayout } = await jiti.import("@/lib/chat-input/composer");
+const { autoGrowTextarea, replaceLinksWithMarkdown, replaceTextareaRange, scrollTextareaCaretIntoView } = await jiti.import("@/lib/chat-input/textarea");
+const { canClearBuiltinCommandInput, canRunBuiltinSlashCommandWhileStreaming, isExactSlashCommand, offersBuiltinSlashCommandWhileStreaming, submitsSlashCommandOnEnter } = await jiti.import("@/lib/chat-input/slash-commands");
+const { canRestoreUserMessage, getUserMessageDraftImages, getUserMessageText, modelSupportsImageInput, readImageFile } = await jiti.import("@/lib/chat-input/attachments");
 const { getUpwardMenuMaxHeight } = await jiti.import("@/lib/upward-menu");
 const { isBareMcpCommand } = await jiti.import("@/lib/mcp-command");
 const { withSessionReferences } = await jiti.import("@/lib/session-reference-target");
 const { ModelSelector } = await jiti.import("./ModelSelector.tsx");
 const { filterModelOptions } = await jiti.import("@/lib/model-options");
-// As ChatInput.tsx imports it: on Windows jiti loads "@/lib/draft-store.ts"
+// As the composer's hooks import it: on Windows jiti loads "@/lib/draft-store.ts"
 // as a second copy, and ChatInput would never see the drafts set here (#1211).
 const { clearDraft, getDraft, mergeRestoredSubmissionDraft, mergeRestoredSubmissionText, rekeyDraft, setDraft } = await jiti.import("@/lib/draft-store");
 const { I18nProvider } = await jiti.import("@/hooks/useI18n");
+// The composer with its hooks, views and model code: the callbacks below are looked up across all of them.
+const chatInputSourceText = await readSources(import.meta.url, "./ChatInput.tsx", "./chat-input/", "../hooks/chat-input/", "../lib/chat-input/");
 
 test("preserves pasted HTML links as Markdown without changing plain text layout", () => {
   const link = (label, href, occurrence = 0) => ({ label, href, occurrence });
@@ -57,7 +65,7 @@ test("a phone stacks the streaming buttons under the draft instead of beside it"
 });
 
 test("follow-up shortcuts preserve newline, IME, mobile and completion behavior", () => {
-  const source = ts.createSourceFile("ChatInput.tsx", readFileSync(new URL("./ChatInput.tsx", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = ts.createSourceFile("ChatInput.tsx", chatInputSourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   function findHandler(node) {
     if (ts.isVariableDeclaration(node) && node.name.getText(source) === "handleKeyDown") {
       return node.initializer.arguments[0];
@@ -232,7 +240,7 @@ test("file mention insertion falls back to a plain edit when execCommand refuses
 });
 
 test("a plain-text paste the browser dropped is inserted from the event's own text (#1513)", () => {
-  const source = ts.createSourceFile("ChatInput.tsx", readFileSync(new URL("./ChatInput.tsx", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = ts.createSourceFile("ChatInput.tsx", chatInputSourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   function findHandler(node) {
     if (ts.isVariableDeclaration(node) && node.name.getText(source) === "handlePaste") {
       return node.initializer.arguments[0];
@@ -292,7 +300,7 @@ test("a plain-text paste the browser dropped is inserted from the event's own te
 });
 
 test("file mention arrows wrap around the match list", () => {
-  const source = ts.createSourceFile("ChatInput.tsx", readFileSync(new URL("./ChatInput.tsx", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const source = ts.createSourceFile("ChatInput.tsx", chatInputSourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   function findHandler(node) {
     if (ts.isVariableDeclaration(node) && node.name.getText(source) === "handleKeyDown") {
       return node.initializer.arguments[0];
@@ -613,7 +621,7 @@ test("the live model selector can reapply its current model without changing dra
     choose(option);
     assert.deepEqual(calls, [["open", false], ["filter", ""], ...(expected ? [[expected, option.provider, option.modelId]] : [])]);
   }
-  assert.match(readFileSync(new URL("./ChatInput.tsx", import.meta.url), "utf8"), /onReselect=\{onModelChange\}/);
+  assert.match(chatInputSourceText, /onReselect=\{onModelChange\}/);
 });
 
 test("filters model options by name, id, provider and provider/id", () => {
@@ -712,7 +720,7 @@ test("clears a completed built-in only while its submitted input is unchanged", 
 });
 
 test("locks built-in command submission until it settles", async () => {
-  const sourceText = readFileSync(new URL("./ChatInput.tsx", import.meta.url), "utf8");
+  const sourceText = chatInputSourceText;
   const source = ts.createSourceFile("ChatInput.tsx", sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   function findCallback(node) {
     if (ts.isVariableDeclaration(node) && node.name.getText(source) === "runBuiltinCommand") {
@@ -797,7 +805,7 @@ test("Enter on pi's built-in /mcp submits it at once; other extension commands s
 });
 
 function chatInputCallback(name, context) {
-  const sourceText = readFileSync(new URL("./ChatInput.tsx", import.meta.url), "utf8");
+  const sourceText = chatInputSourceText;
   const source = ts.createSourceFile("ChatInput.tsx", sourceText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   function findCallback(node) {
     if (ts.isVariableDeclaration(node) && node.name.getText(source) === name) {

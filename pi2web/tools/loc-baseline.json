@@ -1,6 +1,5 @@
 {
   "packages/web/components/AppShell.tsx": 2956,
-  "packages/web/components/ChatInput.tsx": 3683,
   "packages/web/components/SessionSidebar.tsx": 3355,
   "packages/web/hooks/useAgentSession.ts": 3430
 }

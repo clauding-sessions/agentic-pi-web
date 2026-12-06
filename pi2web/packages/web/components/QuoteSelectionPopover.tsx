@@ -2,7 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObje
 import { createPortal } from "react-dom";
 import { buildQuotedSelection } from "@/lib/quoted-selection";
 import { useI18n } from "@/hooks/useI18n";
-import { ChatInput, type ChatInputHandle } from "./ChatInput";
+import { ChatInput } from "./ChatInput";
+import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { errorMessage } from "@/lib/errors";
 
 interface Props {

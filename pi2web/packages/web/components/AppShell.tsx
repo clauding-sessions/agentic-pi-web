@@ -74,7 +74,7 @@ import type { SessionInfo } from "@/lib/types";
 import type { BlockingExtensionUiRequest } from "@/lib/extension-ui-types";
 import { listSessions, sessionExportUrl } from "@/lib/api/sessions";
 import { validateCwd } from "@/lib/api/folders";
-import type { ChatInputHandle } from "./ChatInput";
+import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import type { AgentEndInfo, NewSessionChoices } from "@/lib/agent-session-types";
 import type { SessionStatsInfo } from "@/lib/pi-types";
 import { formatActiveDuration, formatCompactCount, formatCostShort } from "@/lib/session-stats-format";
