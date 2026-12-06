@@ -59,6 +59,8 @@ export interface RemoteDevice {
   models: ModelMode;
   /** What the orchestrator's models cost for it: this month and in all. */
   usage: { month: MonthUsage; total: MonthUsage };
+  /** The monthly budget for the orchestrator's models, null for none (T11.1/6). */
+  budget: number | null;
 }
 
 export interface WireGuardPeer {
@@ -162,6 +164,21 @@ export function daysLeft(iso: string | null, now = Date.now()): number | null {
 }
 
 /** The port fields' values, or null when one is not a port (0 lets the system choose). */
+/** The highest budget the orchestrator accepts. */
+export const MAX_BUDGET = 1_000_000;
+
+/** A budget field: null when empty (no budget), undefined when it is not a positive amount. */
+export function parseBudget(value: string): number | null | undefined {
+  const text = value.trim().replace(",", ".");
+  if (!text) return null;
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return undefined;
+  const budget = Number(text);
+  return budget > 0 && budget <= MAX_BUDGET ? budget : undefined;
+}
+
+/** The month's cost has reached the budget: the orchestrator refuses the PC's model requests. */
+export const budgetReached = (device: Pick<RemoteDevice, "budget" | "usage">) => device.budget !== null && device.usage.month.cost >= device.budget;
+
 export function parsePort(value: string): number | null {
   if (!/^\d{1,5}$/.test(value.trim())) return null;
   const port = Number(value);

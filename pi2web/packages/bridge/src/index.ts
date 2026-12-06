@@ -29,6 +29,7 @@ import { prepareSubagent } from "./subagent-prepare.ts";
 import { registerWorkflowTools } from "./workflow-tools.ts";
 import { registerRemoteTools } from "./remote-tools.ts";
 import { registerModelProxy } from "./model-proxy.ts";
+import { sessionTitle } from "./session-title.ts";
 import { ModelSource } from "./model-source.ts";
 import { takeBridgeConfig, type BridgeConfig } from "./config.ts";
 import { loadChosenMcp } from "./mcp.ts";
@@ -135,6 +136,7 @@ export default async function bridge(pi: ExtensionApi): Promise<void> {
       channel.handle(TO_BRIDGE.sandboxGet, () => sandbox.current());
       channel.handle(TO_BRIDGE.sandboxSet, (params) => sandbox.set(params));
       channel.handle(TO_BRIDGE.sandboxRefresh, () => sandbox.refresh());
+      channel.handle(TO_BRIDGE.sessionTitle, (params) => sessionTitle(ctx, params));
       // A remote PC's model requests, run with this pi's credentials (the server asks the control process only).
       const models = new ModelSource(() => ctx.modelRegistry, (id, event) => channel.notify(MODEL_EVENT, { id, event }));
       channel.handle(TO_BRIDGE.modelContext, (params) => models.context(params));

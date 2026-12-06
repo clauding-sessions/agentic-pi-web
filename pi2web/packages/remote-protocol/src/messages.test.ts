@@ -239,6 +239,8 @@ test("methods added after 1.0 are sent only when the negotiated minor has them",
   assert.equal(methodAvailable("listener.pins", PROTOCOL_VERSION.minor), true);
   assert.equal(methodAvailable("maintenance.run", 3), false);
   assert.equal(methodAvailable("maintenance.pi", 4), true);
+  assert.equal(methodAvailable("session.title", 4), false);
+  assert.equal(methodAvailable("session.title", 5), true);
 });
 
 test("maintenance.pi takes pi's package sources, never an option, a relative path or a second line", () => {
@@ -307,6 +309,12 @@ test("every method checks its parameters and its result", () => {
       result: { exitCode: 0, output: "Staged 0.4.1", truncated: false, restart: true },
       badParams: { script: "install-runner", version: "0.4.1", sha256: "a".repeat(64), size: 1024, transferId: "t-1" },
       badResult: { exitCode: 0, output: "x", truncated: false },
+    },
+    "session.title": {
+      params: { sessionId: "s1", message: "Fix the login form" },
+      result: { title: "Fix the login form" },
+      badParams: { sessionId: "s1", message: "" },
+      badResult: { title: "" },
     },
   };
   assert.deepEqual(Object.keys(cases).sort(), Object.keys(METHODS).sort());

@@ -2,7 +2,7 @@
 // model is asked, how its answer becomes a title, and pi's events read.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { answerText, messageText, parseGeneratedTitle, titleInput } from "./title-text.ts";
+import { answerText, messageText, parseGeneratedTitle, titleInput } from "./session-title.ts";
 
 test("cleans common session title response wrappers", () => {
   assert.equal(parseGeneratedTitle("标题：修复 SSE 重连。"), "修复 SSE 重连");

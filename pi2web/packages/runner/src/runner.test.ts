@@ -134,6 +134,7 @@ function host(dir: string, started: string[]): ControlHost {
       return new Promise((resolve) => setTimeout(resolve, 20));
     },
     stopSession: () => Promise.resolve(false),
+    sessionMethod: () => Promise.reject(new Error("no sessions here")),
   };
 }
 

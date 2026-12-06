@@ -1,12 +1,13 @@
 // The orchestrator's models for remote PCs: what the offer carries (never a
-// credential, header or URL), the choice per device and the usage per month.
+// credential, header or URL), the choice per device, the usage per month and
+// the monthly budget.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { LIMITS } from "@pi2web/remote-protocol";
-import { buildOffer } from "./model-proxy.ts";
+import { buildOffer, ModelProxy } from "./model-proxy.ts";
 import { ModelSettings } from "../models/model-settings.ts";
 
 const dir = (t: { after(fn: () => void): void }) => {
@@ -91,4 +92,43 @@ test("usage adds up per device and month, and is written a moment later", (t) =>
   const saved = JSON.parse(readFileSync(join(path, "model-usage.json"), "utf8"));
   assert.equal(saved.devices["dev-1"]["2026-11"].cost, 0.5);
   assert.deepEqual(new ModelSettings(path, () => now).view("dev-2").month.requests, 1);
+});
+
+test("a budget per month: once the month's cost reaches it, the PC's next model request is refused", (t) => {
+  const path = dir(t);
+  let now = new Date("2026-12-05T10:00:00Z");
+  const settings = new ModelSettings(path, () => now);
+  settings.setMode("dev-1", "orchestrator");
+  settings.setBudget("dev-1", 1);
+  assert.equal(new ModelSettings(path).budget("dev-1"), 1);
+  assert.throws(() => settings.setBudget("dev-1", -1));
+
+  const proxy = new ModelProxy({ processes: {} as never, settings, agentDir: path, audit: () => undefined });
+  const ask = () => {
+    const answers: { type: string; reason?: string; message?: string }[] = [];
+    const framed = { finish: (message: (typeof answers)[number]) => answers.push(message), send: (message: (typeof answers)[number]) => answers.push(message), maxFrameBytes: 0 };
+    proxy.accept({ id: "dev-1" } as never, framed as never, 5, () => undefined, () => undefined);
+    return answers[0];
+  };
+  settings.record("dev-1", { cost: { total: 0.6 } });
+  assert.equal(settings.budgetReached("dev-1"), undefined);
+  settings.record("dev-1", { cost: { total: 0.4 } });
+  assert.equal(settings.budgetReached("dev-1"), 1);
+  const refused = ask();
+  assert.equal(refused?.type, "refuse");
+  assert.equal(refused?.reason, "not_allowed");
+  assert.match(refused?.message ?? "", /monthly budget of 1/);
+
+  // A new month, or no budget, lets it call again; the budget stays when the PC goes back to its own logins.
+  now = new Date("2027-01-01T00:00:00Z");
+  assert.equal(settings.budgetReached("dev-1"), undefined);
+  now = new Date("2026-12-31T23:59:00Z");
+  settings.setBudget("dev-1", null);
+  assert.equal(settings.budgetReached("dev-1"), undefined);
+  settings.setBudget("dev-1", 2);
+  settings.setMode("dev-1", "own");
+  assert.equal(new ModelSettings(path).budget("dev-1"), 2);
+  settings.forget("dev-1");
+  assert.equal(new ModelSettings(path).budget("dev-1"), undefined);
+  settings.flush();
 });

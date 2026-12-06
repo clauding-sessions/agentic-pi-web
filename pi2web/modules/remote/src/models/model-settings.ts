@@ -1,9 +1,12 @@
 // Settings › Remote, per device (T12.6, PLAN §7.6): which LLM credentials the
 // PC's sessions use, its own logins (from the start) or this orchestrator's
-// models, and what the orchestrator's models cost for it. Both live beside
-// the device list: `models.json` with the choice, `model-usage.json` with the
-// tokens and cost per device and calendar month (UTC). The usage is written a
-// moment after a call ends, not on every token.
+// models, what the orchestrator's models cost for it, and an optional budget
+// per calendar month (T11.1/6): once the month's cost reaches it, the
+// orchestrator refuses the PC's further model requests until the next month
+// (UTC) or a higher budget. Both live beside the device list: `models.json`
+// with the choice and the budget, `model-usage.json` with the tokens and cost
+// per device and month. The usage counts in memory as a call ends and is
+// written a moment later, not on every token.
 import { join } from "node:path";
 import { readJsonFile, writeJsonFile } from "@pi2web/remote-tls";
 import { z } from "zod";
@@ -12,7 +15,12 @@ export const MODEL_MODES = ["own", "orchestrator"] as const;
 export type ModelMode = (typeof MODEL_MODES)[number];
 
 const DeviceId = z.string().regex(/^[\w-]{1,64}$/);
-const ChoicesSchema = z.strictObject({ version: z.literal(1), devices: z.record(DeviceId, z.strictObject({ mode: z.enum(MODEL_MODES) })) });
+/** The highest budget accepted, in the orchestrator's price unit (USD in pi's model list). */
+export const MAX_BUDGET = 1_000_000;
+export const BudgetSchema = z.number().positive().max(MAX_BUDGET);
+const ChoiceSchema = z.strictObject({ mode: z.enum(MODEL_MODES), budget: BudgetSchema.optional() });
+const ChoicesSchema = z.strictObject({ version: z.literal(1), devices: z.record(DeviceId, ChoiceSchema) });
+type Choice = z.infer<typeof ChoiceSchema>;
 
 const Count = z.number().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const MonthSchema = z.strictObject({ requests: Count, input: Count, output: Count, cacheRead: Count, cacheWrite: Count, cost: Count });
@@ -49,14 +57,29 @@ export class ModelSettings {
   }
 
   setMode(deviceId: string, mode: ModelMode): void {
-    const { devices } = this.choices();
-    const others = Object.fromEntries(Object.entries(devices).filter(([id]) => id !== deviceId));
-    writeJsonFile(this.choicesFile, { version: 1, devices: mode === "own" ? others : { ...others, [deviceId]: { mode } } });
+    this.writeChoice(deviceId, { ...this.choices().devices[deviceId], mode });
   }
 
-  /** A revoked device's choice goes; its usage stays for the record. */
+  /** The monthly budget, if one is set. */
+  budget(deviceId: string): number | undefined {
+    return this.choices().devices[deviceId]?.budget;
+  }
+
+  /** A budget per calendar month, or none with `null`. It stays when the PC goes back to its own logins. */
+  setBudget(deviceId: string, budget: number | null): void {
+    const { budget: _old, ...choice } = this.choices().devices[deviceId] ?? { mode: "own" as const };
+    this.writeChoice(deviceId, budget === null ? choice : { ...choice, budget: BudgetSchema.parse(budget) });
+  }
+
+  /** The budget when this month's cost has reached it; undefined while the PC may still call. */
+  budgetReached(deviceId: string): number | undefined {
+    const budget = this.budget(deviceId);
+    return budget !== undefined && this.view(deviceId).month.cost >= budget ? budget : undefined;
+  }
+
+  /** A revoked device's choice and budget go; its usage stays for the record. */
   forget(deviceId: string): void {
-    this.setMode(deviceId, "own");
+    this.writeChoice(deviceId, { mode: "own" });
   }
 
   /** One finished call of `deviceId`: the usage pi-ai reported with the final message. */
@@ -86,6 +109,13 @@ export class ModelSettings {
     clearTimeout(this.timer);
     this.timer = undefined;
     if (this.usage) writeJsonFile(this.usageFile, this.usage);
+  }
+
+  /** A device on its own logins without a budget has no entry. */
+  private writeChoice(deviceId: string, choice: Choice): void {
+    const others = Object.fromEntries(Object.entries(this.choices().devices).filter(([id]) => id !== deviceId));
+    const kept = choice.mode !== "own" || choice.budget !== undefined;
+    writeJsonFile(this.choicesFile, { version: 1, devices: kept ? { ...others, [deviceId]: choice } : others });
   }
 
   private choices(): z.infer<typeof ChoicesSchema> {

@@ -9,6 +9,7 @@ export * from "./pairing.ts";
 export * from "./parse.ts";
 export * from "./sequence.ts";
 export * from "./session.ts";
+export * from "./session-methods.ts";
 export * from "./transfer.ts";
 export * from "./version.ts";
 export * from "./workspace.ts";

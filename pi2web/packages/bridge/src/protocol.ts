@@ -144,6 +144,8 @@ export const TO_BRIDGE = {
   modelStream: "model.stream",
   /** `{ id }` → `{}`: the remote PC stopped the request. */
   modelAbort: "model.abort",
+  /** `{ message }` → `{ title: string | null }`: the session's model names it from its first message (session-title.ts). */
+  sessionTitle: "session.title",
 } as const;
 
 /**

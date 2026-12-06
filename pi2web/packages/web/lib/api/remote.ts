@@ -47,6 +47,8 @@ export const rejectInvitation = (id: string) => send<unknown>(`/api/remote/invit
 
 export const setDeviceModels = (id: string, mode: ModelMode) => send<RemoteView>(`/api/remote/devices/${seg(id)}/models`, "PUT", { mode });
 
+export const setDeviceBudget = (id: string, budget: number | null) => send<RemoteView>(`/api/remote/devices/${seg(id)}/budget`, "PUT", { budget });
+
 export const saveWireGuard = (settings: WireGuardSettings) => send<RemoteView>("/api/remote/wireguard", "PUT", settings);
 
 export const addWireGuardPeer = (name: string, publicKey: string) => send<{ peer: WireGuardPeer; line: string }>("/api/remote/wireguard/peers", "POST", { name, publicKey });

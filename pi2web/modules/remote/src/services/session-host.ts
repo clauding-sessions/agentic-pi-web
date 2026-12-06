@@ -8,7 +8,7 @@
 import { RpcClient } from "@pi2web/pi-rpc";
 import { ProcessError, type ProcessManager, type RemoteOpenTarget, type RemoteOpened, type RemoteSessionHost, type RemoteSessionInfo, type RemoteSessionRow } from "@pi2web/server";
 import { isRemotePath, isRemoteSessionId, parseRemotePath, parseRemoteSessionId, remotePath, remoteSessionId } from "@pi2web/shared/remote-ids";
-import type { ModelOffer } from "@pi2web/remote-protocol";
+import { TITLE_MESSAGE_CHARS, type MethodParams, type MethodResult, type ModelOffer, type SessionMethod } from "@pi2web/remote-protocol";
 import type { RemoteConnections } from "./connections.ts";
 import { RemoteRequestError } from "./device-control.ts";
 import type { RemoteReads } from "./remote-reads.ts";
@@ -20,6 +20,8 @@ const START_TIMEOUT_MS = 60_000;
 /** A run whose channel came first is taken over after this, unless the start that made it claimed it meanwhile. */
 const ADOPT_DELAY_MS = 1_000;
 const STATUS_TIMEOUT_MS = 10_000;
+/** The PC's title run has 100 s; the rest is the network. */
+const TITLE_TIMEOUT_MS = 110_000;
 /** A resume while the runner still ends the session's last run (`busy`) is tried again this often, this far apart. */
 const BUSY_RETRIES = 20;
 const BUSY_RETRY_MS = 250;
@@ -68,6 +70,27 @@ export class RemoteSessions implements RemoteSessionHost {
 
   readSessionFile(sessionId: string): Promise<string | undefined> {
     return this.deps.reads.sessionFile(sessionId);
+  }
+
+  async title(sessionId: string, firstMessage: string): Promise<string | undefined> {
+    const { title } = await this.sessionMethod(sessionId, "session.title", { message: firstMessage.slice(0, TITLE_MESSAGE_CHARS) }, TITLE_TIMEOUT_MS);
+    return title ?? undefined;
+  }
+
+  /** A method on a running session, answered by its pi on the PC (protocol 1.5). */
+  private async sessionMethod<M extends SessionMethod>(sessionId: string, method: M, params: Omit<MethodParams<M>, "sessionId">, timeoutMs: number): Promise<MethodResult<M>> {
+    const parsed = parseRemoteSessionId(sessionId);
+    if (!parsed) throw new ProcessError("Invalid session id.", 400);
+    const name = this.device(parsed.deviceId);
+    const control = this.deps.connections.control(parsed.deviceId);
+    if (!control.online) throw new ProcessError(`${name} is not connected.`, 409);
+    if (control.minor < 5) throw new ProcessError(`Update the runner on ${name}: this version cannot do that yet.`, 409);
+    try {
+      return await control.request(method, { ...params, sessionId: parsed.sessionId } as MethodParams<M>, timeoutMs);
+    } catch (error) {
+      if (error instanceof RemoteRequestError) throw new ProcessError(error.message, 409);
+      throw error;
+    }
   }
 
   async open(target: RemoteOpenTarget): Promise<RemoteOpened> {

@@ -3139,6 +3139,22 @@ select.mcp-add-input {
   font: inherit;
 }
 
+.remote-budget {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.remote-budget input {
+  width: 9em;
+}
+
+.remote-budget-reached {
+  margin-top: 4px;
+  color: var(--danger);
+}
+
+.remote-budget input[aria-invalid="true"],
 .remote-wireguard input[aria-invalid="true"],
 .remote-listener input[aria-invalid="true"] {
   border-color: var(--danger);

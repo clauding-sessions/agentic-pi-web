@@ -9,7 +9,7 @@
 //   PUT    /api/remote/devices/:id/models       { mode: own|orchestrator } the PC's LLM credentials (T12.6)
 //   GET    /api/remote/audit?limit=
 import { readJson, readQuery, type App } from "@pi2web/server";
-import { AuditQuery, InvitationBody, ModelModeBody } from "../models/schemas.ts";
+import { AuditQuery, InvitationBody, ModelBudgetBody, ModelModeBody } from "../models/schemas.ts";
 import { RemoteSettingsSchema } from "../models/remote-settings.ts";
 import type { RemoteService } from "../services/remote-service.ts";
 import { idParam } from "./id-param.ts";
@@ -48,6 +48,13 @@ export function remoteRoutes(app: App, remote: RemoteService): void {
     const id = idParam(c.req.param("id"));
     const { mode } = await readJson(c, ModelModeBody);
     remote.setModelMode(id, mode);
+    return c.json(remote.view());
+  });
+
+  app.put("/api/remote/devices/:id/budget", async (c) => {
+    const id = idParam(c.req.param("id"));
+    const { budget } = await readJson(c, ModelBudgetBody);
+    remote.setModelBudget(id, budget);
     return c.json(remote.view());
   });
 

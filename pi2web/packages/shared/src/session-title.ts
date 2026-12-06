@@ -1,6 +1,7 @@
-// The text side of a session's automatic title (from Pi Web's session-title):
-// what the title model is asked, and how its answer becomes a title.
-import { isRecord } from "@pi2web/shared/is-record";
+// The text side of a session's automatic title (from Pi Web's session-title, MIT, Copyright (c) 2026 agegr),
+// shared by the server and the bridge (a remote PC names its sessions, T12.8/1): what the title model
+// is asked, and how its answer becomes a title.
+import { isRecord } from "./is-record.ts";
 
 export const TITLE_SYSTEM_PROMPT = "You name chat sessions from a transcript. Reply with the title only.";
 const MAX_TITLE_LENGTH = 80;

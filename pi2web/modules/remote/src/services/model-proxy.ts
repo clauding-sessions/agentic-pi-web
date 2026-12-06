@@ -4,7 +4,8 @@
 // the control process (its bridge's ModelSource), which resolves the
 // credential and keeps it: no key, header or URL of a provider leaves this
 // machine. The response's events go back as they come; the final message's
-// usage is recorded for the device.
+// usage is recorded for the device. A device past its monthly budget
+// (ModelSettings, T11.1/6) gets no new call; one already running finishes.
 //
 // The offer lists only what pi needs to show and size a model: ids, names,
 // reasoning levels, inputs, prices, limits.
@@ -121,6 +122,10 @@ export class ModelProxy {
   accept(device: DeviceRecord, framed: FramedSocket, minor: number, track: (link: Link<{ type: string }>) => void, untrack: (link: Link<{ type: string }>) => void): void {
     if (this.deps.settings.mode(device.id) !== "orchestrator") {
       return framed.finish({ type: "refuse", reason: "not_allowed", message: "This PC uses its own logins, not the orchestrator's models." });
+    }
+    const budget = this.deps.settings.budgetReached(device.id);
+    if (budget !== undefined) {
+      return framed.finish({ type: "refuse", reason: "not_allowed", message: `This PC has used its monthly budget of ${budget} for the orchestrator's models; it starts again next month or with a higher budget in Settings › Remote.` });
     }
     const active = this.calls.get(device.id) ?? 0;
     if (active >= LIMITS.modelCalls) return framed.finish({ type: "refuse", reason: "busy", message: "Too many model requests of this PC." });

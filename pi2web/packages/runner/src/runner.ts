@@ -108,6 +108,7 @@ export class Runner {
       liveSessionCount: () => this.sessions.liveCount(),
       startSession: (spec) => this.sessions.start(spec),
       stopSession: (id) => this.sessions.stop(id),
+      sessionMethod: (method, params) => this.sessions.method(method, params),
     });
     this.modelCalls = new ModelCalls({
       open: (callId) => openChannel(this.identity, { kind: "model", callId }, this.software()),

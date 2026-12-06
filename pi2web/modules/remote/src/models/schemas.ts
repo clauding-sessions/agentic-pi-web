@@ -3,13 +3,15 @@ import { PI_PACKAGE_COMMANDS, PackageSourceSchema } from "@pi2web/remote-protoco
 import { WireGuardKeySchema } from "@pi2web/remote-tls";
 import { SCRIPT_NAMES } from "@pi2web/runner/maintenance";
 import { z } from "zod";
-import { MODEL_MODES } from "./model-settings.ts";
+import { BudgetSchema, MODEL_MODES } from "./model-settings.ts";
 
 
 /** A device's or an invitation's id. */
 export const IdSchema = z.string().regex(/^[\w-]{1,64}$/);
 export const InvitationBody = z.strictObject({ minutes: z.number().int().min(1).max(10).optional() });
 export const ModelModeBody = z.strictObject({ mode: z.enum(MODEL_MODES) });
+/** A monthly budget for the orchestrator's models, or none. */
+export const ModelBudgetBody = z.strictObject({ budget: BudgetSchema.nullable() });
 export const AuditQuery = z.object({ limit: z.coerce.number().int().min(1).max(1000).catch(200) });
 
 export const WireGuardSettingsSchema = z.strictObject({

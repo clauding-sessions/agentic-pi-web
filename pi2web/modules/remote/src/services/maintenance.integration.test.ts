@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { MAINTENANCE_OFF } from "@pi2web/remote-protocol";
+import { MAINTENANCE_OFF, PROTOCOL_VERSION } from "@pi2web/remote-protocol";
 import { skipWithoutPi } from "@pi2web/server/testing";
 import type { RemoteRequestError } from "./device-control.ts";
 import { remoteRig } from "./runner.test-support.ts";
@@ -26,7 +26,7 @@ test("while remote maintenance is off, the runner lists pi's packages and refuse
   const rig = await remoteRig();
   t.after(() => rig.close());
   const control = rig.connections.control(rig.deviceId);
-  assert.equal(control.minor, 4);
+  assert.equal(control.minor, PROTOCOL_VERSION.minor);
   const list = await control.request("maintenance.pi", { command: "list" }, 30_000);
   assert.equal(list.exitCode, 0);
   assert.match(list.output, /No packages installed/);

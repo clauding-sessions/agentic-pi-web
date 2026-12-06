@@ -3,8 +3,8 @@
 // paired PCs with their versions, allowed folders and rights. Folders and
 // rights are set on the PC itself (PLAN E48); here they are shown, and a PC
 // can be revoked. Per PC: its LLM credentials (its own logins or this
-// orchestrator's models) and what the orchestrator's models cost for it
-// (T12.6); pi and the runner, their updates and pi's packages (RemoteMaintenance,
+// orchestrator's models), what the orchestrator's models cost for it and its
+// monthly budget (T12.6, RemoteBudget); pi and the runner, their updates and pi's packages (RemoteMaintenance,
 // T12.7); WireGuard has a section of its own (RemoteWireGuard). The view is read again every few seconds while open.
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
@@ -33,9 +33,11 @@ import {
   revokeInvitation,
   saveRemoteSettings,
   SCRIPT_URL,
+  setDeviceBudget,
   setDeviceModels,
   type CreatedInvitation,
 } from "@/lib/api/remote";
+import { RemoteBudget } from "./RemoteBudget";
 import { RemoteMaintenance } from "./RemoteMaintenance";
 import { RemoteWireGuard } from "./RemoteWireGuard";
 import { ConfigButton, ConfigSwitch } from "./settings-ui/ConfigControls";
@@ -196,6 +198,7 @@ export function RemoteConfig() {
               offer={view.maintenance}
               reload={load}
               onModels={(mode) => void act(() => setDeviceModels(device.id, mode))}
+              onBudget={(budget) => void act(() => setDeviceBudget(device.id, budget))}
               onRevoke={() => window.confirm(t("remote.revokeConfirm", { name: device.name })) && void act(() => revokeDevice(device.id))}
             />
           ))}
@@ -216,6 +219,7 @@ function DeviceCard({
   offer,
   reload,
   onModels,
+  onBudget,
   onRevoke,
 }: {
   device: RemoteDevice;
@@ -224,6 +228,7 @@ function DeviceCard({
   offer: RemoteView["maintenance"];
   reload: () => Promise<unknown>;
   onModels: (mode: ModelMode) => void;
+  onBudget: (budget: number | null) => void;
   onRevoke: () => void;
 }) {
   const { t, locale } = useI18n();
@@ -271,6 +276,7 @@ function DeviceCard({
               <dd>{cost}</dd>
             </>
           )}
+          {(device.models === "orchestrator" || device.budget !== null) && <RemoteBudget device={device} busy={busy} onBudget={onBudget} />}
           {tunnel && (
             <>
               <dt>{t("remote.tunnel")}</dt>

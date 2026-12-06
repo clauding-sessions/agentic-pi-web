@@ -2,7 +2,7 @@
 // started and stopped on the orchestrator's order, and its session channel,
 // opened while the control channel is up and reopened when it drops.
 import type { BridgeHost } from "@pi2web/bridge/host";
-import { CHANNELS, type MethodParams, type RunnerStatus, type SessionToRunner } from "@pi2web/remote-protocol";
+import { CHANNELS, type MethodParams, type MethodResult, type RunnerStatus, type SessionMethod, type SessionToRunner } from "@pi2web/remote-protocol";
 import { Link, type LinkTiming, type RunnerIdentity } from "@pi2web/remote-tls";
 import { ChannelRefused, openChannel, type ChannelSoftware } from "./channel.ts";
 import { RequestError } from "./control-error.ts";
@@ -126,6 +126,13 @@ export class RunnerSessions {
     host.identity.audit.record("session.started", { sessionId: spec.id, cwd: spec.cwd, resumed: spec.sessionArgs[0] === "--session", sandbox: settings.sandbox, approvals: settings.approvals, models: spec.params.models ? "orchestrator" : "own" });
     host.changed();
     void this.open(session);
+  }
+
+  /** A method on one running session, answered by its pi through the bridge (protocol 1.5). */
+  async method<M extends SessionMethod>(method: M, params: MethodParams<M>): Promise<MethodResult<M>> {
+    const session = this.live(params.sessionId);
+    if (!session) throw new RequestError("not_found", "No such session runs on the remote PC.");
+    return session.bridgeMethod(method, params);
   }
 
   async stop(id: string): Promise<boolean> {

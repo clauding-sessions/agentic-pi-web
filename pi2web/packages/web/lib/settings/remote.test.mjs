@@ -3,7 +3,7 @@ import test from "node:test";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
-const { daysLeft, liveInvitations, parsePort, sortedDevices, usageSummary, verificationGroups, wireGuardSetupCommand } = await jiti.import("./remote.ts");
+const { budgetReached, daysLeft, liveInvitations, parseBudget, parsePort, sortedDevices, usageSummary, verificationGroups, wireGuardSetupCommand } = await jiti.import("./remote.ts");
 
 test("live invitations: a PC waiting for confirmation first, then open ones, newest first; settled ones are left out", () => {
   const at = (minute) => `2026-12-05T10:${String(minute).padStart(2, "0")}:00.000Z`;
@@ -62,4 +62,15 @@ test("maintenance: what is behind this orchestrator, and whether the PC takes or
   assert.equal(maintenanceState(runner("x", null, true, installed), { runner: null, pi: null }).runnerBehind, false);
   assert.equal(installCommand("p2w-inv:abc"), "printf '%s\\n' 'p2w-inv:abc' | sh install-runner.sh --folder <folder>");
   assert.equal(pairCommand("p2w-inv:a'b"), "printf '%s\\n' 'p2w-inv:ab' | pi2web-runner pair --folder <folder>");
+});
+
+test("the monthly budget: empty is none, a positive amount with at most two decimals, reached once the month's cost is there", () => {
+  assert.equal(parseBudget(" "), null);
+  assert.equal(parseBudget("20"), 20);
+  assert.equal(parseBudget("12,50"), 12.5);
+  for (const bad of ["0", "-3", "1.234", "abc", "2000000"]) assert.equal(parseBudget(bad), undefined, bad);
+  const month = (cost) => ({ usage: { month: { requests: 1, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cost }, total: {} } });
+  assert.equal(budgetReached({ ...month(5), budget: null }), false);
+  assert.equal(budgetReached({ ...month(4.99), budget: 5 }), false);
+  assert.equal(budgetReached({ ...month(5), budget: 5 }), true);
 });

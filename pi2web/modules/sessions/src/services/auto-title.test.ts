@@ -1,5 +1,5 @@
-// The automatic title runs for this machine's new sessions only: a session on
-// a remote PC has its folder and model there (T12.8/1).
+// The automatic title: a one-off pi run here for this machine's new sessions; a
+// session on a remote PC is named on its PC, by its own model (T12.8/1).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ServerContext, SessionProcess } from "@pi2web/server";
@@ -27,8 +27,9 @@ function fakeProc(remote: boolean): { proc: SessionProcess; emit: Listener } {
   return { proc: proc as unknown as SessionProcess, emit: (event) => [...listeners].forEach((l) => l(event)) };
 }
 
-test("a new session's first message asks for a title here; a remote PC's session does not", async () => {
+test("a new session's first message asks for a title here; a remote PC's session asks its PC", async () => {
   const runs: string[] = [];
+  const asked: string[] = [];
   let started: ((proc: SessionProcess) => void) | undefined;
   const ctx = {
     log: { info() {}, warn() {}, error() {} },
@@ -37,6 +38,12 @@ test("a new session's first message asks for a title here; a remote PC's session
       runOnce: async (_args: readonly string[], _input: string, options: { cwd: string }) => {
         runs.push(options.cwd);
         return { events: [] };
+      },
+    },
+    remote: {
+      title: async (sessionId: string, message: string) => {
+        asked.push(`${sessionId}: ${message}`);
+        return undefined;
       },
     },
   } as unknown as ServerContext;
@@ -49,5 +56,6 @@ test("a new session's first message asks for a title here; a remote PC's session
     emit(message);
   }
   await new Promise((resolve) => setTimeout(resolve, 50));
-  assert.deepEqual(runs, ["/tmp"]);
+  assert.deepEqual(runs, ["/tmp"], "no one-off run here for the remote session");
+  assert.deepEqual(asked, ["remote.d-x.s1: Fix the build"]);
 });

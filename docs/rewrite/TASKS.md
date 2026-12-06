@@ -1054,6 +1054,11 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - Ein Update hält neue Sessions zurück, wartet bis zu 4 Minuten auf arbeitende, beendet die untätigen und führt dann das Skript aus (`packages/runner/src/maintenance.ts`, Test `maintenance.test.ts`).
     - `install-runner.sh` nennt ohne passendes Node.js den Installationsweg je System (Test in `scripts.test.ts`).
     - Anleitung Router, DynDNS, CGNAT und Tailscale/Headscale: `pi2web/docs/remote-tunnel.md`; README-Befehle lesen die Einladung von stdin.
+  - **Stand (Teil 2):** T12.8/1, T11.1/6, T12.6/3 erledigt.
+    - Remote-Titel: Protokoll 1.5 mit Methoden auf einer laufenden Session (`packages/remote-protocol/src/session-methods.ts`); `session.title` geht vom Runner an die Bridge der Session (`packages/bridge/src/session-title.ts`), die das Modell der Session fragt. Die Titelregeln liegen in `@pi2web/shared/session-title`, `auto-title.ts` fragt für Remote-Sessions `ctx.remote.title`.
+    - Monatsbudget pro PC: `ModelSettings.setBudget`/`budgetReached`, Ablehnung im `ModelProxy`, `PUT /api/remote/devices/:id/budget`, Feld in Settings › Remote (`RemoteBudget.tsx`).
+    - Sicherheit: PLAN §8 E68, Bedrohungsmodell Remote R11. Abweichungen: T14.11/1–2.
+    - Tests: `session-title.integration.test.ts` (echter Runner und pi, Mock-LLM), `model-proxy.test.ts` (Budget), `auto-title.test.ts`, `remote.test.mjs`.
 - [ ] **T14.12 Ebene „PC“ in der Sidebar** (T12.4/2)
 - [ ] **T14.13 Auf Remote-PCs schreiben und Worktrees** (T12.4/3)
 - [ ] **T14.14 Rest**

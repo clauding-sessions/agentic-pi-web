@@ -7,10 +7,11 @@
 import { ENV_SANDBOX, MODEL_EVENT, TO_BRIDGE, TO_SERVER, type SandboxGrants } from "@pi2web/bridge";
 import type { BridgeHost, BridgeLink } from "@pi2web/bridge/host";
 import { DIALOG_METHODS } from "@pi2web/pi-rpc";
-import type { Dropped, Exit, ModelOffer, RpcMessage, RunnerStatus } from "@pi2web/remote-protocol";
+import type { Dropped, Exit, MethodParams, MethodResult, ModelOffer, RpcMessage, RunnerStatus, SessionMethod } from "@pi2web/remote-protocol";
 import { ReliableStream, type AuditLog, type Link } from "@pi2web/remote-tls";
 import { z } from "zod";
 import { ACTING_COMMANDS, refuseCommand } from "./commands.ts";
+import { answerSessionMethod } from "./session-methods.ts";
 import type { RunnerGate } from "./gate.ts";
 import type { ModelCalls } from "./model-calls.ts";
 import { PiProcess, type PiOutput, type PiRecord } from "./pi-process.ts";
@@ -146,6 +147,11 @@ export class RunnerSession {
 
   stop(): Promise<void> {
     return this.pi.stop();
+  }
+
+  /** A control method on this session, answered by its bridge (session-methods.ts). */
+  bridgeMethod<M extends SessionMethod>(method: M, params: MethodParams<M>): Promise<MethodResult<M>> {
+    return answerSessionMethod(this.bridge, method, params);
   }
 
   private fromPi(output: PiOutput): void {

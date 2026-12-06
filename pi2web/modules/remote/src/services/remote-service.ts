@@ -210,6 +210,7 @@ export class RemoteService {
         runner: this.runnerView(device.id),
         models: this.modelSettings.mode(device.id),
         usage: this.modelSettings.view(device.id),
+        budget: this.modelSettings.budget(device.id) ?? null,
       })),
       invitations: remote?.invitations.list() ?? [],
       wireguard: { ...this.wireguard.view(), listening: !!remote?.address && remote.missingHosts.length === 0 },
@@ -283,10 +284,14 @@ export class RemoteService {
 
   /** Which LLM credentials the PC's sessions use (T12.6). */
   setModelMode(id: string, mode: ModelMode): void {
-    const orchestrator = this.existing();
-    if (!orchestrator?.devices.list().some((d) => d.id === id && d.state === "active")) throw new ServiceError("not_found", "No active device with this id.");
-    this.modelSettings.setMode(id, mode);
-    orchestrator.audit.record("device.models", { deviceId: id, mode });
+    this.modelSettings.setMode(this.activeDevice(id), mode);
+    this.orchestrator().audit.record("device.models", { deviceId: id, mode });
+  }
+
+  /** A budget per calendar month for the orchestrator's models, or none (T11.1/6). */
+  setModelBudget(id: string, budget: number | null): void {
+    this.modelSettings.setBudget(this.activeDevice(id), budget);
+    this.orchestrator().audit.record("device.budget", { deviceId: id, budget: budget ?? "none" });
   }
 
   auditEntries(limit: number) {

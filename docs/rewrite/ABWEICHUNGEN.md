@@ -50,16 +50,16 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T9.6 | 6 |  |  |
 | T10.1 | 9 | 1 | 2 |
 | T10.2 | 4 |  |  |
-| T11.1 | 4 | 1 | 2 |
+| T11.1 | 3 | 1 | 3 |
 | T12.0 | 5 | 2 |  |
 | T12.1 | 5 |  | 2 |
 | T12.2 | 9 |  | 1 |
 | T12.3 | 8 |  | 3 |
 | T12.4 | 13 |  |  |
 | T12.5 | 10 |  |  |
-| T12.6 | 11 |  | 1 |
+| T12.6 | 10 |  | 2 |
 | T12.7 | 10 |  | 2 |
-| T12.8 | 7 |  |  |
+| T12.8 | 6 |  | 1 |
 | T14.1 | 3 |  |  |
 | T14.2 | 1 |  |  |
 | T14.3 | 2 |  |  |
@@ -69,7 +69,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.7 | 9 |  |  |
 | T14.9 | 4 |  |  |
 | T14.10 | 4 |  |  |
-| **Summe** | **182** | **20** | **78** |
+| T14.11 | 2 |  |  |
+| **Summe** | **181** | **20** | **81** |
 
 ---
 
@@ -306,7 +307,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T11.1/3** · erledigt (T14.10) · **W3, zur Entscheidung:** Der Code-Node führt JavaScript weiter in einem Worker-Thread des Servers mit `vm`-Kontext aus, nicht in einem eigenen Prozess. Der `vm`-Kontext ist keine Sicherheitsgrenze: Über den Konstruktor einer Host-Funktion erreicht Code `fs` mit den Rechten des Server-Nutzers (Test in `code-actions.test.mjs`). Umgesetzt ist die zweite Möglichkeit aus PLAN §4, die Kennzeichnung: Beide Felder sagen jetzt wie bei Python „JavaScript runs with the files and network of the Pi2Web user“. Code kommt nur vom Admin. Alternative: ein Kindprozess mit Node's Berechtigungsmodell (kein Lesen des Zustandsordners). Seit T14.10 läuft der Code-Node (JavaScript und Python) in einem eigenen Prozess in der OS-Sandbox (PLAN §8 E67).
 - **T11.1/4** · offen · `pi2web-runner pair` und `start` verweigern den Start als root, außer mit `P2W_RUNNER_ALLOW_ROOT=1` (wie die Installationsskripte). Bisher lief der Runner auch als root, und die Wartungsskripte überspringen ihre eigene root-Prüfung, wenn der Runner sie startet.
 - **T11.1/5** · offen · **Zur Entscheidung:** `npm audit` meldet 5 niedrige Befunde, alle aus KaTeX vor 0.18.2 (über `rehype-katex`, `remark-math`, `mermaid`; GHSA-238p-pmpm-9mq7: eine schon bestehende Prototype Pollution kann `trust` umgehen). Pi2Web lässt `trust` aus. Die Behebung braucht Major-Versionen (KaTeX 0.19, Mermaid 12.4); vorgeschlagen nach der Umstellung.
-- **T11.1/6** · offen · Die „Rate-Limits pro Gerät“ (threat-model-remote §5.4) sind Obergrenzen für Gleichzeitiges (Sessions, wartende Anfragen, 8 Modellaufrufe), dazu Verbindungen pro Adresse und ein Handshake-Timeout vor der Geräteprüfung. Ein Limit pro Zeiteinheit gibt es nicht.
+- **T11.1/6** · erledigt (T14.11) · Die „Rate-Limits pro Gerät“ (threat-model-remote §5.4) sind Obergrenzen für Gleichzeitiges (Sessions, wartende Anfragen, 8 Modellaufrufe), dazu Verbindungen pro Adresse und ein Handshake-Timeout vor der Geräteprüfung. Ein Limit pro Zeiteinheit gibt es nicht. Seit T14.11 gibt es zusätzlich ein Budget pro Gerät und Monat für die Modelle des Orchestrators (T12.6/3, T14.11/2).
 - **T11.1/7** · erledigt (T14.1) · Die Einladung (mit dem Einmal-Code) steht als Argument von `pi2web-runner pair` und `install-runner.sh` in der Prozessliste des PCs, solange die Kopplung läuft (höchstens 10 Minuten). Wer sie dort liest und zuerst koppelt, verbraucht die Einladung; der Admin sieht Name, Adresse und einen Prüfcode, der nicht zu dem auf dem Bildschirm des PCs passt, und der echte Runner meldet einen Fehler.
 
 ## Phase 12: Remote-Runner
@@ -384,7 +385,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 ### T12.6 Modelle und Netz
 - **T12.6/1** · offen · Der Modell-Proxy ist kein HTTP-Endpunkt, sondern ein eigener Kanal `model` (Protokoll 1.3, eine TLS-Verbindung pro Anfrage, vom Runner geöffnet). Die Anfrage läuft im pi des Kontrollprozesses auf dem Orchestrator (`modelRegistry.streamSimple`), das den Schlüssel selbst auflöst. Auf dem PC registriert die Bridge die angebotenen Provider unter ihren eigenen IDs mit einer eigenen Stream-Funktion; Modell-IDs lauten dort wie auf dem Orchestrator.
 - **T12.6/2** · offen · Pro Gerät gibt es zwei Stufen: „Eigene Logins“ (ab Werk) oder „Die dieses Orchestrators“. Eine Mischung pro Provider gibt es nicht. Angeboten werden alle verfügbaren Modelle des Orchestrators (Provider mit Login, ohne den `enabledModels`-Bereich), ohne Auswahl pro Gerät.
-- **T12.6/3** · offen · Kosten: Die Nutzung der letzten Nachricht jeder Anfrage (Preise des Orchestrators) wird pro Gerät und Monat gezählt (`model-usage.json`, Monat in UTC). Die Karte des PCs zeigt den laufenden Monat. Ein Budget oder Limit pro Monat gibt es nicht; die Grenze sind 8 gleichzeitige Anfragen pro Gerät.
+- **T12.6/3** · erledigt (T14.11) · Kosten: Die Nutzung der letzten Nachricht jeder Anfrage (Preise des Orchestrators) wird pro Gerät und Monat gezählt (`model-usage.json`, Monat in UTC). Die Karte des PCs zeigt den laufenden Monat. Ein Budget oder Limit pro Monat gibt es nicht; die Grenze sind 8 gleichzeitige Anfragen pro Gerät. Seit T14.11 lässt sich pro PC ein Budget pro Monat setzen (Settings › Remote, Feld „Budget pro Monat“, leer für keins). Ist es erreicht, lehnt der Orchestrator weitere Modellanfragen des PCs ab, bis der nächste Monat beginnt oder das Budget steigt (T14.11/2).
 - **T12.6/4** · offen · Ein Runner vor Protokoll 1.3 bekommt im Modus „Orchestrator“ keine neue Session (409 mit „Update the runner …“), statt still auf eigene Logins zurückzufallen. Ebenso 409, wenn der Orchestrator kein Modell mit Login hat.
 - **T12.6/5** · offen · Umschalten wirkt ab der nächsten Anfrage: Laufende Sessions behalten die registrierten Provider, ihre nächste Anfrage wird mit `not_allowed` abgelehnt („This PC uses its own logins …“). Eine neue Session startet mit dem Standardmodell des Orchestrators, wenn es angeboten ist, sonst mit dem ersten.
 - **T12.6/6** · offen · Fortsetzen: pi stellt beim Start das Modell der Session wieder her, bevor die Provider des Orchestrators registriert sind. Die Bridge holt das danach nach (letzter `model_change`, sonst Modell der letzten Antwort, dazu die Denkstufe). Dabei schreibt pi einen neuen `model_change` in die Session.
@@ -410,7 +411,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T12.7/12** · offen · Die Karte eines PCs zeigt die Versionen von Runner und pi gegen die des Orchestrators. Sie ersetzen die bisherige Zeile „Versionen“; die Plattform steht neben der Version des Runners. Ist der PC nicht auf dem Stand, bietet die Karte „Aktualisieren“ (Wartung an, installierte Kopie) oder das passende Skript zum Herunterladen.
 
 ### T12.8 E2E Remote
-- **T12.8/1** · offen · Remote-Sessions bekommen keinen automatischen Titel. Der E2E-Test fand den Fehler: Der Orchestrator startete den einmaligen Titel-Lauf mit einem lokalen pi im Ordner des PCs (`/@remote/…`), den es hier nicht gibt, und mit dem Modell des PCs. Jede Remote-Session schrieb deshalb „pi could not be started“ ins Log. Delegierte Sessions heißen weiter nach ihrer Aufgabe, alle lassen sich umbenennen. Den Titel mit einem Modell des Orchestrators zu erzeugen, hätte für einen PC mit eigenen Logins dessen Text an einen anderen Anbieter geschickt; das bleibt zur Entscheidung offen.
+- **T12.8/1** · erledigt (T14.11) · Remote-Sessions bekommen keinen automatischen Titel. Der E2E-Test fand den Fehler: Der Orchestrator startete den einmaligen Titel-Lauf mit einem lokalen pi im Ordner des PCs (`/@remote/…`), den es hier nicht gibt, und mit dem Modell des PCs. Jede Remote-Session schrieb deshalb „pi could not be started“ ins Log. Delegierte Sessions heißen weiter nach ihrer Aufgabe, alle lassen sich umbenennen. Den Titel mit einem Modell des Orchestrators zu erzeugen, hätte für einen PC mit eigenen Logins dessen Text an einen anderen Anbieter geschickt; das bleibt zur Entscheidung offen. Seit T14.11 bekommt eine Remote-Session ihren Titel auf dem PC: Der Orchestrator schickt die erste Nachricht mit `session.title` (Protokoll 1.5), das pi der Session fragt sein eigenes Modell über pi's Modell-Registry, ohne Werkzeuge und ohne Eintrag in der Session. Der Text geht so an keinen anderen Anbieter als die Session selbst (T14.11/1, PLAN E68).
 - **T12.8/2** · offen · Beim Koppeln steht die Adresse, über die der PC den Orchestrator erreicht hat, danach an erster Stelle. Erweitert T12.6/12 auf einen PC, der erst den Tunnel einrichtet und dann koppelt: vorher stand dort die LAN-Adresse zuerst, und jeder Verbindungsaufbau wartete bis zu 10 s auf sie. Im LAN ändert sich nichts, dort antwortet die erste Adresse.
 - **T12.8/3** · offen · Settings › Remote › WireGuard bietet `p2w0.conf` auch bei laufendem Tunnel zum Herunterladen an, mit dem Befehl zum Übernehmen (`wg syncconf p2w0 <(wg-quick strip ./p2w0.conf)`). Vorher verschwand der Download, sobald der Tunnel lief; ein zweiter PC bekam dann keinen Tunnel, weil die Datei des Orchestrators jeden PC nennen muss. Texte in 4 Sprachen.
 - **T12.8/4** · offen · Umgebung des E2E-Tests: Docker mit zwei privilegierten Ubuntu-24.04-Containern. Node.js und pi kommen schreibgeschützt vom Testrechner, der Orchestrator hat zusätzlich das Repo; auf den PC kommt der Runner nur über `install-runner.sh`. WireGuard läuft im Userspace (`wireguard-go`), weil der Kernel einer CI- oder Cloud-Maschine das Modul oft nicht hat. Das Image wird mit dem Netz des Rechners gebaut (apt). Ohne Docker oder pi wird der Test übersprungen.
@@ -487,3 +488,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T14.10/2** · offen · Netz nur mit dem neuen Schalter „Network access“ der Node (Vorgabe aus, wie ein neues Projekt mit Sandbox). Bestehende Code-Nodes, die das Netz brauchten (etwa Python mit `urllib`), müssen ihn einschalten. Ohne Sandbox-Programm wirkt der Schalter nicht.
 - **T14.10/3** · offen · Was die Sandbox zeigt: das System nur lesend; ein leerer, eigener Temp-Ordner je Lauf als Arbeitsordner und einziger beschreibbarer Ort; nur lesend die Installation des Interpreters (zwei Ebenen über dem Programm, über Links aufgelöst), die Paketordner von luxon und jmespath und mit `P2W_WORKFLOW_JS_ALLOW` der Modulordner (`P2W_WORKFLOW_JS_MODULES_DIR`, sonst der Arbeitsordner des Servers). Verborgen: Homes, pi's Ordner, Pi2Webs Zustands- und Datenbankordner, Temp-Ordner, `/run`. Die Freigaben aus Settings › Sandbox gelten nicht. Die Umgebung ist die eines Sandbox-Befehls (PATH, HOME, Sprache; Proxy-Variablen nur mit Netz).
 - **T14.10/4** · offen · Ohne Sandbox-Programm (Windows, kein bubblewrap, oder es startet nicht, etwa in Docker ohne User-Namespaces) läuft der Code ohne Sandbox in einem eigenen Prozess mit der Umgebung eines Workflow-Befehls (ohne `P2W_*`) und einem leeren Temp-Ordner; die Node zeigt dann einen Hinweis (Warnung). Ob die Sandbox startet, prüft der Server einmal je Prozess. Dieser Weg hat keinen automatischen Test (die Testmaschine hat bubblewrap); er war mit abgeschalteter Sandbox von Hand geprüft, der W3-Test schlägt dann fehl.
+
+### T14.11 Remote
+
+- **T14.11/1** · offen · Der automatische Titel einer Remote-Session entsteht auf dem PC mit dem Modell der laufenden Session (`session.title`, Protokoll 1.5), nicht mit dem eingestellten Titelmodell des Orchestrators (Settings › Sessions): Ein PC mit eigenen Logins zahlt den Titel bei seinem Anbieter, ein PC mit den Modellen des Orchestrators über den Modell-Proxy (zählt zur Nutzung und zum Budget des PCs). Ein Runner vor 1.5 gibt keinen Titel (Warnung im Log, die Session bleibt unbenannt); der Titel wird höchstens 110 s abgewartet.
+- **T14.11/2** · offen · Das Monatsbudget gilt in der Preiseinheit von pi's Modell-Liste (USD) und für den Kalendermonat in UTC. Geprüft wird bei jeder neuen Modellanfrage: Ein laufender Aufruf läuft zu Ende, gleichzeitige Aufrufe (bis 8) können das Budget um ihre Kosten überschreiten. Die Ablehnung (`not_allowed`) nennt das Budget und wird von pi nicht wiederholt. Das Budget bleibt stehen, wenn der PC zurück auf eigene Logins geht, und verschwindet beim Widerruf. Das Feld erscheint im Modus „Modelle des Orchestrators“ oder wenn ein Budget gesetzt ist; Änderungen stehen im Audit-Log (`device.budget`).

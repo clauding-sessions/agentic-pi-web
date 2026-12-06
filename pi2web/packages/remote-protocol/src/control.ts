@@ -15,6 +15,7 @@ import { CertificatePemSchema, KeyPinSchema, PublicKeySchema, SignatureSchema } 
 import { WORKSPACE_METHODS } from "./workspace.ts";
 import { ModelOfferSchema } from "./model.ts";
 import { MAINTENANCE_METHODS, RunnerInstallSchema } from "./maintenance.ts";
+import { SESSION_METHODS } from "./session-methods.ts";
 
 const ModelFields = {
   provider: z.string().min(1).max(200).optional(),
@@ -74,6 +75,8 @@ export const METHODS = {
   ...WORKSPACE_METHODS,
   // 1.4 (T12.7): pi's package commands and update scripts (maintenance.ts).
   ...MAINTENANCE_METHODS,
+  // 1.5 (T14.11): acting on a running session through its pi (session-methods.ts).
+  ...SESSION_METHODS,
 } as const;
 
 export type Method = keyof typeof METHODS;

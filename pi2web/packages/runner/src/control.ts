@@ -7,11 +7,14 @@ import { samePath } from "@pi2web/files";
 import {
   methodAvailable,
   parseParams,
+  SESSION_METHOD_NAMES,
   type ControlRequest,
   type ControlResponse,
   type Method,
   type MethodParams,
+  type MethodResult,
   type RunnerStatus,
+  type SessionMethod,
 } from "@pi2web/remote-protocol";
 import type { RunnerIdentity } from "@pi2web/remote-tls";
 import { findSessionFile } from "@pi2web/session-files";
@@ -38,6 +41,8 @@ export interface ControlHost {
   liveSessionCount(): number;
   startSession(spec: { id: string; cwd: string; sessionArgs: string[]; params: MethodParams<"session.start"> }): Promise<void>;
   stopSession(id: string): Promise<boolean>;
+  /** A method on one running session, answered by its pi (session-methods.ts, 1.5). */
+  sessionMethod<M extends SessionMethod>(method: M, params: MethodParams<M>): Promise<MethodResult<M>>;
 }
 
 /** The connection a request came on: the TLS socket (renewal proofs) and the listener key it used. */
@@ -81,6 +86,7 @@ export class ControlAnswers {
     const { host } = this;
     const method: Method = check.method;
     if (this.isWorkspace(method)) return host.workspace.answer(method, check.params as never);
+    if ((SESSION_METHOD_NAMES as readonly string[]).includes(method)) return host.sessionMethod(method as SessionMethod, check.params as never);
     switch (method) {
       case "status.get":
         return host.status(connection.minor);

@@ -60,6 +60,8 @@ export interface RemoteSessionHost {
   readSessionFile(sessionId: string): Promise<string | undefined>;
   /** What the session's PC reported last about sandbox and approvals; undefined while it never did. */
   rights(sessionId: string): RemoteSessionInfo["rights"];
+  /** The running session's model names it from its first message, on its PC (T12.8/1); undefined when it gave no title. */
+  title(sessionId: string, firstMessage: string): Promise<string | undefined>;
 }
 
 /** A paired PC a task can be delegated to (T12.5): its folders as the PC names them. */
