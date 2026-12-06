@@ -90,10 +90,10 @@ export interface WorkflowHost {
   /** The Pi Session node's operations. */
   sessions?: SessionActions;
   /**
-   * Where pi writes session files, for the Pi Session Trigger's view of sessions the pi CLI runs
-   * (triggers/cli-sessions.ts), and which of them the server runs itself (those it publishes).
+   * Where pi writes session files, for the Pi Session Trigger (triggers/session-watcher.ts), and
+   * which of them the server runs itself (the others are the pi CLI's).
    */
-  cliSessions?: { sessionsDir: string; isServerSession(sessionId: string): boolean };
+  sessionFiles?: { sessionsDir: string; isServerSession(sessionId: string): boolean };
   /** The public listener's address (webhooks, forms, resumes) when no public URL is configured; undefined while it is off. */
   publicBaseUrl?(): string | undefined;
   /** The admin UI's address, for links to an execution (error workflows). */

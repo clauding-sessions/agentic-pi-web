@@ -108,7 +108,7 @@ export const sessionTrigger: NodeType = {
         json: { ...event, event: kind } as unknown as Record<string, unknown>,
       });
       const includeCli = ctx.getNodeParameter<boolean>("includeCliSessions", true) !== false;
-      const releaseCli = includeCli ? await cliWatcher() : undefined;
+      const releaseWatcher = await sessionWatcher();
       const unsubscribe = subscribeSessionEvents((event) => {
         if (event.source === "cli" && !includeCli) return;
         if (!accept(event)) return;
@@ -122,17 +122,17 @@ export const sessionTrigger: NodeType = {
       return {
         deactivate: () => {
           unsubscribe();
-          releaseCli?.();
+          releaseWatcher();
         },
       };
     },
   },
 };
 
-/** The shared watcher of session files the pi CLI writes (triggers/cli-sessions.ts); none without the host's folder. */
-async function cliWatcher(): Promise<() => void> {
-  const cli = workflowHost().cliSessions;
-  if (!cli) return () => {};
-  const { acquireCliSessionWatcher } = await import("../triggers/cli-sessions.ts");
-  return acquireCliSessionWatcher({ sessionsDir: cli.sessionsDir, isPiWebSession: (sessionId) => cli.isServerSession(sessionId) });
+/** The shared watcher of pi's session files (triggers/session-watcher.ts); none without the host's folder. */
+async function sessionWatcher(): Promise<() => void> {
+  const files = workflowHost().sessionFiles;
+  if (!files) return () => {};
+  const { acquireSessionWatcher } = await import("../triggers/session-watcher.ts");
+  return acquireSessionWatcher({ sessionsDir: files.sessionsDir, isServerSession: (sessionId) => files.isServerSession(sessionId) });
 }

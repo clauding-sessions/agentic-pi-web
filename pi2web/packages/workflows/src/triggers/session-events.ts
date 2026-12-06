@@ -1,5 +1,5 @@
 // In-process bus of Pi session events for the Pi Session Trigger (07 §7). The watcher of
-// pi's session files (cli-sessions.ts) publishes; the trigger nodes listen.
+// pi's session files (session-watcher.ts) publishes; the trigger nodes listen.
 
 export type SessionEventKind = "runFinished" | "runFailed" | "sessionCreated";
 
@@ -15,7 +15,7 @@ export interface SessionEvent {
   tokens: { input: number; output: number; cacheRead: number; cacheWrite: number };
   error?: string;
   at: string;
-  /** Who saw it: the watcher of CLI session files (`cli`) or the server itself (default). */
+  /** Who runs the session: the server (`pi-web`) or the pi CLI (`cli`). */
   source?: "pi-web" | "cli";
 }
 

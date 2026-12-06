@@ -1,19 +1,17 @@
-// Pi sessions that run outside Pi2Web (the pi CLI) for the Pi Session Trigger (07 §7).
-// A CLI process only writes its session file; sessions the server runs itself are left out. This
-// watcher reads what such files append and publishes the trigger's events (session-events.ts):
+// pi's session files as the Pi Session Trigger sees them (07 §7): those of the sessions the server
+// runs and those of the pi CLI, which writes nothing else. This watcher reads what the files append
+// and publishes the trigger's events (session-events.ts), with the session's source:
 // a new file is `sessionCreated`, a run that ended (last entry an assistant message with a final
 // stop reason, then quiet for a moment) is `runFinished` or `runFailed`.
 //
-// One watcher per process, shared by every active trigger that wants CLI sessions (ref-counted).
+// One watcher per process, shared by every active Pi Session Trigger (ref-counted).
 
 import { closeSync, existsSync, openSync, readdirSync, readSync, statSync, watch, type FSWatcher } from "node:fs";
 import { join } from "node:path";
-import { publishSessionEvent, subscribeSessionEvents, type SessionEvent } from "./session-events.ts";
+import { publishSessionEvent, type SessionEvent } from "./session-events.ts";
 
 /** Quiet time after a final assistant message before a run counts as settled. */
-export const CLI_SETTLE_MS = 2000;
-/** The server published events for this file recently: they cover it. */
-const P2W_GRACE_MS = 60_000;
+export const SETTLE_MS = 2000;
 const MAX_READ_BYTES = 64 * 1024 * 1024;
 
 interface FileState {
@@ -144,25 +142,23 @@ function listSessionFiles(root: string): string[] {
   return files;
 }
 
-export interface CliSessionWatcherOptions {
+export interface SessionWatcherOptions {
   sessionsDir: string;
-  /** Whether the server runs this session itself: its file is left out. */
-  isPiWebSession?: (sessionId: string) => boolean;
+  /** Whether the server runs this session (its events' source is `pi-web`), not the pi CLI. */
+  isServerSession?: (sessionId: string) => boolean;
   settleMs?: number;
 }
 
-export class CliSessionWatcher {
+export class SessionWatcher {
   private readonly files = new Map<string, FileState>();
   private watcher: FSWatcher | undefined;
-  private readonly piWebWrites = new Map<string, number>();
-  private readonly unsubscribe: () => void;
   private readonly settleMs: number;
 
-  private readonly options: CliSessionWatcherOptions;
+  private readonly options: SessionWatcherOptions;
 
-  constructor(options: CliSessionWatcherOptions) {
+  constructor(options: SessionWatcherOptions) {
     this.options = options;
-    this.settleMs = options.settleMs ?? CLI_SETTLE_MS;
+    this.settleMs = options.settleMs ?? SETTLE_MS;
     // Files that exist now are old: only what they append from here on counts.
     for (const path of listSessionFiles(options.sessionsDir)) {
       try {
@@ -171,10 +167,6 @@ export class CliSessionWatcher {
         // gone meanwhile
       }
     }
-    // Events the server published itself: their files are left to it.
-    this.unsubscribe = subscribeSessionEvents((event) => {
-      if (event.source !== "cli") this.piWebWrites.set(event.sessionPath, Date.now());
-    });
     this.start();
   }
 
@@ -246,9 +238,6 @@ export class CliSessionWatcher {
 
   private publish(path: string, state: FileState, event: SessionEvent["event"]): void {
     if (!state.sessionId) return;
-    const piWebAt = this.piWebWrites.get(path);
-    if (piWebAt !== undefined && Date.now() - piWebAt < P2W_GRACE_MS) return;
-    if (this.options.isPiWebSession?.(state.sessionId)) return;
     publishSessionEvent({
       event,
       sessionId: state.sessionId,
@@ -261,14 +250,13 @@ export class CliSessionWatcher {
       tokens: { ...state.tokens },
       ...(event === "runFailed" ? { error: state.last?.errorMessage ?? "The run failed" } : {}),
       at: new Date().toISOString(),
-      source: "cli",
+      source: this.options.isServerSession?.(state.sessionId) ? "pi-web" : "cli",
     });
   }
 
   close(): void {
     this.watcher?.close();
     this.watcher = undefined;
-    this.unsubscribe();
     for (const state of this.files.values()) if (state.timer) clearTimeout(state.timer);
     this.files.clear();
   }
@@ -276,10 +264,10 @@ export class CliSessionWatcher {
 
 // ---- one shared watcher, ref-counted by the triggers that want it ---------------------------
 
-const KEY = Symbol.for("pi-web.workflowCliSessionWatcher");
-type Shared = { watcher: CliSessionWatcher; users: number; dir: string };
+const KEY = Symbol.for("pi-web.workflowSessionWatcher");
+type Shared = { watcher: SessionWatcher; users: number; dir: string };
 
-export function acquireCliSessionWatcher(options: CliSessionWatcherOptions): () => void {
+export function acquireSessionWatcher(options: SessionWatcherOptions): () => void {
   const scope = globalThis as Record<symbol, Shared | undefined>;
   let shared = scope[KEY];
   if (shared && shared.dir !== options.sessionsDir) {
@@ -287,7 +275,7 @@ export function acquireCliSessionWatcher(options: CliSessionWatcherOptions): () 
     shared = undefined;
   }
   if (!shared) {
-    shared = { watcher: new CliSessionWatcher(options), users: 0, dir: options.sessionsDir };
+    shared = { watcher: new SessionWatcher(options), users: 0, dir: options.sessionsDir };
     scope[KEY] = shared;
   }
   shared.users += 1;

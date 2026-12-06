@@ -1,4 +1,4 @@
-// The engine's session operations (WorkflowHost.sessions, deleteSessions, cliSessions), built from
+// The engine's session operations (WorkflowHost.sessions, deleteSessions, sessionFiles), built from
 // the sessions module's handover. That handover answers `undefined`/false for a session that does
 // not exist; here that becomes the engine's `not_found`, which the Pi Session node reports.
 import { ServiceError } from "@pi2web/server";

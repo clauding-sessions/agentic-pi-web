@@ -110,7 +110,7 @@ export function createWorkflowsModule(deps: WorkflowsModuleDeps = {}): P2wModule
           ? {
             sessions: sessionActions(handover),
             deleteSessions: relayedDelete(handover),
-            cliSessions: { sessionsDir: handover.sessionsDir, isServerSession: (sessionId: string) => handover.isServerSession(sessionId) },
+            sessionFiles: { sessionsDir: handover.sessionsDir, isServerSession: (sessionId: string) => handover.isServerSession(sessionId) },
           }
           : {}),
       };

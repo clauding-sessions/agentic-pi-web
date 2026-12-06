@@ -19,7 +19,7 @@ const MAX_EXPORT_BYTES = 64 * 1024 * 1024;
 export interface SessionOperations {
   /** pi's session folder, read once when the workflow service starts. */
   sessionsDir: string;
-  /** Sessions the server opened in this process, or runs now: the CLI watcher ignores them. */
+  /** Sessions the server opened in this process, or runs now: the Pi Session Trigger marks them as the server's. */
   isServerSession(sessionId: string): boolean;
   stats(sessionId: string): Promise<Record<string, unknown> | undefined>;
   markdown(sessionId: string, options: { full: boolean }): Promise<TranscriptMarkdown | undefined>;
