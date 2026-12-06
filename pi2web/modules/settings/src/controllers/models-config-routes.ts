@@ -5,7 +5,7 @@
 //   POST    /api/models-config/test       one request to a draft model
 import { z } from "zod";
 import { readJson, readQuery, type App } from "@pi2web/server";
-import { ModelId, ProviderName } from "../services/model-probe.ts";
+import { ModelId, ProviderName } from "../models/schemas.ts";
 import type { ModelsConfigService } from "../services/models-config-service.ts";
 
 const Provider = z.record(z.string(), z.unknown());

@@ -1,6 +1,13 @@
-// Request bodies of Settings › Models.
+// Request schemas of Settings › Models: the model switches and defaults, the
+// models.json editor, and the provider accounts.
 import { THINKING_LEVELS } from "@pi2web/pi-config";
 import { z } from "zod";
+
+/** A provider id as pi's registry names it. */
+export const ProviderId = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/, "Invalid provider");
+/** A provider id or model id as models.json may name it; never read as an option by pi. */
+export const ProviderName = z.string().trim().min(1).max(128).regex(/^[\w.@+-]+$/).refine((v) => !v.startsWith("-"));
+export const ModelId = z.string().trim().min(1).max(256).regex(/^[^\s\p{Cc}]+$/u).refine((v) => !v.startsWith("-"));
 
 export const Ref = z.string().min(1).max(512);
 export const Rename = z.object({ from: Ref, to: Ref });

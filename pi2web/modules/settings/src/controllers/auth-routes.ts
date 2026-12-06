@@ -7,14 +7,14 @@
 import { fail, readJson, sse, type App } from "@pi2web/server";
 import { z } from "zod";
 import type { ProviderAccounts } from "../services/auth/provider-accounts.ts";
-import { ProviderIdSchema } from "../services/auth/providers.ts";
+import { ProviderId } from "../models/schemas.ts";
 
 const ApiKeyBody = z.object({ apiKey: z.string().max(4_096), serverUrl: z.string().max(2_048).optional() });
 const AnswerBody = z.object({ token: z.string().min(1).max(200), code: z.string().max(8_192) });
 const UsageBody = z.object({ providerId: z.string().max(100) });
 
 const providerParam = (value: string | undefined) => {
-  const parsed = ProviderIdSchema.safeParse(value);
+  const parsed = ProviderId.safeParse(value);
   return parsed.success ? parsed.data : fail(400, "Invalid provider");
 };
 

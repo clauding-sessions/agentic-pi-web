@@ -8,14 +8,13 @@ import { TO_BRIDGE } from "@pi2web/bridge";
 import { ServiceError, type BridgeLink, type ServerContext } from "@pi2web/server";
 import { buildApiKeyProviderList, buildOAuthProviderList, type ProviderCredentialType, type ProviderListingInput } from "@pi2web/shared/provider-listing";
 import { z } from "zod";
-
-export const ProviderIdSchema = z.string().regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/, "Invalid provider");
+import { ProviderId } from "../../models/schemas.ts";
 
 const ProvidersAnswer = z.object({
   providers: z
     .array(
       z.object({
-        id: ProviderIdSchema,
+        id: ProviderId,
         name: z.string().max(200),
         hasApiKeyLogin: z.boolean(),
         hasOAuth: z.boolean(),
@@ -56,7 +55,7 @@ export async function controlBridge(ctx: ServerContext): Promise<BridgeLink | un
   return bridge && (await bridge.waitConnected(CONNECT_WAIT_MS)) ? bridge : undefined;
 }
 
-/** pi's providers as listing inputs; 503 when the control process's bridge does not connect. */
+/** pi's providers as listing inputs; unavailable while the control process's bridge does not connect. */
 export async function providerInputs(ctx: ServerContext): Promise<ProviderListingInput[]> {
   const bridge = await controlBridge(ctx);
   if (!bridge) throw new ServiceError("unavailable", "The provider list is unavailable: pi's bridge is not connected.");

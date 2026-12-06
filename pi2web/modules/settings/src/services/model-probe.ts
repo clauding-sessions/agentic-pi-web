@@ -10,13 +10,8 @@
 import { symlink, mkdtemp, rm, writeFile, access } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { z } from "zod";
 import { isRecord } from "@pi2web/shared/is-record";
 import type { ServerContext } from "@pi2web/server";
-
-/** A provider id or model id as models.json may name it; never read as an option by pi. */
-export const ProviderName = z.string().trim().min(1).max(128).regex(/^[\w.@+-]+$/).refine((v) => !v.startsWith("-"));
-export const ModelId = z.string().trim().min(1).max(256).regex(/^[^\s\p{Cc}]+$/u).refine((v) => !v.startsWith("-"));
 
 const PROBE_TIMEOUT_MS = 30_000;
 const BASE_ARGS = ["--no-session", "--no-tools", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files", "--no-mcp", "--no-themes", "--offline"];
