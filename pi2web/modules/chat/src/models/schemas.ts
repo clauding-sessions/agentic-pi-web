@@ -1,3 +1,4 @@
+import { MAX_SESSION_FOLDERS } from "@pi2web/sandbox/setting";
 import { z } from "zod";
 
 /** A preset's built-ins; the bridge refuses any name that is not one. */
@@ -61,6 +62,16 @@ export const SessionIdSchema = z.string().regex(/^[\w.-]{1,128}$/);
 /** An entry id: pi's 8 hex digits, a UUID, or a migrated legacy id. */
 export const EntryIdSchema = z.string().regex(/^[\w-]{1,128}$/);
 
+// eslint-disable-next-line no-control-regex -- a path with one cannot be bound or shown safely
+const CONTROL = /[\u0000-\u001f\u007f]/;
+/** A folder granted for one session only (T8.1/9): a plain absolute path, never `/`. */
+const SessionFolderSchema = z.object({
+  path: z.string().min(2).max(4096).refine((path) => path.startsWith("/") && !CONTROL.test(path), "must be an absolute path"),
+  access: z.enum(["read", "write"]),
+});
+/** Without `folders`, set_sandbox keeps the session's own folders; `[]` takes them back. */
+export const SandboxChoiceSchema = z.object({ enabled: z.boolean(), network: z.boolean(), folders: z.array(SessionFolderSchema).max(MAX_SESSION_FOLDERS).optional() });
+
 export const NewSessionSchema = z.looseObject({
   cwd: z.string().min(1).max(4096),
   type: z.union([z.literal("ensure_session"), z.enum(FORWARDED_COMMANDS)]),
@@ -71,13 +82,12 @@ export const NewSessionSchema = z.looseObject({
   // The composer's tool preset (T7.4): `[]` starts the session as Chat only.
   toolNames: ToolNamesSchema.optional(),
   // The session sandbox (T8.1): started before the first command, or the session is not created.
-  sandbox: z.object({ enabled: z.boolean(), network: z.boolean() }).optional(),
+  sandbox: SandboxChoiceSchema.optional(),
 });
 
 export const GetToolsSchema = z.object({ type: z.literal("get_tools") });
 export const SetToolsSchema = z.object({ type: z.literal("set_tools"), toolNames: ToolNamesSchema.optional() });
 
-export const SandboxChoiceSchema = z.object({ enabled: z.boolean(), network: z.boolean() });
 export const GetSandboxSchema = z.object({ type: z.literal("get_sandbox") });
 export const SetSandboxSchema = z.object({ type: z.literal("set_sandbox"), ...SandboxChoiceSchema.shape });
 

@@ -115,3 +115,39 @@ test("Settings › Sandbox offers tool folders and frees a sensitive place in a 
   }
   assert.deepEqual(errors, []);
 });
+
+test("the composer grants a folder to one session, typed or browsed to", { skip, timeout: 180_000 }, async () => {
+  const shared = join(ui.home, "session-shared");
+  mkdirSync(shared, { recursive: true });
+  // Only this project on, nothing granted in Settings.
+  const settings = { version: 1, folders: [], projects: [{ path: ui.project, enabled: true, network: false }] };
+  assert.equal((await ui.api("/api/sandbox/settings", { method: "PUT", body: { settings } })).status, 200);
+  const { page, errors } = await ui.openComposer();
+  await countUntil(page, "button[aria-label='Change sandbox'][title='Sandbox: On']", (n) => n > 0);
+  await page.locator("button[aria-label='Change sandbox']").first().click();
+  await page.locator("[role='menuitem']:has-text('Folders for this session')").first().click();
+  const dialog = page.locator("[role='dialog'][aria-label='Folders for this session']");
+  await dialog.locator('button:has-text("Add folder")').click();
+  // Browsed to: the picker's typed path is selected.
+  await dialog.locator('button:has-text("Browse…")').click();
+  await page.locator("[role='dialog'][aria-label='Select directory'] input").first().fill(shared);
+  await page.locator('button:has-text("Select this folder")').click();
+  const folderInput = dialog.locator("input[aria-label='Folder']");
+  for (let i = 0; i < 100 && (await folderInput.inputValue()) !== shared; i++) await new Promise((r) => setTimeout(r, 100));
+  assert.equal(await folderInput.inputValue(), shared, "the picked folder is in the row");
+  await dialog.locator("select[aria-label='Access']").selectOption("write");
+  await dialog.locator('button:has-text("Save")').click();
+
+  const input = page.locator("textarea").first();
+  await input.fill(`run echo own > ${join(shared, "own.txt")}`);
+  await input.press("Enter");
+  await waitFor(page, (t) => t.includes("Done."), "the reply");
+  await runEnded(page);
+  const id = new URL(page.url()).searchParams.get("session");
+  assert.ok(id);
+  const detail = (await (await ui.api(`/api/sessions/${id}`)).json()) as any;
+  assert.deepEqual(detail.sandbox, { enabled: true, network: false, folders: [{ path: shared, access: "write" }] });
+  const result = detail.context.messages.findLast((m: any) => m.role === "toolResult");
+  assert.equal(textOf(result).includes("Read-only"), false, textOf(result));
+  assert.deepEqual(errors, []);
+});

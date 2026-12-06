@@ -132,6 +132,11 @@ test("the session setting: newest valid entry wins, off without one", () => {
   assert.deepEqual(latestSandboxSetting([]), SANDBOX_OFF);
   assert.deepEqual(latestSandboxSetting([entry({ version: 1, enabled: true, network: false }), entry({ version: 2, enabled: false })]), { enabled: true, network: false });
   assert.deepEqual(latestSandboxSetting([entry({ version: 1, enabled: true, network: false }), entry({ version: 1, enabled: false, network: true })]), { enabled: false, network: true });
+  // A session's own folders (T8.1/9): kept when valid; an entry with a bad one does not count.
+  const folders = [{ path: "/data", access: "write" }];
+  assert.deepEqual(latestSandboxSetting([entry({ version: 1, enabled: true, network: false, folders })]), { enabled: true, network: false, folders });
+  assert.deepEqual(latestSandboxSetting([entry({ version: 1, enabled: true, network: false, folders: [] })]), { enabled: true, network: false });
+  assert.deepEqual(latestSandboxSetting([entry({ version: 1, enabled: true, network: false }), entry({ version: 1, enabled: false, network: true, folders: [{ path: "rel", access: "write" }] })]), { enabled: true, network: false });
 });
 
 test("commands get a short environment: no keys, no agent sockets; proxies only with network", () => {

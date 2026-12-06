@@ -4,8 +4,9 @@
 // the sandbox (other extensions', MCP) are asked about first (T8.1/1). Tool
 // folders found in the home are offered with one click, and the sensitive
 // places in granted folders can be freed one by one (T8.1/3, T8.1/8,
-// SandboxSensitivePlaces). A folder that weakens the sandbox (the home, freed
-// start files or service sockets, system folders written) is marked.
+// SandboxSensitivePlaces); a folder can be typed or browsed to (T8.1/10). A
+// folder that weakens the sandbox (the home, freed start files or service
+// sockets, system folders written) is marked.
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { errorMessage } from "@/lib/errors";
@@ -20,6 +21,7 @@ import {
   type SandboxSettingsResponse,
 } from "@/lib/settings/sandbox";
 import { readSandboxSettings, saveSandboxSettings } from "@/lib/api/sandbox";
+import { BrowseFolderButton } from "./BrowseFolderButton";
 import { SandboxSensitivePlaces } from "./SandboxSensitivePlaces";
 import { ConfigButton, ConfigSwitch } from "./settings-ui/ConfigControls";
 
@@ -120,8 +122,9 @@ export function SandboxConfig({ cwd }: { cwd: string | null }) {
             const warning = loaded ? folderWarning(folder, loaded.home, freed) : undefined;
             return (
               <div key={index} className="sandbox-folder" role="row">
-                <div className="sandbox-row">
+                <div className="sandbox-row sandbox-folder-browse">
                   <input className="sandbox-path" value={folder.path} aria-label={t("sandbox.folderPath")} placeholder={t("sandbox.folderPath")} onChange={(event) => updateFolder(index, { path: event.target.value })} />
+                  <BrowseFolderButton initialPath={folder.path} onPick={(path) => updateFolder(index, { path })} />
                   <select value={folder.access} aria-label={t("sandbox.access")} onChange={(event) => updateFolder(index, { access: event.target.value as FolderAccess })}>
                     {ACCESS.map((access) => <option key={access} value={access}>{t(`sandbox.access.${access}`)}</option>)}
                   </select>

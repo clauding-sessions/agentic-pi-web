@@ -13,6 +13,7 @@ export const SandboxStatusSchema = z.object({
   network: z.boolean(),
   state: z.enum(["off", "on", "unavailable"]),
   reason: z.string().max(500).optional(),
+  folders: z.array(z.object({ path: z.string().max(4096), access: z.enum(["read", "write"]) })).max(20).optional(),
 });
 export type SandboxStatus = z.infer<typeof SandboxStatusSchema>;
 

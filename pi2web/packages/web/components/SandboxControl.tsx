@@ -1,10 +1,12 @@
 // The composer's sandbox switch (T8.1): off, on without network, on with
-// network; the bridge's state (unavailable, with its reason) and the project's
-// choice for new sessions. Styled like the tool preset menu next to it.
+// network; the bridge's state (unavailable, with its reason), the project's
+// choice for new sessions, and the session's own folders (T8.1/9,
+// SandboxSessionFolders). Styled like the tool preset menu next to it.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import type { SandboxControlState } from "@/hooks/useSessionSandbox";
 import type { SandboxChoice } from "@pi2web/shared/sandbox-project";
+import { SandboxSessionFolders } from "./SandboxSessionFolders";
 
 interface Props extends SandboxControlState {
   disabled: boolean;
@@ -25,9 +27,10 @@ const optionOf = (choice: SandboxChoice): Option => (!choice.enabled ? "off" : c
 
 const WARNING = "var(--warning)";
 
-export function SandboxControl({ sandbox, changing, error, disabled, projectChoice, onChange, onSaveProjectChoice, isMobile, controlSize, showLabel }: Props) {
+export function SandboxControl({ sandbox, changing, error, disabled, projectChoice, onChange, onChangeFolders, onSaveProjectChoice, isMobile, controlSize, showLabel }: Props) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [foldersOpen, setFoldersOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -124,6 +127,19 @@ export function SandboxControl({ sandbox, changing, error, disabled, projectChoi
               {sandbox.reason}
             </p>
           )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              setFoldersOpen(true);
+            }}
+            style={{ ...row, borderTop: "1px solid var(--border)", background: "none", color: "var(--text-muted)" }}
+          >
+            <span style={{ width: 10, flexShrink: 0 }} />
+            <span style={{ flex: 1 }}>{t("sandbox.sessionFolders")}</span>
+            {sandbox.folders?.length ? <span style={{ fontSize: 11, color: "var(--text-dim)", marginLeft: 8 }}>{sandbox.folders.length}</span> : null}
+          </button>
           {differsFromProject && (
             <button
               type="button"
@@ -140,6 +156,7 @@ export function SandboxControl({ sandbox, changing, error, disabled, projectChoi
           )}
         </div>
       )}
+      {foldersOpen && <SandboxSessionFolders folders={sandbox.folders ?? []} onSave={onChangeFolders} onClose={() => setFoldersOpen(false)} />}
     </div>
   );
 }

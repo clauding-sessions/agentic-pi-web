@@ -147,3 +147,25 @@ test("tools outside the sandbox are asked about while it is on, unless the serve
   grants = { folders: [], hidden: [], outsideTools: "sometimes" };
   assert.equal((await sandbox.refresh()).state, "unavailable");
 });
+
+test("a session's own folders: recorded with the choice, kept when only on/off changes, granted on top of the server's", { skip }, async () => {
+  const mine = join(root, "mine");
+  mkdirSync(mine, { recursive: true });
+  const { pi, entries } = fakePi(["read", "write"]);
+  const sandbox = new SessionSandbox(pi, options());
+  await sandbox.load([], project, undefined);
+  const status = await sandbox.set({ enabled: true, network: false, folders: [{ path: mine, access: "write" }] });
+  assert.deepEqual(status, { enabled: true, network: false, state: "on", folders: [{ path: mine, access: "write" }] });
+  assert.equal(sandbox.toolCallBlock(call("write", { path: join(mine, "a.txt") }), project), undefined);
+  assert.deepEqual(entries.at(-1)?.data, { version: 1, enabled: true, network: false, folders: [{ path: mine, access: "write" }] });
+  // On/off alone keeps them; an empty list takes them back.
+  assert.deepEqual((await sandbox.set({ enabled: true, network: true })).folders, [{ path: mine, access: "write" }]);
+  assert.equal((await sandbox.set({ enabled: true, network: true, folders: [] })).folders, undefined);
+  assert.match(sandbox.toolCallBlock(call("write", { path: join(mine, "a.txt") }), project) ?? "", /granted for writing/);
+  await assert.rejects(sandbox.set({ enabled: true, network: true, folders: [{ path: "relative", access: "write" }] }), /absolute path/);
+  // A new start reads them from the session.
+  await sandbox.load([entry({ version: 1, enabled: true, network: false, folders: [{ path: mine, access: "read" }] })], project, undefined);
+  assert.deepEqual(sandbox.status().folders, [{ path: mine, access: "read" }]);
+  assert.match(sandbox.toolCallBlock(call("write", { path: join(mine, "a.txt") }), project) ?? "", /granted for writing/);
+  assert.equal(sandbox.toolCallBlock(call("read", { path: join(mine, "a.txt") }), project), undefined);
+});

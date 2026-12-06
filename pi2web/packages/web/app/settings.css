@@ -2285,6 +2285,38 @@
   color: var(--text-muted);
 }
 
+/* A session's own sandbox folders (composer › Sandbox › Folders for this session). */
+.sandbox-session-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.sandbox-session-dialog {
+  width: 640px;
+  max-width: 100%;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 14px 18px;
+}
+
+.sandbox-row.sandbox-session-folder {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
+
+.sandbox-session-spacer {
+  flex: 1;
+}
+
+.sandbox-row.sandbox-folder-browse {
+  grid-template-columns: minmax(0, 2.4fr) auto auto minmax(0, 1.4fr) auto;
+}
+
 .sandbox-row.sandbox-sensitive {
   grid-template-columns: minmax(0, 1fr) auto auto;
 }
@@ -2317,7 +2349,10 @@ code.sandbox-path {
 
 @media (max-width: 640px) {
   .sandbox-row,
-  .sandbox-row.sandbox-project {
+  .sandbox-row.sandbox-project,
+  .sandbox-row.sandbox-folder-browse,
+  .sandbox-row.sandbox-session-folder,
+  .sandbox-row.sandbox-sensitive {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
 

@@ -45,8 +45,8 @@ export interface NewSessionRequest extends ModelChoice {
   /** `ensure_session` starts the session only; anything else is a command sent once it runs. */
   type: string;
   toolNames?: string[] | undefined;
-  /** Left out: the project's choice (Settings › Sandbox); `{ enabled: false }` is the user's own. */
-  sandbox?: SandboxChoice | undefined;
+  /** Left out: the project's choice (Settings › Sandbox); `{ enabled: false }` is the user's own. `folders`: the session's own (T8.1/9). */
+  sandbox?: (SandboxChoice & { folders?: { path: string; access: "read" | "write" }[] | undefined }) | undefined;
   /** The rest of the first command's fields. */
   command: Record<string, unknown>;
 }
@@ -100,8 +100,8 @@ export class ChatService {
     const proc = await this.#ctx.processes
       .open(remote ? { cwd, ...(toolNames ? { toolNames } : {}) } : { cwd, chatOnly: toolNames?.length === 0 })
       .catch((error: unknown) => rejectPrompt(error, type));
-    const sandbox = remote ? undefined : (request.sandbox ?? (await this.#sandboxDefault?.(cwd)));
-    if (sandbox?.enabled) {
+    const sandbox: NewSessionRequest["sandbox"] = remote ? undefined : (request.sandbox ?? (await this.#sandboxDefault?.(cwd)));
+    if (sandbox?.enabled || sandbox?.folders?.length) {
       await setSandbox(proc, sandbox).catch(async (error: unknown) => {
         await this.#ctx.processes.close(proc.sessionId);
         throw error;
@@ -144,7 +144,7 @@ export class ChatService {
       case "get_sandbox":
         return getSandbox(proc);
       case "set_sandbox":
-        return setSandbox(proc, { enabled: command.enabled, network: command.network });
+        return setSandbox(proc, { enabled: command.enabled, network: command.network, ...(command.folders ? { folders: command.folders } : {}) });
       default: {
         const data = await this.#forward(this.#adapterOf(proc), command as RpcCommand);
         if (command.type === "prompt") void nameSideChat(proc, command.message).catch(() => undefined);

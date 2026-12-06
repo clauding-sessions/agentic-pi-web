@@ -143,3 +143,38 @@ test("real pi: a new session that names no sandbox gets its project's choice; an
   assert.equal(unreadable.state, "on");
   assert.equal(unreadable.network, true);
 });
+
+test("real pi: a session's own folders are granted to it alone, kept across on/off and a restart, taken back with an empty list", { skip, timeout: 120_000 }, async (t) => {
+  const { call, processes } = realPiTestApp(t, [...MODULES], home, agentDir());
+  const cwd = join(home, "own-folders");
+  const mine = join(home, "mine");
+  mkdirSync(cwd, { recursive: true });
+  mkdirSync(mine, { recursive: true });
+  const folders = [{ path: mine, access: "write" }];
+  const created = await json(call("/api/agent/new", { cwd, type: "ensure_session", sandbox: { enabled: true, network: false, folders } }));
+  const id = created.sessionId as string;
+  const prompt = async (message: string) => {
+    await json(call(`/api/agent/${id}`, { type: "prompt", message }));
+    await settle(processes, id);
+    return lastToolResult(call, id);
+  };
+  assert.deepEqual((await json(call(`/api/agent/${id}`, { type: "get_sandbox" }))).data, { enabled: true, network: false, state: "on", folders });
+  await prompt(`run echo mine > ${join(mine, "a.txt")}`);
+  assert.equal(readFileSync(join(mine, "a.txt"), "utf8"), "mine\n");
+  assert.deepEqual((await json(call(`/api/sessions/${id}`))).sandbox, { enabled: true, network: false, folders });
+
+  // Another session of the same project does not get them.
+  const other = await json(call("/api/agent/new", { cwd, type: "ensure_session", sandbox: { enabled: true, network: false } }));
+  await json(call(`/api/agent/${other.sessionId}`, { type: "prompt", message: `run cat ${join(mine, "a.txt")}` }));
+  await settle(processes, other.sessionId);
+  assert.match((await lastToolResult(call, other.sessionId)).text, /No such file or directory/);
+
+  // On/off alone keeps them, and so does a new pi on the file.
+  assert.deepEqual((await json(call(`/api/agent/${id}`, { type: "set_sandbox", enabled: true, network: true }))).data.folders, folders);
+  await processes.close(id);
+  assert.match((await prompt(`run cat ${join(mine, "a.txt")}`)).text, /mine/);
+  const cleared = await json(call(`/api/agent/${id}`, { type: "set_sandbox", enabled: true, network: true, folders: [] }));
+  assert.equal(cleared.data.folders, undefined);
+  assert.match((await prompt(`run cat ${join(mine, "a.txt")}`)).text, /No such file or directory/);
+  assert.equal((await call(`/api/agent/${id}`, { type: "set_sandbox", enabled: true, network: true, folders: [{ path: "relative", access: "write" }] })).status, 400);
+});

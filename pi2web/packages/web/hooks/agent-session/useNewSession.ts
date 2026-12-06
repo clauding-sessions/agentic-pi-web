@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { sendAgentCommand, startNewSession, type AgentStateResponse } from "@/lib/api/agent";
 import { rekeyDraft, restoreDraftSubmission } from "@/lib/chat-input/draft-store";
-import type { SandboxChoice } from "@pi2web/shared/sandbox-project";
+import type { SessionSandboxChoice } from "@/lib/settings/sandbox";
 import { getToolNamesForPreset, type ToolEntry, type ToolPreset } from "@/lib/tools/tool-presets";
 import type { SessionInfo } from "@/lib/types";
 import type { ModelSelection } from "./useModelSelection";
@@ -26,7 +26,7 @@ interface Options {
     loadTools: (sid: string) => Promise<ToolEntry[] | null>;
     setSystemPrompt: (prompt: string | null) => void;
   };
-  newSessionSandbox: () => SandboxChoice | undefined;
+  newSessionSandbox: () => SessionSandboxChoice | undefined;
 }
 
 export function useNewSession({

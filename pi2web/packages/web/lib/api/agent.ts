@@ -11,6 +11,7 @@ import type { SessionLeaseReply } from "../agent-session/agent-event-connection"
 import { missingCwdFromBody } from "@pi2web/shared/missing-cwd";
 import type { ExtensionStatusItem, ExtensionWidgetItem } from "@/lib/extensions/extension-ui-types";
 import { errorText, jsonRequest, readOkJson, seg } from "./http";
+import type { SessionSandboxChoice } from "../settings/sandbox";
 
 /** A session's live state, as GET /api/agent/[id] answers it. */
 export interface AgentStateResponse {
@@ -138,7 +139,7 @@ export interface NewSessionRequest {
   cwd: string | null;
   type: "ensure_session";
   toolNames?: string[];
-  sandbox?: { enabled: boolean; network: boolean };
+  sandbox?: SessionSandboxChoice;
   provider?: string;
   modelId?: string;
   thinkingLevel?: string;

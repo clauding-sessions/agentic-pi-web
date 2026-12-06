@@ -2,7 +2,7 @@
 // pages of its context and a thinking block's text, and rename, delete (one, or a
 // project's all), fork.
 import { errorMessage } from "../errors";
-import type { SandboxChoice } from "@pi2web/shared/sandbox-project";
+import type { SessionSandboxChoice } from "../settings/sandbox";
 import { MAX_SESSION_STATS_IDS, type SessionFileStats, type SessionUsageSummary } from "../sessions/session-stats";
 import type { SessionSearchResponse } from "../sessions/session-search";
 import type { AgentMessage, SessionInfo, SessionTreeNode } from "../types";
@@ -29,7 +29,7 @@ export interface SessionData {
   leafId: string | null;
   toolNames?: string[];
   /** The session's sandbox choice (T8.1); left out, the server applies the project's. */
-  sandbox?: SandboxChoice;
+  sandbox?: SessionSandboxChoice;
   /** Opaque freshness token for the session view cache (summary tree reads). */
   snapshotRevision?: string | null;
   /** "summary" when `tree` carries the body-free navigation format. */

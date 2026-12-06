@@ -8,7 +8,7 @@ import type { AgentStateResponse } from "@/lib/api/agent";
 import { readSession, readSessionContext, readSessionState } from "@/lib/api/sessions";
 import type { ExtensionStatusItem, ExtensionWidgetItem } from "@/lib/extensions/extension-ui-types";
 import { carryMessageKeys } from "@/lib/transcript/message-keys";
-import type { SandboxChoice } from "@pi2web/shared/sandbox-project";
+import type { SessionSandboxChoice } from "@/lib/settings/sandbox";
 import {
   deleteSessionViewSnapshot,
   getSessionViewSnapshot,
@@ -38,7 +38,7 @@ interface Options {
     setExtensionStatuses: (statuses: ExtensionStatusItem[]) => void;
     setExtensionWidgets: (widgets: ExtensionWidgetItem[]) => void;
   };
-  applyStoredSandbox: (sid: string, stored: SandboxChoice | undefined) => void;
+  applyStoredSandbox: (sid: string, stored: SessionSandboxChoice | undefined) => void;
   eventConnection: AgentEventConnection;
 }
 

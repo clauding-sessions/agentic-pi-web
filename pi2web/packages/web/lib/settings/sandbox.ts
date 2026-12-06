@@ -7,8 +7,19 @@
 import { globMatches, isGlob } from "@pi2web/shared/path-glob";
 import { withinFolder as within, type SandboxChoice } from "@pi2web/shared/sandbox-project";
 
+/** A folder granted for one session only (T8.1/9). */
+export interface SessionFolder {
+  path: string;
+  access: FolderAccess;
+}
+
+/** A session's choice as its file records it: on/off, the network, and its own folders. */
+export interface SessionSandboxChoice extends SandboxChoice {
+  folders?: SessionFolder[];
+}
+
 /** What the bridge says about a session's sandbox; `state` is unknown until pi runs the session. */
-export interface SandboxStatus extends SandboxChoice {
+export interface SandboxStatus extends SessionSandboxChoice {
   state?: "off" | "on" | "unavailable";
   reason?: string;
 }

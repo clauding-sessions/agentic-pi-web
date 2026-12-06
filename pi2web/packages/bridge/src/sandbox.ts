@@ -3,7 +3,8 @@
 // held to the same rule (packages/sandbox). pi itself stays outside: its
 // credentials and its connection to the model are not the commands' to reach.
 // The choice is a custom entry in the session (setting.ts), read at every
-// start; the folders the user granted come from the server at every setup. If
+// start, with the folders granted for this session only (T8.1/9); the folders
+// Settings › Sandbox grants come from the server at every setup. If
 // the sandbox cannot start, nothing runs unsandboxed: bash, `!` and the file
 // tools are refused until it is turned off.
 import { mkdtempSync } from "node:fs";
@@ -13,6 +14,7 @@ import {
   fileToolBlock,
   findLauncher,
   latestSandboxSetting,
+  parseSessionFolders,
   probe,
   SANDBOX_OFF,
   SANDBOX_TYPE,
@@ -22,6 +24,7 @@ import {
   SandboxRefusal,
   shellLine,
   type Launcher,
+  type SandboxFolder,
   type SandboxPolicy,
   type SandboxSetting,
 } from "@pi2web/sandbox";
@@ -35,6 +38,8 @@ export interface SandboxStatus {
   /** `on`: commands run sandboxed; `unavailable`: on, but the sandbox cannot start, so tools are refused. */
   state: "off" | "on" | "unavailable";
   reason?: string;
+  /** Folders granted for this session only. */
+  folders?: SandboxFolder[];
 }
 
 /** The part of pi's module the bridge needs to replace `bash` (pi maps the import to its own copy). */
@@ -93,7 +98,7 @@ export class SessionSandbox {
     this.sessionDir = sessionDir;
     const chosen = latestSandboxSetting(entries);
     // Required: on, with the network as the session chose it while it was on (an entry cannot turn it off).
-    this.setting = this.required ? { enabled: true, network: chosen.enabled ? chosen.network : true } : chosen;
+    this.setting = this.required ? { enabled: true, network: chosen.enabled ? chosen.network : true, ...(chosen.folders ? { folders: chosen.folders } : {}) } : chosen;
     this.loading = this.setUp();
     return this.loading;
   }
@@ -124,16 +129,22 @@ export class SessionSandbox {
   }
 
   status(): SandboxStatus {
-    const { enabled, network } = this.setting;
-    if (!enabled) return { enabled, network, state: "off" };
-    return this.ready ? { enabled, network, state: "on" } : { enabled, network, state: "unavailable", reason: this.failure ?? UNAVAILABLE };
+    const { enabled, network, folders } = this.setting;
+    const own = folders?.length ? { folders } : {};
+    if (!enabled) return { enabled, network, state: "off", ...own };
+    return this.ready ? { enabled, network, state: "on", ...own } : { enabled, network, state: "unavailable", reason: this.failure ?? UNAVAILABLE, ...own };
   }
 
-  /** `{ enabled, network }`: turned on only once the sandbox has started here; recorded in the session, applied now. */
+  /**
+   * `{ enabled, network, folders? }`: turned on only once the sandbox has started here; recorded in the
+   * session, applied now. Without `folders` the session's own folders stay as they are.
+   */
   async set(params: unknown): Promise<SandboxStatus> {
-    const p = params as { enabled?: unknown; network?: unknown } | undefined;
+    const p = params as { enabled?: unknown; network?: unknown; folders?: unknown } | undefined;
     if (typeof p?.enabled !== "boolean" || typeof p.network !== "boolean") throw new BridgeError("bad_request", "enabled and network must be true or false.");
-    const next: SandboxSetting = { enabled: p.enabled, network: p.network };
+    const folders = p.folders === undefined ? (this.setting.folders ?? []) : parseSessionFolders(p.folders);
+    if (!folders) throw new BridgeError("bad_request", "A session folder must be an absolute path with read or write access (at most 20).");
+    const next: SandboxSetting = { enabled: p.enabled, network: p.network, ...(folders.length ? { folders } : {}) };
     if (this.required && !next.enabled) throw new BridgeError("refused", "This device requires the sandbox; it can only be turned off on the remote PC.");
     await this.loading;
     // Prepared first: a sandbox that cannot start is refused, never recorded as on.
@@ -180,7 +191,8 @@ export class SessionSandbox {
         agentDir: agentDir(),
         extraHidden: [tmpdir(), ...(process.env.TMPDIR ? [process.env.TMPDIR] : []), ...session, ...grants.hidden],
         extraProtected: [...session, ...(this.socketDir ? [this.socketDir] : []), ...grants.hidden],
-        folders: grants.folders,
+        // The session's own after Settings › Sandbox's: for a folder in both, the session's access counts.
+        folders: [...grants.folders, ...(setting.folders ?? [])],
         writableSensitive: grants.writableSensitive ?? [],
         network: setting.network,
         platform: launcher.platform,

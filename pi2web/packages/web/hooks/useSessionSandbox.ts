@@ -4,12 +4,14 @@
 // which the server refuses during a run or when the sandbox cannot start. A new
 // session starts from its project's choice in Settings › Sandbox and sends it
 // with /api/agent/new; until the page knows that choice it sends none, and the
-// server applies the project's (T8.1/11). A refusal is shown in the switch's menu.
+// server applies the project's (T8.1/11). A session may grant folders of its own
+// (T8.1/9): sent with set_sandbox (on/off alone keeps them) or, for a new
+// session, with /api/agent/new. A refusal is shown in the switch's menu.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sendAgentCommand } from "@/lib/api/agent";
 import { errorMessage } from "@/lib/errors";
 import { projectSandbox, type SandboxChoice } from "@pi2web/shared/sandbox-project";
-import { SANDBOX_OFF, withProjectSandbox, type SandboxStatus } from "@/lib/settings/sandbox";
+import { SANDBOX_OFF, withProjectSandbox, type SandboxStatus, type SessionFolder, type SessionSandboxChoice } from "@/lib/settings/sandbox";
 import { readSandboxSettings, saveSandboxSettings } from "@/lib/api/sandbox";
 
 interface Options {
@@ -28,6 +30,8 @@ export interface SandboxControlState {
   /** The project's choice for new sessions, once read. */
   projectChoice: SandboxChoice | null;
   onChange: (choice: SandboxChoice) => void;
+  /** Replaces the session's own folders. */
+  onChangeFolders: (folders: SessionFolder[]) => void;
   onSaveProjectChoice: (choice: SandboxChoice) => void;
 }
 
@@ -58,7 +62,7 @@ export function useSessionSandbox({ isNew, cwd, sessionIdRef }: Options) {
       .then((body) => {
         const choice = projectSandbox(body.settings.projects, cwd);
         setProjectChoice(choice);
-        if (isNew && !touchedRef.current) setSandbox({ ...choice, state: undefined });
+        if (isNew && !touchedRef.current) setSandbox((current) => ({ ...choice, ...(current.folders ? { folders: current.folders } : {}), state: undefined }));
         knownRef.current = true;
       })
       .catch(() => undefined);
@@ -66,7 +70,7 @@ export function useSessionSandbox({ isNew, cwd, sessionIdRef }: Options) {
   }, [cwd, isNew]);
 
   /** The choice session `sid`'s file records (its detail); off when it records none. */
-  const applyStoredSandbox = useCallback((sid: string, stored: SandboxChoice | undefined) => {
+  const applyStoredSandbox = useCallback((sid: string, stored: SessionSandboxChoice | undefined) => {
     const next = stored ?? { enabled: false, network: true };
     setSandbox((current) =>
       // The bridge's answer about the same session and choice is newer than the file's.
@@ -89,19 +93,23 @@ export function useSessionSandbox({ isNew, cwd, sessionIdRef }: Options) {
   }, [sessionIdRef]);
 
   /** What /api/agent/new gets: the choice on screen, or none while the project's is unknown. */
-  const newSessionSandbox = useCallback((): SandboxChoice | undefined => {
+  const newSessionSandbox = useCallback((): SessionSandboxChoice | undefined => {
     if (!knownRef.current) return undefined;
-    const { enabled, network } = sandboxRef.current;
-    return { enabled, network };
+    const { enabled, network, folders } = sandboxRef.current;
+    return { enabled, network, ...(folders?.length ? { folders } : {}) };
   }, []);
 
-  const changeSandbox = useCallback(async (choice: SandboxChoice) => {
+  /** `choice` without `folders` keeps the session's own. */
+  const changeSandbox = useCallback(async (choice: SessionSandboxChoice) => {
     const sid = sessionIdRef.current;
     setError(null);
     if (!sid) {
       touchedRef.current = true;
       knownRef.current = true;
-      setSandbox({ ...choice, state: undefined });
+      setSandbox((current) => {
+        const folders = choice.folders ?? current.folders;
+        return { enabled: choice.enabled, network: choice.network, ...(folders?.length ? { folders } : {}), state: undefined };
+      });
       return;
     }
     setChanging(true);
@@ -132,7 +140,15 @@ export function useSessionSandbox({ isNew, cwd, sessionIdRef }: Options) {
   }, [cwd]);
 
   const sandboxControl = useMemo<SandboxControlState>(
-    () => ({ sandbox, changing, error, projectChoice, onChange: (choice) => void changeSandbox(choice), onSaveProjectChoice: (choice) => void saveProjectSandbox(choice) }),
+    () => ({
+      sandbox,
+      changing,
+      error,
+      projectChoice,
+      onChange: (choice) => void changeSandbox(choice),
+      onChangeFolders: (folders) => void changeSandbox({ enabled: sandbox.enabled, network: sandbox.network, folders }),
+      onSaveProjectChoice: (choice) => void saveProjectSandbox(choice),
+    }),
     [sandbox, changing, error, projectChoice, changeSandbox, saveProjectSandbox],
   );
   return { sandboxControl, applyStoredSandbox, refreshSandbox, newSessionSandbox };
