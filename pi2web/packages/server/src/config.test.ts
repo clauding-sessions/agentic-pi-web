@@ -51,8 +51,11 @@ test("recognizes loopback hosts", () => {
   for (const h of ["0.0.0.0", "::", "192.168.1.2", "example.com", "localhost.example.com"]) assert.ok(!isLoopbackHost(h), h);
 });
 
-test("the public listener: loopback 31416 by default, off, its own host, never the admin port", () => {
+test("the public listener: loopback on the admin port's next one by default, off, its own host, never the admin port", () => {
   assert.deepEqual(loadConfig(base).publicListener, { host: "127.0.0.1", port: 31416 });
+  assert.deepEqual(loadConfig({ ...base, P2W_PORT: "8000" }).publicListener, { host: "127.0.0.1", port: 8001 }, "P2W_PORT + 1 (T9.4/1)");
+  assert.deepEqual(loadConfig({ ...base, P2W_PORT: "0" }).publicListener, { host: "127.0.0.1", port: 0 });
+  assert.throws(() => loadConfig({ ...base, P2W_PORT: "65535" }), /last port/);
   assert.equal(loadConfig({ ...base, P2W_PUBLIC_PORT: "off" }).publicListener, undefined);
   assert.deepEqual(loadConfig({ ...base, P2W_PUBLIC_HOST: "0.0.0.0", P2W_PUBLIC_PORT: "8080" }).publicListener, { host: "0.0.0.0", port: 8080 });
   assert.throws(() => loadConfig({ ...base, P2W_PUBLIC_PORT: "31415" }), /must differ/);

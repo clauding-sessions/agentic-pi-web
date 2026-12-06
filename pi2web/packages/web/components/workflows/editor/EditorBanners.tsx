@@ -1,5 +1,6 @@
 // [agentic-fork] The lines under the editor's header: another process runs the workflows (passive),
-// an active workflow that failed to come back up, and the editor's own banner, which for a
+// an active workflow that failed to come back up, nodes whose public link stays empty because the
+// public listener is off (T9.4/7), and the editor's own banner, which for a
 // change made elsewhere offers Reload and Keep mine.
 import type { WorkflowEditorController } from "@/hooks/workflows/useWorkflowEditor";
 import { useI18n } from "@/hooks/useI18n";
@@ -10,7 +11,7 @@ const TONE = { error: "error", info: "info", conflict: "warning", external: "war
 export function EditorBanners({ editor }: { editor: WorkflowEditorController }) {
   const { t } = useI18n();
   const { banner, setBanner } = editor;
-  const { manager, activation, reloadFromServer, keepMine } = editor.persistence;
+  const { manager, activation, unreachableNodes, reloadFromServer, keepMine } = editor.persistence;
   return (
     <>
       {manager?.status === "passive" && (
@@ -18,6 +19,9 @@ export function EditorBanners({ editor }: { editor: WorkflowEditorController }) 
       )}
       {activation.active && activation.error && !banner && (
         <div className="wf-banner wf-banner-error" role="alert">{t("workflows.active.reactivateFailed", { message: activation.error })}</div>
+      )}
+      {unreachableNodes.length > 0 && (
+        <div className="wf-banner wf-banner-warning" role="status">{t("workflows.editor.noPublicAddress", { nodes: unreachableNodes.join(", ") })}</div>
       )}
       {banner && (
         <div className={`wf-banner wf-banner-${TONE[banner.kind]}`} role={banner.kind === "error" ? "alert" : "status"}>

@@ -46,6 +46,7 @@ export const workflowMessagesEn: Record<string, string> = {
   "workflows.editor.externalChange": "This workflow was changed outside the editor.",
   "workflows.editor.reload": "Reload",
   "workflows.editor.keepMine": "Keep my version",
+  "workflows.editor.noPublicAddress": "No public address: the links of {nodes} stay empty. Set P2W_PUBLIC_PORT or a public URL in Workflows › Settings.",
   "workflows.editor.credentialsDropped": "Credentials removed from: {nodes}",
   "workflows.editor.nothingToPin": "Run the node first to pin its output.",
   "workflows.editor.addFirst": "Add first step…",

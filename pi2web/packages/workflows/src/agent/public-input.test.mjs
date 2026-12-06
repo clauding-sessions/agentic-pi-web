@@ -13,11 +13,17 @@ import { createWorkflowService } from "../service.ts";
 import { setAgentSessionDriver } from "./session.ts";
 import { isPublicInputNode, publicInputReach, READ_ONLY_TOOLS, restrictToReadOnly } from "./public-input.ts";
 import { planHash } from "./plan-hash.ts";
+import { publicLinkNodes } from "../triggers/public-links.ts";
 const service = createWorkflowService({ agentDir: join(root, "agent"), host: { assertCwdAllowed: async () => {} }, startTriggers: false });
 test.after(() => service.close());
 
 const node = (name, type, parameters = {}, extra = {}) => ({ id: name.toLowerCase(), name, type, typeVersion: 1, position: [0, 0], parameters, ...extra });
 const chain = (...names) => Object.fromEntries(names.slice(0, -1).map((name, index) => [name, { main: [[{ node: names[index + 1], type: "main", index: 0 }]] }]));
+
+test("public links (T9.4/7): the public sources and an approval's page, not a manual or disabled trigger", () => {
+  const nodes = [node("Hook", "pi.webhook"), node("Ask", "core.approval"), node("Wait", "core.wait", { resume: "webhook" }), node("Done", "core.form", { operation: "completion" }), node("Start", "pi.manualTrigger"), node("Off", "pi.chatTrigger", {}, { disabled: true })];
+  assert.deepEqual(publicLinkNodes({ nodes }, service.registry), ["Hook", "Ask", "Wait"]);
+});
 
 test("public sources: webhook, form and chat triggers, a webhook Wait and a Form page", () => {
   const registry = service.registry;

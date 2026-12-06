@@ -119,6 +119,8 @@ export interface WorkflowResponse {
   activation: ActivationState;
   manager?: ManagerState;
   webhookBaseUrl?: string;
+  /** Nodes that need a public link while there is no public address (T9.4/7). */
+  unreachableNodes?: string[];
   testWebhook?: { path: string; expiresAt: string };
 }
 

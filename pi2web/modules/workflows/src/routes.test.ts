@@ -30,6 +30,8 @@ test("create, read, save with the version check, rename, list, versions, export,
 
   const read = await json(call(`/api/workflows/${id}`));
   assert.equal(read.body.workflow.id, id);
+  assert.equal(read.body.webhookBaseUrl, "", "the test app has no public listener");
+  assert.equal(read.body.unreachableNodes, undefined, "a manual trigger needs no public link");
   assert.equal(read.headers.get("cache-control"), "no-store");
 
   const stale = await json(call(`/api/workflows/${id}`, { workflow: read.body.workflow, versionId: "old" }, "PUT"));
@@ -52,6 +54,17 @@ test("create, read, save with the version check, rename, list, versions, export,
   const first = await json(call(`/api/workflows/${id}/versions/${versionId}`));
   assert.equal(first.body.workflow.name, "First");
   assert.equal((await call(`/api/workflows/${id}/versions/none`)).status, 404);
+  // Restore (T9.2/2): the earlier version becomes the newest; the body names the current one.
+  const current = renamed.body.workflow.versionId;
+  const restoreFirst = (body: unknown) => json(call(`/api/workflows/${id}/versions/${versionId}/restore`, body));
+  assert.deepEqual([(await restoreFirst({ versionId: "old" })).body.code], ["version_conflict"]);
+  const restored = await restoreFirst({ versionId: current });
+  assert.equal(restored.status, 200);
+  assert.equal(restored.body.workflow.name, "First");
+  assert.notEqual(restored.body.workflow.versionId, current);
+  assert.equal((await json(call(`/api/workflows/${id}/versions`))).body.items[0].source, "restore");
+  assert.equal((await call(`/api/workflows/${id}/versions/none/restore`, { versionId: restored.body.workflow.versionId })).status, 404);
+  assert.equal((await call(`/api/workflows/${id}`, { name: "Renamed", versionId: restored.body.workflow.versionId }, "PATCH")).status, 200);
 
   const exported = await call(`/api/workflows/${id}/export?format=pi`);
   assert.match(exported.headers.get("content-disposition") ?? "", /^attachment; filename="Renamed\.json"/);
@@ -68,6 +81,18 @@ test("create, read, save with the version check, rename, list, versions, export,
   const gone = await json(call(`/api/workflows/${id}`));
   assert.deepEqual([gone.status, gone.body.code], [404, "not_found"]);
   assert.equal((await json(call("/api/workflows/not.an.id"))).status, 404);
+});
+
+test("without a public address the editor names the nodes whose public link stays empty (T9.4/7)", async (t) => {
+  const { call } = await workflowsApp(t);
+  const hook = { id: "h", name: "Hook", type: "pi.webhook", typeVersion: 1, position: [0, 0], parameters: { path: "in" } };
+  const created = await json(call("/api/workflows", { workflow: { ...manualWorkflow(), nodes: [...manualWorkflow().nodes, hook] }, name: "Hooked" }));
+  assert.deepEqual(created.body.unreachableNodes, ["Hook"]);
+  const settings = (await json(call("/api/workflows/settings"))).body;
+  assert.equal((await call("/api/workflows/settings", { ...settings, publicUrl: "https://hooks.example.com" }, "PUT")).status, 200);
+  const read = await json(call(`/api/workflows/${created.body.workflow.id}`));
+  assert.equal(read.body.webhookBaseUrl, "https://hooks.example.com");
+  assert.equal(read.body.unreachableNodes, undefined);
 });
 
 test("fixed paths are not taken for a workflow id; bodies need JSON and valid fields", async (t) => {

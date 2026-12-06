@@ -33,6 +33,9 @@ export const SaveBody = z.object({
   source: z.enum(["editor", "autosave", "builder", "restore"]).optional().catch(undefined),
 });
 
+/** `versionId` is the current one, as in a save (409 version_conflict otherwise). */
+export const RestoreBody = z.object({ versionId: VersionId });
+
 export const PatchBody = z.object({
   versionId: VersionId,
   name: Text(512).optional(),

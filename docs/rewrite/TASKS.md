@@ -1010,6 +1010,10 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
   - **Ergebnis:** Alle Punkte aus T14.7 umgesetzt (Teile 1–5, je ein Commit): Freigabe-Regeln mit Projekt und Session-Freigaben über Neustarts (E60), Chat only nennt Extension-Modelle, Nachfrage vor Werkzeugen außerhalb der Sandbox (E61), heikle Orte, Muster, Werkzeug-Vorschläge und verborgene Laufwerke (E62), Sandbox-Ordner je Session und „Durchsuchen…“ (E63), Freigabeliste und Schalter auf dem Runner (E64). Abweichungen T14.7/1–9; erledigt: T7.4/1, T7.4/3, T7.4/5, T8.1/1, T8.1/3, T8.1/8, T8.1/9, T8.1/10, T12.3/2, T12.3/4. Typecheck, Lint, LOC-Budget grün; `npm test` bis auf das bekannte, allein grüne `fork.e2e` grün; Web-Tests grün.
 - [ ] **T14.8 Workflows**
   - T9.1/2, T9.2/2, T9.3/1, T9.3/3, T9.3/6, T9.3/10, T9.4/1, T9.4/7, T9.5/5, T9.5/9, T9.6/2.
+  - **Stand (Teil 1):** T9.2/2, T9.4/1, T9.4/7 erledigt.
+    - Restore-Route wieder da (`modules/workflows`: `RestoreBody`, `WorkflowActions.restore`), Test in `routes.test.ts`.
+    - `P2W_PUBLIC_PORT` ist standardmäßig `P2W_PORT + 1` (`packages/server/src/config.ts`), Test in `config.test.ts`; README und api-contract nachgezogen.
+    - Ohne öffentliche Adresse nennt die Workflow-Antwort `unreachableNodes` (Regel in `packages/workflows/src/triggers/public-links.ts`, die auch `isPublicInputNode` nutzt); der Editor zeigt sie als Hinweis. Tests in `public-input.test.mjs` und `routes.test.ts`.
 - [ ] **T14.9 Plugin-Prozess für Workflow-Plugins** (T9.5/3, W4)
 - [ ] **T14.10 Code-Node in der OS-Sandbox** (T11.1/3, W3)
 - [ ] **T14.11 Remote**

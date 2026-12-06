@@ -4,9 +4,9 @@
 import { publicListenerUrl, type ServerContext } from "@pi2web/server";
 import type { ExecutionStatus, WorkflowFile, WorkflowService } from "@pi2web/workflows";
 import type { IndexedWorkflow } from "@pi2web/workflows/store";
+import { publicLinkNodes } from "@pi2web/workflows/triggers/public-links";
 import { configuredBaseUrl } from "@pi2web/workflows/triggers/urls";
 
-/** The host the request came to: the public listener's links name it. */
 /**
  * The base of public links (webhook, form, chat, resume): P2W_PUBLIC_URL, then the setting, else the
  * public listener at the host the admin page reached (W1); "" while the listener is off.
@@ -22,7 +22,7 @@ export function managerState(service: WorkflowService): { status: string; lockOw
   return { status: service.triggers.status, ...(service.triggers.lockOwnerPid !== undefined ? { lockOwnerPid: service.triggers.lockOwnerPid } : {}) };
 }
 
-/** `{ workflow, issues, scope, activation, manager, webhookBaseUrl, testWebhook? }`. */
+/** `{ workflow, issues, scope, activation, manager, webhookBaseUrl, unreachableNodes?, testWebhook? }`; `unreachableNodes`: nodes whose public link stays empty (T9.4/7). */
 export function workflowBody(service: WorkflowService, workflow: WorkflowFile, ctx: ServerContext, host?: string): Record<string, unknown> {
   const trust = service.store.trustIssue(workflow.id);
   const issues = [...(trust ? [trust] : []), ...service.validate(workflow)];
@@ -38,8 +38,14 @@ export function workflowBody(service: WorkflowService, workflow: WorkflowFile, c
     activation: { ...state, active: workflow.active },
     manager: managerState(service),
     webhookBaseUrl: base,
+    ...(base ? {} : unreachable(service, workflow)),
     ...(testWebhook ? { testWebhook } : {}),
   };
+}
+
+function unreachable(service: WorkflowService, workflow: WorkflowFile): { unreachableNodes?: string[] } {
+  const nodes = publicLinkNodes(workflow, service.registry);
+  return nodes.length ? { unreachableNodes: nodes } : {};
 }
 
 export interface WorkflowListItem {

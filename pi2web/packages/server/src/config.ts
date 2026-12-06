@@ -44,7 +44,8 @@ export interface Config {
 }
 
 export const DEFAULT_PORT = 31415;
-export const DEFAULT_PUBLIC_PORT = 31416;
+/** The public listener's port when P2W_PUBLIC_PORT names none: the admin port's next one (T9.4/1). */
+export const DEFAULT_PUBLIC_PORT = DEFAULT_PORT + 1;
 export const DEFAULT_APP_NAME = "Pi2Web";
 /** Pi2Web's own VAPID subject (Pi Web used its project page). */
 export const DEFAULT_PUSH_SUBJECT = "https://www.npmjs.com/package/pi2web";
@@ -68,8 +69,8 @@ const EnvSchema = z.object({
   P2W_DEV: z.enum(["0", "1"]).default("0"),
   P2W_APP_NAME: z.string().max(100).optional(),
   P2W_PUBLIC_HOST: z.string().trim().min(1).optional(),
-  // "off" turns the public listener off; 0 picks a free port (tests).
-  P2W_PUBLIC_PORT: z.union([z.literal("off"), z.coerce.number().int().min(0).max(65_535)]).default(DEFAULT_PUBLIC_PORT),
+  // "off" turns the public listener off; 0 picks a free port (tests); left out, P2W_PORT + 1.
+  P2W_PUBLIC_PORT: z.union([z.literal("off"), z.coerce.number().int().min(0).max(65_535)]).optional(),
   P2W_PUSH_SUBJECT: z.string().trim().max(500).optional(),
   P2W_PUSH_HOSTS: z.string().max(2000).optional(),
   // pi's own; read so Pi2Web finds pi's files where pi keeps them.
@@ -116,7 +117,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     if (value !== undefined && !isAbsolute(value)) throw new ConfigError(`${name} must be an absolute path.`);
   }
 
-  const publicPort = e.P2W_PUBLIC_PORT;
+  const publicPort = e.P2W_PUBLIC_PORT ?? (e.P2W_PORT === 0 ? 0 : e.P2W_PORT + 1);
+  if (publicPort !== "off" && publicPort > 65_535) throw new ConfigError("P2W_PORT is the last port: set P2W_PUBLIC_PORT for the public listener, or P2W_PUBLIC_PORT=off.");
   if (publicPort !== "off" && publicPort !== 0 && publicPort === e.P2W_PORT) {
     throw new ConfigError("P2W_PUBLIC_PORT must differ from P2W_PORT: the public listener never serves the admin UI.");
   }

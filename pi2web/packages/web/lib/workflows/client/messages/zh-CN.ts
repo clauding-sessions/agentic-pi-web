@@ -46,6 +46,7 @@ export const workflowMessagesZhCN: Record<string, string> = {
   "workflows.editor.externalChange": "此工作流在编辑器之外被修改。",
   "workflows.editor.reload": "重新加载",
   "workflows.editor.keepMine": "保留我的版本",
+  "workflows.editor.noPublicAddress": "没有公开地址：{nodes} 的链接为空。请设置 P2W_PUBLIC_PORT 或在设置中填写公开 URL。",
   "workflows.editor.credentialsDropped": "已移除凭据：{nodes}",
   "workflows.editor.nothingToPin": "请先运行该节点，再固定其输出。",
   "workflows.editor.addFirst": "添加第一步…",

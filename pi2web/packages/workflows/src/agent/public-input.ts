@@ -8,6 +8,7 @@
 import { buildGraph, reachableFrom } from "../graph.ts";
 import type { ExecuteContext, NodeProperty } from "../node-types.ts";
 import type { NodeTypeRegistry } from "../registry.ts";
+import { fedByPublicListener } from "../triggers/public-links.ts";
 import type { WorkflowFile, WorkflowNode } from "../types.ts";
 import type { WorkflowResourceSnapshot } from "./meta.ts";
 import { planHash } from "./plan-hash.ts";
@@ -21,12 +22,7 @@ export const PUBLIC_INPUT_ACCESS = "publicInputAccess";
 /** Whether the public listener feeds this node: its requests or a resume become its output. */
 export function isPublicInputNode(node: WorkflowNode, registry: NodeTypeRegistry): boolean {
   if (node.disabled) return false;
-  const definition = registry.get(node.type)?.definition;
-  if (definition?.webhook || definition?.publicInput) return true;
-  if (node.type === "core.wait") return node.parameters.resume === "webhook";
-  // A Form page waits for a submission; its completion operation only answers.
-  if (node.type === "core.form") return (node.parameters.operation ?? "page") !== "completion";
-  return false;
+  return fedByPublicListener(node, registry) || Boolean(registry.get(node.type)?.definition.publicInput);
 }
 
 /** Names of the nodes downstream of public data, the sources included. */

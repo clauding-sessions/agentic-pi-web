@@ -43,9 +43,9 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T7.4 | 4 |  | 3 |
 | T8.1 | 1 |  | 7 |
 | T9.1 | 7 |  | 2 |
-| T9.2 | 8 | 1 | 1 |
+| T9.2 | 7 | 1 | 2 |
 | T9.3 | 7 |  | 3 |
-| T9.4 | 7 | 2 |  |
+| T9.4 | 5 | 2 | 2 |
 | T9.5 | 9 |  | 2 |
 | T9.6 | 6 |  |  |
 | T10.1 | 9 | 1 | 2 |
@@ -67,7 +67,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.5 | 6 |  |  |
 | T14.6 | 7 | 1 |  |
 | T14.7 | 9 |  |  |
-| **Summe** | **189** | **20** | **63** |
+| **Summe** | **186** | **20** | **66** |
 
 ---
 
@@ -220,7 +220,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 
 ### T9.2 Workflow-API
 - **T9.2/1** · offen · Workflow-Daten (`workflows.db`, `workflows/`, `workflow-data/`, `workflows.key`, Lock) liegen in Pi2Webs Zustandsordner (`P2W_STATE_DIR`, Standard `~/.pi/pi2web`) statt in pi's Agent-Ordner; Pi-Web-Daten lassen sich bei gestopptem Server dorthin kopieren.
-- **T9.2/2** · offen · `POST /api/workflows/:id/versions/:versionId/restore` entfällt (die UI stellt über `PUT … source: "restore"` wieder her).
+- **T9.2/2** · erledigt (T14.8) · `POST /api/workflows/:id/versions/:versionId/restore` entfällt (die UI stellt über `PUT … source: "restore"` wieder her). Seit T14.8 ist die Route wieder da: `{ versionId }` ist die aktuelle Version (409 `version_conflict` sonst), die frühere wird als neue Version mit `source: "restore"` gespeichert, `active` bleibt.
 - **T9.2/3** · erledigt (T9.5, Push in T10.1) · Der Host hat jetzt den Pi-Session-Node, das Löschen der Agent-Sessions beim Prunen, die CLI-Sessions für den Session-Trigger und die Plugin-Suche samt gebündelter `workflow-plugins`; seit T10.1 auch den Push (`host.notify`).
 - **T9.2/4** · offen · Health erkennt die Anmeldung am Cookie oder an Basic-Zugangsdaten; der Header `x-pi-web-authenticated` des Proxys entfällt.
 - **T9.2/5** · offen · Vertrauen, Agent-Profile und Subagent-Schalter liest die Engine synchron und ohne Lock; eine unlesbare Datei gilt als „nicht vertraut“ bzw. „keine Profile“.
@@ -243,13 +243,13 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T9.3/10** · offen · Nicht gegen das echte pi übernommen: Golden-Prompt-Wiedergabe A3b.1 (aufgezeichnete Modellantworten) und aus A3.1/A3.2 alles außer „Sub-Workflow als Werkzeug“ (Subagents mit eigenen Modellen, Structured-Output-Korrektur, Fallback-Modell, persistente Session, Worktree, Budget, `forkTemplate`); deren Engine-Logik decken die Unit-Tests aus T9.1 ab.
 
 ### T9.4 Öffentlicher Listener (W1, W2)
-- **T9.4/1** · offen · Der öffentliche Listener läuft, sobald er konfiguriert ist (Standard: 127.0.0.1:31416), nicht erst, wenn ein Workflow mit Webhook, Formular oder Chat aktiv ist (PLAN §3 sah das vor). Grund: ein Portkonflikt beim Aktivieren würde Webhooks still brechen; so fällt er beim Start auf.
+- **T9.4/1** · erledigt (T14.8) · Der öffentliche Listener läuft, sobald er konfiguriert ist (Standard: 127.0.0.1:31416), nicht erst, wenn ein Workflow mit Webhook, Formular oder Chat aktiv ist (PLAN §3 sah das vor). Grund: ein Portkonflikt beim Aktivieren würde Webhooks still brechen; so fällt er beim Start auf. Seit T14.8 ist der Standard-Port `P2W_PORT + 1` (bei `P2W_PORT=0` ebenfalls 0); über 65535 bricht der Start mit einer Meldung ab.
 - **T9.4/2** · offen · Webhook-, Formular-, Chat- und Resume-Routen gibt es auf dem Admin-Port nicht mehr (Pi Web: gleicher Origin wie die UI). Neue Variablen `P2W_PUBLIC_HOST`, `P2W_PUBLIC_PORT`; `P2W_PUBLIC_URL` und die Workflow-Einstellung „public URL“ meinen jetzt die Adresse des öffentlichen Listeners. Ohne beides nennen Links die Adresse des Listeners (bei `0.0.0.0` den Hostnamen, mit dem die Admin-Seite geöffnet wurde), nicht mehr den Host der Anfrage.
 - **T9.4/3** · offen · Die OAuth2-Redirect-URI und der Ausführungslink in Fehler-Workflows nutzen den Admin-Origin (der Callback und die Ausführung liegen hinter dem Login), nicht die öffentliche URL.
 - **T9.4/4** · entschieden (2026-12-06), erweitert in T14.1 · Als öffentliche Quelle zählen Webhook-, Formular-, Chat- und Plugin-Trigger (Node-Typen mit `webhook`-Definition), ein Wait mit Resume per Webhook und eine Formularseite (außer „completion“). Agent-Nodes, die von dort erreichbar sind, arbeiten standardmäßig nur lesend (Pi Web: alle eingestellten Werkzeuge). Eine Freigabe (Approval-Node) zählt nicht, ihre Daten sind nur die Entscheidung.
 - **T9.4/5** · offen · Nur lesend heißt: Werkzeuge ∩ {read, grep, find, ls}, ohne Extensions, MCP, Codemode, Subagents und Sub-Workflow-Werkzeuge. Bestimmt aus dem Graphen, nicht aus dem Modus: ein manueller Lauf desselben Workflows ist ebenso begrenzt. Der neue Node-Parameter „Tools with public data“ (`publicInputAccess`, Standard „Read-only“) hebt es mit „As configured (unsafe)“ auf; ein Ausdruck zählt nie als Freigabe. Eine persistente Session, die mit mehr Rechten geöffnet wurde, wird im begrenzten Lauf nicht fortgesetzt, auch mit `keepSessionOnConfigChange`.
 - **T9.4/6** · entschieden (2026-12-06), erweitert in T14.1 · Datei- und Session-Trigger begrenzen nicht, sie warnen weiter nur im Editor (wie Pi Web); die Warnung nennt jetzt „outside data“ bzw. bei öffentlichen Quellen „public data“.
-- **T9.4/7** · offen · Mit `P2W_PUBLIC_PORT=off` bleiben Webhook-, Formular- und Chat-Links leer und die Aktivierung wird nicht abgelehnt; beim Start erscheint nur eine Warnung.
+- **T9.4/7** · erledigt (T14.8) · Mit `P2W_PUBLIC_PORT=off` bleiben Webhook-, Formular- und Chat-Links leer und die Aktivierung wird nicht abgelehnt; beim Start erscheint nur eine Warnung. Seit T14.8 nennt der Editor in einem Hinweis die Nodes, deren öffentlicher Link leer bleibt (Webhook-, Formular-, Chat- und Plugin-Trigger, Wait per Webhook, Formularseite, Freigabe); die Aktivierung lehnt weiter nicht ab.
 - **T9.4/8** · offen · Der öffentliche Listener entfernt den Cookie-Header jeder Anfrage (ein Workflow sieht keine Cookies mehr) und setzt auf Antworten ohne eigene Richtlinie eine CSP-Sandbox, `nosniff`, `no-referrer` und `no-store`; alles andere als die öffentlichen Routen ist ein schlichtes 404.
 - **T9.4/9** · offen · Ist der öffentliche Port belegt, bricht der Start mit Exit 1 ab; gleicher Port wie `P2W_PORT` ist ein Konfigurationsfehler.
 

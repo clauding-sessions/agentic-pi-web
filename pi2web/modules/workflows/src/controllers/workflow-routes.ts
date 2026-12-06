@@ -10,6 +10,7 @@
 //   POST   /api/workflows/:id/test-webhook     { nodeName, workflow? } listen 120 s | GET | DELETE
 //   POST   /api/workflows/:id/run              a manual run → 202 { executionId }
 //   GET    /api/workflows/:id/versions         ?limit= | versions/:versionId
+//   POST   /api/workflows/:id/versions/:versionId/restore { versionId } (the current one) → the restored workflow
 //   GET    /api/workflows/:id/export           ?format=n8n|pi the workflow as a JSON file
 // The work is WorkflowActions'.
 import { contentDisposition, readJson, readQuery, type App } from "@pi2web/server";
@@ -24,6 +25,7 @@ import {
   LimitQuery,
   ListQuery,
   PatchBody,
+  RestoreBody,
   RunBody,
   SaveBody,
   TemplateBody,
@@ -160,6 +162,15 @@ export function workflowRoutes(app: App, actions: WorkflowActions): void {
   app.get(
     "/api/workflows/:id/versions/:versionId",
     handled((c) => c.json({ workflow: actions.version(idParam(c, "id", "Version not found"), c.req.param("versionId") ?? "") })),
+  );
+
+  app.post(
+    "/api/workflows/:id/versions/:versionId/restore",
+    handled(async (c) => {
+      const id = workflowId(c);
+      const { versionId } = await readJson(c, RestoreBody);
+      return answer(c, await actions.restore(id, c.req.param("versionId") ?? "", versionId));
+    }),
   );
 
   app.get(

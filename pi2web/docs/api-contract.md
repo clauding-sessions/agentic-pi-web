@@ -24,10 +24,9 @@ workflow endpoints and the web manifest.
 | Change | Reason |
 | --- | --- |
 | Session export is always served with `Content-Security-Policy: sandbox allow-scripts allow-popups; …; frame-ancestors 'none'`, and may load nothing from the network | S3: an export ran scripts in the UI's origin; PLAN §8 E17 |
-| Public workflow routes (`/webhook*`, `/form*`, `/chat*`, `*-waiting`) move to their own listener (`P2W_PUBLIC_HOST`, default 127.0.0.1; `P2W_PUBLIC_PORT`, default 31416, `off` turns it off) and are gone from the admin port. That listener has no login and no admin route, drops the Cookie header and answers anything else with a plain 404; answers without their own policy get `Content-Security-Policy: sandbox …`. Links point to `P2W_PUBLIC_URL`, else the workflow setting, else the listener's address | W1: they shared the admin origin; PLAN §8 E41 |
+| Public workflow routes (`/webhook*`, `/form*`, `/chat*`, `*-waiting`) move to their own listener (`P2W_PUBLIC_HOST`, default 127.0.0.1; `P2W_PUBLIC_PORT`, default `P2W_PORT` + 1, i.e. 31416, `off` turns it off; T14.8) and are gone from the admin port. That listener has no login and no admin route, drops the Cookie header and answers anything else with a plain 404; answers without their own policy get `Content-Security-Policy: sandbox …`. Links point to `P2W_PUBLIC_URL`, else the workflow setting, else the listener's address | W1: they shared the admin origin; PLAN §8 E41 |
 | The PowerShell switch in `/api/tools/settings` is gone | Linux and macOS only |
 | The terminal (`/api/terminal*`) is dropped, with its UI | Not needed (decided 2026-12-01) |
-| `/api/workflows/:id/versions/:versionId/restore` is dropped (T9.2); restoring saves the old version with `PUT /api/workflows/:id`, `source: "restore"` | unused by the UI |
 | `/api/workflows/health` answers an anonymous caller with `{ status }` only, decided by the login cookie or Basic credentials, not by a header the proxy sets | Pi2Web has no proxy in front; the server decides |
 | `/api/workflows/backup` writes only inside the file scope of `/api/files` (as before, the allowed roots); workflow data lives in Pi2Web's state folder, not in pi's | PLAN §8 E39 |
 | `/api/workflows/node-options` `mcpServers` and `/api/workflows/agents` read a project folder only when the file scope allows it (else the home folder, or no project file) | S7 |
@@ -146,7 +145,7 @@ workflow endpoints and the web manifest.
 | `/api/workflows/:id/test-webhook` | POST, GET, DELETE |  | workflows | Workflow engine (SQLite) | T9.2 |  |
 | `/api/workflows/:id/versions` | GET | `limit` | workflows | Workflow engine (SQLite) | T9.2 |  |
 | `/api/workflows/:id/versions/:versionId` | GET |  | workflows | Workflow engine (SQLite) | T9.2 |  |
-| `/api/workflows/:id/versions/:versionId/restore` | POST |  | workflows | Workflow engine (SQLite) | — | **dropped** in T9.2 (restore saves via `PUT /api/workflows/:id` with `source: "restore"`) |
+| `/api/workflows/:id/versions/:versionId/restore` | POST |  | workflows | Workflow engine (SQLite) | T14.8 | `{ versionId }`: the current one (409 `version_conflict`); saves the earlier version with `source: "restore"` |
 | `/api/workflows/agents` | GET, POST | `cwd` | workflows | Workflow engine (SQLite) | T9.2 |  |
 | `/api/workflows/audit` | GET |  | workflows | Workflow engine (SQLite) | T9.2 |  |
 | `/api/workflows/backup` | POST |  | workflows | Workflow engine (SQLite) | T9.2 |  |

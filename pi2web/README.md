@@ -73,7 +73,7 @@ modules/     One package per feature area (chat, sessions, files, …): routes, 
 | `P2W_HOST` | `127.0.0.1` | Address to listen on |
 | `P2W_PORT` | `31415` | Port |
 | `P2W_PUBLIC_HOST` | `127.0.0.1` | Address of the public listener (webhooks, hosted forms and chats); no login, no admin routes |
-| `P2W_PUBLIC_PORT` | `31416` | Port of the public listener; `off` turns it off (webhook, form and chat links then stay empty) |
+| `P2W_PUBLIC_PORT` | `P2W_PORT` + 1 (`31416`) | Port of the public listener; `off` turns it off (webhook, form and chat links then stay empty) |
 | `P2W_PUBLIC_URL` | unset | Base of public links when a proxy or tunnel serves the public listener; else Workflows › Settings, else the listener's address |
 | `P2W_PASSWORD` | unset | Use a password instead of the access token (12+ characters off loopback) |
 | `P2W_AUTH` | `token` | `token`, `password`, or `none` (loopback only) |

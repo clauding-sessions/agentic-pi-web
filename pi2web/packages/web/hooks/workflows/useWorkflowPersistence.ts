@@ -23,6 +23,8 @@ export function useWorkflowPersistence({ store, workflowId, initial, setIssues, 
   const [activation, setActivation] = useState<ActivationState>(initial?.activation ?? { active: store.getSnapshot().workflow.active });
   const [manager, setManager] = useState(initial?.manager);
   const [webhookBase, setWebhookBase] = useState(initial?.webhookBaseUrl ?? (typeof window !== "undefined" ? window.location.origin : ""));
+  // Nodes whose public link stays empty while the public listener is off (T9.4/7), as of the last save.
+  const [unreachableNodes, setUnreachableNodes] = useState(initial?.unreachableNodes ?? []);
 
   const save = useCallback(async () => {
     const current = store.getSnapshot().workflow;
@@ -34,6 +36,7 @@ export function useWorkflowPersistence({ store, workflowId, initial, setIssues, 
       setActivation(response.activation);
       if (response.manager) setManager(response.manager);
       if (response.webhookBaseUrl) setWebhookBase(response.webhookBaseUrl);
+      setUnreachableNodes(response.unreachableNodes ?? []);
       setBanner(response.activation.error ? { kind: "error", text: t("workflows.active.reactivateFailed", { message: response.activation.error }) } : null);
       return true;
     } catch (reason) {
@@ -74,8 +77,9 @@ export function useWorkflowPersistence({ store, workflowId, initial, setIssues, 
   }, [store, workflowId, t, setBanner]);
 
   const reloadFromServer = useCallback(async () => {
-    const { workflow: latest } = await workflowApi.get(workflowId);
+    const { workflow: latest, unreachableNodes: unreachable } = await workflowApi.get(workflowId);
     store.reset(latest);
+    setUnreachableNodes(unreachable ?? []);
     setBanner(null);
   }, [store, workflowId, setBanner]);
 
@@ -85,5 +89,5 @@ export function useWorkflowPersistence({ store, workflowId, initial, setIssues, 
     setBanner(null);
   }, [store, workflowId, setBanner]);
 
-  return { saving, save, activation, setActivation, manager, webhookBase, toggleActive, reloadFromServer, keepMine };
+  return { saving, save, activation, setActivation, manager, webhookBase, unreachableNodes, toggleActive, reloadFromServer, keepMine };
 }

@@ -236,6 +236,17 @@ export class WorkflowActions {
     return store.versions.list(id, limit);
   }
 
+  /** An earlier version saved as the newest, with source `restore`; it keeps the workflow's active state (08 §2). */
+  async restore(id: string, fromVersionId: string, currentVersionId: string): Promise<WorkflowFile> {
+    const service = this.#service();
+    const current = service.store.require(id);
+    const earlier = this.version(id, fromVersionId);
+    const saved = service.store.save({ ...earlier, id, active: current.active }, currentVersionId, "restore");
+    service.auditLog.record("workflow_saved", { workflowId: id, data: { versionId: saved.versionId, source: "restore", from: fromVersionId } });
+    await service.triggers.onSaved(saved);
+    return saved;
+  }
+
   version(id: string, versionId: string): WorkflowFile {
     const workflow = versionId.length <= 128 ? this.#service().store.versions.get(id, versionId) : undefined;
     if (!workflow) throw new ApiError("not_found", "Version not found");
