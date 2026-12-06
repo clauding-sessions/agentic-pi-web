@@ -1,5 +1,5 @@
-// A bare chat page for trying the server without the real UI (P2W_DEV=1).
-// Throwaway: the copied UI replaces it in Phase 2.
+// A bare chat page for trying the server without the real UI (P2W_DEV=1): a diagnosis aid when the
+// web app is in doubt, and the page of dev-chat.e2e.test.ts.
 
 export const DEV_PAGE_HTML = `<!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Pi2Web dev chat</title>
