@@ -35,7 +35,7 @@ test("the workflow engine's session operations read, rename, pin and delete Pi's
   assert.equal(await ops.stats("missing"), undefined);
 
   const transcript = await ops.markdown(SESSION, { full: false });
-  assert.equal(transcript?.markdown, "## User\n\nHello there\n\n## Assistant\n\nGeneral Kenobi");
+  assert.equal(transcript?.markdown, "User: Hello there\n\nAssistant: General Kenobi", "the reference quote's converter (T9.5/5)");
   assert.equal(transcript?.messageCount, 2);
 
   assert.equal(await ops.rename("missing", "x"), false);

@@ -6,6 +6,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { WorkflowError } from "../errors.ts";
 import type { CredentialTypeDescription, OAuth2Settings } from "../credentials/types.ts";
+import { oauthErrorDetails } from "./oauth2-errors.ts";
 import { sendHttpRequest } from "./request.ts";
 
 export interface OAuth2Token {
@@ -54,7 +55,7 @@ function tokenFromResponse(body: unknown, previous?: OAuth2Token): OAuth2Token {
   if (typeof body === "string") record = Object.fromEntries(new URLSearchParams(body));
   if (!record || typeof record.access_token !== "string") {
     const reason = record && typeof record.error === "string" ? `${record.error}${typeof record.error_description === "string" ? `: ${record.error_description}` : ""}` : "no access_token in the answer";
-    throw new WorkflowError("oauth2_failed", `The token request failed (${reason})`);
+    throw new WorkflowError("oauth2_failed", `The token request failed (${reason})`, { details: oauthErrorDetails(record?.error) });
   }
   const expiresIn = Number(record.expires_in);
   return {
@@ -87,7 +88,7 @@ async function tokenRequest(settings: OAuth2Settings, data: Record<string, unkno
   if (response.statusCode >= 400) {
     const body = response.body as Record<string, unknown> | string;
     const reason = typeof body === "object" && body && typeof body.error === "string" ? `${body.error}${typeof body.error_description === "string" ? `: ${body.error_description}` : ""}` : `HTTP ${response.statusCode}`;
-    throw new WorkflowError("oauth2_failed", `The token request failed (${reason})`);
+    throw new WorkflowError("oauth2_failed", `The token request failed (${reason})`, { details: oauthErrorDetails(typeof body === "object" && body ? body.error : undefined) });
   }
   return response.body;
 }

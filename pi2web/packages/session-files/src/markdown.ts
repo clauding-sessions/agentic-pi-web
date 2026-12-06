@@ -1,3 +1,4 @@
+// From Pi Web's lib/session-markdown.ts (MIT, Copyright (c) 2026 agegr).
 // Render a session's active branch as the transcript a `#` session reference
 // quotes: the user's messages and each assistant turn's final reply. Tool
 // calls, tool results, thinking, model switches and compaction summaries stay
@@ -7,8 +8,10 @@
 // saying how many messages are left out between them (#1716). The cut works in
 // whole turns, so a question is never kept without the reply it got. Read-only:
 // entries come from the session's file, never from a running pi.
+// The one transcript converter (T9.5/5): the `#` reference quotes it, and the
+// Pi Session node's getTranscript and exportMarkdown write it, as in Pi Web.
 
-import type { SessionEntry } from "@pi2web/session-files";
+import type { SessionEntry } from "./files.ts";
 
 export interface SessionMarkdownResult {
   /** The transcript: the beginning, the omitted note when cut, the recent end. */

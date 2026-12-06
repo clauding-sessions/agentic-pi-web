@@ -43,16 +43,16 @@ const json = async (res: Response | Promise<Response>) => {
   return { status: r.status, body: (await r.json()) as any };
 };
 
-/** A token endpoint on 127.0.0.1 that records each form it gets and answers with a token. */
-async function fakeProvider(t: { after(fn: () => unknown): void }) {
+/** A token endpoint on 127.0.0.1 that records each form it gets and answers with a token, or with `refusal` (HTTP 400). */
+async function fakeProvider(t: { after(fn: () => unknown): void }, refusal?: Record<string, string>) {
   const forms: Record<string, string>[] = [];
   const server = createServer((request: IncomingMessage, response) => {
     let body = "";
     request.on("data", (chunk) => (body += chunk));
     request.on("end", () => {
       forms.push(Object.fromEntries(new URLSearchParams(body)));
-      response.writeHead(200, { "content-type": "application/json" });
-      response.end(JSON.stringify({ access_token: "token-1", token_type: "bearer", expires_in: 3600 }));
+      response.writeHead(refusal ? 400 : 200, { "content-type": "application/json" });
+      response.end(JSON.stringify(refusal ?? { access_token: "token-1", token_type: "bearer", expires_in: 3600 }));
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
@@ -123,8 +123,12 @@ test("OAuth2 sign-in: a provider's refusal, an unknown state and a client-creden
   assert.equal(refused.status, 400);
   const page = await donePage(refused);
   assert.deepEqual([page.ok, page.credentialId], [false, pkce.body.id]);
-  assert.ok(!/access_denied|xyz/.test(page.html), "the provider's text is not echoed");
+  assert.match(page.message ?? "", /did not grant access\. \(access_denied\)/, "an RFC 6749 code is shown");
+  assert.ok(!/xyz/.test(page.html), "the provider's description is not echoed");
   assert.equal(provider.forms.length, 0);
+  const again = await call(`/workflows/oauth2/auth?credentialId=${pkce.body.id}`);
+  const unlisted = await call(`/workflows/oauth2/callback?error=blocked_for_xyz&state=${new URL(again.headers.get("location") ?? "").searchParams.get("state") ?? ""}`);
+  assert.equal((await donePage(unlisted)).message, "The provider did not grant access.", "a code RFC 6749 does not list is not shown");
 
   assert.equal((await call("/workflows/oauth2/callback?code=x&state=never-issued")).status, 400);
   assert.equal((await call("/workflows/oauth2/auth?credentialId=missing")).status, 400);
@@ -137,4 +141,21 @@ test("OAuth2 sign-in: a provider's refusal, an unknown state and a client-creden
   const none = await call(`/workflows/oauth2/auth?credentialId=${machine.body.id}`);
   assert.equal(none.status, 400);
   assert.match((await donePage(none)).message ?? "", /needs no sign-in/);
+});
+
+test("OAuth2 sign-in: a refused token request shows the RFC 6749 code, never the provider's description (T9.5/9)", async (t) => {
+  const provider = await fakeProvider(t, { error: "invalid_grant", error_description: "code abc123 expired" });
+  const { call } = await workflowsApp(t);
+  const credential = await json(call("/api/workflows/credentials", {
+    name: "Expired",
+    type: "oAuth2Api",
+    data: { authUrl: `${provider.origin}/authorize`, accessTokenUrl: `${provider.origin}/token`, clientId: "c", clientSecret: "s", grantType: "authorizationCode" },
+  }));
+  const start = await call(`/workflows/oauth2/auth?credentialId=${credential.body.id}`);
+  const state = new URL(start.headers.get("location") ?? "").searchParams.get("state") ?? "";
+  const failed = await call(`/workflows/oauth2/callback?code=the-code&state=${state}`);
+  assert.equal(failed.status, 502);
+  const page = await donePage(failed);
+  assert.equal(page.message, "The provider did not issue a token. (invalid_grant)");
+  assert.ok(!/abc123/.test(page.html));
 });

@@ -1014,6 +1014,10 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - Restore-Route wieder da (`modules/workflows`: `RestoreBody`, `WorkflowActions.restore`), Test in `routes.test.ts`.
     - `P2W_PUBLIC_PORT` ist standardmäßig `P2W_PORT + 1` (`packages/server/src/config.ts`), Test in `config.test.ts`; README und api-contract nachgezogen.
     - Ohne öffentliche Adresse nennt die Workflow-Antwort `unreachableNodes` (Regel in `packages/workflows/src/triggers/public-links.ts`, die auch `isPublicInputNode` nutzt); der Editor zeigt sie als Hinweis. Tests in `public-input.test.mjs` und `routes.test.ts`.
+  - **Stand (Teil 2):** T9.5/9, T9.6/2 (Fehlercode), T9.5/5, T9.1/2 erledigt.
+    - OAuth2-Rücksprung: RFC-6749-Fehlercodes in der Meldung (`packages/workflows/src/http/oauth2-errors.ts`, Token-Fehler tragen ihn in `details.oauthError`), Tests in `oauth2-routes.test.ts`.
+    - Ein Transkript-Konverter: `modules/chat/.../session-markdown.ts` liegt jetzt als `@pi2web/session-files/markdown`, der zweite in `modules/sessions` ist weg; der Pi-Session-Node nutzt Pi Webs Grenzen.
+    - `apply_patch` in `writtenFiles`: Regel in `@pi2web/shared/apply-patch-paths`, Werkzeugnamen in `@pi2web/shared/tool-names` (aus dem Web hierher verschoben); Chat und Agent-Node nutzen beide. Tests in `apply-patch-paths.test.ts` und `written-files.test.mjs`.
 - [ ] **T14.9 Plugin-Prozess für Workflow-Plugins** (T9.5/3, W4)
 - [ ] **T14.10 Code-Node in der OS-Sandbox** (T11.1/3, W3)
 - [ ] **T14.11 Remote**

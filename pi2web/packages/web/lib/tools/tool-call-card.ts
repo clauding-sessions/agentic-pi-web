@@ -3,14 +3,15 @@
 // React; hooks/message-view/useToolCallCard keeps the card's state and
 // components/message-view/ToolCallBlock draws it.
 import { isRecord } from "@pi2web/shared/is-record";
-import { applyPatchPreviewToFiles, applyPatchResultHasFailures, extractApplyPatchPaths, getApplyPatchInputText, parseApplyPatchInput } from "@/lib/tools/apply-patch";
+import { applyPatchPreviewToFiles, parseApplyPatchInput } from "@/lib/tools/apply-patch";
+import { applyPatchResultHasFailures, extractApplyPatchPaths, getApplyPatchInputText } from "@pi2web/shared/apply-patch-paths";
 import { CODEMODE_TOOL_NAME, codemodeCalls, codemodeScript, codemodeScriptPreview, stripCodemodeHeader, type CodemodeCalls } from "@/lib/tools/codemode-view";
 import { mcpToolLabel, prettyMcpResultText, type McpToolLabel } from "@/lib/tools/mcp-tool-display";
 import { getMessageImages } from "@/lib/transcript/message-view";
 import { parseUnifiedPatch, type SplitDiffFile } from "@/lib/tools/patch";
 import { toolCardSession } from "@/lib/agents/subagent-extension";
 import { toolInputPreview } from "@/lib/tools/tool-fields";
-import { isApplyPatchToolName, isEditToolName, isWriteToolName } from "@/lib/tools/tool-names";
+import { isApplyPatchToolName, isEditToolName, isWriteToolName } from "@pi2web/shared/tool-names";
 import type { ImageContent, ToolCallContent, ToolResultMessage } from "@/lib/types";
 
 /** A result's unified patch, from `details.patch` or `details.diff`. */

@@ -25,57 +25,17 @@
  *    (`+12 text`, `-3 text`, ` 7 text`), produced by the extension.
  *
  * Both convert into the shared `SplitDiffFile[]` model from ./patch so they
- * render through the same split diff view as the built-in edit tool.
+ * render through the same split diff view as the built-in edit tool. Which
+ * files a call names and wrote is `@pi2web/shared/apply-patch-paths`.
  */
 
 import type { SplitDiffCell, SplitDiffFile, SplitDiffRow } from "./patch";
-import { isRecord } from "@pi2web/shared/is-record";
 
 export interface ApplyPatchPreviewFile {
   filePath?: string;
   movePath?: string;
   operation?: string;
   diff?: string;
-}
-
-/** Extract the file paths targeted by a V4A patch document, in order. */
-export function extractApplyPatchPaths(patchText: string): string[] {
-  const paths: string[] = [];
-  for (const match of patchText.matchAll(/^\*\*\* (?:Add|Delete|Update) File: (.+)$/gm)) {
-    const filePath = (match[1] ?? "").trim();
-    if (filePath && !paths.includes(filePath)) paths.push(filePath);
-  }
-  return paths;
-}
-
-/** Pull the patch document out of an apply_patch tool call's input. */
-export function getApplyPatchInputText(input: unknown, rawInput?: string): string {
-  if (input && typeof input === "object" && !Array.isArray(input)) {
-    const value = (input as Record<string, unknown>).input;
-    if (typeof value === "string" && value.length > 0) return value;
-  }
-  return typeof rawInput === "string" ? rawInput : "";
-}
-
-/**
- * pi-apply-patch reports per-file failures on a normal tool result
- * (`details.result.failures`) instead of setting `isError`.
- */
-export function applyPatchResultHasFailures(details: unknown): boolean {
-  if (!isRecord(details) || !isRecord(details.result)) return false;
-  const failures = details.result.failures;
-  return Array.isArray(failures) && failures.length > 0;
-}
-
-/**
- * Paths the extension says actually landed. `null` when the field is absent
- * so callers can fall back to preview / input parsing.
- */
-export function getApplyPatchAppliedFiles(details: unknown): string[] | null {
-  if (!isRecord(details) || !isRecord(details.result)) return null;
-  const applied = details.result.appliedFiles;
-  if (!Array.isArray(applied)) return null;
-  return applied.filter((filePath): filePath is string => typeof filePath === "string" && filePath.length > 0);
 }
 
 // ── Shared row building ──────────────────────────────────────────────────────

@@ -1,14 +1,7 @@
 import type { AssistantContentBlock, ToolResultMessage } from "../types";
 import { resolveLocalFilePath } from "../markdown/file-links";
-import { isApplyPatchToolName, isEditToolName, isWriteToolName } from "../tools/tool-names";
-import {
-  applyPatchPreviewToFiles,
-  applyPatchResultHasFailures,
-  getApplyPatchAppliedFiles,
-  getApplyPatchInputText,
-  parseApplyPatchInput,
-} from "../tools/apply-patch";
-import type { SplitDiffFile } from "../tools/patch";
+import { applyPatchWrittenPaths } from "@pi2web/shared/apply-patch-paths";
+import { isApplyPatchToolName, isEditToolName, isWriteToolName } from "@pi2web/shared/tool-names";
 
 export interface WrittenFile {
   /** Resolved absolute path of a file this turn wrote. */
@@ -23,60 +16,6 @@ function readToolPath(input: Record<string, unknown> | undefined): string | null
   if (!input) return null;
   const value = input.file_path ?? input.path;
   return typeof value === "string" && value.length > 0 ? value : null;
-}
-
-function writtenPathsFromFiles(files: SplitDiffFile[] | null): string[] {
-  if (!files) return [];
-  // Deletes have no newPath — they are not files this turn wrote.
-  return files
-    .map((file) => file.newPath)
-    .filter((filePath): filePath is string => typeof filePath === "string" && filePath.length > 0);
-}
-
-function collectApplyPatchDeletePaths(input: Record<string, unknown> | undefined, details: unknown): Set<string> {
-  const deleted = new Set<string>();
-  if (details && typeof details === "object" && !Array.isArray(details)) {
-    const preview = (details as Record<string, unknown>).preview;
-    if (preview && typeof preview === "object" && !Array.isArray(preview)) {
-      const files = (preview as Record<string, unknown>).files;
-      if (Array.isArray(files)) {
-        for (const raw of files) {
-          if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
-          const entry = raw as { operation?: unknown; filePath?: unknown };
-          if (entry.operation === "delete" && typeof entry.filePath === "string" && entry.filePath.length > 0) {
-            deleted.add(entry.filePath);
-          }
-        }
-      }
-    }
-  }
-  for (const match of getApplyPatchInputText(input).matchAll(/^\*\*\* Delete File: (.+)$/gm)) {
-    const filePath = (match[1] ?? "").trim();
-    if (filePath) deleted.add(filePath);
-  }
-  return deleted;
-}
-
-/**
- * Collect the paths one apply_patch call actually wrote.
- *
- * Prefers `details.result.appliedFiles` (what landed, including rename
- * targets). Falls back to the applied-result preview, then the patch
- * document. Deletes are omitted — they are not files this turn wrote.
- * A returned failure with no `appliedFiles` writes nothing.
- */
-function readApplyPatchPaths(input: Record<string, unknown> | undefined, result: ToolResultMessage | undefined): string[] {
-  const details = result?.details;
-  const deleted = collectApplyPatchDeletePaths(input, details);
-  const applied = getApplyPatchAppliedFiles(details);
-  if (applied) return applied.filter((filePath) => !deleted.has(filePath));
-  if (applyPatchResultHasFailures(details)) return [];
-
-  if (details && typeof details === "object" && !Array.isArray(details)) {
-    const fromPreview = writtenPathsFromFiles(applyPatchPreviewToFiles((details as Record<string, unknown>).preview));
-    if (fromPreview.length > 0) return fromPreview;
-  }
-  return writtenPathsFromFiles(parseApplyPatchInput(getApplyPatchInputText(input)));
 }
 
 /**
@@ -106,7 +45,7 @@ export function extractTurnWrittenFiles(
     if (!result || result.isError) continue;
 
     const rawPaths = isApplyPatchToolName(block.toolName)
-      ? readApplyPatchPaths(block.input, result)
+      ? applyPatchWrittenPaths(block.input, result.details)
       : [readToolPath(block.input)];
 
     for (const rawPath of rawPaths) {

@@ -3,34 +3,7 @@ import test from "node:test";
 import { createJiti } from "jiti";
 
 const jiti = createJiti(import.meta.url);
-const {
-  applyPatchPreviewToFiles,
-  applyPatchResultHasFailures,
-  extractApplyPatchPaths,
-  getApplyPatchAppliedFiles,
-  getApplyPatchInputText,
-  parseApplyPatchInput,
-} = await jiti.import("./apply-patch.ts");
-
-test("extractApplyPatchPaths lists every file operation in order, deduped", () => {
-  const patch = [
-    "*** Begin Patch",
-    "*** Add File: a.ts",
-    "+x",
-    "*** Update File: b.ts",
-    "-y",
-    "+z",
-    "*** Delete File: a.ts",
-    "*** End Patch",
-  ].join("\n");
-  assert.deepEqual(extractApplyPatchPaths(patch), ["a.ts", "b.ts"]);
-});
-
-test("getApplyPatchInputText prefers the structured input field", () => {
-  assert.equal(getApplyPatchInputText({ input: "patch" }, '{"input": "raw'), "patch");
-  assert.equal(getApplyPatchInputText(undefined, "raw"), "raw");
-  assert.equal(getApplyPatchInputText(null), "");
-});
+const { applyPatchPreviewToFiles, parseApplyPatchInput } = await jiti.import("./apply-patch.ts");
 
 test("parseApplyPatchInput handles add, delete, and update with move in one call", () => {
   const patch = [
@@ -143,18 +116,4 @@ test("applyPatchPreviewToFiles keeps move targets and rejects malformed previews
   assert.equal(applyPatchPreviewToFiles(null), null);
   assert.equal(applyPatchPreviewToFiles({}), null);
   assert.equal(applyPatchPreviewToFiles({ files: ["nope"] }), null);
-});
-
-test("applyPatchResultHasFailures reads the extension's returned failure list", () => {
-  assert.equal(applyPatchResultHasFailures(undefined), false);
-  assert.equal(applyPatchResultHasFailures({ preview: {} }), false);
-  assert.equal(applyPatchResultHasFailures({ result: { failures: [] } }), false);
-  assert.equal(applyPatchResultHasFailures({ result: { failures: [{ filePath: "a.ts" }] } }), true);
-});
-
-test("getApplyPatchAppliedFiles returns landed paths or null when absent", () => {
-  assert.equal(getApplyPatchAppliedFiles(undefined), null);
-  assert.equal(getApplyPatchAppliedFiles({ preview: {} }), null);
-  assert.deepEqual(getApplyPatchAppliedFiles({ result: { appliedFiles: ["a.ts", ""] } }), ["a.ts"]);
-  assert.deepEqual(getApplyPatchAppliedFiles({ result: { appliedFiles: [] } }), []);
 });

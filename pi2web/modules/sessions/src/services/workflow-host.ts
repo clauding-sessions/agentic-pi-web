@@ -10,11 +10,13 @@ import type { ServerContext } from "@pi2web/server";
 import { computeSessionStats, findSessionFile, readSessionFile, sessionsDirSync } from "@pi2web/session-files";
 import { deleteSessions } from "./delete.ts";
 import { renameSession } from "./rename.ts";
-import { transcriptMarkdown, type TranscriptMarkdown } from "./session-markdown.ts";
+import { sessionToMarkdown, type SessionMarkdownResult } from "@pi2web/session-files/markdown";
 import { sessionState } from "./shared-state.ts";
 
 const EXPORT_TIMEOUT_MS = 120_000;
 const MAX_EXPORT_BYTES = 64 * 1024 * 1024;
+/** exportMarkdown's caps, as in Pi Web; getTranscript keeps the reference quote's. */
+const FULL_TRANSCRIPT = { maxMessages: 10_000, maxChars: 10_000_000 };
 
 export interface SessionOperations {
   /** pi's session folder, read once when the workflow service starts. */
@@ -22,7 +24,7 @@ export interface SessionOperations {
   /** Sessions the server opened in this process, or runs now: the Pi Session Trigger marks them as the server's. */
   isServerSession(sessionId: string): boolean;
   stats(sessionId: string): Promise<Record<string, unknown> | undefined>;
-  markdown(sessionId: string, options: { full: boolean }): Promise<TranscriptMarkdown | undefined>;
+  markdown(sessionId: string, options: { full: boolean }): Promise<SessionMarkdownResult | undefined>;
   exportHtml(sessionId: string): Promise<{ html: string; fileName: string } | undefined>;
   rename(sessionId: string, name: string): Promise<boolean>;
   setUiState(sessionId: string, flag: { pinned: boolean } | { archived: boolean }): Promise<boolean>;
@@ -50,7 +52,7 @@ export function sessionOperations(ctx: ServerContext): SessionOperations {
       const file = await fileOf(sessionId);
       if (!file) return undefined;
       const contents = await readSessionFile(file.path);
-      return transcriptMarkdown(contents.entries, contents.leafId, options);
+      return sessionToMarkdown(contents.entries, contents.leafId, options.full ? FULL_TRANSCRIPT : {});
     },
     async exportHtml(sessionId) {
       const file = await fileOf(sessionId);

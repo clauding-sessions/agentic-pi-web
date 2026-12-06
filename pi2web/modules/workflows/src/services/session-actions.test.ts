@@ -32,7 +32,7 @@ test("an existing session answers each operation with the handover's value", asy
   const actions = sessionActions({
     ...nothing,
     stats: async () => ({ totalMessages: 3 }),
-    markdown: async () => ({ markdown: "## User", messageCount: 1, omittedMessages: 0 }),
+    markdown: async () => ({ markdown: "User: Hi", messageCount: 1, omittedMessages: 0 }),
     exportHtml: async () => ({ html: "<p>", fileName: "s.html" }),
     rename: async () => true,
     setUiState: async () => true,

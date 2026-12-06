@@ -1,6 +1,6 @@
 // The composer's # session reference: `[title](#session:<uuid>)` tokens that the
 // server expands at send time into a `<session-reference>` block holding the
-// referenced session's bounded transcript (session-markdown.ts). A token
+// referenced session's bounded transcript (@pi2web/session-files/markdown). A token
 // inside fenced code, indented code, inline backticks or escaped with a
 // backslash stays as text, so a pasted example or a doc showing the syntax
 // never expands (the same protection rules pi-session-mentions uses for its
@@ -17,7 +17,7 @@
 // SDK (@pi2web/session-files).
 
 import type { SessionContents } from "@pi2web/session-files";
-import { TRANSCRIPT_MAX_CHARS, sessionToMarkdown } from "./session-markdown.ts";
+import { TRANSCRIPT_MAX_CHARS, sessionToMarkdown } from "@pi2web/session-files/markdown";
 
 export const SESSION_REFERENCE_TOKEN_RE =
   /\[([^\]\r\n]*)\]\(#session:([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\)/g;
