@@ -119,7 +119,6 @@ export class SessionCatalog {
   private generation = 0;
   private cached: { data: SessionInfo[]; at: number; generation: number } | undefined;
   private loading: { promise: Promise<SessionInfo[]>; generation: number } | undefined;
-  private readonly pathById = new Map<string, string>();
 
   /** `dir`: pi's session directory, asked each time (pi's settings may move it). */
   constructor(dir: () => Promise<string>, indexPath?: string) {
@@ -154,7 +153,6 @@ export class SessionCatalog {
     if (this.loading?.generation === generation) return this.loading.promise;
     const promise = (async () => {
       const data = await toSessionInfos(await this.scanner.list(await this.dir()));
-      for (const row of data) this.pathById.set(row.id, row.path);
       if (this.generation !== generation) return this.list();
       this.cached = { data, at: Date.now(), generation };
       return data;
@@ -174,14 +172,5 @@ export class SessionCatalog {
   async row(path: string): Promise<SessionInfo | null> {
     const scanned = await this.scanner.scanOne(path);
     return scanned ? ((await toSessionInfos([scanned]))[0] ?? null) : null;
-  }
-
-  /** The file the last list knew for an id (a hint; callers check the header). */
-  knownPath(id: string): string | undefined {
-    return this.pathById.get(id);
-  }
-
-  flush(): Promise<void> {
-    return this.scanner.flush();
   }
 }

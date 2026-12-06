@@ -27,12 +27,6 @@ export function isHiddenOutsideGit(name: string): boolean {
   return HIDDEN_NAMES.has(name) || HIDDEN_SUFFIXES.some((suffix) => name.endsWith(suffix));
 }
 
-/** The name rule alone, for where Git is not asked. */
-export const nameListReasons: HiddenReasons = async () => (name) => {
-  if (ALWAYS_HIDDEN_NAMES.has(name)) return "always";
-  return isHiddenOutsideGit(name) ? "excluded" : null;
-};
-
 export interface ListedEntry {
   name: string;
   isDir: boolean;

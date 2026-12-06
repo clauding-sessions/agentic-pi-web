@@ -14,7 +14,7 @@ import { ExtensionDisplay } from "./extension-ui.ts";
 import { ParkedPrompts, isCompactionBusy, mergeRecalled, type Recalled } from "./queue.ts";
 import { ReplyBuilder } from "./reply.ts";
 
-/** A page's stream. */
+/** A page's stream: the adapter's events, and the end of the stream. */
 export interface AdapterSink {
   send(event: ClientEvent): void;
   close(): void;

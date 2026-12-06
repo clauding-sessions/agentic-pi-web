@@ -148,7 +148,7 @@ export class SessionScanner {
     }
   }
 
-  /** Writes a pending index now (tests, shutdown). */
+  /** Writes a pending index now (the persist timer, tests). */
   async flush(): Promise<void> {
     clearTimeout(this.persistTimer);
     this.persistTimer = undefined;

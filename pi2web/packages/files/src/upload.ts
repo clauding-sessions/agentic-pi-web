@@ -2,9 +2,8 @@
 // (`name`, or `folder/sub/name` for an uploaded folder). Folders on the way
 // are created one segment at a time and a link there is refused, never
 // followed, so an upload cannot write outside the folder it was aimed at.
-import { lstatSync, mkdirSync } from "node:fs";
+import { lstatSync, mkdirSync, renameSync } from "node:fs";
 import { chmod, lstat, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { renameSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 export const UPLOAD_CONFLICT_STRATEGIES = ["error", "overwrite", "skip"] as const;

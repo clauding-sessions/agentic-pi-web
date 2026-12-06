@@ -2,8 +2,9 @@
 // (`/context`), and the bodies a page left out (`/entries/:entryId/thinking`,
 // `/entries/:entryId/tool-result-image`).
 import { fail, readQuery, type App } from "@pi2web/server";
-import { BlockQuery, ContextQuery, DetailQuery, EntryIdSchema, SessionIdSchema } from "../models/schemas.ts";
+import { BlockQuery, ContextQuery, DetailQuery, EntryIdSchema } from "../models/schemas.ts";
 import type { SessionDetailService } from "../services/session-detail-service.ts";
+import { sessionIdOf } from "./session-id.ts";
 
 export function detailRoutes(app: App, sessions: SessionDetailService): void {
   app.get("/api/sessions/:id", async (c) => {
@@ -54,12 +55,6 @@ export function detailRoutes(app: App, sessions: SessionDetailService): void {
       },
     });
   });
-}
-
-function sessionIdOf(id: string): string {
-  const parsed = SessionIdSchema.safeParse(id);
-  if (!parsed.success) fail(400, "Invalid session id");
-  return parsed.data;
 }
 
 function entryParams(c: { req: { param(name: string): string } }): { id: string; entryId: string } {

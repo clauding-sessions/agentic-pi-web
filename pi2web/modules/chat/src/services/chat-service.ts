@@ -21,12 +21,12 @@ import {
   type SetSandboxSchema,
   type SetToolsSchema,
 } from "../models/schemas.ts";
-import { HEARTBEAT_MS, type ClientEvent } from "./events.ts";
+import { HEARTBEAT_MS } from "./events.ts";
 import { copySession } from "./fork.ts";
 import { validateAgentImages } from "./images.ts";
 import { trackLiveNotices } from "./live-notices.ts";
 import { getSandbox, setSandbox } from "./sandbox.ts";
-import { SessionAdapter } from "./session-adapter.ts";
+import { SessionAdapter, type AdapterSink } from "./session-adapter.ts";
 import { expandSessionReferences, resolveSessionReferenceForSend } from "./session-reference.ts";
 import { nameSideChat } from "./side-name.ts";
 import { getTools, pinTools, setTools } from "./tools.ts";
@@ -64,12 +64,6 @@ export type SessionCommand =
   | z.infer<typeof SetToolsSchema>
   | z.infer<typeof GetSandboxSchema>
   | z.infer<typeof SetSandboxSchema>;
-
-/** What a page's stream receives: the adapter's events, and the end of the stream. */
-export interface StreamSink {
-  send(event: ClientEvent): void;
-  close(): void;
-}
 
 export class ChatService {
   readonly #ctx: ServerContext;
@@ -185,7 +179,7 @@ export class ChatService {
    * running: that is how a page resumes a session stopped while idle. A
    * session whose folder is gone streams as readable, never running.
    */
-  async openStream(sessionId: string): Promise<{ kind: "live"; connect: (sink: StreamSink) => () => void } | { kind: "cwd-missing" } | { kind: "failed"; message: string }> {
+  async openStream(sessionId: string): Promise<{ kind: "live"; connect: (sink: AdapterSink) => () => void } | { kind: "cwd-missing" } | { kind: "failed"; message: string }> {
     let proc: SessionProcess;
     try {
       proc = await this.#process(sessionId);
@@ -197,7 +191,7 @@ export class ChatService {
     return { kind: "live", connect: (sink) => this.#connect(proc, sink) };
   }
 
-  #connect(proc: SessionProcess, sink: StreamSink): () => void {
+  #connect(proc: SessionProcess, sink: AdapterSink): () => void {
     // The end of a run while a subagent of the session still works is no end of the task: no chime yet (Pi Web's withSubagentsActive).
     const mark = (event: { type: string }) =>
       (event.type === "prompt_done" || event.type === "agent_settled") && this.#subagentsActive(proc.sessionId) ? { ...event, subagentsActive: true } : event;

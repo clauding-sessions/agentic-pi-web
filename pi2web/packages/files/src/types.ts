@@ -5,7 +5,6 @@ import { basename } from "node:path";
 export const TEXT_PREVIEW_MAX_BYTES = 256 * 1024;
 export const IMAGE_PREVIEW_MAX_BYTES = 10 * 1024 * 1024;
 export const DOCX_PREVIEW_MAX_BYTES = 10 * 1024 * 1024;
-export const HTML_PREVIEW_MAX_BYTES = 10 * 1024 * 1024;
 
 export type DocumentPreviewKind = "pdf" | "docx";
 
@@ -80,22 +79,6 @@ export function documentPreviewKind(filePath: string): DocumentPreviewKind | nul
   const ext = getFileExt(filePath);
   if (ext === "pdf" || ext === "docx") return ext;
   return null;
-}
-
-export function isImagePath(filePath: string): boolean {
-  return getImageMime(filePath) !== null;
-}
-
-export function isAudioPath(filePath: string): boolean {
-  return getAudioMime(filePath) !== null;
-}
-
-export function isVideoPath(filePath: string): boolean {
-  return getVideoMime(filePath) !== null;
-}
-
-export function isDocumentPreviewPath(filePath: string): boolean {
-  return documentPreviewKind(filePath) !== null;
 }
 
 // The source view highlights every language here but text, pdf and word with
