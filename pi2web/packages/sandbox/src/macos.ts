@@ -1,7 +1,8 @@
 // sandbox-exec's profile for one command (Seatbelt, SBPL). Later rules win:
 // everything is allowed, then writing is denied, the hidden folders are denied
 // outright, the granted folders are given back (read, or read and write), the
-// protected folders are denied again, and the project folder and a private
+// sensitive places in them are denied writing, the protected folders are
+// denied again, and the project folder and a private
 // temp folder are given back.
 // Unix sockets are denied (the bridge's, docker's, agents'); with network the
 // system resolver's socket stays reachable.
@@ -23,6 +24,8 @@ export function seatbeltProfile(policy: SandboxPolicy, tmpDir: string): string {
         ? [`(allow file-read* file-write* (subpath ${literal(folder.path)}))`]
         : [`(allow file-read* (subpath ${literal(folder.path)}))`, `(deny file-write* (subpath ${literal(folder.path)}))`],
     ),
+    // Sensitive places in a write grant stay read-only, existing or not.
+    ...(policy.readOnly.length ? [`(deny file-write* ${policy.readOnly.map((p) => `(subpath ${literal(p)})`).join(" ")})`] : []),
     ...(policy.protected.length ? [`(deny file-read* file-write* ${policy.protected.map((p) => `(subpath ${literal(p)})`).join(" ")})`] : []),
     `(allow file-read* file-write* ${project} (subpath ${literal(tmpDir)}))`,
     '(allow file-write* (literal "/dev/null") (literal "/dev/zero") (literal "/dev/tty") (regex #"^/dev/fd/"))',

@@ -338,6 +338,8 @@ export interface SandboxGrants {
   hidden: string[];
   /** Tools that run outside the sandbox (other extensions', MCP): asked about (the default) or run unasked (T8.1/1). */
   outsideTools?: "ask" | "allow";
+  /** Sensitive places the user freed (packages/sandbox's sensitive.ts): writable in a write grant, a socket folder reachable. */
+  writableSensitive?: string[];
 }
 
 export const MAX_SANDBOX_FOLDERS = 100;

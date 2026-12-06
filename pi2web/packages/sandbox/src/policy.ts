@@ -3,12 +3,15 @@
 // pi and are held to the same rule by fileToolBlock(). The project folder is
 // writable; the system stays readable; homes, pi's agent folder (sessions,
 // credentials), temp folders and runtime sockets are hidden. The user may
-// grant more folders (read or write, `folders`); the protected ones (pi's
-// folder, the session folder, Pi2Web's state and its bridge socket) stay
-// hidden even inside a granted folder.
-import { existsSync, lstatSync, realpathSync } from "node:fs";
+// grant more folders or files (read or write, `folders`); the protected ones
+// (pi's folder, the session folder, Pi2Web's state and its bridge socket, and
+// folders of service sockets) stay hidden even inside a granted folder, and
+// sensitive places (start files, keys, sensitive.ts) stay read-only inside one
+// granted for writing unless the user freed them (T8.1/8).
+import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { sensitivePaths } from "./sensitive.ts";
 
 export type SandboxPlatform = "linux" | "darwin";
 
@@ -25,6 +28,8 @@ export interface PolicyInput {
   folders?: readonly SandboxFolder[];
   /** More folders hidden even inside a granted one (pi's session folder, Pi2Web's state, the bridge socket's folder). */
   extraProtected?: readonly string[];
+  /** Sensitive places the user freed (sensitive.ts): writable in a write grant, or a socket folder reachable in a grant. */
+  writableSensitive?: readonly string[];
 }
 
 export type FolderAccess = "read" | "write";
@@ -47,9 +52,22 @@ export interface SandboxPolicy {
   folders: SandboxFolder[];
   /** Hidden again where a granted folder holds them, shortest first. */
   protected: string[];
+  /** Sensitive places inside a folder granted for writing, through their links, existing or not: read-only. */
+  readOnly: string[];
+  /**
+   * Folders in a write grant that would hold a sensitive place that does not exist yet: read-only at
+   * their top level, so it cannot be created; their entries (`children`) keep the grant's access.
+   */
+  locked: LockedDir[];
   network: boolean;
   /** The shell commands run in, inside the sandbox. */
   shell: string;
+}
+
+export interface LockedDir {
+  dir: string;
+  /** Its entries when locked (links left out); none when it has too many: then all of it is read-only. */
+  children: string[];
 }
 
 export class SandboxRefusal extends Error {
@@ -58,7 +76,8 @@ export class SandboxRefusal extends Error {
 
 const SYSTEM_HIDDEN: Record<SandboxPlatform, readonly string[]> = {
   // /run holds the sockets of other services (docker, dbus, the session bus, ssh and gpg agents).
-  linux: ["/home", "/root", "/tmp", "/var/tmp", "/run", "/var/run"],
+  // Mounted drives and served data are not a project's business either.
+  linux: ["/home", "/root", "/tmp", "/var/tmp", "/run", "/var/run", "/mnt", "/media", "/srv"],
   darwin: ["/Users", "/private/tmp", "/private/var/tmp", "/private/var/folders", "/private/var/run", "/Volumes"],
 };
 
@@ -81,17 +100,48 @@ export function sandboxPolicy(input: PolicyInput): SandboxPolicy {
   const hidden = outermost(directories(candidates));
   const protectedDirs = outermost(directories([agentDir, ...(input.extraProtected ?? [])]));
   if (protectedDirs.some((dir) => within(dir, cwd))) throw new SandboxRefusal("The sandbox needs a project folder that does not hold pi's or Pi2Web's own folders.");
+  const folders = grantedFolders(input.folders ?? [], cwd);
+  const freed = new Set((input.writableSensitive ?? []).filter((path) => isAbsolute(path) && !CONTROL.test(path)).map(realPath));
+  const sensitive = sensitivePaths(input.home, input.platform).filter((place) => !freed.has(realPath(place.path)));
+  // A socket folder matters only where a grant holds it; elsewhere it is hidden or out of reach already.
+  const sockets = directories(sensitive.filter((place) => place.kind === "socket").map((place) => place.path)).filter((dir) => folders.some((folder) => within(dir, folder.path)));
+  const writeGranted = (path: string) => folders.findLast((folder) => within(path, folder.path))?.access === "write";
+  const readOnly = [...new Set(sensitive.filter((place) => place.kind === "readOnly").map((place) => realPath(place.path)))].filter((path) => writeGranted(path) && !within(path, cwd));
   return {
     platform: input.platform,
     cwd,
     cwdAlias: resolve(input.cwd) === cwd ? undefined : resolve(input.cwd),
     home: resolve(input.home),
     hidden,
-    folders: grantedFolders(input.folders ?? [], cwd),
-    protected: protectedDirs,
+    folders,
+    protected: outermost([...protectedDirs, ...sockets]),
+    readOnly,
+    locked: lockedDirs(readOnly),
     network: input.network,
     shell: ["/bin/bash", "/usr/bin/bash", "/bin/sh"].find((path) => existsSync(path) && !hidden.some((dir) => within(realPath(path), dir))) ?? "/bin/sh",
   };
+}
+
+const MAX_LOCKED_CHILDREN = 500;
+
+/** For each sensitive place that does not exist: the nearest folder that does, and its entries. */
+function lockedDirs(readOnly: readonly string[]): LockedDir[] {
+  const dirs = new Set<string>();
+  for (const path of readOnly) {
+    if (existsSync(path)) continue;
+    let dir = dirname(path);
+    while (!existsSync(dir) && dirname(dir) !== dir) dir = dirname(dir);
+    dirs.add(dir);
+  }
+  return outermost([...dirs]).map((dir) => {
+    let entries: string[] = [];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true }).filter((entry) => !entry.isSymbolicLink()).map((entry) => join(dir, entry.name));
+    } catch {
+      // Unreadable: all of it read-only.
+    }
+    return { dir, children: entries.length > MAX_LOCKED_CHILDREN ? [] : entries };
+  });
 }
 
 function directories(paths: readonly string[]): string[] {
@@ -104,14 +154,14 @@ function outermost(paths: readonly string[]): string[] {
 }
 
 /**
- * The granted folders that exist, through their links, shortest first. A folder
+ * The granted folders and files that exist, through their links, shortest first. A folder
  * that is `/` or the project itself is left out (the system is readable, the
  * project writable anyway); for a path granted twice the last entry wins.
  */
 function grantedFolders(folders: readonly SandboxFolder[], cwd: string): SandboxFolder[] {
   const byPath = new Map<string, FolderAccess>();
   for (const folder of folders) {
-    if (!isAbsolute(folder.path) || CONTROL.test(folder.path) || !isDirectory(folder.path)) continue;
+    if (!isAbsolute(folder.path) || CONTROL.test(folder.path) || !(isDirectory(folder.path) || isFile(folder.path))) continue;
     const path = realPath(folder.path);
     if (path === sep || within(path, cwd)) continue;
     byPath.delete(path);
@@ -134,6 +184,14 @@ function isDirectory(path: string): boolean {
   try {
     // A link (macOS /tmp, Linux /var/run) is followed: its target is what is hidden.
     return lstatSync(path).isSymbolicLink() ? lstatSync(realpathSync(path)).isDirectory() : lstatSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
   } catch {
     return false;
   }
@@ -183,7 +241,8 @@ export function fileToolBlock(policy: SandboxPolicy, toolName: string, path: str
   const inProject = (p: string) => within(p, policy.cwd) || (policy.cwdAlias !== undefined && within(p, policy.cwdAlias));
   const isProtected = (p: string) => policy.protected.some((dir) => within(p, dir));
   if (WRITE_TOOLS.has(toolName)) {
-    const writable = (p: string) => inProject(p) || (!isProtected(p) && grantFor(policy, p)?.access === "write");
+    const sensitive = (p: string) => policy.readOnly.some((dir) => within(p, dir));
+    const writable = (p: string) => inProject(p) || (!isProtected(p) && !sensitive(p) && grantFor(policy, p)?.access === "write");
     return forms.every(writable) ? undefined : OUTSIDE_WRITE;
   }
   const hiddenAt = (p: string) => !inProject(p) && (isProtected(p) || (policy.hidden.some((dir) => within(p, dir)) && !grantFor(policy, p)));
@@ -194,6 +253,6 @@ export function fileToolBlock(policy: SandboxPolicy, toolName: string, path: str
   return undefined;
 }
 
-const OUTSIDE_WRITE = "This session runs in a sandbox: tools may only change files inside the project folder and the folders granted for writing.";
+const OUTSIDE_WRITE = "This session runs in a sandbox: tools may only change files inside the project folder and the folders granted for writing (start files, keys and similar places in them stay read-only).";
 const HIDDEN = "This session runs in a sandbox: this location is hidden from its tools.";
 

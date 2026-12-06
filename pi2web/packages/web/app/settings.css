@@ -2285,6 +2285,30 @@
   color: var(--text-muted);
 }
 
+.sandbox-row.sandbox-sensitive {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.sandbox-row.sandbox-sensitive-entry {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+code.sandbox-path {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sandbox-kind {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.config-button.sandbox-suggestion {
+  font-family: var(--font-mono);
+}
+
 .sandbox-warning {
   margin: 4px 0 2px;
   font-size: 11px;

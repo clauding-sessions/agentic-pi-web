@@ -106,11 +106,11 @@ test("granted folders come from the server; without its answer the sandbox does 
   assert.match(sandbox.toolCallBlock(call("write", { path: join(notes, "a.txt") }), project) ?? "", /granted for writing/);
   assert.equal(sandbox.toolCallBlock(call("read", { path: join(notes, "a.txt") }), project), undefined);
   // The list changes: a refresh sets the sandbox up again with it.
-  grants = { folders: [], hidden: [] };
+  grants = { folders: [], hidden: [], writableSensitive: [join(homedir(), ".gitconfig")] };
   assert.equal((await sandbox.refresh()).state, "on");
   assert.match(sandbox.toolCallBlock(call("write", { path: join(shared, "a.txt") }), project) ?? "", /granted for writing/);
   // No answer, or one it cannot use: unavailable, every covered tool refused.
-  for (const bad of ["down", { folders: [{ path: "relative", access: "write" }], hidden: [] }, { folders: [{ path: shared, access: "all" }], hidden: [] }]) {
+  for (const bad of ["down", { folders: [{ path: "relative", access: "write" }], hidden: [] }, { folders: [{ path: shared, access: "all" }], hidden: [] }, { folders: [], hidden: [], writableSensitive: ["relative"] }]) {
     grants = bad;
     const status = await sandbox.refresh();
     assert.equal(status.state, "unavailable", JSON.stringify(bad));

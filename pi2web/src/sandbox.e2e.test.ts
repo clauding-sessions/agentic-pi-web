@@ -90,3 +90,28 @@ test("Settings › Sandbox starts the project's sessions sandboxed; the composer
   assert.equal(outside.sandbox, undefined);
   assert.deepEqual(errors, []);
 });
+
+test("Settings › Sandbox offers tool folders and frees a sensitive place in a granted home", { skip, timeout: 120_000 }, async () => {
+  mkdirSync(join(ui.home, ".cargo", "bin"), { recursive: true });
+  writeFileSync(join(ui.home, ".bashrc"), "# start\n");
+  const { page, errors } = await ui.openComposer();
+  await page.locator("button[aria-label='Settings']").first().click();
+  await page.locator(`[role="dialog"][aria-label="Settings"] button:has-text("Sandbox")`).first().click();
+  await page.locator('button:has-text("~/.cargo/bin")').first().click();
+  await page.locator('button:has-text("Add folder")').first().click();
+  await page.locator("input[aria-label='Folder']").last().fill(ui.home);
+  await page.locator("select[aria-label='Access']").last().selectOption("write");
+  await page.locator("button[aria-label='Free: ~/.bashrc']").first().click();
+  await page.locator('button:has-text("Save")').last().click();
+  for (let i = 0; i < 100; i++) {
+    const { settings } = (await (await ui.api("/api/sandbox/settings")).json()) as any;
+    if (settings.writableSensitive) {
+      assert.deepEqual(settings.folders, [{ path: join(ui.home, ".cargo", "bin"), access: "read" }, { path: ui.home, access: "write" }]);
+      assert.deepEqual(settings.writableSensitive, [join(ui.home, ".bashrc")]);
+      break;
+    }
+    assert.ok(i < 99, "the settings were not saved");
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.deepEqual(errors, []);
+});

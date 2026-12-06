@@ -1,12 +1,16 @@
 // The sandbox's settings and what every running pi's bridge is told: the
-// folders a sandboxed session's tools may reach besides the project.
-import { TO_BRIDGE, type SandboxGrants } from "@pi2web/bridge";
+// folders a sandboxed session's tools may reach besides the project (patterns
+// expanded) and the sensitive places freed in them.
+import { MAX_SANDBOX_FOLDERS, TO_BRIDGE, type SandboxGrants } from "@pi2web/bridge";
 import { linkedWorktreeGitDir } from "@pi2web/git";
 import { findLauncher } from "@pi2web/sandbox";
 import type { ProcessManager, SessionProcess } from "@pi2web/server";
+import { isGlob } from "@pi2web/shared/path-glob";
 import { projectSandbox, type SandboxChoice } from "@pi2web/shared/sandbox-project";
 import { z } from "zod";
 import { foldersFor, type SandboxSettings, type SandboxStore } from "../models/sandbox-store.ts";
+import { expandPattern, freedPlaces } from "./grant-patterns.ts";
+import { existingSensitivePlaces, sensitivePlaces, toolFolderSuggestions } from "./sandbox-places.ts";
 
 /** A new session's choice when its project's cannot be read: on, so an unreadable file never starts one without it. */
 const UNREADABLE_CHOICE: SandboxChoice = { enabled: true, network: true };
@@ -36,7 +40,14 @@ export class SandboxService {
 
   async read() {
     const stored = await this.#store.read();
-    return { settings: stored.settings, home: this.#home, available: availability(), ...(stored.unreadable ? { unreadable: true } : {}) };
+    return {
+      settings: stored.settings,
+      home: this.#home,
+      available: availability(),
+      sensitive: await existingSensitivePlaces(this.#home),
+      suggestions: await toolFolderSuggestions(this.#home),
+      ...(stored.unreadable ? { unreadable: true } : {}),
+    };
   }
 
   /** Replaces the settings; running sandboxes are set up again with the new folders. */
@@ -50,14 +61,23 @@ export class SandboxService {
    * The folders for a process's own folder, never one its bridge names; the state folder stays hidden.
    * In a linked worktree (an isolated subagent's, one from the worktree picker) the main repository's
    * `.git` is writable too: git keeps the worktree's objects, refs and index there (T7.3/4).
+   * Patterns are expanded on this machine, so a remote process gets only the plain paths.
    */
   async grantsFor(proc: SessionProcess): Promise<SandboxGrants> {
     const { settings } = await this.#store.read();
     const gitDir = proc.remote ? undefined : await linkedWorktreeGitDir(proc.cwd);
+    const expanded = await Promise.all(
+      foldersFor(settings, proc.cwd).map(async (folder) =>
+        isGlob(folder.path) ? (proc.remote ? [] : (await expandPattern(folder.path)).map((path) => ({ path, access: folder.access }))) : [folder],
+      ),
+    );
+    const freed = settings.writableSensitive ?? [];
+    const places = sensitivePlaces(this.#home).map((place) => place.path);
     return {
-      folders: [...foldersFor(settings, proc.cwd), ...(gitDir ? [{ path: gitDir, access: "write" as const }] : [])],
+      folders: [...expanded.flat().slice(0, MAX_SANDBOX_FOLDERS), ...(gitDir ? [{ path: gitDir, access: "write" as const }] : [])],
       hidden: [this.#stateDir],
       outsideTools: settings.outsideTools ?? "ask",
+      writableSensitive: [...new Set([...freed.filter((entry) => !isGlob(entry)), ...freedPlaces(freed, places)])],
     };
   }
 

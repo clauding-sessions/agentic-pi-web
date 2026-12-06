@@ -181,6 +181,7 @@ export class SessionSandbox {
         extraHidden: [tmpdir(), ...(process.env.TMPDIR ? [process.env.TMPDIR] : []), ...session, ...grants.hidden],
         extraProtected: [...session, ...(this.socketDir ? [this.socketDir] : []), ...grants.hidden],
         folders: grants.folders,
+        writableSensitive: grants.writableSensitive ?? [],
         network: setting.network,
         platform: launcher.platform,
       });
@@ -262,7 +263,7 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 const plainPath = (path: unknown): path is string => typeof path === "string" && path.length <= 4096 && isAbsolute(path) && !CONTROL.test(path);
 
 function parseGrants(answer: unknown): SandboxGrants | undefined {
-  const a = answer as { folders?: unknown; hidden?: unknown; outsideTools?: unknown } | undefined;
+  const a = answer as { folders?: unknown; hidden?: unknown; outsideTools?: unknown; writableSensitive?: unknown } | undefined;
   // The settings' folders, and a linked worktree's git dir (modules/sandbox).
   if (!Array.isArray(a?.folders) || !Array.isArray(a.hidden) || a.folders.length > MAX_SANDBOX_FOLDERS + 1 || a.hidden.length > 10) return undefined;
   const folders: SandboxGrants["folders"] = [];
@@ -273,5 +274,12 @@ function parseGrants(answer: unknown): SandboxGrants | undefined {
   }
   if (!a.hidden.every(plainPath)) return undefined;
   if (a.outsideTools !== undefined && a.outsideTools !== "ask" && a.outsideTools !== "allow") return undefined;
-  return { folders, hidden: a.hidden as string[], ...(a.outsideTools ? { outsideTools: a.outsideTools } : {}) };
+  const freed = a.writableSensitive;
+  if (freed !== undefined && (!Array.isArray(freed) || freed.length > MAX_SANDBOX_FOLDERS || !freed.every(plainPath))) return undefined;
+  return {
+    folders,
+    hidden: a.hidden as string[],
+    ...(a.outsideTools ? { outsideTools: a.outsideTools } : {}),
+    ...(freed ? { writableSensitive: freed as string[] } : {}),
+  };
 }

@@ -1,6 +1,7 @@
 // The sandbox's settings, in `sandbox.json` in Pi2Web's state directory (pi
-// does not know them): the folders granted besides the project, and each
-// project's choice for new sessions. Read at every sandbox setup, so the
+// does not know them): the folders granted besides the project (paths or
+// patterns), the sensitive places freed in them, and each project's choice for
+// new sessions. Read at every sandbox setup, so the
 // parsed file is kept until its size or time changes. A missing file grants
 // nothing; a file that cannot be read grants nothing either (fail closed:
 // fewer folders, never more) and is reported until saved again.
@@ -8,10 +9,12 @@ import { constants } from "node:fs";
 import { mkdir, open, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { MAX_SANDBOX_FOLDERS } from "@pi2web/bridge";
+import { globProblem } from "@pi2web/shared/path-glob";
 import { z } from "zod";
 
 const FILE = "sandbox.json";
 export const MAX_SANDBOX_PROJECTS = 200;
+export const MAX_WRITABLE_SENSITIVE = 100;
 const MAX_BYTES = 1024 * 1024;
 
 // eslint-disable-next-line no-control-regex -- a path with one cannot be bound or shown safely
@@ -24,8 +27,14 @@ const PlainPath = z
   .max(4096)
   .refine((path) => isAbsolute(path) && !CONTROL.test(path) && resolve(path) === path, "must be a plain absolute path");
 
+/** A plain path, or a pattern with `*` and `?` within its parts (@pi2web/shared/path-glob). */
+const PathOrPattern = PlainPath.superRefine((path, ctx) => {
+  const problem = globProblem(path);
+  if (problem) ctx.addIssue({ code: "custom", message: problem });
+});
+
 export const FolderSchema = z.object({
-  path: PlainPath.refine((path) => path !== sep, "the whole system cannot be granted"),
+  path: PathOrPattern.refine((path) => path !== sep, "the whole system cannot be granted"),
   access: z.enum(["read", "write"]),
   /** Only for sessions in this project folder (or below it); every project when left out. */
   project: PlainPath.optional(),
@@ -45,6 +54,8 @@ export const SandboxSettingsSchema = z
     projects: z.array(ProjectSchema).max(MAX_SANDBOX_PROJECTS),
     /** Tools outside the sandbox (other extensions', MCP) in a sandboxed session: asked about (the default) or run unasked (T8.1/1). */
     outsideTools: z.enum(["ask", "allow"]).optional(),
+    /** Sensitive places freed (T8.1/8): writable in a folder granted for writing, or a socket folder reachable in a grant. */
+    writableSensitive: z.array(PathOrPattern).max(MAX_WRITABLE_SENSITIVE).optional(),
   })
   .refine((settings) => new Set(settings.projects.map((project) => project.path)).size === settings.projects.length, "a project is listed twice");
 

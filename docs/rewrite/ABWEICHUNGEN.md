@@ -41,7 +41,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T7.2 |  |  | 1 |
 | T7.3 | 4 |  | 7 |
 | T7.4 | 4 |  | 3 |
-| T8.1 | 5 |  | 3 |
+| T8.1 | 3 |  | 5 |
 | T9.1 | 7 |  | 2 |
 | T9.2 | 8 | 1 | 1 |
 | T9.3 | 7 |  | 3 |
@@ -66,8 +66,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.4 | 3 | 1 |  |
 | T14.5 | 6 |  |  |
 | T14.6 | 7 | 1 |  |
-| T14.7 | 5 |  |  |
-| **Summe** | **191** | **20** | **57** |
+| T14.7 | 7 |  |  |
+| **Summe** | **191** | **20** | **59** |
 
 ---
 
@@ -196,9 +196,9 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 ### T8.1 Session-Sandbox
 - **T8.1/1** · erledigt (T14.7) · Werkzeuge anderer Extensions und von pi gestartete MCP-Server laufen außerhalb der Sandbox. Seit T14.7 fragt eine Sandbox-Session vor jedem solchen Aufruf; ein Schalter in Settings › Sandbox lässt sie ohne Nachfrage laufen (siehe T14.7/5). Dass sie außerhalb laufen, bleibt (MCP-Server in der Sandbox sind nicht lösbar).
 - **T8.1/2** · erledigt (T8.1 Teil 2b) · Sandbox nur pro Session statt pro Projekt; jetzt gibt es die Vorgabe pro Projekt.
-- **T8.1/3** · offen · Außerhalb der Home bleibt das System lesbar (`/etc`, `/opt`, `/srv`, `/mnt`); Werkzeuge in der Home (`~/.local/bin`, nvm, cargo) fehlen in der Sandbox.
+- **T8.1/3** · erledigt (T14.7) · Außerhalb der Home bleibt das System lesbar (`/etc`, `/opt`, `/srv`, `/mnt`); Werkzeuge in der Home (`~/.local/bin`, nvm, cargo) fehlen in der Sandbox. Seit T14.7 sind `/mnt`, `/media` und `/srv` (macOS `/Volumes`) verborgen; Settings › Sandbox schlägt die Werkzeug-Ordner der Home zum Lesen vor, und ein freigegebener Pfad darf ein Muster sein (siehe T14.7/6). `/etc` und `/opt` bleiben lesbar.
 - **T8.1/4** · offen · macOS: Profil erzeugt und per Unit-Test geprüft, auf einem Mac noch nicht gelaufen.
-- **T8.1/8** · offen · Eine Schreib-Freigabe für die Home oder einen Ordner mit Startdateien lässt Befehle Dateien ändern, die später außerhalb der Sandbox laufen; eine Freigabe von `/run` oder einem Ordner mit Docker-Socket öffnet den Weg hinaus. Entscheidung des Nutzers; die UI warnt.
+- **T8.1/8** · erledigt (T14.7) · Eine Schreib-Freigabe für die Home oder einen Ordner mit Startdateien lässt Befehle Dateien ändern, die später außerhalb der Sandbox laufen; eine Freigabe von `/run` oder einem Ordner mit Docker-Socket öffnet den Weg hinaus. Seit T14.7 bleiben Startdateien, Schlüssel und Werkzeug-Ordner in jeder Schreib-Freigabe nur lesbar und Socket-Ordner in jeder Freigabe verborgen; Settings › Sandbox gibt einzelne frei (siehe T14.7/7).
 - **T8.1/9** · offen · Die Liste freigegebener Ordner gilt global mit optionalem Projekt, nicht pro Session.
 - **T8.1/10** · offen · Ordner werden eingetippt, nicht ausgewählt.
 - **T8.1/11** · erledigt (T14.1) · Die Projekt-Vorgabe wendet der Browser an, nicht der Server: ein anderer Client, der `/api/agent/new` ohne `sandbox` ruft, startet ohne Sandbox.
@@ -467,3 +467,5 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T14.7/3** · offen · Chat only und ein Extension-Modell: Wählt man es (neue Session, Modellwechsel), sagt die Ablehnung, dass eine Extension es anbietet, wenn eine Session des Ordners mit Extensions oder der Kontrollprozess es kennt; sonst bleibt pi's „Model not found“. Wechselt eine Session mit so einem Modell nach Chat only, lehnt Pi2Web das nicht ab: pi nimmt sein Standardmodell, und die Session meldet beim Start, welches Modell fehlt und welches sie stattdessen nutzt. Diese Meldung kommt auch, wenn das Modell aus models.json gelöscht wurde (ohne Extensions nicht zu unterscheiden).
 - **T14.7/4** · offen · T14.7 kommt in mehreren Commits (Freigabe-Regeln, Werkzeuge außerhalb der Sandbox, Sandbox-Pfade und -Ordner, Runner).
 - **T14.7/5** · offen · Außerhalb der Sandbox zählen Werkzeuge anderer Extensions und MCP (pi's `mcp`-Werkzeug und `mcp__…`); pi's eigene Built-ins (Code mode, Tool-Suche) und Pi2Webs eigene Werkzeuge (Subagents, Workflows, `remote_task`) nicht, Code-mode-Aufrufe werden einzeln geprüft. Die Nachfrage kommt auch, wenn eine Regel erlaubt oder die Freigabe-Regeln aus sind; Verbieten-Regeln gehen vor. „In dieser Session erlauben“ gibt so ein Werkzeug für die Session frei (es hat keinen Befehl oder Pfad). Auf einem Remote-PC wird immer gefragt (dort gibt es den Schalter nicht, siehe T14.7c), außer seine Freigaben sind aus.
+- **T14.7/6** · offen · Muster in Settings › Sandbox: `*` und `?` innerhalb eines Pfadteils, kein `**`, der erste Teil ausgeschrieben (`/*/…` abgelehnt); wie in einer Shell trifft ein Muster einen Eintrag mit Punkt nur, wenn sein Teil mit Punkt beginnt. Der Server löst sie bei jedem Einrichten der Sandbox auf seinem Rechner auf, höchstens 50 Treffer je Muster und 100 Ordner insgesamt; ein Remote-Prozess bekommt nur die ausgeschriebenen Pfade. Die Vorschläge sind eine feste Liste von Werkzeug-Ordnern (nvm, Volta, fnm, Bun, Deno, Cargo, rustup, Go, pyenv, `~/.local/bin`, pnpm, SDKMAN), soweit vorhanden, ohne `~/.gitconfig` und `~/.npmrc` (können Tokens enthalten): Git in der Sandbox kennt den Benutzernamen nur, wenn man `~/.gitconfig` selbst freigibt.
+- **T14.7/7** · offen · Heikle Orte (`packages/sandbox/src/sensitive.ts`): Shell- und Sitzungs-Startdateien, `~/.gitconfig`, `~/.npmrc`, `~/.ssh`, `~/.gnupg`, Autostart, systemd-Units, `~/.local/bin`, Desktop-Einträge (macOS auch `~/Library/LaunchAgents`) bleiben in jeder Schreib-Freigabe nur lesbar, auch wenn es sie noch nicht gibt. Unter Linux wird dafür der Ordner, der eine fehlende Datei enthalten würde, auf oberster Ebene schreibgeschützt (seine Einträge behalten die Freigabe; bei mehr als 500 Einträgen der ganze Ordner): In einer beschreibbar freigegebenen Home lassen sich direkt in der Home keine neuen Dateien anlegen. macOS sperrt nur die Pfade selbst. Socket-Ordner (`/run`, `/var/run`, `~/.docker`) bleiben in jeder Freigabe verborgen, die sie enthält; eine Freigabe innerhalb eines Socket-Ordners (etwa `/run/user/1000/bus`) bleibt erreichbar, die UI warnt dort weiter. Freigeben geht per Schalter je vorhandenem Ort oder per Pfad oder Muster (`writableSensitive`); die Seite listet nur vorhandene Orte.
