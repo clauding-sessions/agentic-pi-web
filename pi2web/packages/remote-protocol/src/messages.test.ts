@@ -316,6 +316,30 @@ test("every method checks its parameters and its result", () => {
       badParams: { sessionId: "s1", message: "" },
       badResult: { title: "" },
     },
+    "session.tools.get": {
+      params: { sessionId: "s1" },
+      result: { tools: [{ name: "bash", description: "Runs a command", active: true }] },
+      badParams: { sessionId: "s1", extra: true },
+      badResult: { tools: [{ name: "bad name", description: "", active: true }] },
+    },
+    "session.tools.set": {
+      params: { sessionId: "s1", toolNames: ["read", "grep"] },
+      result: {},
+      badParams: { sessionId: "s1", toolNames: ["--all"].map((n) => `${n} `) },
+      badResult: { ok: true },
+    },
+    "session.sandbox.get": {
+      params: { sessionId: "s1" },
+      result: { enabled: true, network: false, state: "on" },
+      badParams: {},
+      badResult: { enabled: true, network: false, state: "on", folders: [] },
+    },
+    "session.sandbox.set": {
+      params: { sessionId: "s1", enabled: false, network: true },
+      result: { enabled: false, network: true, state: "off" },
+      badParams: { sessionId: "s1", enabled: true, network: true, folders: [{ path: "/", access: "write" }] },
+      badResult: { enabled: false, network: true, state: "maybe" },
+    },
   };
   assert.deepEqual(Object.keys(cases).sort(), Object.keys(METHODS).sort());
   for (const [method, c] of Object.entries(cases) as [keyof typeof METHODS, (typeof cases)[keyof typeof METHODS]][]) {

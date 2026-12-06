@@ -6,10 +6,13 @@
 // with /api/agent/new; until the page knows that choice it sends none, and the
 // server applies the project's (T8.1/11). A session may grant folders of its own
 // (T8.1/9): sent with set_sandbox (on/off alone keeps them) or, for a new
-// session, with /api/agent/new. A refusal is shown in the switch's menu.
+// session, with /api/agent/new. A refusal is shown in the switch's menu. On a
+// remote PC (T12.4/5) the switch reaches the session's pi there; its folders and
+// a project's choice are the PC's, so the menu leaves them out.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { sendAgentCommand } from "@/lib/api/agent";
 import { errorMessage } from "@/lib/errors";
+import { isRemotePath } from "@pi2web/shared/remote-ids";
 import { projectSandbox, type SandboxChoice } from "@pi2web/shared/sandbox-project";
 import { SANDBOX_OFF, withProjectSandbox, type SandboxStatus, type SessionFolder, type SessionSandboxChoice } from "@/lib/settings/sandbox";
 import { readSandboxSettings, saveSandboxSettings } from "@/lib/api/sandbox";
@@ -33,6 +36,8 @@ export interface SandboxControlState {
   /** Replaces the session's own folders. */
   onChangeFolders: (folders: SessionFolder[]) => void;
   onSaveProjectChoice: (choice: SandboxChoice) => void;
+  /** The session runs on a remote PC, which sets its folders. */
+  remote: boolean;
 }
 
 const sameChoice = (a: SandboxChoice, b: SandboxChoice) => a.enabled === b.enabled && (!a.enabled || a.network === b.network);
@@ -148,8 +153,9 @@ export function useSessionSandbox({ isNew, cwd, sessionIdRef }: Options) {
       onChange: (choice) => void changeSandbox(choice),
       onChangeFolders: (folders) => void changeSandbox({ enabled: sandbox.enabled, network: sandbox.network, folders }),
       onSaveProjectChoice: (choice) => void saveProjectSandbox(choice),
+      remote: cwd !== null && isRemotePath(cwd),
     }),
-    [sandbox, changing, error, projectChoice, changeSandbox, saveProjectSandbox],
+    [sandbox, changing, error, projectChoice, changeSandbox, saveProjectSandbox, cwd],
   );
   return { sandboxControl, applyStoredSandbox, refreshSandbox, newSessionSandbox };
 }

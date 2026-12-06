@@ -27,6 +27,7 @@ import { copySessionById } from "./fork.ts";
 import { validateAgentImages } from "./images.ts";
 import { applyModelChoice, modelRefusal, stateSummary, type ModelChoice } from "./model-choice.ts";
 import { trackLiveNotices } from "./live-notices.ts";
+import { remoteCommand } from "./remote-commands.ts";
 import { getSandbox, setSandbox } from "./sandbox.ts";
 import { SessionAdapter, type AdapterSink } from "./session-adapter.ts";
 import { expandSessionReferences, resolveSessionReferenceForSend } from "./session-reference.ts";
@@ -126,7 +127,7 @@ export class ChatService {
     if (command.type === "fork" || command.type === "clone") return copySessionById(this.#ctx, sessionId, command, (proc) => this.#adapters.get(proc));
     const proc = await this.#process(sessionId, command.type).catch((error: unknown) => rejectPrompt(error, command.type));
     if (proc.remote) {
-      const answer = remoteOnly(proc, command.type);
+      const answer = remoteCommand(this.#ctx.remote, proc, command);
       if (answer !== undefined) return answer;
     }
     switch (command.type) {
@@ -309,20 +310,6 @@ function systemPromptOf(proc: SessionProcess): Promise<string | undefined> {
     (answer) => answer.systemPrompt,
     () => undefined,
   );
-}
-
-/**
- * What a remote session answers here instead of its bridge (T12.4): its PC
- * sets the sandbox and the tools (at the start); fork, clone and moving to
- * another branch would make a session on this side. Undefined: as local.
- */
-function remoteOnly(proc: SessionProcess, type: string): unknown {
-  const rights = proc.remote?.rights;
-  // A sandbox the PC requires lets the network through unless a session chose otherwise (packages/bridge SessionSandbox).
-  if (type === "get_sandbox") return { enabled: rights?.sandbox ?? true, network: true, state: rights?.sandbox === false ? "off" : "on", reason: "Set on the remote PC." };
-  if (type === "set_sandbox" || type === "get_tools" || type === "set_tools") throw new ServiceError("conflict", "This is set on the remote PC.");
-  if (type === "fork" || type === "clone" || type === "navigate_tree") throw new ServiceError("conflict", "Not available for a remote session.");
-  return undefined;
 }
 
 /** Counts and flags only, never a message. A copy under way reads as a fork (a clone is one too). */

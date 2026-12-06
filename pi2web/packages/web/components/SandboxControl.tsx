@@ -27,7 +27,7 @@ const optionOf = (choice: SandboxChoice): Option => (!choice.enabled ? "off" : c
 
 const WARNING = "var(--warning)";
 
-export function SandboxControl({ sandbox, changing, error, disabled, projectChoice, onChange, onChangeFolders, onSaveProjectChoice, isMobile, controlSize, showLabel }: Props) {
+export function SandboxControl({ sandbox, changing, error, disabled, projectChoice, onChange, onChangeFolders, onSaveProjectChoice, remote, isMobile, controlSize, showLabel }: Props) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [foldersOpen, setFoldersOpen] = useState(false);
@@ -47,7 +47,7 @@ export function SandboxControl({ sandbox, changing, error, disabled, projectChoi
   const label = unavailable ? t("sandbox.unavailable") : t(`sandbox.option.${current}`);
   const color = unavailable || error ? WARNING : sandbox.enabled ? "var(--accent)" : "var(--text-muted)";
   const blocked = disabled || changing;
-  const differsFromProject = projectChoice !== null && optionOf(projectChoice) !== current;
+  const differsFromProject = !remote && projectChoice !== null && optionOf(projectChoice) !== current;
 
   const row: CSSProperties = {
     display: "flex", alignItems: "center", gap: 8,
@@ -127,19 +127,21 @@ export function SandboxControl({ sandbox, changing, error, disabled, projectChoi
               {sandbox.reason}
             </p>
           )}
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              setFoldersOpen(true);
-            }}
-            style={{ ...row, borderTop: "1px solid var(--border)", background: "none", color: "var(--text-muted)" }}
-          >
-            <span style={{ width: 10, flexShrink: 0 }} />
-            <span style={{ flex: 1 }}>{t("sandbox.sessionFolders")}</span>
-            {sandbox.folders?.length ? <span style={{ fontSize: 11, color: "var(--text-dim)", marginLeft: 8 }}>{sandbox.folders.length}</span> : null}
-          </button>
+          {!remote && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                setFoldersOpen(true);
+              }}
+              style={{ ...row, borderTop: "1px solid var(--border)", background: "none", color: "var(--text-muted)" }}
+            >
+              <span style={{ width: 10, flexShrink: 0 }} />
+              <span style={{ flex: 1 }}>{t("sandbox.sessionFolders")}</span>
+              {sandbox.folders?.length ? <span style={{ fontSize: 11, color: "var(--text-dim)", marginLeft: 8 }}>{sandbox.folders.length}</span> : null}
+            </button>
+          )}
           {differsFromProject && (
             <button
               type="button"

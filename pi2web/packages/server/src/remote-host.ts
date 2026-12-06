@@ -49,6 +49,21 @@ export interface RemoteOpened {
   remote: RemoteSessionInfo;
 }
 
+/** One of pi's tools of a remote session; `active` says which a run gets. */
+export interface RemoteTool {
+  name: string;
+  description: string;
+  active: boolean;
+}
+
+/** A remote session's sandbox as its bridge on the PC reports it; its folders stay on the PC. */
+export interface RemoteSandbox {
+  enabled: boolean;
+  network: boolean;
+  state: "off" | "on" | "unavailable";
+  reason?: string;
+}
+
 export interface RemoteSessionHost {
   ownsSession(sessionId: string): boolean;
   ownsPath(cwd: string): boolean;
@@ -62,6 +77,14 @@ export interface RemoteSessionHost {
   rights(sessionId: string): RemoteSessionInfo["rights"];
   /** The running session's model names it from its first message, on its PC (T12.8/1); undefined when it gave no title. */
   title(sessionId: string, firstMessage: string): Promise<string | undefined>;
+  /** The running session's tools, from its pi on the PC (T12.4/5). */
+  tools(sessionId: string): Promise<RemoteTool[]>;
+  /** Pins the session's tools on its PC (`[]`: none), or clears the pin. */
+  setTools(sessionId: string, toolNames: readonly string[] | undefined): Promise<void>;
+  /** The running session's sandbox; a runner before 1.5 answers with what its PC requires. */
+  sandbox(sessionId: string): Promise<RemoteSandbox>;
+  /** Turns the session's sandbox on or off on its PC; a sandbox the PC requires stays on. */
+  setSandbox(sessionId: string, choice: { enabled: boolean; network: boolean }): Promise<RemoteSandbox>;
 }
 
 /** A paired PC a task can be delegated to (T12.5): its folders as the PC names them. */

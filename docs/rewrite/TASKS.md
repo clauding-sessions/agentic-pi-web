@@ -1059,6 +1059,9 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - Monatsbudget pro PC: `ModelSettings.setBudget`/`budgetReached`, Ablehnung im `ModelProxy`, `PUT /api/remote/devices/:id/budget`, Feld in Settings › Remote (`RemoteBudget.tsx`).
     - Sicherheit: PLAN §8 E68, Bedrohungsmodell Remote R11. Abweichungen: T14.11/1–2.
     - Tests: `session-title.integration.test.ts` (echter Runner und pi, Mock-LLM), `model-proxy.test.ts` (Budget), `auto-title.test.ts`, `remote.test.mjs`.
+  - **Stand (Teil 3):** T12.4/5 erledigt.
+    - `session.tools.*` und `session.sandbox.*` (Protokoll 1.5) gehen an die Bridge der Session auf dem PC (`packages/runner/src/session-methods.ts`); auf dem Orchestrator `modules/remote/src/services/session-methods.ts`, im Chat `modules/chat/src/services/remote-commands.ts`. Das Sandbox-Menü blendet für Remote-Sessions Ordner und Projektvorgabe aus.
+    - Abweichung T14.11/3. Test: `session-methods.integration.test.ts` (echter Runner und pi; Pflicht-Sandbox bleibt an, Audit-Log).
 - [ ] **T14.12 Ebene „PC“ in der Sidebar** (T12.4/2)
 - [ ] **T14.13 Auf Remote-PCs schreiben und Worktrees** (T12.4/3)
 - [ ] **T14.14 Rest**

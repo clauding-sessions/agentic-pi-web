@@ -132,6 +132,14 @@ export class RunnerSessions {
   async method<M extends SessionMethod>(method: M, params: MethodParams<M>): Promise<MethodResult<M>> {
     const session = this.live(params.sessionId);
     if (!session) throw new RequestError("not_found", "No such session runs on the remote PC.");
+    // Changes to a session's sandbox or tools are the PC owner's to read later.
+    if (method === "session.sandbox.set") {
+      const { enabled, network } = params as MethodParams<"session.sandbox.set">;
+      this.host.identity.audit.record("session.sandbox", { sessionId: params.sessionId, enabled, network });
+    } else if (method === "session.tools.set") {
+      const { toolNames } = params as MethodParams<"session.tools.set">;
+      this.host.identity.audit.record("session.tools", { sessionId: params.sessionId, tools: toolNames ? toolNames.join(",").slice(0, 500) : "default" });
+    }
     return session.bridgeMethod(method, params);
   }
 

@@ -19,7 +19,7 @@ message: see "WireGuard" below.
 | 1.2 (T12.4) | the UI's reads (`sessions.list`, `session.read`, `files.*`, `git.*`), `rights` in the status |
 | 1.3 (T12.6) | the `model` channel, `models` in `session.start`, refusal reason `not_allowed` |
 | 1.4 (T12.7) | `maintenance.pi`, `maintenance.run`, `install` in the status; the transfer channel from the orchestrator |
-| 1.5 (T14.11) | methods on a running session, answered by its pi (`session.title`) |
+| 1.5 (T14.11) | methods on a running session, answered by its pi (`session.title`, `session.tools.*`, `session.sandbox.*`) |
 
 ## Connections and framing
 
@@ -105,6 +105,10 @@ comes as a full status.
 | `maintenance.pi` (1.4) | `{ command: list\|install\|update\|remove, source? }` | `{ exitCode, output, truncated }`: pi's own package command on the PC |
 | `maintenance.run` (1.4) | `{ script: update-runner\|update-pi, version, sha256, size, transferId }` | `{ exitCode, output, truncated, restart }`: the script, fetched over the transfer channel, run on the PC |
 | `session.title` (1.5) | `{ sessionId, message }` (at most 8 000 characters) | `{ title }` (or `null`): the running session's own model names it from its first message, through pi's model registry on the PC; no tools, no session entry |
+| `session.tools.get` (1.5) | `{ sessionId }` | `{ tools }`: pi's tools of the session (name, description up to 2 000 characters, active), at most 500 |
+| `session.tools.set` (1.5) | `{ sessionId, toolNames? }` | `{}`: pins the session's tools (`[]`: none), or clears the pin; recorded in the session and the runner's audit log |
+| `session.sandbox.get` (1.5) | `{ sessionId }` | `{ enabled, network, state, reason? }`; the session's own folders stay on the PC |
+| `session.sandbox.set` (1.5) | `{ sessionId, enabled, network }` | the same status; refused when the PC requires the sandbox and it would go off; recorded in the audit log |
 
 Renewing a device certificate: `device.key`, then `device.certificate` with
 what the CA signed. The old certificate stays valid until it expires. A
