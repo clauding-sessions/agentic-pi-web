@@ -10,7 +10,7 @@ export { PoolWaitTimeout, type PoolWait } from "./process-pool.ts";
 export { SessionProcess } from "./session-process.ts";
 export { childEnv } from "./child-env.ts";
 export { sessionsWithin } from "./session-folders.ts";
-export type { RemoteOpenTarget, RemoteOpened, RemotePc, RemoteSandbox, RemoteSessionHost, RemoteSessionInfo, RemoteSessionRow, RemoteTaskInput, RemoteTaskResult, RemoteTasks, RemoteTool } from "./remote-host.ts";
+export type { RemoteOpenTarget, RemoteOpened, RemotePc, RemotePcModels, RemoteSandbox, RemoteSessionHost, RemoteSessionInfo, RemoteSessionRow, RemoteTaskInput, RemoteTaskResult, RemoteTasks, RemoteTool } from "./remote-host.ts";
 export { PiOnceError, type ExportPiHtml, type PiCliOptions, type PiCliResult, type PiOnceOptions, type PiOnceResult, type RunPiCli } from "./pi-once.ts";
 export { InsecureStateError, loadSecrets, rotateSecrets } from "./secrets.ts";
 export { sse, type SseOptions, type SseSink } from "./sse.ts";

@@ -15,6 +15,7 @@ import { CertificatePemSchema, KeyPinSchema, PublicKeySchema, SignatureSchema } 
 import { WORKSPACE_METHODS } from "./workspace.ts";
 import { ModelOfferSchema } from "./model.ts";
 import { MAINTENANCE_METHODS, RunnerInstallSchema } from "./maintenance.ts";
+import { PC_MODEL_METHODS } from "./pc-models.ts";
 import { SESSION_METHODS } from "./session-methods.ts";
 
 const ModelFields = {
@@ -77,6 +78,7 @@ export const METHODS = {
   ...MAINTENANCE_METHODS,
   // 1.5 (T14.11): acting on a running session through its pi (session-methods.ts).
   ...SESSION_METHODS,
+  ...PC_MODEL_METHODS,
 } as const;
 
 export type Method = keyof typeof METHODS;

@@ -12,6 +12,7 @@ import { ChannelRefused, Waiters, openChannel } from "./channel.ts";
 import { ControlAnswers } from "./control.ts";
 import { Workspace } from "./workspace.ts";
 import { RunnerGate } from "./gate.ts";
+import { PcModels } from "./pc-models.ts";
 import { RunnerSessions } from "./runner-sessions.ts";
 import { ModelCalls } from "./model-calls.ts";
 import { Maintenance } from "./maintenance.ts";
@@ -68,6 +69,7 @@ export class Runner {
   private readonly connected = new Waiters();
   private readonly modelCalls: ModelCalls;
   private readonly updates: SelfUpdate;
+  private readonly models: PcModels;
   private pi: { path: string | undefined; version: string | null };
   connection: ConnectionState = "connecting";
 
@@ -83,6 +85,7 @@ export class Runner {
       ...(options.exit ? { exit: options.exit } : {}),
     });
     this.gate = new RunnerGate(options.dir, this.identity.audit, () => this.settings().approvals);
+    this.models = new PcModels({ piPath: () => this.pi.path, env: options.env });
     this.answers = new ControlAnswers({
       identity: this.identity,
       settings: () => this.settings(),
@@ -109,6 +112,7 @@ export class Runner {
       startSession: (spec) => this.sessions.start(spec),
       stopSession: (id) => this.sessions.stop(id),
       sessionMethod: (method, params) => this.sessions.method(method, params),
+      models: () => this.models.list(),
     });
     this.modelCalls = new ModelCalls({
       open: (callId) => openChannel(this.identity, { kind: "model", callId }, this.software()),

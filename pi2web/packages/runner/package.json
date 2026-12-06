@@ -17,6 +17,7 @@
     "@pi2web/files": "0.0.0",
     "@pi2web/git": "0.0.0",
     "@pi2web/permissions": "0.0.0",
+    "@pi2web/pi-config": "0.0.0",
     "@pi2web/pi-rpc": "0.0.0",
     "@pi2web/remote-protocol": "0.0.0",
     "@pi2web/remote-tls": "0.0.0",

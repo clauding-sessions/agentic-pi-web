@@ -19,7 +19,7 @@ message: see "WireGuard" below.
 | 1.2 (T12.4) | the UI's reads (`sessions.list`, `session.read`, `files.*`, `git.*`), `rights` in the status |
 | 1.3 (T12.6) | the `model` channel, `models` in `session.start`, refusal reason `not_allowed` |
 | 1.4 (T12.7) | `maintenance.pi`, `maintenance.run`, `install` in the status; the transfer channel from the orchestrator |
-| 1.5 (T14.11) | methods on a running session, answered by its pi (`session.title`, `session.tools.*`, `session.sandbox.*`) |
+| 1.5 (T14.11) | methods on a running session, answered by its pi (`session.title`, `session.tools.*`, `session.sandbox.*`), the PC's own models (`models.list`) |
 
 ## Connections and framing
 
@@ -108,6 +108,7 @@ comes as a full status.
 | `session.tools.get` (1.5) | `{ sessionId }` | `{ tools }`: pi's tools of the session (name, description up to 2 000 characters, active), at most 500 |
 | `session.tools.set` (1.5) | `{ sessionId, toolNames? }` | `{}`: pins the session's tools (`[]`: none), or clears the pin; recorded in the session and the runner's audit log |
 | `session.sandbox.get` (1.5) | `{ sessionId }` | `{ enabled, network, state, reason? }`; the session's own folders stay on the PC |
+| `models.list` (1.5) | `{}` | `{ offer, settings }`: the PC's available models (its own logins) in the offer's shape, and from pi's global settings there `enabledModels`, the default model and reasoning levels; a short pi with `--no-session`, kept 30 s |
 | `session.sandbox.set` (1.5) | `{ sessionId, enabled, network }` | the same status; refused when the PC requires the sandbox and it would go off; recorded in the audit log |
 
 Renewing a device certificate: `device.key`, then `device.certificate` with

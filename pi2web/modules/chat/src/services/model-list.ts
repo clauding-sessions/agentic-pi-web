@@ -131,13 +131,19 @@ export async function availableModels(proc: SessionProcess): Promise<PiModel[]> 
  */
 export async function selectorModels(ctx: ServerContext, cwd: string | undefined, all: boolean): Promise<ModelsData> {
   // A session whose folder is gone (pi will not open it): the composer names the folder and offers a fork.
-  // A remote PC's folder is never looked up here (T12.4): its session's pi lists the PC's models.
+  // A remote PC's folder is never looked up here (T12.4): its session's pi, or the PC, lists the PC's models.
   const local = cwd !== undefined && isAbsolute(cwd) && !isRemotePath(cwd);
   if (local && !(await stat(cwd).then((s) => s.isDirectory(), () => false))) {
     const { error, ...details } = cwdMissingBody(cwd);
     throw new ServiceError("invalid", error, details);
   }
-  const proc = (cwd && ctx.processes.sessions().find((p) => p.cwd === cwd)) || (await ctx.processes.control());
+  const open = cwd ? ctx.processes.sessions().find((p) => p.cwd === cwd) : undefined;
+  // A new session on a remote PC: the models it will have there, with the PC's scope and start (T12.4/7).
+  if (!open && cwd && isRemotePath(cwd)) {
+    const pc = await ctx.remote?.models(cwd).catch(() => undefined);
+    if (pc) return buildModelsData(pc.models, pc.settings, all);
+  }
+  const proc = open ?? (await ctx.processes.control());
   const agentDir = ctx.config.piAgentDir;
   const trusted = local ? await new TrustStore(agentDir).status(cwd, ctx.config.home).then((s) => s.trusted, () => false) : false;
   const [models, global, project, modelsJson] = await Promise.all([

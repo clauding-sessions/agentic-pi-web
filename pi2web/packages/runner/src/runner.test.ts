@@ -135,6 +135,7 @@ function host(dir: string, started: string[]): ControlHost {
     },
     stopSession: () => Promise.resolve(false),
     sessionMethod: () => Promise.reject(new Error("no sessions here")),
+    models: () => Promise.reject(new Error("no pi here")),
   };
 }
 

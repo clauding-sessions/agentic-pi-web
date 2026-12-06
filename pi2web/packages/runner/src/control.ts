@@ -43,6 +43,8 @@ export interface ControlHost {
   stopSession(id: string): Promise<boolean>;
   /** A method on one running session, answered by its pi (session-methods.ts, 1.5). */
   sessionMethod<M extends SessionMethod>(method: M, params: MethodParams<M>): Promise<MethodResult<M>>;
+  /** The PC's own models for the selector (pc-models.ts, 1.5). */
+  models(): Promise<MethodResult<"models.list">>;
 }
 
 /** The connection a request came on: the TLS socket (renewal proofs) and the listener key it used. */
@@ -110,6 +112,8 @@ export class ControlAnswers {
         return host.maintenance.pi(check.params as MethodParams<"maintenance.pi">);
       case "maintenance.run":
         return host.maintenance.run(check.params as MethodParams<"maintenance.run">);
+      case "models.list":
+        return host.models();
       case "listener.pins":
         try {
           host.identity.setPins((check.params as MethodParams<"listener.pins">).pins, connection.pin);

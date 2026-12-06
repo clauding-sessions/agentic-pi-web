@@ -1062,6 +1062,9 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
   - **Stand (Teil 3):** T12.4/5 erledigt.
     - `session.tools.*` und `session.sandbox.*` (Protokoll 1.5) gehen an die Bridge der Session auf dem PC (`packages/runner/src/session-methods.ts`); auf dem Orchestrator `modules/remote/src/services/session-methods.ts`, im Chat `modules/chat/src/services/remote-commands.ts`. Das Sandbox-Menü blendet für Remote-Sessions Ordner und Projektvorgabe aus.
     - Abweichung T14.11/3. Test: `session-methods.integration.test.ts` (echter Runner und pi; Pflicht-Sandbox bleibt an, Audit-Log).
+  - **Stand (Teil 4):** T12.4/7 erledigt.
+    - `models.list` (Protokoll 1.5, `packages/runner/src/pc-models.ts`): ein kurzes pi auf dem PC listet dessen Modelle im Format des Angebots (`buildOffer` liegt jetzt in `@pi2web/remote-protocol`, `pc-models.ts`). Der Modell-Selektor nimmt für einen neuen Remote-Ordner `modules/remote/src/services/pc-model-list.ts`.
+    - Abweichung T14.11/4. Test: `pc-model-list.integration.test.ts` (eigene Logins, Angebot, kein Schlüssel auf der Leitung).
 - [ ] **T14.12 Ebene „PC“ in der Sidebar** (T12.4/2)
 - [ ] **T14.13 Auf Remote-PCs schreiben und Worktrees** (T12.4/3)
 - [ ] **T14.14 Rest**

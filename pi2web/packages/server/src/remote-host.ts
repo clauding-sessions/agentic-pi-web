@@ -64,6 +64,12 @@ export interface RemoteSandbox {
   reason?: string;
 }
 
+/** A remote PC's models for the selector before a session runs there (T12.4/7), with pi's settings that choose the list. */
+export interface RemotePcModels {
+  models: { id: string; provider: string; name: string; reasoning: boolean; input: string[]; thinkingLevelMap?: Record<string, string | null> }[];
+  settings: { enabledModels?: string[]; defaultProvider?: string; defaultModel?: string; defaultThinkingLevel?: string; modelThinkingLevels?: Record<string, string> };
+}
+
 export interface RemoteSessionHost {
   ownsSession(sessionId: string): boolean;
   ownsPath(cwd: string): boolean;
@@ -85,6 +91,8 @@ export interface RemoteSessionHost {
   sandbox(sessionId: string): Promise<RemoteSandbox>;
   /** Turns the session's sandbox on or off on its PC; a sandbox the PC requires stays on. */
   setSandbox(sessionId: string, choice: { enabled: boolean; network: boolean }): Promise<RemoteSandbox>;
+  /** The models a new session in this remote folder can use; undefined when the PC cannot say (offline, runner before 1.5). */
+  models(cwd: string): Promise<RemotePcModels | undefined>;
 }
 
 /** A paired PC a task can be delegated to (T12.5): its folders as the PC names them. */

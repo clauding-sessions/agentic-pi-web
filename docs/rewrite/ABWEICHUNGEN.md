@@ -55,7 +55,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T12.1 | 5 |  | 2 |
 | T12.2 | 9 |  | 1 |
 | T12.3 | 8 |  | 3 |
-| T12.4 | 12 |  | 1 |
+| T12.4 | 11 |  | 2 |
 | T12.5 | 10 |  |  |
 | T12.6 | 10 |  | 2 |
 | T12.7 | 10 |  | 2 |
@@ -69,8 +69,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.7 | 9 |  |  |
 | T14.9 | 4 |  |  |
 | T14.10 | 4 |  |  |
-| T14.11 | 3 |  |  |
-| **Summe** | **181** | **20** | **82** |
+| T14.11 | 4 |  |  |
+| **Summe** | **181** | **20** | **83** |
 
 ---
 
@@ -362,7 +362,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T12.4/4** · offen · Lesen geht über Methoden des Kontrollkanals (Protokoll 1.2: `sessions.list`, `session.read`, `files.list`, `files.text`, `files.bytes`, `git.status`, `git.diff`), in Stücken bis 512 KiB, nicht über den Transferkanal. Der Runner prüft jeden Pfad gegen seine erlaubten Ordner (reale Pfade).
 - **T12.4/5** · erledigt (T14.11) · Rechte und Ordner eines PCs zeigt die Oberfläche nur an (Settings › Remote, Sandbox-Anzeige im Composer). `set_sandbox`, `get_tools` und `set_tools` antworten bei Remote-Sessions mit 409. Die Werkzeugauswahl gilt nur beim Start. Ist auf dem PC die Sandbox Pflicht, zeigt der Composer „an, mit Netz“. Seit T14.11 gehen `get_tools`, `set_tools`, `get_sandbox` und `set_sandbox` über die Kontrollmethoden `session.tools.*` und `session.sandbox.*` (Protokoll 1.5) an das pi der Session auf dem PC; der PC behält seine Regeln (T14.11/3).
 - **T12.4/6** · offen · Für Remote-Sessions gibt es nicht: Fork, Klonen, `navigate_tree`, Side-Chat, HTML-Export, Löschen (409 mit Hinweis auf den PC), Fork aus der Sidebar und #-Verweise. Umbenennen geht; eine geschlossene Session wird dafür auf dem PC fortgesetzt.
-- **T12.4/7** · offen · Modelle: Vor dem Start zeigt die Auswahl die Modelle des Orchestrators. Danach stellt `set_model` über RPC das Modell auf dem PC um; pi auf dem PC entscheidet, ob es verfügbar ist. Eigene Zugangsdaten pro Gerät kommen mit T12.6.
+- **T12.4/7** · erledigt (T14.11) · Modelle: Vor dem Start zeigt die Auswahl die Modelle des Orchestrators. Danach stellt `set_model` über RPC das Modell auf dem PC um; pi auf dem PC entscheidet, ob es verfügbar ist. Eigene Zugangsdaten pro Gerät kommen mit T12.6. Seit T14.11 zeigt die Auswahl vor dem Start die Modelle, die die Session auf dem PC haben wird: bei eigenen Logins die des PCs (`models.list`, Protokoll 1.5), sonst das Angebot des Orchestrators mit seinem Standardmodell (T14.11/4).
 - **T12.4/8** · offen · Verbindungsabbruch: Die Session bleibt offen und ist in der Sidebar als getrennt markiert (`remoteDisconnectedSessionIds`). Solange sie getrennt ist, schließt der Idle-Timer sie nicht. Stoppt der Orchestrator, laufen die Remote-Läufe weiter. Ein `resync` des Stroms wird nur als Problem gemeldet; das Transkript kommt beim nächsten Öffnen aus der Session-Datei des PCs.
 - **T12.4/9** · offen · Einladungen ohne QR-Code (T12.2/1): Settings › Remote zeigt den fertigen Befehl `printf '%s\n' '<Einladung>' | pi2web-runner pair --folder <Ordner>` mit Kopier-Knopf (die Einladung über stdin, T11.1/7). Ein QR-Code bräuchte eine Abhängigkeit, und der Runner läuft meist auf einem PC ohne Kamera.
 - **T12.4/10** · offen · Benachrichtigungen laufen wie bei lokalen Sessions über `agent_settled` des Servers. Für den Verlust der Verbindung gibt es keine eigene Benachrichtigung, nur die Markierung in der Sidebar.
@@ -494,3 +494,4 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T14.11/1** · offen · Der automatische Titel einer Remote-Session entsteht auf dem PC mit dem Modell der laufenden Session (`session.title`, Protokoll 1.5), nicht mit dem eingestellten Titelmodell des Orchestrators (Settings › Sessions): Ein PC mit eigenen Logins zahlt den Titel bei seinem Anbieter, ein PC mit den Modellen des Orchestrators über den Modell-Proxy (zählt zur Nutzung und zum Budget des PCs). Ein Runner vor 1.5 gibt keinen Titel (Warnung im Log, die Session bleibt unbenannt); der Titel wird höchstens 110 s abgewartet.
 - **T14.11/2** · offen · Das Monatsbudget gilt in der Preiseinheit von pi's Modell-Liste (USD) und für den Kalendermonat in UTC. Geprüft wird bei jeder neuen Modellanfrage: Ein laufender Aufruf läuft zu Ende, gleichzeitige Aufrufe (bis 8) können das Budget um ihre Kosten überschreiten. Die Ablehnung (`not_allowed`) nennt das Budget und wird von pi nicht wiederholt. Das Budget bleibt stehen, wenn der PC zurück auf eigene Logins geht, und verschwindet beim Widerruf. Das Feld erscheint im Modus „Modelle des Orchestrators“ oder wenn ein Budget gesetzt ist; Änderungen stehen im Audit-Log (`device.budget`).
 - **T14.11/3** · offen · Werkzeuge und Sandbox einer Remote-Session: Umschalten geht nur bei laufender Session und nicht während eines Laufs. „Nur Chat“ (keine Werkzeuge) ist auf dem PC ein leerer Werkzeug-Pin, kein Neustart ohne Extensions, Skills und MCP wie hier. Eigene Sandbox-Ordner einer Session und „als Projektvorgabe speichern“ gibt es für Remote-Sessions nicht; die Ordner kommen aus der Freigabeliste des PCs (E48), das Menü blendet beides aus. Eine neue Remote-Session startet mit der Vorgabe des PCs, die Wahl im Composer gilt erst danach. Ein Runner vor 1.5 zeigt weiter nur an, was der PC verlangt, und ändert nichts (409 mit Hinweis auf das Update). Jede Änderung steht im Audit-Log des PCs (`session.tools`, `session.sandbox`).
+- **T14.11/4** · offen · Die Modelle eines PCs mit eigenen Logins fragt der Runner bei einem kurzen pi (`--no-session`) ab und hält die Antwort 30 s; Scope und Start kommen aus pi's globalen Einstellungen auf dem PC, nicht aus denen des Projekts. Ein PC, der offline ist oder einen Runner vor 1.5 hat, zeigt wie bisher die Modelle dieses Rechners. Anzeigenamen der Provider gibt es für Remote-PCs nicht, die Auswahl zeigt die Provider-Id.

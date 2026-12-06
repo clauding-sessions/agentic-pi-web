@@ -6,8 +6,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { LIMITS } from "@pi2web/remote-protocol";
-import { buildOffer, ModelProxy } from "./model-proxy.ts";
+import { buildOffer, LIMITS } from "@pi2web/remote-protocol";
+import { ModelProxy } from "./model-proxy.ts";
 import { ModelSettings } from "../models/model-settings.ts";
 
 const dir = (t: { after(fn: () => void): void }) => {

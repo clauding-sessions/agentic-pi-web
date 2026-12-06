@@ -8,21 +8,11 @@
 // (ModelSettings, T11.1/6) gets no new call; one already running finishes.
 //
 // The offer lists only what pi needs to show and size a model: ids, names,
-// reasoning levels, inputs, prices, limits.
+// reasoning levels, inputs, prices, limits (buildOffer, remote-protocol).
 import { MODEL_CONTEXT_PART_CHARS, MODEL_EVENT, TO_BRIDGE } from "@pi2web/bridge";
-import { getAvailableModels, type ModelInfo } from "@pi2web/pi-rpc";
+import { getAvailableModels } from "@pi2web/pi-rpc";
 import { globalSettingsPath, readSettingsLenient } from "@pi2web/pi-config";
-import {
-  CHANNELS,
-  LIMITS,
-  ModelOfferSchema,
-  ModelStreamEventSchema,
-  OfferedModelSchema,
-  type ModelCall,
-  type ModelOffer,
-  type ModelToOrchestrator,
-  type OfferedModel,
-} from "@pi2web/remote-protocol";
+import { buildOffer, CHANNELS, LIMITS, ModelStreamEventSchema, type ModelCall, type ModelOffer, type ModelToOrchestrator } from "@pi2web/remote-protocol";
 import { Link, type DeviceRecord, type FramedSocket, type LinkTiming } from "@pi2web/remote-tls";
 import type { ProcessManager } from "@pi2web/server";
 import { z } from "zod";
@@ -47,40 +37,6 @@ export interface ModelProxyDeps {
   agentDir: string;
   timing?: Partial<LinkTiming>;
   audit(event: string, fields: Record<string, string>): void;
-}
-
-/** pi's model object as the offer carries it; undefined for one the offer cannot describe. */
-export function offeredModel(model: ModelInfo): OfferedModel | undefined {
-  const m = model as ModelInfo & { cost?: Record<string, unknown>; maxTokens?: unknown };
-  const price = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0);
-  const input = (m.input ?? ["text"]).filter((kind): kind is "text" | "image" => kind === "text" || kind === "image");
-  const parsed = OfferedModelSchema.safeParse({
-    id: m.id,
-    name: m.name || m.id,
-    reasoning: m.reasoning === true,
-    ...(m.thinkingLevelMap ? { thinkingLevelMap: m.thinkingLevelMap } : {}),
-    input: input.length > 0 ? input : ["text"],
-    cost: { input: price(m.cost?.input), output: price(m.cost?.output), cacheRead: price(m.cost?.cacheRead), cacheWrite: price(m.cost?.cacheWrite) },
-    contextWindow: m.contextWindow,
-    maxTokens: m.maxTokens,
-  });
-  return parsed.success ? parsed.data : undefined;
-}
-
-/** The offer from pi's available models (providers with a working login), grouped by provider and bounded. */
-export function buildOffer(models: readonly ModelInfo[]): ModelOffer {
-  const providers = new Map<string, OfferedModel[]>();
-  let count = 0;
-  for (const model of models) {
-    const offered = offeredModel(model);
-    if (!offered || count >= LIMITS.offeredModels || !/^[\w.-]{1,100}$/.test(model.provider)) continue;
-    const list = providers.get(model.provider) ?? [];
-    if (!providers.has(model.provider) && providers.size >= LIMITS.offeredProviders) continue;
-    providers.set(model.provider, list);
-    list.push(offered);
-    count++;
-  }
-  return ModelOfferSchema.parse({ providers: [...providers].map(([id, list]) => ({ id, models: list })) });
 }
 
 const offers = (offer: ModelOffer, provider: string, modelId: string) => offer.providers.some((p) => p.id === provider && p.models.some((m) => m.id === modelId));

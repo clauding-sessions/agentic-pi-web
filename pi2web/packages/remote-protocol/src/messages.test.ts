@@ -340,6 +340,12 @@ test("every method checks its parameters and its result", () => {
       badParams: { sessionId: "s1", enabled: true, network: true, folders: [{ path: "/", access: "write" }] },
       badResult: { enabled: false, network: true, state: "maybe" },
     },
+    "models.list": {
+      params: {},
+      result: { offer: { providers: [] }, settings: { defaultProvider: "anthropic", defaultModel: "m1", enabledModels: ["anthropic/*"] } },
+      badParams: { cwd: "/" },
+      badResult: { offer: { providers: [] }, settings: { apiKey: "secret" } },
+    },
   };
   assert.deepEqual(Object.keys(cases).sort(), Object.keys(METHODS).sort());
   for (const [method, c] of Object.entries(cases) as [keyof typeof METHODS, (typeof cases)[keyof typeof METHODS]][]) {

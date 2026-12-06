@@ -6,12 +6,13 @@
 // holds, on its own as soon as its channel is back, so a run that ends while
 // nobody watches still notifies.
 import { RpcClient } from "@pi2web/pi-rpc";
-import { ProcessError, type ProcessManager, type RemoteOpenTarget, type RemoteOpened, type RemoteSandbox, type RemoteSessionHost, type RemoteSessionInfo, type RemoteSessionRow, type RemoteTool } from "@pi2web/server";
+import { ProcessError, type ProcessManager, type RemoteOpenTarget, type RemoteOpened, type RemotePcModels, type RemoteSandbox, type RemoteSessionHost, type RemoteSessionInfo, type RemoteSessionRow, type RemoteTool } from "@pi2web/server";
 import { isRemotePath, isRemoteSessionId, parseRemotePath, parseRemoteSessionId, remotePath, remoteSessionId } from "@pi2web/shared/remote-ids";
 import type { ModelOffer } from "@pi2web/remote-protocol";
 import type { RemoteConnections } from "./connections.ts";
 import { RemoteRequestError } from "./device-control.ts";
 import type { RemoteReads } from "./remote-reads.ts";
+import { pcModelList } from "./pc-model-list.ts";
 import { RemoteSessionMethods } from "./session-methods.ts";
 import type { RemoteSessionStream } from "./session-stream.ts";
 import { RemoteTransport } from "./transport.ts";
@@ -93,6 +94,10 @@ export class RemoteSessions implements RemoteSessionHost {
 
   setSandbox(sessionId: string, choice: { enabled: boolean; network: boolean }): Promise<RemoteSandbox> {
     return this.methods.setSandbox(sessionId, choice);
+  }
+
+  models(cwd: string): Promise<RemotePcModels | undefined> {
+    return pcModelList(this.deps, cwd);
   }
 
   async open(target: RemoteOpenTarget): Promise<RemoteOpened> {
