@@ -44,7 +44,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T8.1 | 1 |  | 7 |
 | T9.1 | 6 |  | 3 |
 | T9.2 | 7 | 1 | 2 |
-| T9.3 | 5 |  | 5 |
+| T9.3 | 4 |  | 6 |
 | T9.4 | 5 | 2 | 2 |
 | T9.5 | 7 |  | 4 |
 | T9.6 | 6 |  |  |
@@ -67,7 +67,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.5 | 6 |  |  |
 | T14.6 | 7 | 1 |  |
 | T14.7 | 9 |  |  |
-| **Summe** | **181** | **20** | **71** |
+| **Summe** | **180** | **20** | **72** |
 
 ---
 
@@ -240,7 +240,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T9.3/7** · erledigt (T14.3) · `models_list` des Builders lieferte keine Preise. pi's Modelle tragen `cost` auch über RPC; seit T14.3 nennt die Liste Dollar je Million Ein- und Ausgabe-Tokens, wo pi sie kennt.
 - **T9.3/8** · offen · Werkzeugfehler: Engine-Meldungen als „Error: …“, alles andere „The tool failed.“ statt `String(error)`; `/pi2web-bridge` als Builder-Nachricht 400, eine von pi abgelehnte Nachricht 502.
 - **T9.3/9** · erledigt (T9.5) · Pi-Session-Node (`host.sessions`) und Löschen der Agent-Sessions beim Prunen (`host.deleteSessions`) sind über eine Übergabe aus dem Sessions-Modul verdrahtet (siehe T9.5/5 und T9.5/6).
-- **T9.3/10** · offen · Nicht gegen das echte pi übernommen: Golden-Prompt-Wiedergabe A3b.1 (aufgezeichnete Modellantworten) und aus A3.1/A3.2 alles außer „Sub-Workflow als Werkzeug“ (Subagents mit eigenen Modellen, Structured-Output-Korrektur, Fallback-Modell, persistente Session, Worktree, Budget, `forkTemplate`); deren Engine-Logik decken die Unit-Tests aus T9.1 ab.
+- **T9.3/10** · erledigt (T14.8) · Nicht gegen das echte pi übernommen: Golden-Prompt-Wiedergabe A3b.1 (aufgezeichnete Modellantworten) und aus A3.1/A3.2 alles außer „Sub-Workflow als Werkzeug“ (Subagents mit eigenen Modellen, Structured-Output-Korrektur, Fallback-Modell, persistente Session, Worktree, Budget, `forkTemplate`); deren Engine-Logik decken die Unit-Tests aus T9.1 ab. Seit T14.8 laufen alle gegen das echte pi: A3b.1 mit Pi Webs aufgezeichneten Schritten (`src/workflow-builder-golden.integration.test.ts`), A3.1/A3.2 in `src/workflow-agent-a3*.integration.test.ts`. Der MCP-Server im A3.1-Test ist `exposure: "direct"`: pi's MCP bietet sonst nur `tool_search` an, nicht seine Werkzeuge.
 
 ### T9.4 Öffentlicher Listener (W1, W2)
 - **T9.4/1** · erledigt (T14.8) · Der öffentliche Listener läuft, sobald er konfiguriert ist (Standard: 127.0.0.1:31416), nicht erst, wenn ein Workflow mit Webhook, Formular oder Chat aktiv ist (PLAN §3 sah das vor). Grund: ein Portkonflikt beim Aktivieren würde Webhooks still brechen; so fällt er beim Start auf. Seit T14.8 ist der Standard-Port `P2W_PORT + 1` (bei `P2W_PORT=0` ebenfalls 0); über 65535 bricht der Start mit einer Meldung ab.

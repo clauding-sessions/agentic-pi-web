@@ -13,6 +13,7 @@ import { ChosenFolders } from "@pi2web/files";
 import { startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
 import { realPiTestApp, skipWithoutPi as skip } from "@pi2web/server/testing";
 import { MODULES } from "./modules.ts";
+import { firstUser, json, toolNames, until } from "./workflow-agent.test-support.ts";
 
 let llm: MockLlm;
 let home: string;
@@ -20,8 +21,6 @@ let project: string;
 const agentDir = () => join(home, "agent");
 
 const textOf = (message: any): string => (typeof message?.content === "string" ? message.content : (message?.content ?? []).map((p: any) => p.text ?? "").join(""));
-const toolNames = (request: any): string[] => (request.tools ?? []).map((tool: any) => tool.function?.name ?? tool.name).sort();
-const firstUser = (request: any): string => textOf(request.messages?.find((m: any) => m.role === "user"));
 const toolResults = (request: any): string[] => (request.messages ?? []).filter((m: any) => m.role === "tool").map(textOf);
 
 before(async () => {
@@ -57,15 +56,6 @@ after(async () => {
   rmSync(home, { recursive: true, force: true });
 });
 
-const json = async (res: Response | Promise<Response>): Promise<any> => (await res).json();
-
-async function until<T>(read: () => T | Promise<T>, what: string, ms = 60_000): Promise<NonNullable<T>> {
-  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) {
-    const value = await read();
-    if (value) return value as NonNullable<T>;
-  }
-  throw new Error(`timed out waiting for ${what}`);
-}
 
 const main = (node: string) => ({ node, type: "main", index: 0 });
 

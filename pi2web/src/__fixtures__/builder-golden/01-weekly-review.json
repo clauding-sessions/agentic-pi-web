@@ -1,0 +1,36 @@
+{
+  "prompt": "Jeden Montag um 8 Uhr soll mein Agent 'Reviewer' die offenen Branches in Projekt X prüfen und mir eine Push-Zusammenfassung schicken.",
+  "steps": [
+    { "tool": "workflow_get", "args": {} },
+    { "tool": "agent_profiles_list", "args": {} },
+    { "tool": "projects_list", "args": {} },
+    { "tool": "node_type_get", "args": { "type": "pi.scheduleTrigger" } },
+    {
+      "tool": "workflow_propose",
+      "args": {
+        "summary": "Every Monday at 08:00 the Reviewer agent checks the open branches in project X and sends a push summary.",
+        "workflow": {
+          "name": "Weekly branch review",
+          "nodes": [
+            { "name": "Every Monday 08:00", "type": "pi.scheduleTrigger", "parameters": { "rules": { "rule": [{ "interval": "cron", "expression": "0 8 * * 1" }] } } },
+            { "name": "Review branches", "type": "pi.agent", "parameters": { "agentProfile": "reviewer", "cwd": "{{PROJECT}}", "prompt": "Review the open branches and summarise what needs attention.", "limits": { "maxTurns": 30, "maxCostUsd": 2 } } },
+            { "name": "Push summary", "type": "pi.notify", "parameters": { "title": "Branch review", "body": "={{ $json.text }}" } }
+          ],
+          "connections": {
+            "Every Monday 08:00": { "main": [[{ "node": "Review branches", "type": "main", "index": 0 }]] },
+            "Review branches": { "main": [[{ "node": "Push summary", "type": "main", "index": 0 }]] }
+          }
+        }
+      }
+    },
+    { "tool": "workflow_test_run", "args": { "proposalId": "{{PROPOSAL}}" } },
+    { "text": "Every Monday at 08:00 the Reviewer checks the branches and you get a push summary." }
+  ],
+  "expect": {
+    "nodeTypes": ["pi.scheduleTrigger", "pi.agent", "pi.notify"],
+    "edges": [["pi.scheduleTrigger", "pi.agent", "main"], ["pi.agent", "pi.notify", "main"]],
+    "parameters": [["pi.agent", "agentProfile", "reviewer"], ["pi.scheduleTrigger", "rules.rule.0.expression", "0 8 * * 1"]],
+    "forbidden": ["core.executeWorkflow"],
+    "testRun": { "status": "success", "dryRun": true }
+  }
+}

@@ -1026,6 +1026,9 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - `workflowRunLaunch` (`@pi2web/shared/workflow-session`) nimmt pis aufgelöste Listen wie `subagentLaunch`; `session-relation.ts` löst Skills und Extensions nach Namen für beide über denselben Resolver auf; Pi Webs `extensionToolSelectors` werden beim Lesen zu `extensionTools`.
     - Die Bridge engt die Extension-Werkzeuge auch für Workflow-Agents ein (`subagent-tools.ts`, erster workflow-run-Eintrag).
     - Tests: `workflow-session.test.ts`, `subagent-tools.test.ts`, `src/workflow-agent-resources.integration.test.ts` (echtes pi).
+  - **Stand (Teil 5):** T9.3/10 erledigt.
+    - Gegen das echte pi: A3.1 (Profil mit zwei Subagents auf den Modellen ihrer Nodes, Skill und MCP-Server nach Namen), `forkTemplate`, Fenster-Gedächtnis, Structured-Output-Korrektur, Fallback-Modell, persistente Session, Worktree, Budget (`src/workflow-agent-a3*.integration.test.ts`) und die Golden-Prompts A3b.1 mit Pi Webs aufgezeichneten Schritten (`src/workflow-builder-golden.integration.test.ts`).
+    - Gemeinsame Helfer der Agent-Tests in `src/workflow-agent.test-support.ts`; die älteren Agent-Tests nutzen sie.
 - [ ] **T14.9 Plugin-Prozess für Workflow-Plugins** (T9.5/3, W4)
 - [ ] **T14.10 Code-Node in der OS-Sandbox** (T11.1/3, W3)
 - [ ] **T14.11 Remote**

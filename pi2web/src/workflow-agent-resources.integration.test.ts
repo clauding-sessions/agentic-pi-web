@@ -14,6 +14,7 @@ import { subagentResolver } from "@pi2web/module-subagents";
 import { startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
 import { realPiTestApp, skipWithoutPi as skip } from "@pi2web/server/testing";
 import { MODULES } from "./modules.ts";
+import { firstUser, json, systemOf, toolNames } from "./workflow-agent.test-support.ts";
 
 let llm: MockLlm;
 let home: string;
@@ -21,10 +22,6 @@ let project: string;
 const agentDir = () => join(home, "agent");
 const quiet = { info() {}, warn() {}, error() {}, debug() {} };
 
-const textOf = (content: any): string => (typeof content === "string" ? content : (content ?? []).map((p: any) => p.text ?? "").join(""));
-const systemOf = (request: any): string => textOf(request.messages?.find((m: any) => m.role === "system" || m.role === "developer")?.content) + textOf(request.system);
-const firstUser = (request: any): string => textOf(request.messages?.find((m: any) => m.role === "user")?.content);
-const toolNames = (request: any): string[] => (request.tools ?? []).map((tool: any) => tool.function?.name ?? tool.name).sort();
 
 before(async () => {
   if (skip) return;
@@ -49,7 +46,6 @@ after(async () => {
   rmSync(home, { recursive: true, force: true });
 });
 
-const json = async (res: Response | Promise<Response>): Promise<any> => (await res).json();
 
 async function runToEnd(t: Parameters<typeof realPiTestApp>[0], prompt: string, subNodes: { name: string; type: string; connection: string; parameters: Record<string, unknown> }[]) {
   const { call } = realPiTestApp(t, [...MODULES], home, agentDir(), {

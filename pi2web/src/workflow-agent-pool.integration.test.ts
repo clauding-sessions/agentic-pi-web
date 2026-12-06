@@ -12,6 +12,7 @@ import { ChosenFolders } from "@pi2web/files";
 import { startMockLlm, writeMockAgentDir, type MockLlm } from "@pi2web/pi-rpc/testing";
 import { realPiTestApp, skipWithoutPi as skip } from "@pi2web/server/testing";
 import { MODULES } from "./modules.ts";
+import { json, until } from "./workflow-agent.test-support.ts";
 
 let llm: MockLlm;
 let home: string;
@@ -37,15 +38,6 @@ after(async () => {
   rmSync(home, { recursive: true, force: true });
 });
 
-const json = async (res: Response | Promise<Response>): Promise<any> => (await res).json();
-
-async function until<T>(read: () => T | Promise<T>, what: string, ms = 60_000): Promise<NonNullable<T>> {
-  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 50))) {
-    const value = await read();
-    if (value) return value as NonNullable<T>;
-  }
-  throw new Error(`timed out waiting for ${what}`);
-}
 
 const agentFlow = (name: string, limits: Record<string, number> = {}, prompt = "write something") => ({
   name,
