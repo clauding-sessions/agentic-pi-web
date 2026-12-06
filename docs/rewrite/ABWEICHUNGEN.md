@@ -50,7 +50,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T9.6 | 6 |  |  |
 | T10.1 | 9 | 1 | 2 |
 | T10.2 | 4 |  |  |
-| T11.1 | 5 | 1 | 1 |
+| T11.1 | 4 | 1 | 2 |
 | T12.0 | 5 | 2 |  |
 | T12.1 | 5 |  | 2 |
 | T12.2 | 9 |  | 1 |
@@ -68,7 +68,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.6 | 7 | 1 |  |
 | T14.7 | 9 |  |  |
 | T14.9 | 4 |  |  |
-| **Summe** | **182** | **20** | **74** |
+| T14.10 | 4 |  |  |
+| **Summe** | **185** | **20** | **75** |
 
 ---
 
@@ -302,7 +303,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 ### T11.1 Sicherheits-Review
 - **T11.1/1** · entschieden (2026-12-06) · **Zur Entscheidung:** S10 ist nicht zuzuordnen. REVIEW.md liegt nicht im Repository; PLAN §4 fasst S9–S13 mit vier Regeln zusammen, die Code-Kommentare nennen S9 (Schlüssel mit Rotation), S11 (kurze Fehler), S12 (Push) und S13 (Umgebung). S10 ist deshalb nicht geprüft. Bitte den Inhalt von S10 nennen. Entschieden: S10 entfällt; threat-model.md vermerkt es als nicht zuordenbar.
 - **T11.1/2** · offen · S4: Bilder von fremden Servern lädt die Seite gar nicht (CSP `img-src 'self' data: blob:`), auch nicht auf Klick. Der Plan sah „Remote-Bilder nur auf Klick“ vor; ein Laden auf Klick gibt es nicht.
-- **T11.1/3** · offen · **W3, zur Entscheidung:** Der Code-Node führt JavaScript weiter in einem Worker-Thread des Servers mit `vm`-Kontext aus, nicht in einem eigenen Prozess. Der `vm`-Kontext ist keine Sicherheitsgrenze: Über den Konstruktor einer Host-Funktion erreicht Code `fs` mit den Rechten des Server-Nutzers (Test in `code-actions.test.mjs`). Umgesetzt ist die zweite Möglichkeit aus PLAN §4, die Kennzeichnung: Beide Felder sagen jetzt wie bei Python „JavaScript runs with the files and network of the Pi2Web user“. Code kommt nur vom Admin. Alternative: ein Kindprozess mit Node's Berechtigungsmodell (kein Lesen des Zustandsordners).
+- **T11.1/3** · erledigt (T14.10) · **W3, zur Entscheidung:** Der Code-Node führt JavaScript weiter in einem Worker-Thread des Servers mit `vm`-Kontext aus, nicht in einem eigenen Prozess. Der `vm`-Kontext ist keine Sicherheitsgrenze: Über den Konstruktor einer Host-Funktion erreicht Code `fs` mit den Rechten des Server-Nutzers (Test in `code-actions.test.mjs`). Umgesetzt ist die zweite Möglichkeit aus PLAN §4, die Kennzeichnung: Beide Felder sagen jetzt wie bei Python „JavaScript runs with the files and network of the Pi2Web user“. Code kommt nur vom Admin. Alternative: ein Kindprozess mit Node's Berechtigungsmodell (kein Lesen des Zustandsordners). Seit T14.10 läuft der Code-Node (JavaScript und Python) in einem eigenen Prozess in der OS-Sandbox (PLAN §8 E67).
 - **T11.1/4** · offen · `pi2web-runner pair` und `start` verweigern den Start als root, außer mit `P2W_RUNNER_ALLOW_ROOT=1` (wie die Installationsskripte). Bisher lief der Runner auch als root, und die Wartungsskripte überspringen ihre eigene root-Prüfung, wenn der Runner sie startet.
 - **T11.1/5** · offen · **Zur Entscheidung:** `npm audit` meldet 5 niedrige Befunde, alle aus KaTeX vor 0.18.2 (über `rehype-katex`, `remark-math`, `mermaid`; GHSA-238p-pmpm-9mq7: eine schon bestehende Prototype Pollution kann `trust` umgehen). Pi2Web lässt `trust` aus. Die Behebung braucht Major-Versionen (KaTeX 0.19, Mermaid 12.4); vorgeschlagen nach der Umstellung.
 - **T11.1/6** · offen · Die „Rate-Limits pro Gerät“ (threat-model-remote §5.4) sind Obergrenzen für Gleichzeitiges (Sessions, wartende Anfragen, 8 Modellaufrufe), dazu Verbindungen pro Adresse und ein Handshake-Timeout vor der Geräteprüfung. Ein Limit pro Zeiteinheit gibt es nicht.
@@ -479,3 +480,10 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T14.9/2** · offen · Was die Engine synchron fragt (berechnete Ports und Ausgangsnamen, Webhook-Pfad, -Methoden und -Antwortmodus, `migrate`, `nextRunAt`), ist ein synchroner Aufruf mit 2 s Frist, je Parameter gemerkt (bis 500 Antworten je Typ): Eine Funktion, die für dieselben Parameter anders antwortet, behält ihre erste Antwort. Überschreitet sie die Frist, gelten keine Ports bzw. der Aufruf schlägt fehl, und der Prozess startet neu.
 - **T14.9/3** · offen · Statische Daten und Node-Kontext sieht der Plugin-Code als Kopie; der Server übernimmt sie, wenn die Node endet (bei einem Trigger beim Auslösen, bei `setState` und beim Deaktivieren). Stürzt der Prozess dazwischen ab, sind die Änderungen seitdem verloren. Laufende Nodes schlagen mit „The plugin process stopped“ fehl; der Prozess startet nach 1 s wieder (bei wiederholten Abstürzen bis 30 s), lädt die Plugins neu und aktiviert die aktiven Workflows mit Plugin-Typen wieder. Ein Wächter pingt alle 5 s, wer 10 s nicht antwortet, wird beendet. Der Fehlercode eines Plugin-Fehlers bleibt wie vorher nur bei einem `WorkflowError` erhalten.
 - **T14.9/4** · offen · Die Test-Fixture `hello-plugin` (Ticker) löst jetzt über `ctx.schedule` aus statt mit einem globalen Zähler; ein Auslösen während `activate()` startet weiterhin nichts. `loader.test.mjs` zählt die ausgelösten Ausführungen.
+
+### T14.10 Code-Node in der OS-Sandbox
+
+- **T14.10/1** · offen · JavaScript läuft je Lauf in einem eigenen Node-Prozess statt in einem Pool von Worker-Threads (auch „Sort“ mit eigener Vergleichsfunktion): Jeder Lauf kostet den Start von Node und der Sandbox (hier rund 50–100 ms). Der Speicher ist über `--max-old-space-size=256` begrenzt, die junge Generation nicht mehr eigens. Der `vm`-Kontext bleibt für n8n's Globale (`$input`, `$()` …), die Grenze ist der Prozess.
+- **T14.10/2** · offen · Netz nur mit dem neuen Schalter „Network access“ der Node (Vorgabe aus, wie ein neues Projekt mit Sandbox). Bestehende Code-Nodes, die das Netz brauchten (etwa Python mit `urllib`), müssen ihn einschalten. Ohne Sandbox-Programm wirkt der Schalter nicht.
+- **T14.10/3** · offen · Was die Sandbox zeigt: das System nur lesend; ein leerer, eigener Temp-Ordner je Lauf als Arbeitsordner und einziger beschreibbarer Ort; nur lesend die Installation des Interpreters (zwei Ebenen über dem Programm, über Links aufgelöst), die Paketordner von luxon und jmespath und mit `P2W_WORKFLOW_JS_ALLOW` der Modulordner (`P2W_WORKFLOW_JS_MODULES_DIR`, sonst der Arbeitsordner des Servers). Verborgen: Homes, pi's Ordner, Pi2Webs Zustands- und Datenbankordner, Temp-Ordner, `/run`. Die Freigaben aus Settings › Sandbox gelten nicht. Die Umgebung ist die eines Sandbox-Befehls (PATH, HOME, Sprache; Proxy-Variablen nur mit Netz).
+- **T14.10/4** · offen · Ohne Sandbox-Programm (Windows, kein bubblewrap, oder es startet nicht, etwa in Docker ohne User-Namespaces) läuft der Code ohne Sandbox in einem eigenen Prozess mit der Umgebung eines Workflow-Befehls (ohne `P2W_*`) und einem leeren Temp-Ordner; die Node zeigt dann einen Hinweis (Warnung). Ob die Sandbox startet, prüft der Server einmal je Prozess. Dieser Weg hat keinen automatischen Test (die Testmaschine hat bubblewrap); er war mit abgeschalteter Sandbox von Hand geprüft, der W3-Test schlägt dann fehl.

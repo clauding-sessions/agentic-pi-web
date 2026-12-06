@@ -1041,7 +1041,13 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - Absturz, Endlosschleife, hängender synchroner Aufruf: Wächter (Ping 5 s, Frist 10 s), Neustart mit Wartezeit (1 s bis 30 s), die letzte Ladung wiederholt sich und aktiviert die Workflows mit Plugin-Typen neu. Laufende Nodes schlagen fehl, der Server läuft weiter. Ohne Server beendet sich der Prozess selbst.
     - Umgebung ohne `P2W_*`/`PI_WEB_*` (S13). Sicherheit: PLAN §8 E66, Bedrohungsmodell W4. Abweichungen: T14.9/1–4.
     - Tests: `rpc-endpoint.test.ts`, `plugin-process.test.ts` (Parameter, Ausdrücke, statische Daten, Hinweise, Ports, Fehler, Warten, Credentials, Absturz, Trigger nach Absturz, Endlosschleife, Wächter), die bestehenden Plugin-, Loader- und Bundled-Plugin-Tests laufen über den Prozess.
-- [ ] **T14.10 Code-Node in der OS-Sandbox** (T11.1/3, W3)
+- [x] **T14.10 Code-Node in der OS-Sandbox** (T11.1/3, W3)
+  - **Ergebnis:** JavaScript und Python laufen je Lauf in einem eigenen Prozess in der OS-Sandbox der Sessions (`packages/workflows/src/code/code-sandbox.ts`, `run-child.ts`; `@pi2web/sandbox`). T11.1/3 erledigt.
+    - Sichtbar: das System nur lesend, ein leerer eigener Temp-Ordner, nur lesend Interpreter und erlaubte Module; verborgen Homes, pi's Ordner, Pi2Webs Zustand. Netz nur mit dem neuen Schalter „Network access“ der Node.
+    - Ohne Sandbox-Programm läuft der Code ohne Sandbox im eigenen Prozess und die Node warnt.
+    - JavaScript braucht keinen Worker-Pool mehr; Python und JavaScript teilen den Prozess-Lauf (Zeitlimit, Abbruch, Ausgabegrenze, Ergebniszeile).
+    - Sicherheit: PLAN §8 E67, Bedrohungsmodell W3. Abweichungen: T14.10/1–4.
+    - Test: `code-actions.test.mjs` „W3“ (Ausbruch aus `vm`: kein Zustandsordner, keine Home, kein `P2W_*`, Netz nur mit Schalter, beide Sprachen; mit abgeschalteter Sandbox rot).
 - [ ] **T14.11 Remote**
   - T12.4/5–7, T12.4/13, T12.5/1, T12.5/5, T12.6/9, T12.7/3, T12.7/7, T12.8/1, T11.1/6 mit T12.6/3 (Monatsbudget pro Gerät).
 - [ ] **T14.12 Ebene „PC“ in der Sidebar** (T12.4/2)

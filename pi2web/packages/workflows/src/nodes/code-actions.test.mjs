@@ -2,12 +2,14 @@ import "../../test-support/hermetic-env.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { createServer } from "node:http";
+import { homedir, tmpdir } from "node:os";
+import { findLauncher } from "@pi2web/sandbox";
 import { join } from "node:path";
 import test from "node:test";
 
 // 04 (Code) and 05 P4 actions: both languages and modes, return formats, console, timeout, memory
-// limit with a fresh worker afterwards, syntax errors, python_unavailable; Execute Command, Read/
+// limit with a fresh process afterwards, syntax errors, python_unavailable; Execute Command, Read/
 // Write Files with the allow-list, Git.
 const root = mkdtempSync(join(tmpdir(), "pi-web-workflow-code-"));
 const agentDir = join(root, "agent");
@@ -17,7 +19,6 @@ mkdirSync(project, { recursive: true });
 mkdirSync(outside, { recursive: true });
 test.after(() => rmSync(root, { recursive: true, force: true }));
 import { createWorkflowService } from "../service.ts";
-import { closeJavaScriptPool } from "../code/js-runner.ts";
 import { pythonAvailability } from "../code/py-runner.ts";
 import { WorkflowError } from "../errors.ts";
 // Only `project` is an allowed folder.
@@ -44,7 +45,6 @@ const sessions = {
 };
 const service = createWorkflowService({ agentDir, host: { assertCwdAllowed, sessions }, startTriggers: false });
 test.after(async () => {
-  closeJavaScriptPool();
   await service.close();
 });
 
@@ -87,7 +87,7 @@ test("JavaScript: all items or each item, return formats, console, $(), errors",
   assert.deepEqual(out.json, [{ names: [1, 2] }]);
 });
 
-test("JavaScript: a timeout and a heap overflow end the node; the next run gets a fresh worker", async () => {
+test("JavaScript: a timeout and a heap overflow end the node; the next run starts afresh", async () => {
   let out = await runNode("core.code", { language: "javaScript", jsCode: "while (true) {}", timeoutMs: 300 });
   assert.equal(out.run.error.code, "code_timeout");
   out = await runNode("core.code", { language: "javaScript", jsCode: "const list = []; while (true) list.push(new Array(1e6).fill(1));", timeoutMs: 60_000 });
@@ -224,17 +224,57 @@ test("Pi Session reads stats and the transcript, renames and pins a session thro
   assert.equal(out.run.error.code, "not_found");
 });
 
-test("W3: both languages say the code runs with the files and network of the server's user", async () => {
+test("W3: the code runs in the OS sandbox: no state, no home, the network only when allowed", { skip: !findLauncher(process.platform, process.env.PATH) }, async (t) => {
   const { codeNode } = await import("./code.ts");
   for (const name of ["jsCode", "jsCodeEach", "pythonCode"]) {
     const property = codeNode.properties.find((entry) => entry.name === name);
-    assert.match(property?.hint ?? "", /files and network of the Pi2Web user/, name);
+    assert.match(property?.hint ?? "", /sandbox/, name);
   }
-  // The `vm` context is no boundary: a host function's constructor reaches the worker's realm.
-  const { runJavaScript } = await import("../code/js-runner.ts");
-  const out = await runJavaScript({
-    code: "const p = console.log.constructor('return process')();\nreturn [{ json: { fs: typeof p.getBuiltinModule('fs').readFileSync, env: Object.keys(p.env).length } }];",
-    mode: "runOnceForAllItems", items: [{ json: {} }], context: { outputs: {} }, allowModules: [],
-  }, 5000, new AbortController().signal);
-  assert.deepEqual(out.result, [{ json: { fs: "function", env: 0 } }]);
+  mkdirSync(agentDir, { recursive: true });
+  const secret = join(agentDir, "secret.txt");
+  writeFileSync(secret, "the server's");
+  const server = createServer((_request, response) => response.end("reached"));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => server.close());
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  // The `vm` context is no boundary: a host function's constructor reaches the process. The sandbox around it is.
+  const escape = `const g = console.log.constructor('return globalThis')();
+const fs = g.process.getBuiltinModule('fs');
+const read = (path) => { try { return fs.readFileSync(path, 'utf8'); } catch (error) { return error.code; } };
+const list = (path) => { try { return fs.readdirSync(path).length; } catch (error) { return error.code; } };
+fs.writeFileSync('own.txt', 'mine');
+let net;
+try { net = await (await g.fetch(${JSON.stringify(url)})).text(); } catch { net = 'blocked'; }
+return [{ json: { secret: read(${JSON.stringify(secret)}), home: list(${JSON.stringify(homedir())}), own: read('own.txt'), env: Object.keys(g.process.env).filter((key) => key.startsWith('P2W_')), net } }];`;
+  let out = await runNode("core.code", { language: "javaScript", jsCode: escape });
+  assert.equal(out.summary.status, "success", out.summary.errorMessage);
+  const [offline] = out.json;
+  assert.notEqual(offline.secret, "the server's");
+  assert.ok(offline.home === 0 || offline.home === "ENOENT", `the home is hidden (${offline.home})`);
+  assert.equal(offline.own, "mine");
+  assert.deepEqual(offline.env, []);
+  assert.equal(offline.net, "blocked");
+  assert.equal(out.run.hints, undefined);
+  out = await runNode("core.code", { language: "javaScript", jsCode: escape, network: true });
+  assert.equal(out.json[0].net, "reached");
+  assert.notEqual(out.json[0].secret, "the server's");
+  if (!pythonAvailability().ok) return;
+  const python = `import urllib.request
+def read(path):
+    try:
+        return open(path).read()
+    except OSError as error:
+        return type(error).__name__
+def fetch():
+    try:
+        return urllib.request.urlopen(${JSON.stringify(url)}, timeout=3).read().decode()
+    except Exception:
+        return "blocked"
+return [{"secret": read(${JSON.stringify(secret)}), "net": fetch()}]`;
+  out = await runNode("core.code", { language: "python", pythonCode: python });
+  assert.equal(out.summary.status, "success", out.summary.errorMessage);
+  assert.notEqual(out.json[0].secret, "the server's");
+  assert.equal(out.json[0].net, "blocked");
+  out = await runNode("core.code", { language: "python", pythonCode: python, network: true });
+  assert.equal(out.json[0].net, "reached");
 });

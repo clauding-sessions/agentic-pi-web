@@ -25,7 +25,7 @@ A secure, auditable web UI for the [pi coding agent](https://github.com/earendil
 - Linux or macOS
 - Node.js 22.21 or newer
 - `pi` 1.8.0 or newer on your `PATH` (or set `P2W_PI_BIN`)
-- For the session sandbox: bubblewrap (`bwrap`) on Linux, with user namespaces allowed; `sandbox-exec` is part of macOS
+- For the session sandbox and the workflow Code node: bubblewrap (`bwrap`) on Linux, with user namespaces allowed; `sandbox-exec` is part of macOS. Without it the Code node runs unsandboxed and says so
 
 ## Development
 

@@ -1,11 +1,14 @@
-// The Code node's JavaScript runner (04 §3): a pool of worker threads with memory
-// limits; each task runs the author's code in a `vm` context inside the worker. A timeout or a
-// heap overflow terminates the worker and a fresh one replaces it. The worker source is a string
-// (not a file next to this module), so no bundler has to know about a worker entry.
+// The Code node's JavaScript runner (04 §3): each run is a Node process of its own, in the OS
+// sandbox where there is one (code-sandbox.ts, T11.1/3), with a 256 MB heap. Inside it the
+// author's code runs in a `vm` context that holds n8n's globals ($input, $json, $() …); the
+// process, not the context, is the boundary. The runner's source is a string passed with `-e`,
+// so no bundler has to know about an entry.
 
-import { availableParallelism } from "node:os";
-import { Worker } from "node:worker_threads";
+import { createRequire } from "node:module";
+import { dirname, join, sep } from "node:path";
 import { WorkflowError } from "../errors.ts";
+import { installationDir } from "./code-sandbox.ts";
+import { RESULT_PREFIX, runInChild, type CodeRun } from "./run-child.ts";
 
 export interface CodeTask {
   code: string;
@@ -15,23 +18,18 @@ export interface CodeTask {
   context: Record<string, unknown>;
   /** Modules `require()` may load (P2W_WORKFLOW_JS_ALLOW). */
   allowModules: string[];
+  /** Where those modules are found; the server's working folder when left out. */
   modulesDir?: string;
+  /** Whether the code may reach the network (the sandbox's; without one it always can). */
+  network?: boolean;
 }
 
-export interface CodeResult {
-  result: unknown;
-  console: string[];
-}
+export type CodeResult = CodeRun;
 
-const WORKER_SOURCE = String.raw`
-const { parentPort } = require("worker_threads");
+const RUNNER = String.raw`
 const vm = require("vm");
 const { createRequire } = require("module");
 const path = require("path");
-let luxon;
-try { luxon = require("luxon"); } catch { luxon = undefined; }
-let jmespath;
-try { jmespath = require("jmespath"); } catch { jmespath = undefined; }
 
 function format(value) {
   if (typeof value === "string") return value;
@@ -50,8 +48,17 @@ function nodeAccessor(outputs, name, itemIndex) {
   };
 }
 
-parentPort.on("message", async (task) => {
-  const lines = [];
+const lines = [];
+const out = process.stdout;
+function emit(payload) {
+  payload.console = lines;
+  out.write("${RESULT_PREFIX}" + JSON.stringify(payload) + "\n", () => process.exit(0));
+}
+
+async function main(task) {
+  const optional = (file) => { if (!file) return undefined; try { return require(file); } catch { return undefined; } };
+  const luxon = optional(task.luxon);
+  const jmespath = optional(task.jmespath);
   const log = (...args) => { if (lines.length < 200) lines.push(args.map(format).join(" ").slice(0, 2048)); };
   const allowed = new Set(task.allowModules);
   const baseRequire = createRequire(path.join(task.modulesDir || process.cwd(), "index.js"));
@@ -60,6 +67,7 @@ parentPort.on("message", async (task) => {
     return baseRequire(name);
   };
   const ctx = task.context;
+  const source = "(async () => {\n" + task.code + "\n})()";
   const run = async (scope, itemIndex) => {
     const sandbox = Object.assign(Object.create(null), {
       console: { log, info: log, warn: log, error: log, debug: log },
@@ -79,15 +87,13 @@ parentPort.on("message", async (task) => {
       ...scope,
     });
     const context = vm.createContext(sandbox, { codeGeneration: { strings: true, wasm: false } });
-    const script = new vm.Script("(async () => {\n" + task.code + "\n})()", { filename: "Code", lineOffset: -1 });
-    return await script.runInContext(context);
+    return await new vm.Script(source, { filename: "Code", lineOffset: -1 }).runInContext(context);
   };
   try {
     // Syntax errors first, with their position.
-    new vm.Script("(async () => {\n" + task.code + "\n})()", { filename: "Code", lineOffset: -1 });
+    new vm.Script(source, { filename: "Code", lineOffset: -1 });
   } catch (error) {
-    parentPort.postMessage({ error: { code: "code_syntax_error", message: String(error && error.message || error), stack: String(error && error.stack || "") }, console: lines });
-    return;
+    return emit({ error: { code: "code_syntax_error", message: String(error && error.message || error) } });
   }
   try {
     let result;
@@ -103,128 +109,60 @@ parentPort.on("message", async (task) => {
       const input = { all: () => task.items, first: () => task.items[0], last: () => task.items[task.items.length - 1], item: task.items[0] };
       result = await run({ $input: input, items: task.items, $json: task.items[0] ? task.items[0].json : {}, $itemIndex: 0 }, 0);
     }
-    parentPort.postMessage({ result: JSON.parse(JSON.stringify(result === undefined ? null : result)), console: lines });
+    emit({ result: JSON.parse(JSON.stringify(result === undefined ? null : result)) });
   } catch (error) {
     const stack = String(error && error.stack || "");
     const line = /Code:(\d+)/.exec(stack);
-    parentPort.postMessage({ error: { code: "code_runtime_error", message: String(error && error.message || error) + (line ? " [line " + line[1] + "]" : ""), stack }, console: lines });
+    emit({ error: { code: "code_runtime_error", message: String(error && error.message || error) + (line ? " [line " + line[1] + "]" : ""), description: stack.split("\n").slice(0, 6).join("\n") } });
   }
-});
+}
+
+let input = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (chunk) => { input += chunk; });
+process.stdin.on("end", () => { main(JSON.parse(input)); });
 `;
 
-interface PoolWorker {
-  worker: Worker;
-  busy: boolean;
-}
+const localRequire = createRequire(import.meta.url);
 
-const POOL_KEY = Symbol.for("pi-web.workflowJsPool");
-
-class JsPool {
-  private readonly workers: PoolWorker[] = [];
-  private readonly waiters: ((worker: PoolWorker) => void)[] = [];
-  private readonly size = Math.min(4, Math.max(1, availableParallelism()));
-
-  private spawn(): PoolWorker {
-    const worker = new Worker(WORKER_SOURCE, {
-      eval: true,
-      resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 64, stackSizeMb: 4 },
-      env: {},
-    });
-    worker.unref();
-    const entry: PoolWorker = { worker, busy: false };
-    worker.on("error", () => this.replace(entry));
-    worker.on("exit", () => this.replace(entry));
-    this.workers.push(entry);
-    return entry;
+/** A dependency's main file and its package folder (`…/node_modules/<name>`), or none when it is not installed. */
+function dependency(name: string): { file: string; dir: string } | undefined {
+  try {
+    const file = localRequire.resolve(name);
+    const marker = `${sep}node_modules${sep}${name}${sep}`;
+    const at = file.lastIndexOf(marker);
+    return { file, dir: at === -1 ? dirname(file) : file.slice(0, at + marker.length - 1) };
+  } catch {
+    return undefined;
   }
-
-  private replace(entry: PoolWorker): void {
-    const index = this.workers.indexOf(entry);
-    if (index !== -1) this.workers.splice(index, 1);
-  }
-
-  private acquire(): Promise<PoolWorker> {
-    const idle = this.workers.find((entry) => !entry.busy);
-    if (idle) {
-      idle.busy = true;
-      return Promise.resolve(idle);
-    }
-    if (this.workers.length < this.size) {
-      const entry = this.spawn();
-      entry.busy = true;
-      return Promise.resolve(entry);
-    }
-    return new Promise((resolve) => this.waiters.push(resolve));
-  }
-
-  private release(entry: PoolWorker): void {
-    entry.busy = false;
-    const next = this.waiters.shift();
-    if (!next) return;
-    // A terminated worker left the pool: the waiter gets a new one.
-    const worker = this.workers.includes(entry) ? entry : this.spawn();
-    worker.busy = true;
-    next(worker);
-  }
-
-  async run(task: CodeTask, timeoutMs: number, signal: AbortSignal): Promise<CodeResult> {
-    const entry = await this.acquire();
-    return new Promise<CodeResult>((resolve, reject) => {
-      let settled = false;
-      const finish = (action: () => void, terminate = false) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        signal.removeEventListener("abort", onAbort);
-        entry.worker.off("message", onMessage);
-        entry.worker.off("error", onError);
-        entry.worker.off("exit", onExit);
-        if (terminate) {
-          this.replace(entry);
-          void entry.worker.terminate();
-        }
-        this.release(entry);
-        action();
-      };
-      const onMessage = (message: { result?: unknown; error?: { code: string; message: string; stack?: string }; console: string[] }) => {
-        if (message.error) {
-          const error = new WorkflowError(message.error.code, message.error.message, message.error.stack ? { description: message.error.stack.split("\n").slice(0, 6).join("\n") } : {});
-          Object.assign(error, { console: message.console });
-          finish(() => reject(error));
-        } else finish(() => resolve({ result: message.result, console: message.console }));
-      };
-      const onError = (error: Error & { code?: string }) => finish(() => reject(error.code === "ERR_WORKER_OUT_OF_MEMORY" || /heap|memory/i.test(error.message)
-        ? new WorkflowError("code_memory_exceeded", "The code used more memory than allowed (256 MB)")
-        : new WorkflowError("code_runtime_error", error.message)), true);
-      const onExit = () => finish(() => reject(new WorkflowError("code_memory_exceeded", "The code's worker stopped (memory limit?)")), true);
-      const onAbort = () => finish(() => reject(new WorkflowError("canceled", "The execution was canceled")), true);
-      const timer = setTimeout(() => finish(() => reject(new WorkflowError("code_timeout", `The code ran longer than ${timeoutMs} ms`)), true), timeoutMs);
-      entry.worker.on("message", onMessage);
-      entry.worker.on("error", onError);
-      entry.worker.on("exit", onExit);
-      signal.addEventListener("abort", onAbort, { once: true });
-      entry.worker.postMessage(task);
-    });
-  }
-
-  close(): void {
-    for (const entry of this.workers.splice(0)) void entry.worker.terminate();
-  }
-}
-
-function pool(): JsPool {
-  const scope = globalThis as Record<symbol, JsPool | undefined>;
-  return (scope[POOL_KEY] ??= new JsPool());
 }
 
 export function runJavaScript(task: CodeTask, timeoutMs: number, signal: AbortSignal): Promise<CodeResult> {
-  return pool().run(task, timeoutMs, signal);
-}
-
-export function closeJavaScriptPool(): void {
-  const scope = globalThis as Record<symbol, JsPool | undefined>;
-  scope[POOL_KEY]?.close();
-  Reflect.deleteProperty(scope, POOL_KEY);
+  const luxon = dependency("luxon");
+  const jmespath = dependency("jmespath");
+  const modulesDir = task.modulesDir ?? process.cwd();
+  const readable = [installationDir(process.execPath), ...[luxon, jmespath].flatMap((found) => (found ? [found.dir] : [])), ...(task.allowModules.length ? [modulesDir] : [])];
+  return runInChild({
+    command: [process.execPath, "--max-old-space-size=256", "-e", RUNNER],
+    network: task.network ?? false,
+    readable,
+    input: {
+      code: task.code,
+      mode: task.mode,
+      items: task.items,
+      context: task.context,
+      allowModules: task.allowModules,
+      modulesDir: join(modulesDir),
+      ...(luxon ? { luxon: luxon.file } : {}),
+      ...(jmespath ? { jmespath: jmespath.file } : {}),
+    },
+    timeoutMs,
+    signal,
+    unavailable: "Node.js could not start",
+    stopped: (code, killedBy, stderr) => /heap out of memory|Allocation failed/i.test(stderr)
+      ? new WorkflowError("code_memory_exceeded", "The code used more memory than allowed (256 MB)")
+      : new WorkflowError("code_runtime_error", `JavaScript stopped (${killedBy ?? `exit ${String(code)}`}): ${stderr.trim().split("\n").pop() ?? ""}`),
+  });
 }
 
 export function allowedJsModules(environment: NodeJS.ProcessEnv = process.env): string[] {

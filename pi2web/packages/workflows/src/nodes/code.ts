@@ -1,10 +1,12 @@
-// Code · core.code (04-code-node.md): JavaScript in a worker, Python in a subprocess,
+// Code · core.code (04-code-node.md): JavaScript and Python each in a process of their own, in
+// the OS sandbox where there is one (T11.1/3),
 // once for all items or once per item, n8n's programming model. Validation of what the code
 // returned happens here, in the main thread.
 
 import { isRecord } from "@pi2web/shared/is-record";
 import { allowedJsModules, runJavaScript } from "../code/js-runner.ts";
 import { runPython } from "../code/py-runner.ts";
+import type { CodeRun } from "../code/run-child.ts";
 import { WorkflowError } from "../errors.ts";
 import type { ExecuteContext, NodeType } from "../node-types.ts";
 import type { Item } from "../types.ts";
@@ -26,9 +28,8 @@ for item in _input.all():
     item["json"]["my_new_field"] = 1
 return _input.all()`;
 
-// W3: the worker's `vm` context keeps code apart from the engine's objects, but is no security
-// boundary; like Python, the code has the files and network of the server's user.
-const JS_HINT = "JavaScript runs with the files and network of the Pi2Web user";
+// W3: the code runs in the OS sandbox: the system read-only, an empty folder of its own, no home.
+const CODE_HINT = "Runs in the sandbox, without access to your files";
 const SNAPSHOT_LIMIT_BYTES = 16 * 1024 * 1024;
 
 function toItem(value: unknown, where: string): Item {
@@ -88,15 +89,17 @@ export const codeNode: NodeType = {
       { name: "Run once for all items", value: "runOnceForAllItems" },
       { name: "Run once for each item", value: "runOnceForEachItem" },
     ] },
-    { name: "jsCode", displayName: "JavaScript", type: "code", default: JS_EXAMPLE, noDataExpression: true, typeOptions: { editor: "javaScript", rows: 14 }, displayOptions: { show: { language: ["javaScript"], mode: ["runOnceForAllItems"] } }, hint: JS_HINT },
-    { name: "jsCodeEach", displayName: "JavaScript", type: "code", default: JS_EACH_EXAMPLE, noDataExpression: true, typeOptions: { editor: "javaScript", rows: 14 }, displayOptions: { show: { language: ["javaScript"], mode: ["runOnceForEachItem"] } }, hint: JS_HINT },
-    { name: "pythonCode", displayName: "Python", type: "code", default: PY_EXAMPLE, noDataExpression: true, typeOptions: { editor: "python", rows: 14 }, displayOptions: { show: { language: ["python"] } }, hint: "Python runs with the files and network of the Pi2Web user" },
+    { name: "jsCode", displayName: "JavaScript", type: "code", default: JS_EXAMPLE, noDataExpression: true, typeOptions: { editor: "javaScript", rows: 14 }, displayOptions: { show: { language: ["javaScript"], mode: ["runOnceForAllItems"] } }, hint: CODE_HINT },
+    { name: "jsCodeEach", displayName: "JavaScript", type: "code", default: JS_EACH_EXAMPLE, noDataExpression: true, typeOptions: { editor: "javaScript", rows: 14 }, displayOptions: { show: { language: ["javaScript"], mode: ["runOnceForEachItem"] } }, hint: CODE_HINT },
+    { name: "pythonCode", displayName: "Python", type: "code", default: PY_EXAMPLE, noDataExpression: true, typeOptions: { editor: "python", rows: 14 }, displayOptions: { show: { language: ["python"] } }, hint: CODE_HINT },
+    { name: "network", displayName: "Network access", type: "boolean", default: false, noDataExpression: true },
     { name: "timeoutMs", displayName: "Timeout (ms)", type: "number", default: 30_000, noDataExpression: true, typeOptions: { minValue: 100, maxValue: 600_000 } },
   ],
   async execute(ctx) {
     const input = ctx.getInputData();
     const language = ctx.getNodeParameter<string>("language", 0, "javaScript");
     const mode = ctx.getNodeParameter<string>("mode", 0, "runOnceForAllItems") === "runOnceForEachItem" ? "runOnceForEachItem" : "runOnceForAllItems";
+    const network = ctx.getNodeParameter<boolean>("network", 0, false) === true;
     const timeoutMs = Math.min(600_000, Math.max(100, Math.floor(Number(ctx.getNodeParameter<number>("timeoutMs", 0, 30_000))) || 30_000));
     // Code is never an expression: the raw parameter is what runs.
     const raw = language === "python" ? ctx.node.parameters.pythonCode : mode === "runOnceForEachItem" ? ctx.node.parameters.jsCodeEach : ctx.node.parameters.jsCode;
@@ -105,16 +108,17 @@ export const codeNode: NodeType = {
     const { context, truncated } = codeContext(ctx);
     if (truncated) ctx.addHint("The data of earlier nodes is over 16 MB: only $input is available", "warning");
     const items = input.map((item) => ({ json: structuredClone(item.json), ...(item.binary ? { binary: item.binary } : {}) }));
-    let outcome: { result: unknown; console: string[] };
+    let outcome: CodeRun;
     try {
       outcome = language === "python"
-        ? await runPython({ code, mode, items, context }, timeoutMs, ctx.signal)
-        : await runJavaScript({ code, mode, items, context, allowModules: allowedJsModules(), ...(process.env.P2W_WORKFLOW_JS_MODULES_DIR ? { modulesDir: process.env.P2W_WORKFLOW_JS_MODULES_DIR } : {}) }, timeoutMs, ctx.signal);
+        ? await runPython({ code, mode, items, context, network }, timeoutMs, ctx.signal)
+        : await runJavaScript({ code, mode, items, context, network, allowModules: allowedJsModules(), ...(process.env.P2W_WORKFLOW_JS_MODULES_DIR ? { modulesDir: process.env.P2W_WORKFLOW_JS_MODULES_DIR } : {}) }, timeoutMs, ctx.signal);
     } catch (error) {
       const lines = (error as { console?: string[] }).console;
       if (lines?.length) ctx.addConsoleOutput(lines);
       throw error;
     }
+    if (outcome.unsandboxed) ctx.addHint(`Ran without the sandbox (${outcome.unsandboxed}): the code had the files and network of the Pi2Web user`, "warning");
     if (outcome.console.length) ctx.addConsoleOutput(outcome.console);
     if (mode === "runOnceForEachItem") {
       const results = Array.isArray(outcome.result) ? outcome.result : [];

@@ -1,16 +1,14 @@
 // The Code node's Python runner (04 §4): one subprocess per execution of the node,
-// `python3 -I -X utf8 -u -c <runner>` in an empty temporary folder with a minimal environment;
-// limits through `resource.setrlimit` and a wall-clock SIGKILL. One JSON line in, the result as a
-// `__PI_RESULT__` line out; everything else on stdout/stderr is the console.
+// `python3 -I -X utf8 -u -c <runner>` in an empty temporary folder, in the OS sandbox where there
+// is one (code-sandbox.ts, T11.1/3); limits through `resource.setrlimit` and a wall-clock SIGKILL.
+// One JSON line in, the result as a `__PI_RESULT__` line out (run-child.ts).
 
-import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { accessSync, constants } from "node:fs";
+import { delimiter, isAbsolute, join } from "node:path";
 import { WorkflowError } from "../errors.ts";
-
-const MAX_OUTPUT_BYTES = 32 * 1024 * 1024;
-const RESULT_PREFIX = "__PI_RESULT__";
+import { installationDir } from "./code-sandbox.ts";
+import { RESULT_PREFIX, runInChild, type CodeRun } from "./run-child.ts";
 
 const RUNNER = String.raw`
 import sys, json, os, traceback, builtins, math
@@ -128,64 +126,40 @@ export interface PythonTask {
   mode: "runOnceForAllItems" | "runOnceForEachItem";
   items: { json: unknown }[];
   context: Record<string, unknown>;
+  /** Whether the code may reach the network (the sandbox's; without one it always can). */
+  network?: boolean;
 }
 
-export function runPython(task: PythonTask, timeoutMs: number, signal: AbortSignal): Promise<{ result: unknown; console: string[] }> {
+/** The interpreter's absolute path: inside the sandbox the home (pyenv, ~/.local) is not on the way. */
+function interpreterPath(name: string): string {
+  if (isAbsolute(name)) return name;
+  for (const dir of (process.env.PATH ?? "").split(delimiter)) {
+    if (!dir || !isAbsolute(dir)) continue;
+    const candidate = join(dir, name);
+    try {
+      accessSync(candidate, constants.X_OK);
+      return candidate;
+    } catch {
+      // next
+    }
+  }
+  return name;
+}
+
+export async function runPython(task: PythonTask, timeoutMs: number, signal: AbortSignal): Promise<CodeRun> {
   const available = pythonAvailability();
-  if (!available.ok) return Promise.reject(new WorkflowError("python_unavailable", available.reason ?? "Python is not available"));
-  const home = mkdtempSync(join(tmpdir(), "pi-web-python-"));
-  return new Promise((resolve, reject) => {
-    const child = spawn(pythonInterpreter(), ["-I", "-X", "utf8", "-u", "-c", RUNNER], {
-      cwd: home,
-      env: { PATH: process.env.PATH ?? "/usr/bin:/bin", LANG: process.env.LANG ?? "C.UTF-8", HOME: home, PYTHONDONTWRITEBYTECODE: "1" } as unknown as NodeJS.ProcessEnv,
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    let stdout = "";
-    let stderr = "";
-    let size = 0;
-    let settled = false;
-    const finish = (action: () => void) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      signal.removeEventListener("abort", onAbort);
-      if (child.exitCode === null) child.kill("SIGKILL");
-      rmSync(home, { recursive: true, force: true });
-      action();
-    };
-    const onAbort = () => finish(() => reject(new WorkflowError("canceled", "The execution was canceled")));
-    const timer = setTimeout(() => finish(() => reject(new WorkflowError("code_timeout", `The code ran longer than ${timeoutMs} ms`))), timeoutMs);
-    signal.addEventListener("abort", onAbort, { once: true });
-    const collect = (chunk: Buffer, into: "out" | "err") => {
-      size += chunk.length;
-      if (size > MAX_OUTPUT_BYTES) {
-        finish(() => reject(new WorkflowError("code_invalid_return", "The code's output is larger than 32 MB")));
-        return;
-      }
-      if (into === "out") stdout += chunk.toString("utf8");
-      else stderr += chunk.toString("utf8");
-    };
-    child.stdout.on("data", (chunk: Buffer) => collect(chunk, "out"));
-    child.stderr.on("data", (chunk: Buffer) => collect(chunk, "err"));
-    child.on("error", (error) => finish(() => reject(new WorkflowError("python_unavailable", error.message))));
-    child.on("close", (code, killedBy) => {
-      const line = stdout.split("\n").find((entry) => entry.startsWith(RESULT_PREFIX));
-      const extra = [...stdout.split("\n").filter((entry) => entry && !entry.startsWith(RESULT_PREFIX)), ...stderr.split("\n").filter(Boolean)].slice(0, 50);
-      if (!line) {
-        const memory = killedBy === "SIGKILL" || /MemoryError|Cannot allocate/i.test(stderr);
-        finish(() => reject(memory
-          ? new WorkflowError("code_memory_exceeded", "The code used more memory or CPU time than allowed")
-          : new WorkflowError("code_runtime_error", `Python stopped (exit ${code ?? killedBy}): ${stderr.trim().split("\n").pop() ?? ""}`)));
-        return;
-      }
-      const payload = JSON.parse(line.slice(RESULT_PREFIX.length)) as { result?: unknown; error?: { code: string; message: string }; console: string[] };
-      const console = [...payload.console, ...extra].slice(0, 200);
-      if (payload.error) {
-        const error = new WorkflowError(payload.error.code, payload.error.message);
-        Object.assign(error, { console });
-        finish(() => reject(error));
-      } else finish(() => resolve({ result: payload.result, console }));
-    });
-    child.stdin.end(`${JSON.stringify({ ...task, timeoutMs })}\n`);
+  if (!available.ok) throw new WorkflowError("python_unavailable", available.reason ?? "Python is not available");
+  const python = interpreterPath(pythonInterpreter());
+  return runInChild({
+    command: [python, "-I", "-X", "utf8", "-u", "-c", RUNNER],
+    network: task.network ?? false,
+    readable: [installationDir(python)],
+    input: { code: task.code, mode: task.mode, items: task.items, context: task.context, timeoutMs },
+    timeoutMs,
+    signal,
+    unavailable: "Python could not start",
+    stopped: (code, killedBy, stderr) => killedBy === "SIGKILL" || killedBy === "SIGXCPU" || /MemoryError|Cannot allocate/i.test(stderr)
+      ? new WorkflowError("code_memory_exceeded", "The code used more memory or CPU time than allowed")
+      : new WorkflowError("code_runtime_error", `Python stopped (exit ${String(code ?? killedBy)}): ${stderr.trim().split("\n").pop() ?? ""}`),
   });
 }

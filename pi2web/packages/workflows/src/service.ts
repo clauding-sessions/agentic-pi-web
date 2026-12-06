@@ -2,6 +2,7 @@
 // folder. The server creates one per process and hands it a host (host.ts) for everything
 // outside the engine: allowed folders, project trust, agent profiles, push, sessions.
 
+import { dirname } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { agentMayWrite } from "./agent/privileges.ts";
 import { registerAgentPersistence } from "./agent/session.ts";
@@ -25,6 +26,7 @@ import { BinaryStore } from "./engine/binary.ts";
 import type { NodeTypeRegistry } from "./registry.ts";
 import type { LoadedPlugin } from "./plugins/loader.ts";
 import { PluginProcess } from "./plugins/process/plugin-process.ts";
+import { protectFromCode } from "./code/code-sandbox.ts";
 import { agentIssues, credentialIssues, enabledProfileNames, privilegeProfile, untrustedInputIssues } from "./service-checks.ts";
 import { recordNodeProgress } from "./service-progress.ts";
 import { createRecovery } from "./service-recovery.ts";
@@ -86,6 +88,8 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
   const { agentDir } = options;
   const host = options.host ?? {};
   const assertCwdAllowed = host.assertCwdAllowed ?? denyAllFolders;
+  // The Code node's sandbox hides Pi2Web's state (keys, credentials, the database) too (T11.1/3).
+  protectFromCode([agentDir, dirname(options.dbPath ?? workflowsDbPath(agentDir))]);
   const db = openWorkflowDb(options.dbPath ?? workflowsDbPath(agentDir));
   let registry = options.registry ?? createBuiltinRegistry();
   let plugins: LoadedPlugin[] = [];
