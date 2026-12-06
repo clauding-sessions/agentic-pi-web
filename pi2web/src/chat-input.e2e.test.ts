@@ -71,7 +71,18 @@ test("a `!` command runs and shows its output", { skip, timeout: 60_000 }, async
   const input = composer(page);
   await input.fill("!echo $((6*7))");
   await input.press("Enter");
-  await waitFor(page, (t) => t.includes("42"), "the command's output");
+  // The card starts collapsed; its output shows once it is opened. The running card and the one
+  // read from the session file are separate cards, so it is opened until the output is in sight.
+  const card = page.locator('.pw-tool:has-text("echo $((6*7))")').last();
+  let output = "";
+  for (let i = 0; i < 300 && !output.includes("42"); i++) {
+    if (await card.count() > 0) {
+      if (await card.getAttribute("data-expanded") === null) await card.locator(".pw-tool-head").click().catch(() => {});
+      output = await card.innerText().catch(() => "");
+    }
+    if (!output.includes("42")) await new Promise((r) => setTimeout(r, 50));
+  }
+  assert.match(output, /\b42\b/, "the command's output");
   assert.deepEqual(errors, []);
 });
 

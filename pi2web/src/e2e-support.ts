@@ -22,6 +22,7 @@ export interface Locator {
   getAttribute(name: string): Promise<string | null>;
   selectOption(value: string): Promise<string[]>;
   inputValue(): Promise<string>;
+  innerText(): Promise<string>;
   waitFor(options?: { timeout?: number }): Promise<void>;
   locator(selector: string): Locator;
   setInputFiles(files: { name: string; mimeType: string; buffer: Buffer }[]): Promise<void>;
