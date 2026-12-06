@@ -220,3 +220,16 @@ test("a dialog asked before pi reads commands fails the start with the reason; o
   const proc = await waits.open({ cwd: "/tmp", sessionId: "b" });
   assert.equal(proc.ready, true);
 });
+
+test("a session opened from its file knows the file while pi starts; a new one's is pi's to name", async (t) => {
+  const { m } = manager();
+  t.after(() => m.closeAll());
+  const opening = m.open({ cwd: "/tmp", sessionId: "old", sessionFile: "/x/old.jsonl" });
+  const creating = m.open({ cwd: "/tmp", sessionId: "new" });
+  // A fork or a clone in this window reads the file of a session that is starting.
+  while (!m.get("old") || !m.get("new")) await new Promise((r) => setImmediate(r));
+  assert.equal(m.get("old")?.ready, false);
+  assert.equal(m.get("old")?.sessionFile, "/x/old.jsonl");
+  assert.equal(m.get("new")?.sessionFile, undefined);
+  await Promise.all([opening, creating]);
+});

@@ -113,7 +113,7 @@ export class ProcessManager {
     const place = pool ? this.workflowPool.take(sessionId, pool, () => this.stopIdleAgent()) : Promise.resolve();
     const start = place
       .then(() => relation)
-      .then((r) => this.start(sessionId, target.cwd, args, r))
+      .then((r) => this.start(sessionId, target.cwd, args, r, "sessionFile" in target ? target.sessionFile : undefined))
       .catch((error: unknown) => {
         // A start that ended before pi ran gives its place back; a tracked one does on exit.
         if (!this.procs.has(sessionId)) this.workflowPool.release(sessionId);
@@ -252,7 +252,8 @@ export class ProcessManager {
     await proc.client.respondUi(id, response);
   }
 
-  private async start(sessionId: string, cwd: string, sessionArgs: string[], relation?: SessionRelation): Promise<SessionProcess> {
+  /** `file`: the session file pi opens, known before pi answers; a new session's is pi's to name. */
+  private async start(sessionId: string, cwd: string, sessionArgs: string[], relation?: SessionRelation, file?: string): Promise<SessionProcess> {
     const { piPath } = this.options;
     if (this.stopped) throw new ProcessError("The server is shutting down.");
     if (!piPath) throw new ProcessError("pi is not available. See the status message for how to install it.");
@@ -272,6 +273,8 @@ export class ProcessManager {
     void client.exited.then(prompts.remove, prompts.remove);
     const proc = new SessionProcess(sessionId, cwd, client, sessionArgs[0] === "--session-id", relation?.kind, relation?.workflow);
     proc.bridge = bridge;
+    // Tracked (and found by get()) while pi starts: what reads the file then, a fork or a clone, needs it already.
+    proc.sessionFile = file;
     this.track(proc);
     try {
       await waitStarted(proc, this.options.startTimeoutMs ?? 30_000);

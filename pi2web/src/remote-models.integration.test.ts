@@ -22,6 +22,11 @@ function files(dir: string): string[] {
   });
 }
 
+// The runner names a new session after its first reply (T14.11): that request
+// runs through the orchestrator's models too and is the device's cost as well.
+const isTitleRequest = (body: any) => body?.messages?.[0]?.role === "system" && String(body.messages[0].content).startsWith("You name chat sessions");
+const chatRequests = (requests: unknown[]) => requests.filter((body) => !isTitleRequest(body));
+
 const assistantText = (seen: any[]) =>
   seen
     .filter((e) => e.type === "message_end" && e.message?.role === "assistant")
@@ -47,13 +52,16 @@ test("a runner without its own logins works through the orchestrator's models; t
   await call(`/api/agent/${sessionId}`, { type: "prompt", message: "Hello" });
   await until(() => stream.seen.some((e) => e.type === "agent_end"), "the reply");
   assert.deepEqual(assistantText(stream.seen), [{ text: "Proxied answer", error: undefined }]);
-  assert.equal(llm.requests.length, 1, "one request, made with the orchestrator's key");
-  assert.ok(JSON.stringify(llm.requests[0]).includes("Hello"));
+  await until(() => llm.requests.some(isTitleRequest), "the session's title");
+  assert.equal(chatRequests(llm.requests).length, 1, "one request, made with the orchestrator's key");
+  assert.ok(JSON.stringify(chatRequests(llm.requests)[0]).includes("Hello"));
+  assert.equal(llm.requests.length, 2, "the reply and the title");
 
-  // The cost is the device's.
-  const usage = await until(async () => ((await device()).usage.month.requests >= 1 ? (await device()).usage : undefined), "the device's usage");
-  assert.equal(usage.month.input, 10);
-  assert.equal(usage.month.output, 2);
+  // The cost is the device's: the reply and the title.
+  const usage = await until(async () => ((await device()).usage.month.requests >= 2 ? (await device()).usage : undefined), "the device's usage");
+  assert.equal(usage.month.requests, 2);
+  assert.equal(usage.month.input, 20);
+  assert.equal(usage.month.output, 4);
   assert.ok(usage.month.cost > 0, JSON.stringify(usage));
 
   // The session resumes on the orchestrator's models too.
@@ -77,7 +85,8 @@ test("a runner without its own logins works through the orchestrator's models; t
   await call(`/api/agent/${sessionId}`, { type: "prompt", message: "Once more" });
   await until(() => resumed.seen.some((e) => e.type === "agent_end"), "the refused reply");
   assert.match(assistantText(resumed.seen).at(-1)?.error ?? "", /own logins/);
-  assert.equal(llm.requests.length, 2);
+  assert.equal(chatRequests(llm.requests).length, 2, "the resumed reply; the refused one never reached the model");
+  assert.equal(llm.requests.length, 3);
   const audit = await json(call("/api/remote/audit?limit=100"));
   assert.deepEqual(
     audit.entries.filter((e: any) => e.event === "device.models").map((e: any) => e.fields?.mode ?? e.mode),

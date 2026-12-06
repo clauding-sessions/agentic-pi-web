@@ -1094,6 +1094,10 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
 - [x] **T14.15 Entwurf: Oberflächen fremder Extensions** (T1.6/1)
   - Entwurf in `docs/plans/`, keine Umsetzung.
   - **Ergebnis:** `docs/plans/extension-ui-adapters.md`. Erkennen ohne Hack über das dokumentierte `ui_prompt_start` (`kind: "custom"`), das pi auch im RPC-Modus sendet; Zuordnung über `sourceInfo` (Werkzeug) und den Prompt, den der Server geschickt hat (Befehl). Meldung im Verlauf; „Für Pi2Web anpassen“ erzeugt in einer Builder-Session eine Adapter-Extension: Pi2Webs fester Baustein `withCustomUi` plus eine erzeugte Zuordnung auf Dialoge. Geladen wird sie nur in Pi2Web-Sessions (`--no-extensions` mit ersetztem Original) und nur, solange Hash und Version der Extension stimmen. Fünf offene Fragen, Tasks E1–E7.
+- [x] **Abschluss Phase 14: ganzer Testlauf**
+  - **Ergebnis:** Die zwei roten Tests waren nicht wacklig.
+    - `fork.e2e` (seit T14.7 als „wacklig“ geführt) zeigte einen echten Fehler: Ein `/clone` während des Starts der Session meldete „Cannot clone an empty or unsaved session“. Der Prozessmanager meldete den Prozess an, bevor pi mit `get_state` die Sitzungsdatei nannte. Eine Session, die aus ihrer Datei geöffnet wird, kennt die Datei jetzt von Anfang an (`packages/server/src/processes.ts`, Unit-Test in `processes.test.ts`); 8 von 8 Läufen grün.
+    - `remote-models.integration` zählte noch nicht die Titelanfrage, die der Runner seit T14.11 nach der ersten Antwort über die Modelle des Orchestrators stellt; der Test zählt sie jetzt auch als Kosten des PCs.
 
 ## Phase 11: Release
 
