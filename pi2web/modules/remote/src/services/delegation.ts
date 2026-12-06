@@ -11,6 +11,7 @@ import { ProcessError, type ProcessManager, type RemotePc, type RemoteTaskInput,
 import { isRecord } from "@pi2web/shared/is-record";
 import { remotePath } from "@pi2web/shared/remote-ids";
 import { runOutcome } from "@pi2web/shared/run-outcome";
+import { runUsage } from "@pi2web/shared/run-usage";
 import type { RemoteConnections } from "./connections.ts";
 
 /** After a stop, how long a reachable PC gets to end the run before the caller is answered anyway. */
@@ -95,7 +96,7 @@ async function setUp(proc: SessionProcess, input: RemoteTaskInput): Promise<void
   if (name) await proc.client.request({ type: "set_session_name", name }, options);
 }
 
-type Outcome = Pick<RemoteTaskResult, "status" | "result" | "error">;
+type Outcome = Pick<RemoteTaskResult, "status" | "result" | "error" | "usage">;
 
 /** Sends the task and follows the run to `agent_settled`, however long the PC is away meanwhile. */
 async function follow(proc: SessionProcess, task: string, pcName: string, signal: AbortSignal | undefined): Promise<Outcome> {
@@ -116,15 +117,20 @@ async function follow(proc: SessionProcess, task: string, pcName: string, signal
   };
   signal?.addEventListener("abort", onAbort, { once: true });
   const outcome = (): Outcome => runOutcome(messages, `The task on ${pcName}`);
+  // What the run cost on the PC, whichever way it ended (T12.5/9).
+  const withUsage = (result: Outcome): Outcome => {
+    const usage = runUsage(messages);
+    return usage.length > 0 ? { ...result, usage } : result;
+  };
   try {
     if (signal?.aborted) return { status: "aborted", error: "The task was stopped before it started." };
     // A task is never run as a command or a prompt template; the answer may come after a reconnect.
     const started = await Promise.race([prompt(proc.client, { message: task.startsWith("/") ? `Task: ${task}` : task }, { timeoutMs: 0 }), stop, exited]);
     if (started === "handled") return { status: "failed", error: "The task did not start a run." };
     const ended = started === "stopped" || started === "exited" ? started : await Promise.race([settled, stop, exited]);
-    if (ended === "exited") return { ...outcome(), status: "failed", error: `The session's pi on ${pcName} stopped.` };
-    if (ended === "stopped") return stoppedOutcome(proc, pcName, settled, outcome);
-    return messages.length === 0 && signal?.aborted ? { status: "aborted" } : outcome();
+    if (ended === "exited") return withUsage({ ...outcome(), status: "failed", error: `The session's pi on ${pcName} stopped.` });
+    if (ended === "stopped") return withUsage(await stoppedOutcome(proc, pcName, settled, outcome));
+    return withUsage(messages.length === 0 && signal?.aborted ? { status: "aborted" } : outcome());
   } catch (error) {
     if (signal?.aborted) return { status: "aborted" };
     return { status: "failed", error: error instanceof RpcCommandError ? `${pcName}'s pi refused the task: ${error.message}` : `${pcName} could not take the task.` };

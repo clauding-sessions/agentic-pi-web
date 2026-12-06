@@ -7,10 +7,12 @@
 // pi ends the run. When it settled, the outcome is read from the entries the
 // run appended as pi projects them for the model (`context_edit`, T7.3/11),
 // with the model usage the parent records (`appendUsage`, T12.5/9).
+import { isRecord } from "@pi2web/shared/is-record";
 import { runMessages, runOutcome } from "@pi2web/shared/run-outcome";
+import { runUsage } from "@pi2web/shared/run-usage";
 import { BridgeError } from "./channel.ts";
 import type { ExtensionApi, ExtensionContext } from "./pi-api.ts";
-import type { SubagentRunOutcome, SubagentUsage } from "./subagent-protocol.ts";
+import type { SubagentRunOutcome } from "./subagent-protocol.ts";
 
 const MAX_TASK = 2 * 1024 * 1024;
 const MAX_TURNS = 10_000;
@@ -25,16 +27,7 @@ interface RunState {
   limitReached: boolean;
 }
 
-interface UsageLike {
-  input?: unknown;
-  output?: unknown;
-  cacheRead?: unknown;
-  cacheWrite?: unknown;
-  totalTokens?: unknown;
-  cost?: { input?: unknown; output?: unknown; cacheRead?: unknown; cacheWrite?: unknown; total?: unknown };
-}
 
-const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
 
 export class ChildRun {
   private readonly pi: ExtensionApi;
@@ -88,36 +81,10 @@ export class ChildRun {
     this.run = undefined;
     const entries = ctx.sessionManager.getEntries().slice(run.from);
     const outcome = runOutcome(runMessages(entries));
-    const usage = runUsage(entries);
+    const usage = runUsage(entries.flatMap((entry) => (isRecord(entry) && entry.type === "message" ? [entry.message] : [])));
     if (run.limitReached && outcome.status === "completed") {
       return { ...outcome, status: "failed", error: `Subagent reached its turn limit (${run.maxTurns}) without completing the task.`, usage };
     }
     return { ...outcome, usage };
   }
-}
-
-/** The run's model usage, summed per provider and model (pi's own per-model key). */
-export function runUsage(entries: readonly unknown[]): SubagentUsage[] {
-  const totals = new Map<string, SubagentUsage>();
-  for (const entry of entries as readonly { type?: unknown; message?: { role?: unknown; provider?: unknown; model?: unknown; responseModel?: unknown; usage?: UsageLike } }[]) {
-    const message = entry?.type === "message" ? entry.message : undefined;
-    if (message?.role !== "assistant" || typeof message.provider !== "string" || !message.usage) continue;
-    const model = typeof message.responseModel === "string" ? message.responseModel : typeof message.model === "string" ? message.model : "";
-    if (!model) continue;
-    const key = `${message.provider}/${model}`;
-    const sum = totals.get(key) ?? { provider: message.provider, model, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } };
-    const u = message.usage;
-    sum.usage.input += num(u.input);
-    sum.usage.output += num(u.output);
-    sum.usage.cacheRead += num(u.cacheRead);
-    sum.usage.cacheWrite += num(u.cacheWrite);
-    sum.usage.totalTokens += num(u.totalTokens);
-    sum.usage.cost.input += num(u.cost?.input);
-    sum.usage.cost.output += num(u.cost?.output);
-    sum.usage.cost.cacheRead += num(u.cost?.cacheRead);
-    sum.usage.cost.cacheWrite += num(u.cost?.cacheWrite);
-    sum.usage.cost.total += num(u.cost?.total);
-    totals.set(key, sum);
-  }
-  return [...totals.values()];
 }

@@ -26,6 +26,9 @@ export interface SubagentMetadata {
   runInBackground: boolean;
   createdAt: string;
   resourceSnapshot: SubagentResourceSnapshot;
+  /** An isolated child's worktree and its branch (T7.3/4). */
+  worktreePath?: string;
+  worktreeBranch?: string;
 }
 
 export interface ResultData {
@@ -34,6 +37,8 @@ export interface ResultData {
   completedAt: string;
   result?: string;
   error?: string;
+  worktreeCleanupError?: string;
+  worktreeExists?: boolean;
 }
 
 const entryId = () => randomBytes(4).toString("hex");

@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ExtensionApi, ExtensionContext } from "./pi-api.ts";
-import { ChildRun, runUsage, TURN_LIMIT_INSTRUCTION } from "./subagent-run.ts";
+import { ChildRun, TURN_LIMIT_INSTRUCTION } from "./subagent-run.ts";
 import { ParentReports } from "./subagent-reports.ts";
 
 function fakes(entries: unknown[] = [], state = { idle: true, pending: false }) {
@@ -75,11 +75,6 @@ test("the outcome reads only the run's entries, as pi projects them: a dropped d
   const outcome = run.outcome(ctx);
   assert.deepEqual({ status: outcome?.status, result: outcome?.result }, { status: "completed", result: "edited answer\n\nfinal" });
   assert.deepEqual(outcome?.usage.map((u) => [u.provider, u.model, u.usage.input, u.usage.cost.total]), [["p", "m", 6, 1.5]]);
-});
-
-test("usage is summed per provider and the model that answered", () => {
-  const usage = runUsage([assistant("a", "x", { responseModel: "m-2025" }), assistant("b", "y"), { type: "message", message: { role: "user", content: "u" } }]);
-  assert.deepEqual(usage.map((u) => [u.model, u.usage.totalTokens]), [["m-2025", 3], ["m", 3]]);
 });
 
 test("a report reaches an idle parent at once, a running one at its next clean turn boundary", async () => {

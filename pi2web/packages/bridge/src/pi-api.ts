@@ -107,6 +107,7 @@ export interface DialogOptions {
 export interface ExtensionUi {
   select(title: string, options: string[], opts?: DialogOptions): Promise<string | undefined>;
   confirm(title: string, message: string, opts?: DialogOptions): Promise<boolean>;
+  notify(message: string, type?: "info" | "warning" | "error"): void;
 }
 
 /** Fired before a tool runs; a nested call (a codemode script's) carries `parentToolCallId`. */

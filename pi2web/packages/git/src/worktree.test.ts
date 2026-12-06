@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { addWorktree, findCurrentWorktreePath, listWorktrees, removeWorktree, WorktreeError } from "./worktree.ts";
+import { addWorktree, findCurrentWorktreePath, linkedWorktreeGitDir, listWorktrees, removeWorktree, WorktreeError } from "./worktree.ts";
 
 type T = { after(fn: () => unknown): void };
 const IDENTITY = ["-c", "user.name=P2W Test", "-c", "user.email=p2w@example.invalid", "-c", "commit.gpgsign=false"];
@@ -43,6 +43,15 @@ test("lists the main and linked worktrees and finds the current one, by its real
   t.after(() => rmSync(`${tempRoot}-alias`, { force: true }));
   assert.equal(findCurrentWorktreePath(worktrees, `${tempRoot}-alias/linked`), linked);
   await assert.rejects(listWorktrees(tempRoot));
+});
+
+test("a linked worktree names the main repository's .git; a main checkout and a plain folder none", async (t) => {
+  const { tempRoot, repo, linked } = linkedWorktree(t);
+  assert.equal(await linkedWorktreeGitDir(linked), join(repo, ".git"));
+  mkdirSync(join(linked, "sub"));
+  assert.equal(await linkedWorktreeGitDir(join(linked, "sub")), join(repo, ".git"));
+  assert.equal(await linkedWorktreeGitDir(repo), undefined);
+  assert.equal(await linkedWorktreeGitDir(tempRoot), undefined);
 });
 
 test("New worktree checks out an existing branch or origin's, and names the checkout that has it (#1431)", async (t) => {

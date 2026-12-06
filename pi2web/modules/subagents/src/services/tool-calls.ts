@@ -11,7 +11,9 @@ import { findSessionFile, SessionCatalog, sessionsDir } from "@pi2web/session-fi
 import { TO_BRIDGE, type SubagentToolAnswer, type SubagentToolConfig } from "@pi2web/bridge";
 import { allowedSubagentProfiles, type SubagentPolicy } from "@pi2web/shared/workflow-session";
 import { z } from "zod";
-import { createChildFile, readChildFile } from "./child-file.ts";
+import { createChildFile, readChildFile, type SubagentMetadata } from "./child-file.ts";
+import { createChildWorktree, removeChildWorktree } from "./isolation.ts";
+import { LegacyExtensionCheck, legacyNotice } from "./legacy.ts";
 import { profileSource } from "./profile-service.ts";
 import { isThinkingLevel, listProfiles, type SubagentProfile } from "./profiles.ts";
 import { backgroundText, finalText, notFoundText, runDetails, TERMINAL, waitTimeoutText, type RunInfo } from "./run-text.ts";
@@ -33,6 +35,7 @@ const AgentArgs = z.object({
   wait_timeout: WaitTimeout,
   model: z.string().max(300).regex(/^[^-\s][^\s]*$/).optional(),
   input_files: z.array(z.string().max(4_096)).max(8).optional(),
+  isolation: z.string().max(50).optional(),
 });
 const ResultArgs = z.object({ agent_id: Id, wait: z.boolean().optional(), wait_timeout: WaitTimeout });
 const SandboxStatus = z.object({ enabled: z.boolean(), network: z.boolean() });
@@ -52,9 +55,12 @@ export class SubagentTools {
   /** Open calls by process and tool call id: Stop in the parent cancels them. */
   private readonly calls = new WeakMap<SessionProcess, Map<string, AbortController>>();
 
+  private readonly legacy: LegacyExtensionCheck;
+
   constructor(ctx: ServerContext, runs: SubagentRuns) {
     this.ctx = ctx;
     this.runs = runs;
+    this.legacy = new LegacyExtensionCheck(ctx.processes);
   }
 
   /**
@@ -66,8 +72,8 @@ export class SubagentTools {
     const policy = policyOf(proc);
     const allowedHere = proc.relation === undefined || (policy !== undefined && policy.mode !== "none");
     if (!settings?.builtInEnabled || !allowedHere || proc.sessionId === "control") return { enabled: false, agentDescription: "", subagentTypeDescription: "" };
-    const profiles = await this.enabledProfiles(proc);
-    return { enabled: true, agentDescription: agentDescription(profiles), subagentTypeDescription: typeDescription(profiles) };
+    const [profiles, legacy] = await Promise.all([this.enabledProfiles(proc), this.trusted(proc.cwd).then((trusted) => this.legacy.find(proc.cwd, trusted))]);
+    return { enabled: true, agentDescription: agentDescription(profiles), subagentTypeDescription: typeDescription(profiles), ...(legacy ? { notice: legacyNotice(legacy) } : {}) };
   }
 
   /** The enabled profiles this session may start: a workflow agent's node narrows them. */
@@ -100,9 +106,12 @@ export class SubagentTools {
     return {};
   }
 
+  private trusted(cwd: string): Promise<boolean> {
+    return new TrustStore(this.ctx.config.piAgentDir).status(cwd, this.ctx.config.home).then((s) => s.trusted, () => false);
+  }
+
   private async profiles(cwd: string): Promise<SubagentProfile[]> {
-    const trusted = await new TrustStore(this.ctx.config.piAgentDir).status(cwd, this.ctx.config.home).then((s) => s.trusted, () => false);
-    return listProfiles(await profileSource(this.ctx.config.piAgentDir), cwd, trusted);
+    return listProfiles(await profileSource(this.ctx.config.piAgentDir), cwd, await this.trusted(cwd));
   }
 
   private async agent(proc: SessionProcess, toolCallId: string, raw: unknown, signal: AbortSignal): Promise<SubagentToolAnswer> {
@@ -119,7 +128,7 @@ export class SubagentTools {
     if (!sandbox) return error("The sandbox state of this session could not be read, so no subagent was started.");
     let run: Run;
     if (resume) {
-      const creationOptions = [args.model?.trim() && "model", args.input_files?.length && "input_files"].filter(Boolean);
+      const creationOptions = [args.model?.trim() && "model", args.input_files?.length && "input_files", args.isolation?.trim() && "isolation"].filter(Boolean);
       if (creationOptions.length > 0) return error(`${creationOptions.join(", ")} only apply to new subagents. Omit them to resume the existing session, or start a new subagent.`);
       const child = await this.findChild(proc, resume);
       if (!child) return error(notFoundText(resume, await this.candidates(proc.sessionId)));
@@ -131,8 +140,9 @@ export class SubagentTools {
       // Every run counts its turns from zero, a resume included, under the profile's current limit.
       const maxTurns = policyOf(proc)?.overrides[child.meta.profile]?.maxTurns ?? (await this.profiles(proc.cwd)).find((p) => p.name === child.meta.profile)?.maxTurns;
       run = this.runs.launch({
-        info: { sessionId: resume, sessionPath: child.path, parentSessionId: proc.sessionId, parentToolCallId: toolCallId, profile: child.meta.profile, description: description || child.meta.description, task: args.prompt, runInBackground: args.run_in_background ?? child.meta.runInBackground, status: "queued", createdAt: new Date().toISOString(), resumed: true },
+        info: { sessionId: resume, sessionPath: child.path, parentSessionId: proc.sessionId, parentToolCallId: toolCallId, profile: child.meta.profile, description: description || child.meta.description, task: args.prompt, runInBackground: args.run_in_background ?? child.meta.runInBackground, status: "queued", createdAt: new Date().toISOString(), resumed: true, ...worktreeOf(child.meta) },
         cwd: child.cwd,
+        parentCwd: proc.cwd,
         parentFile,
         ...(description && description !== child.meta.description ? { name: description } : {}),
         ...(maxTurns ? { maxTurns } : {}),
@@ -146,9 +156,11 @@ export class SubagentTools {
       // A workflow agent's node may set the model, thinking and background mode per profile (06 §5.2); its model beats the call's.
       const override = policyOf(proc)?.overrides[found.name];
       const thinking = override?.thinking;
-      const profile = { ...found, ...(isThinkingLevel(thinking) ? { thinking } : {}), ...(override?.maxTurns ? { maxTurns: override.maxTurns } : {}) };
+      const profile = { ...found, ...(isThinkingLevel(thinking) ? { thinking } : {}), ...(override?.maxTurns ? { maxTurns: override.maxTurns } : {}), ...(override?.isolation ? { isolation: override.isolation } : {}) };
       if (override?.model) args.model = override.model;
       if (override?.runInBackground !== undefined) args.run_in_background = override.runInBackground;
+      // A profile's `off` beats the call; a node's override decides for the profile (Pi Web alike).
+      const isolated = profile.isolation !== "off" && (override?.isolation === "worktree" || args.isolation?.trim() === "worktree" || profile.isolation === "worktree");
       const refusal = launchRefusal(profile);
       if (refusal) return error(refusal);
       const share = await this.share(proc, profile, args);
@@ -158,16 +170,22 @@ export class SubagentTools {
       const createdAt = new Date().toISOString();
       const description = args.description.trim() || profile.displayName;
       const runInBackground = args.run_in_background ?? profile.runInBackground;
-      const meta = { version: 1 as const, parentSessionId: proc.sessionId, parentSessionPath: parentFile, parentToolCallId: toolCallId, profile: profile.name, description, task: args.prompt, runInBackground, createdAt, resourceSnapshot: launchOf(profile, share) };
+      const worktree = isolated ? await createChildWorktree(proc.cwd) : undefined;
+      if (typeof worktree === "string") return error(worktree);
+      const placed = worktree ? { worktreePath: worktree.path, worktreeBranch: worktree.branch } : {};
+      const meta = { version: 1 as const, parentSessionId: proc.sessionId, parentSessionPath: parentFile, parentToolCallId: toolCallId, profile: profile.name, description, task: args.prompt, runInBackground, createdAt, resourceSnapshot: launchOf(profile, share), ...placed };
       let sessionPath: string;
       try {
-        sessionPath = await createChildFile(sessionId, proc.cwd, parentFile, description, meta, sandbox);
+        sessionPath = await createChildFile(sessionId, worktree?.path ?? proc.cwd, parentFile, description, meta, sandbox);
       } catch {
+        if (worktree) await removeChildWorktree(proc.cwd, worktree.path);
         return error("The subagent's session file could not be written.");
       }
       run = this.runs.launch({
-        info: { sessionId, sessionPath, parentSessionId: proc.sessionId, parentToolCallId: toolCallId, profile: profile.name, description, task: args.prompt, runInBackground, status: "queued", createdAt },
-        cwd: proc.cwd,
+        info: { sessionId, sessionPath, parentSessionId: proc.sessionId, parentToolCallId: toolCallId, profile: profile.name, description, task: args.prompt, runInBackground, status: "queued", createdAt, ...placed },
+        cwd: worktree?.path ?? proc.cwd,
+        parentCwd: proc.cwd,
+        ...(worktree ? { removeWorktree: worktree.path } : {}),
         parentFile,
         firstArgs: modelArgs(args.model, profile, state),
         ...(profile.maxTurns ? { maxTurns: profile.maxTurns } : {}),
@@ -239,6 +257,9 @@ export class SubagentTools {
       ...(result?.completedAt ? { completedAt: result.completedAt } : {}),
       ...(result?.result ? { result: result.result } : {}),
       ...(result?.error ? { error: result.error } : {}),
+      ...worktreeOf(meta),
+      ...(result?.worktreeCleanupError ? { worktreeCleanupError: result.worktreeCleanupError } : {}),
+      ...(typeof result?.worktreeExists === "boolean" ? { worktreeExists: result.worktreeExists } : {}),
     };
   }
 
@@ -281,6 +302,11 @@ export class SubagentTools {
       .slice(0, 10)
       .map((s) => ({ id: s.id, description: s.relation?.kind === "subagent" ? s.relation.description : "" }));
   }
+}
+
+/** An isolated child's worktree, as its metadata names it. */
+function worktreeOf(meta: SubagentMetadata): Pick<RunInfo, "worktreePath" | "worktreeBranch"> {
+  return typeof meta.worktreePath === "string" && typeof meta.worktreeBranch === "string" ? { worktreePath: meta.worktreePath, worktreeBranch: meta.worktreeBranch } : {};
 }
 
 /** A workflow agent's subagent policy (its file's entry, read by the server when pi started); undefined for any other session. */

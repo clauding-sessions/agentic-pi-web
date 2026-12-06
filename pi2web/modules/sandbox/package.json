@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@pi2web/bridge": "0.0.0",
+    "@pi2web/git": "0.0.0",
     "@pi2web/sandbox": "0.0.0",
     "@pi2web/server": "0.0.0",
     "@pi2web/shared": "0.0.0",

@@ -7,6 +7,7 @@
 // once; the stop reaches the PC after its reconnect and ends the run there.
 // Both sides run the real system pi against one mock model.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { SessionProcess } from "@pi2web/server";
 import { skipWithoutPi as skip } from "@pi2web/server/testing";
@@ -78,6 +79,11 @@ test("an orchestrator session delegates to a runner and gets the result, also ac
   assert.ok(text.includes(PIECES.join("").trim()), text);
   assert.equal(end.result.details.kind, "pi2web-remote-task");
   await until(() => stream.seen.some((e) => e.type === "agent_end"), "the delegating session's answer");
+  // What the task cost on the PC counts in the delegating session (pi's appendUsage).
+  const parentFile = (await json(call("/api/sessions?force=1"))).sessions.find((s: any) => s.id === parent).path;
+  const usage = readFileSync(parentFile, "utf8").trim().split("\n").map((line) => JSON.parse(line)).filter((e) => e.type === "usage");
+  assert.deepEqual(usage.map((e) => [e.kind, e.note]), [["remote-task", `Remote task ${remote.proc.sessionId} on Build box: Parts`]]);
+  assert.ok(usage[0].usage.totalTokens > 0, JSON.stringify(usage[0]));
 
   // The remote session is named after the task, and kept on the PC with the whole answer.
   const row = await until(async () => (await json(call("/api/sessions?force=1"))).sessions.find((s: any) => s.id === remote.proc.sessionId && s.name === "Parts"), "the PC's session in the list");

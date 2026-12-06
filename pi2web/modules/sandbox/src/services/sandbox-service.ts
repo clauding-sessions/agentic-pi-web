@@ -1,6 +1,7 @@
 // The sandbox's settings and what every running pi's bridge is told: the
 // folders a sandboxed session's tools may reach besides the project.
 import { TO_BRIDGE, type SandboxGrants } from "@pi2web/bridge";
+import { linkedWorktreeGitDir } from "@pi2web/git";
 import { findLauncher } from "@pi2web/sandbox";
 import type { ProcessManager, SessionProcess } from "@pi2web/server";
 import { projectSandbox, type SandboxChoice } from "@pi2web/shared/sandbox-project";
@@ -45,10 +46,15 @@ export class SandboxService {
     return this.read();
   }
 
-  /** The folders for a process's own folder, never one its bridge names; the state folder stays hidden. */
+  /**
+   * The folders for a process's own folder, never one its bridge names; the state folder stays hidden.
+   * In a linked worktree (an isolated subagent's, one from the worktree picker) the main repository's
+   * `.git` is writable too: git keeps the worktree's objects, refs and index there (T7.3/4).
+   */
   async grantsFor(proc: SessionProcess): Promise<SandboxGrants> {
     const { settings } = await this.#store.read();
-    return { folders: foldersFor(settings, proc.cwd), hidden: [this.#stateDir] };
+    const gitDir = proc.remote ? undefined : await linkedWorktreeGitDir(proc.cwd);
+    return { folders: [...foldersFor(settings, proc.cwd), ...(gitDir ? [{ path: gitDir, access: "write" as const }] : [])], hidden: [this.#stateDir] };
   }
 
   /** Every connected bridge sets its sandbox up again; one that is off answers at once. */

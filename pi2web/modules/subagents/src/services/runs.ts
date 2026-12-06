@@ -10,6 +10,7 @@
 // The run's model usage is recorded in the parent (pi's appendUsage). At most
 // `maxConcurrent` children run at once; more wait in a queue.
 import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { TO_BRIDGE } from "@pi2web/bridge";
 import { readSubagentSettings, DEFAULT_SUBAGENT_MAX_CONCURRENT } from "@pi2web/pi-config";
 import { abort } from "@pi2web/pi-rpc";
@@ -17,6 +18,7 @@ import type { BridgeLink, DebugSubagentRun, ServerContext, SessionProcess } from
 import { SUBAGENT_NOTIFICATION_TYPE, SUBAGENT_RESULT_TYPE, SUBAGENT_STATUS_TYPE } from "@pi2web/shared/subagent";
 import { z } from "zod";
 import { appendResultLine, type ResultData } from "./child-file.ts";
+import { removeChildWorktree } from "./isolation.ts";
 import { notificationText, runDetails, TERMINAL, type RunInfo } from "./run-text.ts";
 
 const Ok = z.object({}).loose();
@@ -40,7 +42,10 @@ type UsageRecord = z.infer<typeof Usage>;
 export interface Run {
   info: RunInfo;
   cwd: string;
+  parentCwd: string;
   parentFile: string;
+  /** An isolated new run's worktree, removed when it ends (a resumed run removes nothing). */
+  removeWorktree?: string;
   completion: Promise<RunInfo>;
   /** Stops the run: a queued one never starts, a running one is aborted. */
   stop(): void;
@@ -55,7 +60,10 @@ export interface Run {
 export interface LaunchOptions {
   info: RunInfo;
   cwd: string;
+  parentCwd: string;
   parentFile: string;
+  /** The worktree this run created, removed when it ends. */
+  removeWorktree?: string;
   /** pi options for the child's first start (its model and thinking level). */
   firstArgs?: string[];
   /** Renames the child as the run starts (a resume with a new description). */
@@ -117,7 +125,9 @@ export class SubagentRuns {
     const run: Run = {
       info: options.info,
       cwd: options.cwd,
+      parentCwd: options.parentCwd,
       parentFile: options.parentFile,
+      ...(options.removeWorktree ? { removeWorktree: options.removeWorktree } : {}),
       completion: Promise.resolve(options.info),
       stop: () => {
         run.stopRequested = true;
@@ -189,14 +199,18 @@ export class SubagentRuns {
     }
   }
 
-  private finished(run: Run, outcome: Pick<RunInfo, "status" | "result" | "error">): ResultData {
+  /** The result as recorded: an isolated run's worktree is removed first, and whether it is still there goes with it. */
+  private async finished(run: Run, outcome: Pick<RunInfo, "status" | "result" | "error">): Promise<ResultData> {
+    const cleanupError = run.removeWorktree ? await removeChildWorktree(run.parentCwd, run.removeWorktree) : undefined;
+    const worktree = run.info.worktreePath ? { worktreeExists: existsSync(run.info.worktreePath), ...(cleanupError ? { worktreeCleanupError: cleanupError } : {}) } : {};
     const completedAt = new Date().toISOString();
-    run.info = { ...run.info, status: outcome.status, completedAt, ...(outcome.result ? { result: outcome.result } : {}), ...(outcome.error ? { error: outcome.error } : {}) };
-    return { version: 1, status: outcome.status as ResultData["status"], completedAt, ...(outcome.result ? { result: outcome.result } : {}), ...(outcome.error ? { error: outcome.error } : {}) };
+    const fields = { ...(outcome.result ? { result: outcome.result } : {}), ...(outcome.error ? { error: outcome.error } : {}), ...worktree };
+    run.info = { ...run.info, status: outcome.status, completedAt, ...fields };
+    return { version: 1, status: outcome.status as ResultData["status"], completedAt, ...fields };
   }
 
   private async record(run: Run, bridge: BridgeLink, outcome: Pick<RunInfo, "status" | "result" | "error">): Promise<RunInfo> {
-    const data = this.finished(run, outcome);
+    const data = await this.finished(run, outcome);
     await bridge.request(TO_BRIDGE.subagentEntries, { entries: [{ customType: SUBAGENT_RESULT_TYPE, data }] }, Ok).catch(() => {
       this.ctx.log.warn(`the result of subagent ${run.info.sessionId} could not be recorded`);
     });
@@ -204,7 +218,7 @@ export class SubagentRuns {
   }
 
   private async recordWithoutPi(run: Run, outcome: Pick<RunInfo, "status" | "result" | "error">): Promise<RunInfo> {
-    const data = this.finished(run, outcome);
+    const data = await this.finished(run, outcome);
     await appendResultLine(run.info.sessionPath, data).catch(() => this.ctx.log.warn(`the result of subagent ${run.info.sessionId} could not be recorded`));
     return run.info;
   }
@@ -213,7 +227,7 @@ export class SubagentRuns {
   private async reportToParent(run: Run): Promise<void> {
     const { info } = run;
     try {
-      const parent = this.ctx.processes.get(info.parentSessionId) ?? (await this.ctx.processes.open({ sessionFile: run.parentFile, cwd: run.cwd, sessionId: info.parentSessionId }));
+      const parent = this.ctx.processes.get(info.parentSessionId) ?? (await this.ctx.processes.open({ sessionFile: run.parentFile, cwd: run.parentCwd, sessionId: info.parentSessionId }));
       if (!parent.bridge || !(await parent.bridge.waitConnected(BRIDGE_WAIT_MS))) throw new Error("no bridge");
       await this.recordUsage(run, parent);
       await parent.bridge.request(TO_BRIDGE.subagentReport, { customType: SUBAGENT_NOTIFICATION_TYPE, content: notificationText(info), details: runDetails(info) }, Ok, REPORT_WAIT_MS);
@@ -228,7 +242,7 @@ export class SubagentRuns {
     if (!records?.length) return;
     run.usage = undefined;
     const note = `Subagent ${run.info.sessionId}: ${run.info.description}`.slice(0, 500);
-    await parent?.bridge?.request(TO_BRIDGE.subagentUsage, { records, note }, Ok).catch(() => {
+    await parent?.bridge?.request(TO_BRIDGE.usageAppend, { kind: "subagent", records, note }, Ok).catch(() => {
       this.ctx.log.warn(`the usage of subagent ${run.info.sessionId} could not be recorded in its parent`);
     });
   }

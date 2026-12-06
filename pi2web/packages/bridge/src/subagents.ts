@@ -5,10 +5,10 @@
 // this session: the Settings switch is on and the session is no child or side
 // chat. The tools are model-only: a codemode script cannot start a child.
 import { BridgeError, type Peer } from "./channel.ts";
-import type { ExtensionApi, ToolResult } from "./pi-api.ts";
+import type { ExtensionApi, ExtensionUi, ToolResult } from "./pi-api.ts";
 import { TO_SERVER } from "./protocol.ts";
 import { MAX_INPUT_BYTES, MAX_INPUT_FILES } from "./subagent-prepare.ts";
-import type { SubagentToolAnswer, SubagentToolConfig, SubagentUsage } from "./subagent-protocol.ts";
+import type { SubagentToolAnswer, SubagentToolConfig } from "./subagent-protocol.ts";
 
 /** Seconds a foreground run or a result wait lasts by default (Pi Web's SUBAGENT_WAIT_TIMEOUT_MS). */
 export const DEFAULT_WAIT_SECONDS = 1800;
@@ -41,6 +41,7 @@ const agentParameters = (subagentTypeDescription: string) => ({
     description: { type: "string", description: "Short activity label shown in the UI." },
     run_in_background: { type: "boolean", description: "Return immediately and notify this session when complete." },
     wait_timeout: waitTimeout,
+    isolation: { type: "string", description: 'Set to "worktree" to run the subagent in an isolated git worktree.' },
     model: { type: "string", description: 'Optional provider/modelId override. Append ":<level>" (off, minimal, low, medium, high, xhigh, max) to also set the thinking level for this run, e.g. "provider/model:high".' },
   },
   required: ["prompt", "description"],
@@ -49,6 +50,7 @@ const agentParameters = (subagentTypeDescription: string) => ({
 function parseConfig(value: unknown): SubagentToolConfig | undefined {
   const v = value as Partial<SubagentToolConfig> | undefined;
   if (typeof v?.enabled !== "boolean" || typeof v.agentDescription !== "string" || typeof v.subagentTypeDescription !== "string") return undefined;
+  if (v.notice !== undefined && (typeof v.notice !== "string" || v.notice.length > 2_000)) return undefined;
   return v as SubagentToolConfig;
 }
 
@@ -65,8 +67,8 @@ function waitMs(params: unknown): number {
   return Math.min(MAX_TIMER_MS, budget * 1000 + ANSWER_MARGIN_MS);
 }
 
-/** Asks the server whether this session gets the tools, and registers them. */
-export async function registerSubagentTools(pi: ExtensionApi, peer: Peer): Promise<boolean> {
+/** Asks the server whether this session gets the tools, and registers them; the server's warning is shown as a notice. */
+export async function registerSubagentTools(pi: ExtensionApi, peer: Peer, ui?: Pick<ExtensionUi, "notify">): Promise<boolean> {
   let config: SubagentToolConfig | undefined;
   try {
     config = parseConfig(await peer.request(TO_SERVER.subagentTools));
@@ -74,6 +76,7 @@ export async function registerSubagentTools(pi: ExtensionApi, peer: Peer): Promi
     return false;
   }
   if (!config?.enabled) return false;
+  if (config.notice) ui?.notify(config.notice, "warning");
 
   const call = async (tool: string, toolCallId: string, params: unknown, signal: AbortSignal | undefined, timeoutMs: number): Promise<ToolResult> => {
     const cancel = () => void peer.request(TO_SERVER.subagentCancel, { toolCallId }).catch(() => undefined);
@@ -148,24 +151,5 @@ export function appendSubagentEntries(pi: ExtensionApi, params: unknown): Record
   if (!valid || (p?.name !== undefined && (typeof p.name !== "string" || !p.name.trim() || p.name.length > 200))) throw new BridgeError("bad_request", "Invalid subagent entries.");
   if (typeof p?.name === "string") pi.setSessionName(p.name.trim());
   for (const entry of entries) pi.appendEntry(entry.customType as string, entry.data);
-  return {};
-}
-
-const MAX_USAGE_RECORDS = 50;
-const numbers = (value: unknown, keys: readonly string[]) =>
-  typeof value === "object" && value !== null && keys.every((key) => { const n = (value as Record<string, unknown>)[key]; return typeof n === "number" && Number.isFinite(n) && n >= 0; });
-
-/**
- * A child run's model usage, recorded in the parent with pi's `appendUsage` (T12.5/9): pi's
- * session totals and footer count it, the model never reads it. `note` names the child.
- */
-export function appendSubagentUsage(pi: ExtensionApi, params: unknown): Record<string, never> {
-  const p = params as { records?: unknown; note?: unknown } | undefined;
-  const records = Array.isArray(p?.records) ? (p.records as Partial<SubagentUsage>[]) : undefined;
-  const valid = records !== undefined && records.length <= MAX_USAGE_RECORDS && typeof p?.note === "string" && p.note.length <= 500 &&
-    records.every((r) => typeof r?.provider === "string" && r.provider.length > 0 && r.provider.length <= 200 && typeof r.model === "string" && r.model.length > 0 && r.model.length <= 300 &&
-      numbers(r.usage, ["input", "output", "cacheRead", "cacheWrite", "totalTokens"]) && numbers(r.usage?.cost, ["input", "output", "cacheRead", "cacheWrite", "total"]));
-  if (!valid) throw new BridgeError("bad_request", "Invalid subagent usage.");
-  for (const record of records as SubagentUsage[]) pi.appendUsage({ kind: "subagent", provider: record.provider, model: record.model, usage: record.usage, note: p.note as string });
   return {};
 }

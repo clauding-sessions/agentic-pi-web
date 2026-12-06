@@ -39,7 +39,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T6.5 | 1 |  | 6 |
 | T6.6 |  | 1 | 2 |
 | T7.2 |  |  | 1 |
-| T7.3 | 9 |  | 2 |
+| T7.3 | 4 |  | 7 |
 | T7.4 | 7 |  |  |
 | T8.1 | 6 |  | 2 |
 | T9.1 | 7 |  | 2 |
@@ -65,7 +65,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.3 | 2 |  |  |
 | T14.4 | 3 | 1 |  |
 | T14.5 | 6 |  |  |
-| **Summe** | **188** | **19** | **48** |
+| T14.6 | 7 | 1 |  |
+| **Summe** | **190** | **20** | **53** |
 
 ---
 
@@ -171,14 +172,14 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T7.3/1** · erledigt (T14.4) · Die Side-Chat-Kopie enthielt alle Zweige der Datei (`--fork`); seit T14.4 nur den Zweig, auf dem der Elternteil steht.
 - **T7.3/2** · erledigt (T7.4) · Werkzeug-Pins des Eltern-pi zählten bis T7.4 nicht; jetzt spiegeln die aktiven Werkzeuge seinen Pin, ein Side-Chat eines Chat-only-Elternteils ist Chat only.
 - **T7.3/3** · offen · T7.3 kam in zwei Commits (Side-Chats, dann Subagents).
-- **T7.3/4** · offen · Subagents, nicht portiert: Worktree-Isolation, `input_files`, Code mode in Children, Eingrenzen per `ext:`-Selektor und per `skills:`/`extensions:`-Liste (samt Vorladen benannter Skills), `max_turns`, `inherit_context`, `persist_session`. Profile lesen und speichern diese Felder, Läufe ignorieren sie: Ein Profil schaltet Skills, Extensions und MCP nur ganz an oder aus; mit `ext:`-Selektoren bekommt ein Child keine Werkzeuge seiner Extensions.
-- **T7.3/5** · offen · Ein Bericht an einen laufenden Eltern-pi kommt als pi-Follow-up nach dessen Lauf, nicht bei `turn_end` hineingesteuert.
+- **T7.3/4** · erledigt (T14.6) · Subagents, bis T14.6 nicht portiert: Worktree-Isolation, `input_files`, Code mode in Children, Eingrenzen per `ext:`-Selektor und per `skills:`/`extensions:`-Liste (samt Vorladen benannter Skills), `max_turns`, `inherit_context`. Seit T14.6 wirken alle diese Felder (siehe T14.6/1–8); nur `persist_session` bleibt ungenutzt (T14.6/3).
+- **T7.3/5** · erledigt (T14.6) · Ein Bericht an einen laufenden Eltern-pi kam als pi-Follow-up nach dessen Lauf. Seit T14.6 steuert die Bridge des Elternteils ihn bei der nächsten sauberen Runden-Grenze (`turn_end`) hinein; nach einem Fehler, Abbruch, mit wartenden Nachrichten oder am Rundenlimit wartet er bis `agent_settled` und kommt dann als Follow-up.
 - **T7.3/6** · offen · Ein Child läuft mit der Vertrauensentscheidung seines Ordners; Projekt-Profile nur in vertrauten Ordnern.
 - **T7.3/7** · offen · Die Kandidaten im „not found“-Text kommen aus der Session-Liste.
-- **T7.3/8** · offen · Eine Aufgabe, die mit `/` beginnt, bekommt das Präfix `Task: ` (nie ein Befehl oder eine Vorlage).
-- **T7.3/9** · offen · Die Behandlung einer Alt-Extension `pi-subagents` mit denselben Werkzeugnamen fehlt (pi meldet den Namenskonflikt selbst).
+- **T7.3/8** · erledigt (T14.6) · Eine Aufgabe, die mit `/` begann, bekam das Präfix `Task: `. Seit T14.6 erreicht der Auftrag das Kind wörtlich über `pi.sendUserMessage`, das weder Befehle noch Vorlagen auswertet (Remote-Aufgaben siehe T14.6/8).
+- **T7.3/9** · erledigt (T14.6) · Die Behandlung einer Alt-Extension `pi-subagents` fehlte. Seit T14.6 warnt eine Session, die sie lädt, beim Start und bittet, sie zu deinstallieren (T14.6/6).
 - **T7.3/10** · offen · `/api/subagents/:id` (GET Zustand, POST steer/abort) entfällt; der Child-Chat nutzt `/api/agent/:id`.
-- **T7.3/11** · offen · Der Ergebnistext hat keine `context_edit`-Projektion.
+- **T7.3/11** · erledigt (T14.6) · Der Ergebnistext hatte keine `context_edit`-Projektion; seit T14.6 liest die Bridge des Kindes die Nachrichten des Laufs wie pi sie projiziert (`runMessages`).
 
 ### T7.4 Werkzeug-Freigabe und Presets
 - **T7.4/1** · offen · Die Freigabe-Regeln gelten global für alle Projekte, nicht je Projekt.
@@ -374,7 +375,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T12.5/6** · offen · Der Node „Remote agent“ hat PC, Ordner, Prompt, Modell (`provider/modelId` frei eingegeben, ein Modell des PCs), Denkstufe, Session-Name (sonst der Name des Nodes), „With public data“ und die Markierung von Ausdrücken als Daten. Profile, Sub-Nodes, Werkzeugauswahl, Systemprompt, Session-Modi und Anhänge des Pi Agent gibt es nicht: Das bestimmt der PC. Pro Item eine Aufgabe, nacheinander; die Session erscheint im Editor wie die eines Agent-Nodes.
 - **T12.5/7** · offen · Öffentliche Daten: Der Pi Agent fällt dahinter auf „nur lesen“ zurück, der Remote agent läuft gar nicht, solange „With public data“ nicht auf „Run (unsafe)“ steht (Prüfung: Fehler `public_input_to_remote_agent`, Lauf: `public_input_refused`). Einen Rückfall gibt es nicht, weil die Werkzeuge auf dem PC dessen Einstellungen folgen. Daten aus Datei- und Session-Triggern lösen eine Warnung aus, eine Instanz ohne Passwort lehnt die Aktivierung ab (PLAN §8 E50).
 - **T12.5/8** · offen · Die Standardregeln der Werkzeug-Freigabe erlauben `remote_task`. Wer jede Delegation bestätigen will, legt die Regel `remote_task: ask` an. Auf dem PC gelten dessen Sandbox und Freigaben.
-- **T12.5/9** · offen · Die Antwort ist die Auswertung der Assistenten-Nachrichten des Laufs nach derselben Regel wie bei Subagents (nach `@pi2web/shared/run-outcome` verschoben). Die Remote-Session heißt wie die `description` bzw. der Node. Kosten und der Agents-Streifen erfassen delegierte Aufgaben nicht eigens; Kosten pro Gerät kommen mit T12.6.
+- **T12.5/9** · offen · Die Antwort ist die Auswertung der Assistenten-Nachrichten des Laufs nach derselben Regel wie bei Subagents (nach `@pi2web/shared/run-outcome` verschoben). Die Remote-Session heißt wie die `description` bzw. der Node. Seit T14.6 bucht `remote_task` die Nutzung des Laufs auf dem PC mit pi's `appendUsage` in der delegierenden Session (`kind: "remote-task"`); der Workflow-Node „Remote agent“ hat keine Session dafür, und der Agents-Streifen zeigt delegierte Aufgaben nicht. Kosten pro Gerät kommen mit T12.6.
 - **T12.5/10** · offen · Audit im Orchestrator: `task.delegated` und `task.ended` mit Session-ID, delegierender Session und Status, ohne den Text der Aufgabe.
 
 ### T12.6 Modelle und Netz
@@ -446,3 +447,14 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T14.5/4** · offen · Ist pi's Resolver nicht erreichbar (Bridge fehlt, Fehler), zeigt Settings › MCP die Built-in-Schalter als unbekannt und meldet MCP als „internals-unavailable“; Subagents starten dann ohne MCP und Tool-Suche (fail closed).
 - **T14.5/5** · offen · Ein nicht installiertes Paket erkennt Pi2Web daran, dass pi's `listConfiguredPackages()` keinen `installedPath` nennt (pi installiert beim Auflisten nichts nach); seine Skills fehlen dann mit einem Hinweis.
 - **T14.5/6** · offen · Findet die CLI-Suche (`npx skills find`) nichts Lesbares, antwortet `/api/skills/search` mit 502 „skills.sh could not be reached“ statt einer leeren Liste.
+
+### T14.6 Subagents
+
+- **T14.6/1** · offen · `max_turns` hält die Bridge des Kindes ein: Nach der letzten erlaubten Runde steuert sie, wenn der Lauf weitergeht, eine Abschluss-Anweisung ein (`pi-web:subagent-turn-limit`); jeden Werkzeugaufruf danach blockiert sie mit pi's `terminate`, sodass pi den Lauf nach diesem Stapel beendet. Ein Lauf, der so endet, heißt `failed` („reached its turn limit (N) without completing the task“), auch mit einem Text in der letzten Antwort.
+- **T14.6/2** · offen · Die Nutzung eines Kindes steht zweimal in pi's Dateien: in der Session des Kindes und als `usage`-Eintrag (`kind: "subagent"`) im Elternteil. pi's Session-Summen zählen sie je Session einmal; wer über alle Sessions summiert, zählt sie doppelt. Ein Kind, dessen Elternteil nicht mehr läuft, bucht nichts (bei einem Bericht startet der Elternteil wieder und bucht dann).
+- **T14.6/3** · offen · `persist_session` wird gelesen und gespeichert, wirkt aber nicht: Jedes Kind ist eine eigene, dauerhafte Session.
+- **T14.6/4** · offen · `inherit_context`: Im `replace`-Modus (nicht Chat-only) folgt der geerbte Kontext dem Profil-Prompt; Pi Web hängte ihn nur an den angehängten Prompt.
+- **T14.6/5** · offen · Ein `skills:`-Skill, dessen Datei größer als 256 KB ist, wird nur genannt, nicht eingefügt (Pi Web: ohne Grenze).
+- **T14.6/6** · entschieden (2026-12-06) · Eine Alt-Extension `pi-subagents` blendet Pi2Web nicht aus wie Pi Web, sondern warnt: Eine Session mit den eingebauten Subagent-Werkzeugen, deren Ordner sie lädt (pi's Resolver; Paketname mit oder ohne Scope, Ordner- oder Dateiname), zeigt beim Start einen Hinweis mit dem Weg zur Deinstallation. Die Prüfung gilt je Ordner eine Minute; Kinder und Side-Chats prüfen nicht.
+- **T14.6/7** · offen · Die `.git`-Freigabe der Sandbox gilt für jede lokale Session in einem verknüpften Worktree, nicht nur für isolierte Subagents (auch für Worktrees aus der Auswahl): Ohne sie kann git dort in der Sandbox nicht committen. Darin sind Hooks und Config so schreibbar wie im `.git` des Projekts selbst.
+- **T14.6/8** · offen · Remote-Aufgaben (`remote_task`, T12.5) bekommen weiter das Präfix `Task: `, wenn sie mit `/` beginnen: Auf dem PC übergibt der Runner sie per RPC-`prompt`, nicht über die Bridge des Kindes.

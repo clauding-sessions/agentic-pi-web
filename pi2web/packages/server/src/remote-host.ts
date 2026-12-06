@@ -5,6 +5,7 @@
 // own namespace (@pi2web/shared/remote-ids), so nothing local is mistaken for
 // them.
 import type { RpcClient } from "@pi2web/pi-rpc";
+import type { UsageRecord } from "@pi2web/shared/run-usage";
 import { ProcessError, waitStarted } from "./process-errors.ts";
 import type { OpenTarget } from "./processes.ts";
 import { SessionProcess } from "./session-process.ts";
@@ -94,6 +95,8 @@ export interface RemoteTaskResult {
   result?: string;
   /** Why it failed or how a stop went; short and meant for the user and the model. */
   error?: string;
+  /** The run's model usage on the PC, per provider and model (the caller records it with pi's appendUsage). */
+  usage?: UsageRecord[];
 }
 
 /** Delegation to remote PCs: the `remote_task` tool and the workflow node "Remote agent" (modules/remote). */

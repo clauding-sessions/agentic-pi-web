@@ -11,6 +11,7 @@
   "dependencies": {
     "@pi2web/bridge": "0.0.0",
     "@pi2web/files": "0.0.0",
+    "@pi2web/git": "0.0.0",
     "@pi2web/pi-config": "0.0.0",
     "@pi2web/pi-rpc": "0.0.0",
     "@pi2web/sandbox": "0.0.0",

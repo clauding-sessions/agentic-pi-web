@@ -255,7 +255,8 @@ const plainPath = (path: unknown): path is string => typeof path === "string" &&
 
 function parseGrants(answer: unknown): SandboxGrants | undefined {
   const a = answer as { folders?: unknown; hidden?: unknown } | undefined;
-  if (!Array.isArray(a?.folders) || !Array.isArray(a.hidden) || a.folders.length > MAX_SANDBOX_FOLDERS || a.hidden.length > 10) return undefined;
+  // The settings' folders, and a linked worktree's git dir (modules/sandbox).
+  if (!Array.isArray(a?.folders) || !Array.isArray(a.hidden) || a.folders.length > MAX_SANDBOX_FOLDERS + 1 || a.hidden.length > 10) return undefined;
   const folders: SandboxGrants["folders"] = [];
   for (const folder of a.folders as unknown[]) {
     const f = folder as { path?: unknown; access?: unknown } | undefined;

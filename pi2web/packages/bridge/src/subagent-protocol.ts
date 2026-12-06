@@ -1,5 +1,6 @@
 // The subagent requests' shapes (protocol.ts names the requests): the tools'
 // calls and answers, a child run's outcome and usage, a report for the parent.
+import type { UsageRecord } from "@pi2web/shared/run-usage";
 
 /** A background subagent's report for its parent (pi's sendMessage). */
 export interface SubagentReport {
@@ -8,12 +9,8 @@ export interface SubagentReport {
   details: Record<string, unknown>;
 }
 
-/** One model's usage in a child run, summed (pi's Usage). */
-export interface SubagentUsage {
-  provider: string;
-  model: string;
-  usage: { input: number; output: number; cacheRead: number; cacheWrite: number; totalTokens: number; cost: { input: number; output: number; cacheRead: number; cacheWrite: number; total: number } };
-}
+/** One model's usage in a delegated run, summed (@pi2web/shared/run-usage). */
+export type SubagentUsage = UsageRecord;
 
 /** A settled child run, read from its entries in its own pi. */
 export interface SubagentRunOutcome {
@@ -35,6 +32,8 @@ export interface SubagentToolConfig {
   enabled: boolean;
   agentDescription: string;
   subagentTypeDescription: string;
+  /** A warning the session shows as it starts (a legacy extension with the same tools, T7.3/9). */
+  notice?: string;
 }
 
 /** A file of an Agent call's `input_files`, its path relative to the session folder. */

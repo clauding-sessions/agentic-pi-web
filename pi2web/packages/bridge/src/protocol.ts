@@ -120,8 +120,8 @@ export const TO_BRIDGE = {
   subagentReport: "subagent.report",
   /** `{ sessionId, completedAt? }` → `{}`: the parent collected that result itself; a waiting report is dropped. */
   subagentReportWithdraw: "subagent.reportWithdraw",
-  /** `{ records: SubagentUsage[], note }` → `{}`: a child run's model usage, recorded in the parent (pi's appendUsage). */
-  subagentUsage: "subagent.usage",
+  /** `{ kind: "subagent" | "remote-task", records: SubagentUsage[], note }` → `{}`: a delegated run's model usage, recorded in the session that delegated it (pi's appendUsage). */
+  usageAppend: "usage.append",
   /** `{ task, maxTurns? }` → `{}`: a child's run starts with the task as the user's words (subagent-run.ts). */
   subagentRun: "subagent.run",
   /** → SubagentRunOutcome, or `{}` when no run started there: the settled run's outcome and usage. */

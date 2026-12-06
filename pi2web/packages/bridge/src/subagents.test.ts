@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Peer } from "./channel.ts";
 import type { ExtensionApi, ToolDefinitionView } from "./pi-api.ts";
-import { appendSubagentEntries, appendSubagentUsage, registerSubagentTools } from "./subagents.ts";
+import { appendSubagentEntries, registerSubagentTools } from "./subagents.ts";
 
 function fakePi() {
   const tools: ToolDefinitionView[] = [];
@@ -37,6 +37,17 @@ test("with subagents off no tool is registered", async () => {
   const { peer } = fakePeer({ "subagent.tools": () => ({ enabled: false, agentDescription: "", subagentTypeDescription: "" }) });
   assert.equal(await registerSubagentTools(pi, peer), false);
   assert.equal(tools.length, 0);
+});
+
+test("the server's warning is shown as a notice; a damaged one registers nothing", async () => {
+  const notices: unknown[] = [];
+  const ui = { notify: (message: string, type?: string) => notices.push([message, type]) };
+  const answer = { enabled: true, agentDescription: "D.", subagentTypeDescription: "T.", notice: "Uninstall pi-subagents." };
+  assert.equal(await registerSubagentTools(fakePi().pi, fakePeer({ "subagent.tools": () => answer }).peer, ui), true);
+  assert.deepEqual(notices, [["Uninstall pi-subagents.", "warning"]]);
+  const damaged = fakePi();
+  assert.equal(await registerSubagentTools(damaged.pi, fakePeer({ "subagent.tools": () => ({ ...answer, notice: 3 }) }).peer, ui), false);
+  assert.equal(damaged.tools.length, 0);
 });
 
 test("a call is one request answered as the tool's result; Stop sends a cancel", async () => {
@@ -71,16 +82,4 @@ test("a child's entries are only subagent lifecycle entries", () => {
   assert.throws(() => appendSubagentEntries(pi, { entries: [{ customType: "pi-web:side", data: {} }] }), /Invalid subagent entries/);
   assert.throws(() => appendSubagentEntries(pi, { entries: [{ customType: "pi-web:subagent", data: {} }], name: " " }), /Invalid subagent entries/);
   assert.deepEqual(messages, []);
-});
-
-test("a child's usage is recorded in the parent with pi's appendUsage, only in its shape", () => {
-  const recorded: unknown[] = [];
-  const pi = { appendUsage: (record: unknown) => recorded.push(record) } as unknown as ExtensionApi;
-  const usage = { input: 10, output: 5, cacheRead: 0, cacheWrite: 0, totalTokens: 15, cost: { input: 0.1, output: 0.2, cacheRead: 0, cacheWrite: 0, total: 0.3 } };
-  appendSubagentUsage(pi, { records: [{ provider: "p", model: "m", usage }], note: "Subagent c1: Look" });
-  assert.deepEqual(recorded, [{ kind: "subagent", provider: "p", model: "m", usage, note: "Subagent c1: Look" }]);
-  for (const bad of [{ records: [{ provider: "p", model: "m", usage: { ...usage, input: -1 } }], note: "n" }, { records: [], note: 3 }, { records: "x", note: "n" }]) {
-    assert.throws(() => appendSubagentUsage(pi, bad), /Invalid subagent usage/);
-  }
-  assert.equal(recorded.length, 1);
 });

@@ -4,7 +4,7 @@
 // checked here, and the PC and folder by the delegation and again by the
 // runner (its allowed folders, its sandbox and approvals).
 import { BridgeError } from "@pi2web/bridge/channel";
-import type { RemoteToolConfig, ToolAnswer } from "@pi2web/bridge";
+import { TO_BRIDGE, type RemoteToolConfig, type ToolAnswer } from "@pi2web/bridge";
 import type { RemoteTaskResult, SessionProcess } from "@pi2web/server";
 import { z } from "zod";
 import type { RemoteDelegation } from "./delegation.ts";
@@ -70,6 +70,7 @@ export class RemoteTaskTool {
         controller.signal,
       );
       if (result.sessionId) this.deps.audit("task.ended", { sessionId: result.sessionId, status: result.status });
+      await recordUsage(proc, result, description.trim());
       return toolAnswer(result, description.trim());
     } finally {
       if (open.get(toolCallId) === controller) open.delete(toolCallId);
@@ -81,6 +82,14 @@ export class RemoteTaskTool {
     if (parsed.success) this.calls.get(proc)?.get(parsed.data.toolCallId)?.abort();
     return {};
   }
+}
+
+/** The task's usage on the PC, in this session's totals (pi's appendUsage, T12.5/9); a failure only costs the record. */
+async function recordUsage(proc: SessionProcess, result: RemoteTaskResult, description: string): Promise<void> {
+  if (!result.usage?.length || !proc.bridge) return;
+  const run = ["Remote task", result.sessionId, "on", result.pc].filter(Boolean).join(" ");
+  const note = `${run}${description ? `: ${description}` : ""}`.slice(0, 500);
+  await proc.bridge.request(TO_BRIDGE.usageAppend, { kind: "remote-task", records: result.usage.slice(0, 50), note }, z.object({}).loose()).catch(() => undefined);
 }
 
 /** What the model reads (it always names the session) and what the page draws (the card's link to the session). */

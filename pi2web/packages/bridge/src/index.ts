@@ -18,7 +18,8 @@ import { checkToolCall } from "./permissions.ts";
 import { ToolPresets } from "./tools.ts";
 import { SessionSandbox } from "./sandbox.ts";
 import { setupSide } from "./side.ts";
-import { appendSubagentEntries, appendSubagentUsage, registerSubagentTools } from "./subagents.ts";
+import { appendSubagentEntries, registerSubagentTools } from "./subagents.ts";
+import { appendDelegatedUsage } from "./delegated-usage.ts";
 import { ChildRun } from "./subagent-run.ts";
 import { ParentReports } from "./subagent-reports.ts";
 import { applySubagentSelectors } from "./subagent-tools.ts";
@@ -122,7 +123,7 @@ export default async function bridge(pi: ExtensionApi): Promise<void> {
       channel.handle(TO_BRIDGE.subagentEntries, (params) => appendSubagentEntries(pi, params));
       channel.handle(TO_BRIDGE.subagentReport, (params) => reports.deliver(params, ctx));
       channel.handle(TO_BRIDGE.subagentReportWithdraw, (params) => reports.withdraw(params));
-      channel.handle(TO_BRIDGE.subagentUsage, (params) => appendSubagentUsage(pi, params));
+      channel.handle(TO_BRIDGE.usageAppend, (params) => appendDelegatedUsage(pi, params));
       channel.handle(TO_BRIDGE.subagentRun, (params) => childRun.start(params, ctx));
       channel.handle(TO_BRIDGE.subagentOutcome, () => childRun.outcome(ctx) ?? {});
       channel.handle(TO_BRIDGE.subagentPrepare, (params) => prepareSubagent(pi, ctx, params));
@@ -143,7 +144,7 @@ export default async function bridge(pi: ExtensionApi): Promise<void> {
     await sandbox.load(ctx.sessionManager.getEntries(), ctx.cwd, ctx.sessionManager.getSessionDir());
     // Before session_start ends: pi then builds the first request's tools.
     if (peer) {
-      await registerSubagentTools(pi, peer);
+      await registerSubagentTools(pi, peer, ctx.ui);
       await registerWorkflowTools(pi, peer);
       await registerRemoteTools(pi, peer);
       // On a remote PC that uses the orchestrator's models: before the runner sets the session's model.

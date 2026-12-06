@@ -69,6 +69,19 @@ async function commonDir(cwd: string): Promise<string> {
   return trimmed(await runGit(cwd, ["rev-parse", "--path-format=absolute", "--git-common-dir"]));
 }
 
+/**
+ * The common git dir of a linked worktree (the main repository's `.git`, which holds its
+ * objects, refs and the worktree's own entry); undefined for a main checkout or outside git.
+ */
+export async function linkedWorktreeGitDir(cwd: string): Promise<string | undefined> {
+  try {
+    const [gitDir, common] = trimmed(await runGit(cwd, ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"])).split("\n").map((line) => line.trim());
+    return gitDir && common && realOrSelf(gitDir) !== realOrSelf(common) ? realOrSelf(common) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The main repository root (real path); throws a GitError outside a repository. */
 export async function repoRoot(cwd: string): Promise<string> {
   return realOrSelf(await repoRootFromCommonDir(await commonDir(cwd)));
