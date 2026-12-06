@@ -1,0 +1,14 @@
+{
+  "name": "pi-workflow-process-probe",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "pi": {
+    "workflow": {
+      "apiVersion": 1,
+      "namespace": "probe",
+      "nodes": ["nodes/probe.node.js"],
+      "credentials": ["credentials/probe-api.credential.js"]
+    }
+  }
+}

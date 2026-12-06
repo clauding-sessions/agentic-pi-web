@@ -75,13 +75,21 @@ test("a missing type becomes a placeholder; a reload activates the plugin's trig
   const [summary, result] = await Promise.all([run.done, run.result]);
   assert.equal(summary.status, "success", summary.errorMessage);
   assert.equal(result.runData.Greet[0].data.main[0][0].json.message, "Hello, go!");
-  // Activate: the trigger runs once; a reload activates it again with the new modules.
-  globalThis.__helloTickerActivations = 0;
+  // Activate: the trigger emits once per activation; a reload activates it again with the new modules.
+  // The plugin runs in its own process (T9.5/3), so the executions it starts count its activations.
+  const triggered = async (count) => {
+    for (let tries = 0; tries < 200; tries++) {
+      if (service.executions.list({ workflowId: workflow.id, mode: ["trigger"] }).items.length >= count) return;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    assert.fail(`${count} triggered executions expected`);
+  };
   service.store.setActive(workflow.id, true);
   await service.triggers.onSaved(service.store.get(workflow.id));
-  assert.equal(globalThis.__helloTickerActivations, 1);
+  await triggered(1);
   await service.reloadPlugins([EXAMPLE]);
-  assert.equal(globalThis.__helloTickerActivations, 2);
+  await triggered(2);
+  assert.equal(service.executions.list({ workflowId: workflow.id, mode: ["trigger"] }).items.length, 2);
   // Removed: the nodes stay as placeholders, the workflow cannot be activated or run.
   await service.reloadPlugins([]);
   const issues = service.validate(service.store.get(workflow.id));

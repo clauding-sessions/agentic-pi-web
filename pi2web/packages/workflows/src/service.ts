@@ -23,7 +23,8 @@ import { mapSubWorkflowInput } from "./nodes/workflow-calls.ts";
 import { workflowDataDir, workflowsDbPath, workflowsDir, workflowsLockPath, workflowsTrashDir } from "./paths.ts";
 import { BinaryStore } from "./engine/binary.ts";
 import type { NodeTypeRegistry } from "./registry.ts";
-import { loadWorkflowPlugin, type LoadedPlugin } from "./plugins/loader.ts";
+import type { LoadedPlugin } from "./plugins/loader.ts";
+import { PluginProcess } from "./plugins/process/plugin-process.ts";
 import { agentIssues, credentialIssues, enabledProfileNames, privilegeProfile, untrustedInputIssues } from "./service-checks.ts";
 import { recordNodeProgress } from "./service-progress.ts";
 import { createRecovery } from "./service-recovery.ts";
@@ -88,6 +89,13 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
   const db = openWorkflowDb(options.dbPath ?? workflowsDbPath(agentDir));
   let registry = options.registry ?? createBuiltinRegistry();
   let plugins: LoadedPlugin[] = [];
+  // Plugin code runs in a process of its own (T9.5/3, W4); after a crash it starts again and the last load is repeated.
+  let lastLoad: (() => Promise<unknown>) | undefined;
+  const pluginProcess = new PluginProcess({
+    onRestart: () => {
+      void lastLoad?.().catch((error: unknown) => console.error("[pi2web:workflow] the workflow plugins could not load again:", error instanceof Error ? error.message : error));
+    },
+  });
   const executions = new ExecutionRepository(db);
   const auditLog = new AuditLog(db);
   const agentRuns = new AgentRunRepository(db);
@@ -288,8 +296,8 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     prune,
     reloadPlugins: async (dirs) => {
       const next = createBuiltinRegistry();
-      const loaded: LoadedPlugin[] = [];
-      for (const dir of dirs) loaded.push(await loadWorkflowPlugin(dir, next));
+      lastLoad = () => service.reloadPlugins(dirs);
+      const loaded = await pluginProcess.load(dirs, next);
       const before = new Set(registry.list().filter((entry) => entry.source === "plugin").map((entry) => entry.type));
       const after = new Set(next.list().filter((entry) => entry.source === "plugin").map((entry) => entry.type));
       // Running executions keep the registry they started with (the runner holds it).
@@ -312,6 +320,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     syncPlugins: async () => {
       const found = await host.discoverPlugins?.() ?? [];
       const loaded = await service.reloadPlugins(found.map((entry) => entry.dir));
+      lastLoad = () => service.syncPlugins();
       for (const plugin of loaded) {
         const origin = found.find((entry) => entry.dir === plugin.dir);
         if (origin) Object.assign(plugin, { origin: origin.origin, ...(origin.source ? { source: origin.source } : {}) });
@@ -322,6 +331,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
       if (maintenanceTimer) clearInterval(maintenanceTimer);
       manager.close();
       await triggers.close();
+      pluginProcess.close();
       try {
         db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
       } catch {

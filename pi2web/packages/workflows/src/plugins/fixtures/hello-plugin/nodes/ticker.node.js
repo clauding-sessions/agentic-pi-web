@@ -1,4 +1,4 @@
-// A trigger: emits one item when it is activated, and counts its activations (for the tests).
+// A trigger: emits one item each time it is activated.
 const ticker = {
   apiVersion: 1,
   name: "ticker",
@@ -13,8 +13,8 @@ const ticker = {
   properties: [{ name: "label", displayName: "Label", type: "string", default: "tick" }],
   trigger: {
     async activate(ctx) {
-      globalThis.__helloTickerActivations = (globalThis.__helloTickerActivations ?? 0) + 1;
-      await ctx.emit([{ json: { label: ctx.getNodeParameter("label", "tick") } }]);
+      // Once the workflow is active: an emit during activate() starts nothing.
+      ctx.schedule(new Date(), () => void ctx.emit([{ json: { label: ctx.getNodeParameter("label", "tick") } }]));
       return { deactivate() {} };
     },
     async manualTrigger(ctx) {

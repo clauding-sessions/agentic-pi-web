@@ -1034,7 +1034,13 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - Vorschläge (nicht umgesetzt): lesende Extension-Werkzeuge (Websuche, Doku) per Einstellung für den Builder freigeben; Prompt-Vorlagen der Person als Befehle im Builder.
     - Test: `src/workflow-builder-extensions.integration.test.ts` (echtes pi; mit `--no-extensions` rot).
   - **Ergebnis:** Alle Punkte aus T14.8 umgesetzt (Teile 1–6, je ein Commit): Restore-Route, öffentlicher Port `P2W_PORT + 1` und Hinweis auf unerreichbare Nodes, RFC-6749-Codes beim OAuth2-Rücksprung, ein Transkript-Konverter, `apply_patch` in `writtenFiles`, eigener Workflow-Pool mit Warten bis zum Zeitlimit, Ressourcen-Snapshot wie bei Subagents, Agent- und Golden-Prompt-Tests gegen echtes pi, Builder mit Extensions (E65). Erledigt: T9.1/2, T9.2/2, T9.3/1, T9.3/3, T9.3/6, T9.3/10, T9.4/1, T9.4/7, T9.5/5, T9.5/9, T9.6/2. Nebenbei behoben: eine gemerkte Agent-Session verlor ihre Datei, wenn pi nicht startete. Typecheck, Lint, LOC-Budget grün; `npm test` bis auf das bekannte, allein grüne `fork.e2e` grün; Web-Tests grün.
-- [ ] **T14.9 Plugin-Prozess für Workflow-Plugins** (T9.5/3, W4)
+- [x] **T14.9 Plugin-Prozess für Workflow-Plugins** (T9.5/3, W4)
+  - **Ergebnis:** Alle Workflow-Plugins laufen in einem eigenen Kindprozess (`packages/workflows/src/plugins/process/`). T9.5/3 erledigt.
+    - Verbindung: Pipe als fd 3, Rahmen mit Längenpräfix, v8-serialisiert. Ein Relay-Worker je Seite hält die Pipe, so beantwortet eine Seite, die synchron wartet (`Atomics.wait`), Rückfragen der anderen ohne Verklemmung.
+    - Die Engine registriert Stellvertreter: `execute`/`dryRun`, Trigger, Webhooks und Credential-Funktionen sind Aufrufe in den Prozess; Ports, Ausgangsnamen, Webhook-Angaben, `migrate` und `nextRunAt` synchrone Aufrufe mit 2 s Frist. Kontext-Rückrufe (Parameter, Ausdrücke, Credentials, HTTP, Binärdaten, Unter-Workflows, Trigger-Zustand) laufen über Scopes im Server und werden mit Zod geprüft; Antworten des Prozesses ebenso.
+    - Absturz, Endlosschleife, hängender synchroner Aufruf: Wächter (Ping 5 s, Frist 10 s), Neustart mit Wartezeit (1 s bis 30 s), die letzte Ladung wiederholt sich und aktiviert die Workflows mit Plugin-Typen neu. Laufende Nodes schlagen fehl, der Server läuft weiter. Ohne Server beendet sich der Prozess selbst.
+    - Umgebung ohne `P2W_*`/`PI_WEB_*` (S13). Sicherheit: PLAN §8 E66, Bedrohungsmodell W4. Abweichungen: T14.9/1–4.
+    - Tests: `rpc-endpoint.test.ts`, `plugin-process.test.ts` (Parameter, Ausdrücke, statische Daten, Hinweise, Ports, Fehler, Warten, Credentials, Absturz, Trigger nach Absturz, Endlosschleife, Wächter), die bestehenden Plugin-, Loader- und Bundled-Plugin-Tests laufen über den Prozess.
 - [ ] **T14.10 Code-Node in der OS-Sandbox** (T11.1/3, W3)
 - [ ] **T14.11 Remote**
   - T12.4/5–7, T12.4/13, T12.5/1, T12.5/5, T12.6/9, T12.7/3, T12.7/7, T12.8/1, T11.1/6 mit T12.6/3 (Monatsbudget pro Gerät).

@@ -52,7 +52,7 @@ remote PCs.
 | W1 | The public workflow listener is separate | `modules/workflows` (T9.4, PLAN §8 E41) | Live: on the public port no API, page, login or workflow route answers, credentials or not (404) | Met |
 | W2 | Agent nodes behind public triggers read-only or chat-only by default | `packages/workflows` (T9.4) | `packages/workflows/src/**/*.test.mjs` (validation and run time) | Met |
 | W3 | The Code node in its own process or clearly marked as trusted | Python: its own process, empty folder, minimal environment. JavaScript: a worker thread with memory limits and a `vm` context | Live probe: a host function's constructor leaves the `vm` context and reaches `fs` with the server user's rights (`code-actions.test.mjs`, "W3") | Marked: both languages now say "runs with the files and network of the Pi2Web user" (T11.1/3). Code comes only from the admin (editor, accepted builder proposals, imports start inactive). The expression sandbox (`{{ }}`) held against every escape tried |
-| W4 | Foreign workflow plugins in their own process or clearly marked as trusted | Plugin packages of Settings › Plugins run in the server process; installing one counts as the trust decision (T9.5/3) | `packages/workflows/src/plugins/*.test.mjs` | Open decision (T9.5/3) |
+| W4 | Foreign workflow plugins in their own process or clearly marked as trusted | Every workflow plugin runs in one child process of the server, without Pi2Web's own variables; the server holds proxies, and each call back is bound to an open call and checked (T14.9, PLAN §8 E66). Installing a package is still the trust decision: the process separates failures, it is no sandbox | `packages/workflows/src/plugins/process/*.test.ts`: a crash, an endless loop and a stuck synchronous call end only the plugin process, which starts again and activates its triggers again; `P2W_*` is absent there | Met (process); same user, files and network |
 
 ## Fixed in this review
 
@@ -118,7 +118,7 @@ needs majors (KaTeX 0.19, Mermaid 12.4). Proposed for after the switch
 - Prompt injection through content the agent reads is not solved in general;
   the defaults (read-only agents behind public triggers, approvals and the
   sandbox on remote PCs) limit what follows from it.
-- W4: a workflow plugin package runs in the server process (T9.5/3).
+- W4: a workflow plugin runs in its own process, but as the same user with the same files and network (T14.9).
 - Low: KaTeX (above).
 - Login cookies are signed, not stored: logging out deletes the browser's
   cookie, but a copied cookie stays valid until it expires (30 days).
