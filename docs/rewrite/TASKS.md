@@ -1022,6 +1022,10 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - Workflow-Pool im ProcessManager (`packages/server/src/process-pool.ts`): eigenes Limit aus `maxAgentProcesses` (Workflows › Settings), außerhalb von `P2W_MAX_PROCESSES`; ein voller Pool beendet erst eine untätige Agent-Session, sonst wartet der Start bis zum Zeitlimit des Nodes (`CreateAgentSessionInput.wait`), dann `agent_timeout`.
     - Behoben: eine gemerkte Session verlor ihre Datei, wenn pi für sie nicht startete (`agent-driver.ts`, `fresh`).
     - Tests: `process-pool.test.ts`, `src/workflow-agent-pool.integration.test.ts` (echtes pi).
+  - **Stand (Teil 4):** T9.3/3 erledigt.
+    - `workflowRunLaunch` (`@pi2web/shared/workflow-session`) nimmt pis aufgelöste Listen wie `subagentLaunch`; `session-relation.ts` löst Skills und Extensions nach Namen für beide über denselben Resolver auf; Pi Webs `extensionToolSelectors` werden beim Lesen zu `extensionTools`.
+    - Die Bridge engt die Extension-Werkzeuge auch für Workflow-Agents ein (`subagent-tools.ts`, erster workflow-run-Eintrag).
+    - Tests: `workflow-session.test.ts`, `subagent-tools.test.ts`, `src/workflow-agent-resources.integration.test.ts` (echtes pi).
 - [ ] **T14.9 Plugin-Prozess für Workflow-Plugins** (T9.5/3, W4)
 - [ ] **T14.10 Code-Node in der OS-Sandbox** (T11.1/3, W3)
 - [ ] **T14.11 Remote**

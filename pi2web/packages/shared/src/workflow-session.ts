@@ -7,7 +7,7 @@
 // starts the sessions, and the page, which names them. Pi Web's formats, so
 // either app reopens a session alike.
 import { isRecord } from "./is-record.ts";
-import { parseSubagentSnapshot, SUBAGENT_CONTROL_TOOL_NAMES, type SubagentBuiltins, type SubagentLaunch, type SubagentResourceSnapshot } from "./subagent.ts";
+import { parseSubagentSnapshot, SUBAGENT_CONTROL_TOOL_NAMES, type SubagentLaunch, type SubagentResolved, type SubagentResourceSnapshot } from "./subagent.ts";
 import { BUILDER_SKILL } from "./workflow-builder-skill.ts";
 
 export const WORKFLOW_RUN_META_TYPE = "pi-web:workflow-run";
@@ -134,8 +134,15 @@ export function parseWorkflowRun(data: unknown): WorkflowRunLaunch | undefined {
   if (!isRecord(data) || data.version !== 1 || typeof data.workflowId !== "string") return undefined;
   const info = { kind: "workflow" as const, workflowId: data.workflowId, policy: parseSubagentPolicy(data.subagentPolicy), tools: parseTools(data.workflowTools) };
   if (data.resourceSnapshot === undefined) return { info };
-  const snapshot = parseSubagentSnapshot(data.resourceSnapshot);
-  if (!snapshot || !isRecord(data.resourceSnapshot)) return undefined;
+  if (!isRecord(data.resourceSnapshot)) return undefined;
+  // Pi Web's names for the `ext:` selectors of a workflow agent; a subagent's snapshot calls them extensionTools.
+  const { extensionToolSelectors, disallowedExtensionToolSelectors, ...rest } = data.resourceSnapshot;
+  const snapshot = parseSubagentSnapshot({
+    ...rest,
+    ...(extensionToolSelectors !== undefined ? { extensionTools: extensionToolSelectors } : {}),
+    ...(disallowedExtensionToolSelectors !== undefined ? { disallowedExtensionTools: disallowedExtensionToolSelectors } : {}),
+  });
+  if (!snapshot) return undefined;
   const servers = data.resourceSnapshot.mcpServers;
   if (servers !== undefined && !(Array.isArray(servers) && servers.every((name) => typeof name === "string"))) return undefined;
   return { info, snapshot, ...(Array.isArray(servers) ? { mcpServers: servers as string[] } : {}) };
@@ -155,50 +162,64 @@ export function mcpToolPattern(server: string): string {
 export const MCP_SERVERS_ENV = "P2W_BRIDGE_MCP_SERVERS";
 
 /**
- * pi's options for a workflow agent with a snapshot: like a subagent's (its built-in tools, skills,
- * extensions, MCP, prompt), plus the sub-workflow tools and the subagent tools when the node allows
+ * pi's options for a workflow agent with a snapshot: like a subagent's (@pi2web/shared/subagent
+ * `subagentLaunch`: its built-in tools, Code mode, skills and extensions by name, `ext:` selectors,
+ * MCP, prompt; T9.3/3), plus the sub-workflow tools and the subagent tools when the node allows
  * subagents. A choice of MCP servers holds fail closed: pi runs with `--no-mcp` and the bridge
  * connects only the chosen servers (`MCP_SERVERS_ENV`), so another server never starts, whatever
  * the allow-list (Pi Web connected only the chosen servers too). Without a choice, pi's built-in
- * MCP connects every server; without extensions it is loaded explicitly when the settings leave it on.
- * MCP tools are reached through `tool_search` and `mcp__*` in the allow-list.
+ * MCP connects every server; without all extensions it is loaded explicitly when the settings leave
+ * it on. MCP tools are reached through `tool_search` and `mcp__*` in the allow-list. With `ext:`
+ * selectors or every extension tool admitted, the built-ins are added to none
+ * (`--no-builtin-tools`), and the bridge narrows the extension tools (subagent-tools.ts).
  */
-export function workflowRunLaunch(run: WorkflowRunLaunch, builtins: SubagentBuiltins = { mcp: true, toolSearch: true }): SubagentLaunch {
+export function workflowRunLaunch(run: WorkflowRunLaunch, resolved: SubagentResolved = { builtins: { mcp: true, toolSearch: true } }): SubagentLaunch {
   const { snapshot, info } = run;
   const delegate = info.policy.mode !== "none";
   const args: string[] = [];
   let env: Record<string, string> | undefined;
+  let skillsText: string | undefined;
   if (snapshot) {
+    const { builtins } = resolved;
+    const namedSkills = snapshot.loadSkills && snapshot.skills !== undefined;
+    const namedExtensions = snapshot.loadExtensions && snapshot.extensions !== undefined;
     const servers = run.mcpServers?.filter((name) => MCP_SERVER.test(name));
     // A choice of servers none of which reads cleanly is no MCP at all, never every server.
     const chosen = snapshot.mcp === true && servers !== undefined && servers.length > 0 ? servers : undefined;
-    const builtin = snapshot.mcp === true && servers === undefined && (snapshot.loadExtensions || builtins.mcp);
+    // With every extension loading, pi itself applies the user's `-builtin:mcp`; otherwise this does.
+    const builtin = snapshot.mcp === true && servers === undefined && ((snapshot.loadExtensions && !namedExtensions) || builtins.mcp);
     const mcp = chosen !== undefined || builtin;
+    const codemode = snapshot.codemode === true && builtins.codemode !== false;
+    const tools = snapshot.tools.filter((name) => name !== "codemode" || codemode);
     const mcpTools = mcp ? [...(builtins.toolSearch ? ["tool_search"] : []), ...(chosen ? chosen.map(mcpToolPattern) : ["mcp__*"])] : [];
-    if (snapshot.allExtensionTools) {
+    if (snapshot.allExtensionTools || snapshot.extensionTools) {
       args.push("--no-builtin-tools");
-      if (snapshot.tools.length > 0) args.push("--tools", snapshot.tools.map((name) => `+${name}`).join(","));
+      if (tools.length > 0) args.push("--tools", tools.map((name) => `+${name}`).join(","));
     } else {
-      const allow = [...snapshot.tools, ...info.tools.map((tool) => tool.name), ...(delegate ? SUBAGENT_CONTROL_TOOL_NAMES : []), ...mcpTools];
+      const allow = [...tools, ...info.tools.map((tool) => tool.name), ...(delegate ? SUBAGENT_CONTROL_TOOL_NAMES : []), ...mcpTools];
       args.push(...(allow.length > 0 ? ["--tools", allow.join(",")] : ["--no-tools"]));
     }
-    if (!snapshot.loadSkills) args.push("--no-skills");
-    if (!snapshot.loadExtensions) {
+    if (!snapshot.loadSkills || namedSkills) args.push("--no-skills");
+    if (!snapshot.loadExtensions || namedExtensions) {
       args.push("--no-extensions");
+      for (const path of namedExtensions ? (resolved.extensionPaths ?? []) : []) args.push("-e", path);
       if (mcp && builtins.toolSearch) args.push("-e", "builtin:tool-search");
       if (builtin) args.push("-e", "builtin:mcp");
+      if (codemode) args.push("-e", "builtin:codemode");
     }
     if (!builtin) args.push("--no-mcp");
     if (chosen) env = { [MCP_SERVERS_ENV]: JSON.stringify(chosen) };
+    skillsText = namedSkills ? resolved.skillsText?.trim() || undefined : undefined;
   }
   if (!delegate) args.push("--exclude-tools", SUBAGENT_CONTROL_TOOL_NAMES.join(","));
   if (!snapshot) return { args, appendSystemPrompt: [] };
+  const exact = snapshot.exactSystemPrompt;
   return {
     args,
     ...(env ? { env } : {}),
-    ...(snapshot.exactSystemPrompt !== undefined ? { systemPrompt: snapshot.exactSystemPrompt } : {}),
+    ...(exact !== undefined ? { systemPrompt: skillsText ? `${exact}\n\n${skillsText}` : exact } : {}),
     // An exact prompt takes an empty append too, so pi adds no APPEND_SYSTEM.md it finds.
-    appendSystemPrompt: snapshot.exactSystemPrompt !== undefined ? [""] : snapshot.appendSystemPrompt.filter((text) => text.trim()),
+    appendSystemPrompt: exact !== undefined ? [""] : [...snapshot.appendSystemPrompt, ...(skillsText ? [skillsText] : [])].filter((text) => text.trim()),
   };
 }
 

@@ -33,7 +33,7 @@ test("chosen MCP servers: pi runs with --no-mcp and the bridge connects only the
   assert.ok(!onlyMcp.args.includes("--no-mcp"));
   assert.deepEqual(onlyMcp.args.slice(3, 8), ["--no-extensions", "-e", "builtin:tool-search", "-e", "builtin:mcp"]);
   // Turned off in the settings: not loaded against them.
-  const off = workflowRunLaunch(parseWorkflowRun(run({ resourceSnapshot: snapshot({ mcp: true }) })) ?? assert.fail(), { mcp: false, toolSearch: true });
+  const off = workflowRunLaunch(parseWorkflowRun(run({ resourceSnapshot: snapshot({ mcp: true }) })) ?? assert.fail(), { builtins: { mcp: false, toolSearch: true } });
   assert.ok(off.args.includes("--no-mcp") && !off.args.includes("builtin:mcp"));
 });
 
@@ -65,4 +65,21 @@ test("a builder session has read and the builder tools, nothing else, and the sk
   assert.deepEqual(appendSystemPrompt, [BUILDER_SKILL]);
   assert.equal(parseWorkflowBuilder({ version: 1, workflowId: "abc" }), "abc");
   assert.equal(parseWorkflowBuilder({ version: 1, workflowId: "a/b" }), undefined);
+});
+
+test("T9.3/3: Code mode, skills and extensions by name, `ext:` selectors as for a subagent", () => {
+  const resolved = { builtins: { mcp: true, toolSearch: true }, extensionPaths: ["/ext/review.ts"], skillsText: "<skill name=\"lint\">Lint first.</skill>" };
+  const named = workflowRunLaunch(parseWorkflowRun(run({ resourceSnapshot: snapshot({ tools: ["read", "codemode"], codemode: true, loadSkills: true, skills: ["lint"], loadExtensions: true, extensions: ["review"] }) })) ?? assert.fail(), resolved);
+  assert.deepEqual(named.args, ["--tools", "read,codemode,Agent,get_subagent_result,steer_subagent", "--no-skills", "--no-extensions", "-e", "/ext/review.ts", "-e", "builtin:codemode", "--no-mcp"]);
+  assert.deepEqual(named.appendSystemPrompt, ["Review.", resolved.skillsText]);
+  // Code mode switched off in the settings: the tool goes with it.
+  const off = workflowRunLaunch(parseWorkflowRun(run({ resourceSnapshot: snapshot({ tools: ["read", "codemode"], codemode: true }) })) ?? assert.fail(), { builtins: { mcp: true, toolSearch: true, codemode: false } });
+  assert.deepEqual(off.args.slice(0, 2), ["--tools", "read,Agent,get_subagent_result,steer_subagent"]);
+  assert.ok(!off.args.includes("builtin:codemode"));
+  // Pi Web's `extensionToolSelectors`: every extension tool loads, the bridge narrows them; built-ins are added to none.
+  const parsed = parseWorkflowRun(run({ resourceSnapshot: snapshot({ loadExtensions: true, extensionToolSelectors: ["ext:review"], disallowedExtensionToolSelectors: ["ext:review/delete"] }) }));
+  assert.deepEqual([parsed?.snapshot?.extensionTools, parsed?.snapshot?.disallowedExtensionTools], [["ext:review"], ["ext:review/delete"]]);
+  assert.deepEqual(workflowRunLaunch(parsed ?? assert.fail()).args.slice(0, 3), ["--no-builtin-tools", "--tools", "+read,+grep"]);
+  // A selector that is no `ext:` selector makes the snapshot unreadable: no launch with more tools.
+  assert.equal(parseWorkflowRun(run({ resourceSnapshot: snapshot({ loadExtensions: true, extensionToolSelectors: ["bash"] }) })), undefined);
 });

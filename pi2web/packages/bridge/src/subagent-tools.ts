@@ -4,8 +4,11 @@
 // the extension tools the selectors grant (extension-selectors.ts). pi's own
 // tools, pi's built-in extensions (MCP, tool search, Code mode) and the
 // bridge's own tools stay as the launch set them. The selectors come from the
-// child's own metadata entry, so a reopened child keeps them.
+// child's own metadata entry, so a reopened child keeps them. A workflow
+// agent's `ext:` selectors work alike, from its first workflow-run entry
+// (T9.3/3, @pi2web/shared/workflow-session `workflowRunLaunch`).
 import { parseSubagentSnapshot, SUBAGENT_META_TYPE } from "@pi2web/shared/subagent";
+import { parseWorkflowRun, WORKFLOW_RUN_META_TYPE } from "@pi2web/shared/workflow-session";
 import { selectExtensionTools, type ExtensionLike } from "./extension-selectors.ts";
 import type { ExtensionApi, ToolInfoView } from "./pi-api.ts";
 
@@ -15,11 +18,12 @@ interface EntryLike {
   data?: unknown;
 }
 
-/** The selectors of this session's subagent entry; undefined for any other session. */
+/** The selectors of this session's subagent or workflow-run entry; undefined for any other session. */
 export function subagentSelectors(entries: readonly unknown[]): { granted: string[]; denied: string[] } | undefined {
-  const meta = (entries as readonly EntryLike[]).find((e) => e?.type === "custom" && e.customType === SUBAGENT_META_TYPE);
-  const data = meta?.data as { resourceSnapshot?: unknown } | undefined;
-  const snapshot = parseSubagentSnapshot(data?.resourceSnapshot);
+  const meta = (entries as readonly EntryLike[]).find((e) => e?.type === "custom" && (e.customType === SUBAGENT_META_TYPE || e.customType === WORKFLOW_RUN_META_TYPE));
+  const snapshot = meta?.customType === WORKFLOW_RUN_META_TYPE
+    ? parseWorkflowRun(meta.data)?.snapshot
+    : parseSubagentSnapshot((meta?.data as { resourceSnapshot?: unknown } | undefined)?.resourceSnapshot);
   return snapshot?.extensionTools ? { granted: snapshot.extensionTools, denied: snapshot.disallowedExtensionTools ?? [] } : undefined;
 }
 

@@ -11,7 +11,7 @@
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
 import { SIDE_FALLBACK_TOOLS, SIDE_META_TYPE, SIDE_TOOLS } from "@pi2web/shared/side-chat";
-import { parseSubagentSnapshot, SUBAGENT_META_TYPE, subagentLaunch, type SubagentBuiltins, type SubagentResolver } from "@pi2web/shared/subagent";
+import { parseSubagentSnapshot, SUBAGENT_META_TYPE, subagentLaunch, type SubagentResolved, type SubagentResolver, type SubagentResourceSnapshot } from "@pi2web/shared/subagent";
 import { builderLaunch, parseWorkflowBuilder, parseWorkflowRun, WORKFLOW_BUILDER_META_TYPE, WORKFLOW_RUN_META_TYPE, workflowRunLaunch, type WorkflowSessionInfo } from "@pi2web/shared/workflow-session";
 import { CLEARED, parseToolSelection, TOOL_SELECTION_TYPE } from "@pi2web/bridge/tool-selection";
 import { ProcessError } from "./process-errors.ts";
@@ -57,8 +57,19 @@ export async function sessionRelation(sessionFile: string, resolver?: SubagentRe
   if (own?.customType === SUBAGENT_META_TYPE) return { kind: "subagent", ...(await subagentArgs(own, resolver)) };
   if (own?.customType === WORKFLOW_BUILDER_META_TYPE) return builderRelation(own);
   // The first workflow-run entry defines the session; later runs of a persistent session keep it.
-  if (own) return workflowRelation(own, chatOnly, await resolver?.builtins());
+  if (own) return workflowRelation(own, chatOnly, resolver);
   return chatOnly ? CHAT_ONLY_RELATION : undefined;
+}
+
+/** What a snapshot's lists name, found in the session's folder through pi's resolver at every start. */
+async function resolveLists(snapshot: SubagentResourceSnapshot, resolver: SubagentResolver): Promise<SubagentResolved> {
+  const named = snapshot.loadExtensions && snapshot.extensions !== undefined;
+  const [builtins, extensionPaths, skillsText] = await Promise.all([
+    resolver.builtins(),
+    named && snapshot.extensions ? resolver.extensionPaths(snapshot.extensions) : undefined,
+    snapshot.loadSkills && snapshot.skills ? resolver.skillsText(snapshot.skills) : undefined,
+  ]);
+  return { builtins, ...(extensionPaths ? { extensionPaths } : {}), ...(skillsText !== undefined ? { skillsText } : {}) };
 }
 
 /**
@@ -69,22 +80,19 @@ export async function subagentArgs(entry: unknown, resolver?: SubagentResolver):
   const data = isRecord(entry) ? entry.data : undefined;
   const snapshot = isRecord(data) && data.version === 1 && typeof data.parentSessionId === "string" ? parseSubagentSnapshot(data.resourceSnapshot) : undefined;
   if (!snapshot) throw new ProcessError("This subagent's metadata cannot be read.", 409);
-  if (!resolver) return subagentLaunch(snapshot);
-  const named = snapshot.loadExtensions && snapshot.extensions !== undefined;
-  const [builtins, extensionPaths, skillsText] = await Promise.all([
-    resolver.builtins(),
-    named && snapshot.extensions ? resolver.extensionPaths(snapshot.extensions) : undefined,
-    snapshot.loadSkills && snapshot.skills ? resolver.skillsText(snapshot.skills) : undefined,
-  ]);
-  return subagentLaunch(snapshot, { builtins, ...(extensionPaths ? { extensionPaths } : {}), ...(skillsText !== undefined ? { skillsText } : {}) });
+  return subagentLaunch(snapshot, resolver ? await resolveLists(snapshot, resolver) : undefined);
 }
 
-/** A workflow agent's launch from its entry; a damaged snapshot is refused, never opened with the full tools. A Chat-only pin (a node without tools) keeps its options. */
-export function workflowRelation(entry: unknown, chatOnly = false, builtins?: SubagentBuiltins): SessionRelation {
+/**
+ * A workflow agent's launch from its entry; a damaged snapshot is refused, never opened with the full tools.
+ * A Chat-only pin (a node without tools) keeps its options. Its named skills and extensions are found like a subagent's (T9.3/3).
+ */
+export async function workflowRelation(entry: unknown, chatOnly = false, resolver?: SubagentResolver): Promise<SessionRelation> {
   const run = parseWorkflowRun(isRecord(entry) ? entry.data : undefined);
   if (!run) throw new ProcessError("This workflow agent's metadata cannot be read.", 409);
   if (chatOnly && !run.snapshot) return { ...CHAT_ONLY_RELATION, kind: "workflow", workflow: run.info };
-  return { kind: "workflow", ...workflowRunLaunch(run, builtins), workflow: run.info };
+  const resolved = run.snapshot && resolver ? await resolveLists(run.snapshot, resolver) : resolver ? { builtins: await resolver.builtins() } : undefined;
+  return { kind: "workflow", ...workflowRunLaunch(run, resolved), workflow: run.info };
 }
 
 /** A builder session's launch; an entry that does not read is refused. */

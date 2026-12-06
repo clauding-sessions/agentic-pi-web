@@ -44,7 +44,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T8.1 | 1 |  | 7 |
 | T9.1 | 6 |  | 3 |
 | T9.2 | 7 | 1 | 2 |
-| T9.3 | 6 |  | 4 |
+| T9.3 | 5 |  | 5 |
 | T9.4 | 5 | 2 | 2 |
 | T9.5 | 7 |  | 4 |
 | T9.6 | 6 |  |  |
@@ -67,7 +67,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.5 | 6 |  |  |
 | T14.6 | 7 | 1 |  |
 | T14.7 | 9 |  |  |
-| **Summe** | **182** | **20** | **70** |
+| **Summe** | **181** | **20** | **71** |
 
 ---
 
@@ -233,7 +233,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 ### T9.3 Agent-Node und „Build with pi“ über RPC
 - **T9.3/1** · offen · Builder- und Sub-Workflow-Werkzeuge registriert die Bridge, Definitionen und Ausführung liegen im Server; die Builder-Session lädt keine anderen Extensions.
 - **T9.3/2** · offen · Die Rückfrage vor einem echten Builder-Testlauf stellt die Bridge über pi's `confirm`-Dialog; ausgeführt wird nur mit einem Einmal-Token, gebunden an den pi-Prozess (24 h gültig, höchstens 4 offen); ohne UI gilt „Nein“.
-- **T9.3/3** · offen · Ressourcen-Snapshot eines Agent-Laufs: Codemode, `ext:`-Selektoren und Skills/Extensions nach Namen werden nicht unterstützt; die Werkzeugliste behält nur Built-ins (fail closed).
+- **T9.3/3** · erledigt (T14.8) · Ressourcen-Snapshot eines Agent-Laufs: Codemode, `ext:`-Selektoren und Skills/Extensions nach Namen werden nicht unterstützt; die Werkzeugliste behält nur Built-ins (fail closed). Seit T14.8 startet ein Workflow-Agent mit seinem Snapshot wie ein Subagent (`workflowRunLaunch` folgt `subagentLaunch`): Code mode (`builtin:codemode`, aus, wenn die Einstellungen ihn abschalten), Skills nach Namen (ihr Text im Prompt statt pis Katalog), Extensions nach Namen (über pis Resolver im Ordner des Agents, bei jedem Start) und `ext:`-Selektoren (Pi Webs `extensionToolSelectors`; alle Extension-Werkzeuge laden, die Bridge lässt nur die gewährten aktiv). Werkzeuge einer Extension nach bloßem Namen in `tools` bleiben weiter außen vor (wie bei Subagents, T7.3/4).
 - **T9.3/4** · erledigt (T14.1) · Die MCP-Serverauswahl wird über `mcp__<server>__*` in pi's Allow-List durchgesetzt; ist keiner der gewählten Server gültig, startet pi mit `--no-mcp`. Mit „alle Extension-Werkzeuge“ (`allExtensionTools`) lässt sie sich nicht durchsetzen.
 - **T9.3/5** · offen · Ein Side-Eintrag gewinnt über andere Beziehungs-Einträge: eine Side-Chat-Kopie einer Agent-Session bleibt ein Side-Chat.
 - **T9.3/6** · erledigt (T14.8) · Agent- und Builder-Sessions stehen in der Sidebar und zählen gegen das Prozesslimit (Pi Web: im Server-Prozess über das SDK). Seit T14.8 haben die Prozesse der Agent-Nodes ein eigenes Limit (Workflows › Settings › Agent-Prozesse, Standard 5, `maxAgentProcesses`): Sie zählen nicht mehr gegen `P2W_MAX_PROCESSES` und werden für einen Chat nicht beendet. Ist das Limit erreicht, beendet ein Start erst eine untätige Agent-Session (nach ihrem Lauf offen gehalten, auf keiner Seite, ohne laufende Subagents), sonst wartet er bis zum Zeitlimit des Nodes; die Wartezeit zählt zum Zeitlimit, danach `agent_timeout`. Builder-Sessions und von Hand geöffnete Workflow-Sessions zählen weiter wie Chats. Nebenbei behoben: Scheiterte der Start einer gemerkten (persistenten) Session, löschte der Treiber ihre Datei.
