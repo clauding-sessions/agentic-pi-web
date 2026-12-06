@@ -39,7 +39,7 @@ remote PCs.
 | S1, S2 | A random token by default, a password optional; no network bind without authentication; guessing throttled; no start with a state folder others can read | `packages/server` (config, auth, throttle, request guard) | Live: no start on `0.0.0.0` with `P2W_AUTH=none`, with a short password or a group-readable state folder; the default token on `0.0.0.0`; odd paths (`//api`, `%2e%2e`, `%00`, upper case) never past the login; a token in the URL sets no cookie for a wrong token; forged cookies, wrong Basic refused; throttling ends in 429, also for the right password while blocked. Unit: `packages/server/src/*.test.ts` | Met. Docker fail closed belongs to the image (T11.2) |
 | S1, S2 | One central request check: allowed `Host`, same-origin `Origin`/`Sec-Fetch-Site`, JSON only for writes | `packages/server/src/http.ts` | Live: foreign `Host` 403, cross-site `Origin` or `Sec-Fetch-Site` 403, `text/plain` POST 415 | Met |
 | S3 | Exports and foreign HTML always with `Content-Security-Policy: sandbox` | headers, files and sessions modules | Live: an HTML file downloads as an attachment with `nosniff`, never as `text/html`; SVG with `default-src 'none'`; API answers with a sandbox CSP. Unit: `modules/sessions/src/controllers/export-routes.test.ts` | Met |
-| S4 | A page CSP for the SPA | `packages/server/src/headers.ts` (`pageCsp`) | Live: the login page's CSP (`default-src 'self'`, `script-src 'self'` without `'unsafe-inline'`); unit: `packages/server` header tests | Met. Remote images are not loaded at all (`img-src 'self' data: blob:`), there is no "load on click" (T11.1/2) |
+| S4 | A page CSP for the SPA | `packages/server/src/headers.ts` (`pageCsp`) | Live: the login page's CSP (`default-src 'self'`, `script-src 'self'` without `'unsafe-inline'`); unit: `packages/server` header tests | Met. Remote images are not loaded by the page (`img-src 'self' data: blob:`); a Markdown image or an image block from another server shows as a link that opens it in a new tab (T11.1/2, T14.14) |
 | S5 | Git always hardened (`core.fsmonitor=false`, `hooksPath=/dev/null`, `--no-ext-diff --no-textconv`, the repository's filter drivers off) | `packages/files` git runner (T5.2, PLAN §8 E19) | Live: a repository with `core.fsmonitor`, a `clean` filter and `diff.external` that each touch a marker: status and diff touch none | Met |
 | S6 | pi and its extensions only in child processes; the server secret is its own random key, not the password | `packages/pi-rpc`, `packages/server/src/secrets.ts` | Live: the session runs in a child process of the server | Met (W4: workflow plugins, below) |
 | S7 | File access honest and simple: allowed roots, links resolved | `packages/files` (T5.1, PLAN §8 E18) | Live: listing outside, through a link out, `..` and encoded slashes refused; new folders through a link or into `.git` refused | Met. Found and fixed: an encoded slash in a path answered 500 on a server with the remote module (fixed in T11.1) |
@@ -104,12 +104,11 @@ networks (WireGuard, sandbox, maintenance, model proxy): `e2e/remote.test.ts`
 
 ## npm audit
 
-`npm audit` and `npm audit --omit=dev`: 5 low, one cause. KaTeX before 0.18.2
-(GHSA-238p-pmpm-9mq7: an existing prototype pollution can bypass `trust`),
-pulled in by `rehype-katex`, `remark-math` and `mermaid`. Pi2Web leaves
-`trust` at its default (off) and has no known prototype pollution; the fix
-needs majors (KaTeX 0.19, Mermaid 12.4). Proposed for after the switch
-(T11.1/5).
+`npm audit` and `npm audit --omit=dev`: no findings. The 5 low ones of
+T11.1 had one cause, KaTeX before 0.18.2 (GHSA-238p-pmpm-9mq7: an existing
+prototype pollution can bypass `trust`), pulled in by `rehype-katex`,
+`remark-math` and `mermaid`; an override gives all of them KaTeX 0.18.10
+without a Mermaid major (T11.1/5, T14.14; `dependencies.md`).
 
 ## Remaining risks
 
@@ -119,7 +118,6 @@ needs majors (KaTeX 0.19, Mermaid 12.4). Proposed for after the switch
   the defaults (read-only agents behind public triggers, approvals and the
   sandbox on remote PCs) limit what follows from it.
 - W4: a workflow plugin runs in its own process, but as the same user with the same files and network (T14.9).
-- Low: KaTeX (above).
 - Login cookies are signed, not stored: logging out deletes the browser's
   cookie, but a copied cookie stays valid until it expires (30 days).
   `pi2web rotate-secrets` (or a new password) ends every session at once.

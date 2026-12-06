@@ -2,6 +2,8 @@ import type { CSSProperties } from "react";
 import { ImagePreview } from "@/components/ImagePreview";
 import { TRANSCRIPT_NOTICE_WARNING_COLOR } from "@/components/TranscriptNotices";
 import { useI18n } from "@/hooks/useI18n";
+import { RemoteImageLink } from "@/components/RemoteImageLink";
+import { remoteImage } from "@/lib/markdown/links";
 import { imageSource } from "@/lib/transcript/message-view";
 import type { ResultDiff } from "@/lib/tools/tool-call-card";
 import type { ToolField } from "@/lib/tools/tool-fields";
@@ -97,6 +99,8 @@ export function ResultImages({ images, isError }: { images: ImageContent[]; isEr
       {images.map((image, index) => {
         const src = imageSource(image);
         if (!src) return null;
+        const remote = remoteImage(src);
+        if (remote) return <RemoteImageLink key={`${src}-${index}`} image={remote} />;
         return (
           <ImagePreview
             key={`${src}-${index}`}

@@ -1,5 +1,7 @@
 // The changes view: a folder's changed files with `+N −M`, and one file's diff.
-// Submodules are not entered (each has its own config, S5).
+// Submodules are not entered (each has its own config, S5): a submodule whose
+// checked-out commit differs from the recorded one is listed, read from its
+// HEAD without a git process inside it; changes in its work tree are not.
 import { existsSync, promises as fsPromises } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { TEXT_PREVIEW_MAX_BYTES, resolveExistingPath } from "@pi2web/files";
@@ -36,7 +38,7 @@ export interface GitPorcelainEntry {
   worktreeStatus: string;
 }
 
-const SUBMODULES = "--ignore-submodules=all";
+const SUBMODULES = "--ignore-submodules=dirty";
 // A diff is bounded by its own output, never by the size of the file it describes.
 const GIT_DIFF_MAX_BYTES = 1024 * 1024;
 const STATUS_ENTRIES_PER_TURN = 1000;

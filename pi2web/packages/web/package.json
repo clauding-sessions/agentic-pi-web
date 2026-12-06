@@ -23,7 +23,7 @@
     "@xyflow/react": "12.12.1",
     "ansi_up": "6.0.6",
     "js-yaml": "5.4.3",
-    "katex": "0.16.47",
+    "katex": "0.18.10",
     "mermaid": "11.17.2",
     "react": "19.2.4",
     "react-dom": "19.2.4",

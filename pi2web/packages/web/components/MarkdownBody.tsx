@@ -5,13 +5,14 @@ import { copyText } from "@/lib/browser/clipboard";
 import { resolveLocalFileHref, resolveLocalFileLink, shouldOpenLocalFileInApp, type FileLinkTarget } from "@/lib/markdown/file-links";
 import { fileUrl } from "@/lib/api/files";
 import { isAudioPath, isVideoPath } from "@/lib/files/file-types";
-import { isExternalMarkdownHref, jumpToMarkdownFragment, markdownAppUrlTransform, markdownUrlTransform } from "@/lib/markdown/links";
+import { isExternalMarkdownHref, jumpToMarkdownFragment, markdownAppUrlTransform, markdownUrlTransform, remoteImage } from "@/lib/markdown/links";
 import { markdownDocumentRehypePlugins, markdownRehypePlugins } from "@/lib/markdown/rehype";
 import { markdownRemarkPlugins, markdownTextLayoutRemarkPlugins, markdownUserRemarkPlugins } from "@/lib/markdown/remark";
 import { normalizeDisplayMath } from "@/lib/markdown/display-math";
 import { parseFenceBlock, splitMarkdownBlocks } from "@/lib/markdown/markdown-blocks";
 import { isPlantUmlLang } from "@/lib/markdown/plantuml";
 import { ImagePreview } from "./ImagePreview";
+import { RemoteImageLink } from "./RemoteImageLink";
 import { MermaidBlock } from "./MermaidBlock";
 import { CodeBlock } from "./CodeBlock";
 import { PlantUmlBlock } from "./PlantUmlBlock";
@@ -54,6 +55,8 @@ function MarkdownImage({
   if (isVideoPath(mediaPath)) {
     return <video controls playsInline preload="metadata" src={mediaSrc} aria-label={label} />;
   }
+  const remote = filePath ? undefined : remoteImage(href);
+  if (remote) return <RemoteImageLink image={remote} label={label} insideLink={insideLink} />;
   // Dynamic local paths are served directly by the file API.
   const image = <img src={mediaSrc} alt={alt ?? ""} loading="lazy" {...props} />;
   if (!mediaSrc || insideLink) return image;

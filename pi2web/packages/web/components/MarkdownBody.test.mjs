@@ -312,8 +312,18 @@ test("opens markdown images in the shared image preview", () => {
   assert.match(localHtml, /<button[^>]+aria-label="Preview image: chart"[^>]*>/);
   assert.match(localHtml, /<img[^>]+src="\/api\/files\/home\/me\/project\/docs\/tmp\/chart\.png\?type=read"/);
   assert.match(localHtml, /<img[^>]+alt="chart"/);
-  assert.match(remoteHtml, /<button[^>]+aria-label="Preview image: logo"[^>]*>/);
-  assert.match(remoteHtml, /<img[^>]+src="https:\/\/example\.com\/logo\.png"/);
+  assert.doesNotMatch(remoteHtml, /<img|<button/);
+});
+
+test("shows an image on another server as a link that opens it, never loads it (S4)", () => {
+  const html = renderMarkdown("![logo](https://example.com/logo.png) ![](//cdn.example.org/a.svg) ![x](http://example.net/x.png)");
+  assert.doesNotMatch(html, /<img/);
+  assert.match(html, /<a class="remote-image-link" href="https:\/\/example\.com\/logo\.png"(?=[^>]*target="_blank")(?=[^>]*rel="noopener noreferrer")[^>]*>[\s\S]*?logo<\/a>/);
+  assert.match(html, /href="https:\/\/cdn\.example\.org\/a\.svg"[^>]*>[\s\S]*?cdn\.example\.org<\/a>/);
+  assert.match(html, /href="http:\/\/example\.net\/x\.png"/);
+  // A badge inside a link: its name only, links do not nest.
+  const badge = renderMarkdown("[![build](https://ci.example.com/badge.svg)](https://ci.example.com)");
+  assert.match(badge, /<a [^>]*href="https:\/\/ci\.example\.com"[^>]*><span class="remote-image-link">[\s\S]*?build<\/span><\/a>/);
 });
 
 test("keeps linked markdown images as links instead of nested preview buttons", () => {
@@ -329,7 +339,7 @@ test("keeps linked markdown images as links instead of nested preview buttons", 
 });
 
 test("uses a generic preview label when a markdown image has no alt text", () => {
-  const html = renderMarkdown("![](https://example.com/shot.png)");
+  const html = renderMarkdown("![](out/shot.png)");
 
   assert.match(html, /<button[^>]+aria-label="Preview image"[^>]*>/);
   assert.doesNotMatch(html, /Preview image:/);

@@ -1085,8 +1085,12 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - Orchestrator: `modules/remote/src/services/remote-files.ts` und `controllers/workspace-write-routes.ts`; `device-ask.ts` gemeinsam mit `remote-workspace.ts`. Das Projekt eines Remote-Ordners liest `remoteProjectRoot` (`@pi2web/shared/remote-ids`) aus dem Pfad, für Sidebar-Zeilen, Ordnerprüfung und Worktree-Liste gleich.
     - Dabei zusammengelegt: das Lesen des Upload-Formulars (`readUploadForm` in `@pi2web/server`), die Dokument-CSP (`documentCsp`, `frameAncestorsCsp` in `@pi2web/server`), die DOCX-Vorschau (`@pi2web/files/docx`, mammoth dort) und ihr Testdokument (`@pi2web/files/testing`).
     - Tests: `packages/runner/src/workspace-write.test.ts`, `src/remote-files.integration.test.ts` (ganzes Programm, echter Runner), `remote-ids.test.ts`, `messages.test.ts`.
-- [ ] **T14.14 Rest**
+- [x] **T14.14 Rest**
   - T11.1/2 (Remote-Bilder auf Klick), T11.1/5 (KaTeX per Override), T5.2/1 (`--ignore-submodules=dirty`).
+  - **Ergebnis:** T5.2/1, T11.1/2 und T11.1/5 erledigt, Abweichungen T14.14/1–2.
+    - Git: `packages/git/src/status.ts` mit `--ignore-submodules=dirty`; `submodules.test.ts` zeigt den geänderten Submodul-Commit und, mit einer Filter-Falle in der Konfiguration des Submoduls, dass dort kein Prozess läuft (mit `=none` schlägt er fehl).
+    - Remote-Bilder: `remoteImage()` (`lib/markdown/links.ts`) und `components/RemoteImageLink.tsx` für Markdown-Bilder und Bildblöcke mit URL; Tests in `MarkdownBody.test.mjs`.
+    - KaTeX: Override auf 0.18.10 (0.18.11 ist auf npm veraltet), `npm audit` ohne Befunde; Formeln mit dem gebauten CSS im Browser geprüft. `docs/dependencies.md`, `docs/threat-model.md`.
 - [ ] **T14.15 Entwurf: Oberflächen fremder Extensions** (T1.6/1)
   - Entwurf in `docs/plans/`, keine Umsetzung.
 

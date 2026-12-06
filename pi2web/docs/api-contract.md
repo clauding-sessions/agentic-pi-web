@@ -34,7 +34,7 @@ workflow endpoints and the web manifest.
 | `/api/sessions/:id/auto-name` and its toolbar button are gone; a new session is named automatically from its first message (`/api/sessions/title-settings` picks the model) | Decided with the user, 2026-12-01 |
 | The sidebar state lives in Pi2Web's state directory (`session-ui-state.json`), not beside pi's files | PLAN §8 E14 |
 | `/api/files`: folders chosen to work in (a new session's folder, a worktree, an allowed link target) last across restarts (`file-roots.json`); a single file outside them is readable by path for any request, not only one whose session's transcript names it; `sessionId` is ignored | S7, decided with the user 2026-12-01; PLAN §8 E18 |
-| Git never runs what a repository's config names: no fsmonitor, hooks, repository filter drivers, diff drivers or textconv; submodules are not entered by the changes view | S5; PLAN §8 E19 |
+| Git never runs what a repository's config names: no fsmonitor, hooks, repository filter drivers, diff drivers or textconv; submodules are not entered by the changes view (`--ignore-submodules=dirty`: a moved submodule commit is listed, read without a git process inside it) | S5; PLAN §8 E19 |
 | `/api/cwd/validate`: a relative path is refused instead of resolved against the server's folder | It meant nothing to the user |
 | Settings › MCP: an entry that references `P2W_PASSWORD` (Pi Web: `PI_WEB_PASSWORD`) is refused; statuses come from Test and sign-in only until the bridge (T7.1); Code mode's sandbox is `not-checked`; `mcp-off` and `queue-timed-out` never occur | Pi2Web runs no MCP host of its own; PLAN §8 E27 |
 | `/api/worktrees`: errors are short words with a `code`, not git's message (which named server paths) | S11 |

@@ -1086,6 +1086,19 @@ pre, code {
 }
 .markdown-body a:hover { text-decoration-color: var(--accent); }
 .markdown-body a[role="link"] { cursor: pointer; }
+/* An image on another server: a link, the page loads none (RemoteImageLink.tsx, S4). */
+.remote-image-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.remote-image-link-icon {
+  width: 1em;
+  height: 1em;
+  flex: none;
+}
 .markdown-body img {
   display: block;
   max-width: 100%;

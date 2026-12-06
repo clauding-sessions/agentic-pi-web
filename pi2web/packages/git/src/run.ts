@@ -6,8 +6,9 @@
 // - `core.fsmonitor=false`, `core.hooksPath=/dev/null`, no auto gc/maintenance;
 // - filter drivers that config outside the user's own (system, global) names
 //   are emptied for the commands that can run them (`filters: true`);
-// - diffs with `--no-ext-diff --no-textconv`; submodules are not entered,
-//   since a submodule has its own config;
+// - diffs with `--no-ext-diff --no-textconv`; submodules are not entered
+//   (`--ignore-submodules=dirty`: their commits only), since a submodule has
+//   its own config;
 // - the environment loses the `GIT_*` variables that redirect or add to
 //   what git does (`GIT_DIR`, `GIT_EXTERNAL_DIFF`, `GIT_CONFIG_PARAMETERS`)
 //   and Pi2Web's own; no prompts, no optional locks, messages in C.

@@ -85,7 +85,7 @@ Not packages, on purpose:
 `typescript` (one version, 6.0.3, for every package), `eslint`, `@eslint/js`,
 `typescript-eslint`, `@types/node`.
 
-## Version pin (`overrides`)
+## Version pins (`overrides`)
 
 `mdast-util-gfm-autolink-literal` is no package of ours: `remark-gfm` uses it
 to turn bare URLs and e-mail addresses into links. Its 2.1 release adds RegExp
@@ -93,3 +93,12 @@ lookbehinds, which iOS Safari before 16.4 cannot parse, and the app would be a
 blank page there. The override keeps 2.0.1, the version Pi Web ships, whose one
 lookbehind `build/gfm-autolink-email.ts` rewrites. If Pi2Web drops iOS 16.2,
 both the pin and the plugin go.
+
+`katex` is ours (`packages/web`), and `rehype-katex`, `remark-math`
+(`micromark-extension-math`) and `mermaid` ask for `^0.16`. Before 0.18.2
+KaTeX has GHSA-238p-pmpm-9mq7 (an existing prototype pollution can bypass
+`trust`). The override gives all of them 0.18.10 (T14.14): 0.18 only prefixes
+KaTeX's inner CSS classes, and the app's styles name only the outer `.katex`
+and `.katex-display`. 0.18.11 is deprecated on npm (it was 0.19.0 published as
+a patch); 0.19 reports missing glyph metrics through `strict`. Once the three
+ask for 0.18 or later themselves, the override goes.

@@ -47,6 +47,27 @@ export function isExternalMarkdownHref(href: string | undefined): boolean {
   return Boolean(href && /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href));
 }
 
+/**
+ * An image on another server (`https:`, `http:`, `//host/…`): the page's CSP
+ * loads no image from elsewhere (S4), so it shows as a link that opens the
+ * image in a new tab, where a click asks for it and the app's page sends
+ * nothing. The host names it when the image has no text.
+ */
+export interface RemoteImage {
+  href: string;
+  host: string;
+}
+
+export function remoteImage(src: string | undefined): RemoteImage | undefined {
+  if (!src || !/^(?:https?:)?\/\//i.test(src)) return undefined;
+  try {
+    const url = new URL(src, "https://pi2web.invalid");
+    return url.protocol === "https:" || url.protocol === "http:" ? { href: url.href, host: url.host } : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 interface MarkdownFragmentClick {
   defaultPrevented: boolean;
   button: number;

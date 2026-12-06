@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
 import { ImagePreview } from "@/components/ImagePreview";
+import { RemoteImageLink } from "@/components/RemoteImageLink";
+import { remoteImage } from "@/lib/markdown/links";
 import { imageSource } from "@/lib/transcript/message-view";
 import type { ImageContent } from "@/lib/types";
 
@@ -10,6 +12,8 @@ export function ImageThumbnails({ images, border, style }: { images: ImageConten
       {images.map((img, i) => {
         const src = imageSource(img);
         if (!src) return null;
+        const remote = remoteImage(src);
+        if (remote) return <RemoteImageLink key={i} image={remote} />;
         return (
           <ImagePreview key={i} src={src}>
             <img

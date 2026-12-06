@@ -29,7 +29,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T4.3 |  |  | 5 |
 | T4.4 | 1 |  |  |
 | T5.1 |  | 2 |  |
-| T5.2 | 1 |  |  |
+| T5.2 |  |  | 1 |
 | T5.3 |  | 1 |  |
 | T5.4 | 1 | 2 |  |
 | T6.1 | 1 |  | 4 |
@@ -50,7 +50,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T9.6 | 6 |  |  |
 | T10.1 | 9 | 1 | 2 |
 | T10.2 | 4 |  |  |
-| T11.1 | 3 | 1 | 3 |
+| T11.1 | 1 | 1 | 5 |
 | T12.0 | 5 | 2 |  |
 | T12.1 | 5 |  | 2 |
 | T12.2 | 9 |  | 1 |
@@ -72,7 +72,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.11 | 8 |  |  |
 | T14.12 | 1 |  |  |
 | T14.13 | 3 |  |  |
-| **Summe** | **183** | **20** | **89** |
+| T14.14 | 2 |  |  |
+| **Summe** | **182** | **20** | **92** |
 
 ---
 
@@ -120,7 +121,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T5.1/2** · entschieden (2026-12-01) · DOCX-Vorschau mit mammoth 1.13.0 (Pi Webs Version); die Vorschau lädt und führt nichts aus.
 
 ### T5.2 Git und Worktrees
-- **T5.2/1** · offen · Die Änderungsansicht zeigt Änderungen in Submodulen nicht mehr (`--ignore-submodules=all`); ein Filter, den nur das Repo selbst definiert (nicht git-lfs aus der eigenen Konfiguration), wird nicht angewandt.
+- **T5.2/1** · erledigt (T14.14) · Die Änderungsansicht zeigt Änderungen in Submodulen nicht mehr (`--ignore-submodules=all`); ein Filter, den nur das Repo selbst definiert (nicht git-lfs aus der eigenen Konfiguration), wird nicht angewandt. Seit T14.14 `--ignore-submodules=dirty`: Ein Submodul, dessen ausgecheckter Commit vom eingetragenen abweicht, steht wieder in der Liste; git startet dafür keinen Prozess im Submodul (Test mit einer Filter-Falle in seiner Konfiguration). Änderungen im Arbeitsbaum des Submoduls und ein Diff der Submodul-Zeile gibt es weiter nicht; Repo-Filter bleiben aus (entschieden).
 
 ### T5.3 Terminal
 - **T5.3/1** · entschieden (2026-12-01) · Das Terminal entfällt.
@@ -305,10 +306,10 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 
 ### T11.1 Sicherheits-Review
 - **T11.1/1** · entschieden (2026-12-06) · **Zur Entscheidung:** S10 ist nicht zuzuordnen. REVIEW.md liegt nicht im Repository; PLAN §4 fasst S9–S13 mit vier Regeln zusammen, die Code-Kommentare nennen S9 (Schlüssel mit Rotation), S11 (kurze Fehler), S12 (Push) und S13 (Umgebung). S10 ist deshalb nicht geprüft. Bitte den Inhalt von S10 nennen. Entschieden: S10 entfällt; threat-model.md vermerkt es als nicht zuordenbar.
-- **T11.1/2** · offen · S4: Bilder von fremden Servern lädt die Seite gar nicht (CSP `img-src 'self' data: blob:`), auch nicht auf Klick. Der Plan sah „Remote-Bilder nur auf Klick“ vor; ein Laden auf Klick gibt es nicht.
+- **T11.1/2** · erledigt (T14.14) · S4: Bilder von fremden Servern lädt die Seite gar nicht (CSP `img-src 'self' data: blob:`), auch nicht auf Klick. Der Plan sah „Remote-Bilder nur auf Klick“ vor; ein Laden auf Klick gibt es nicht. Seit T14.14 zeigt ein Bild von einem fremden Server (Markdown oder ein Bildblock mit URL) einen Link mit seinem Namen oder Host, der es in einem neuen Tab öffnet; die CSP bleibt (T14.14/1).
 - **T11.1/3** · erledigt (T14.10) · **W3, zur Entscheidung:** Der Code-Node führt JavaScript weiter in einem Worker-Thread des Servers mit `vm`-Kontext aus, nicht in einem eigenen Prozess. Der `vm`-Kontext ist keine Sicherheitsgrenze: Über den Konstruktor einer Host-Funktion erreicht Code `fs` mit den Rechten des Server-Nutzers (Test in `code-actions.test.mjs`). Umgesetzt ist die zweite Möglichkeit aus PLAN §4, die Kennzeichnung: Beide Felder sagen jetzt wie bei Python „JavaScript runs with the files and network of the Pi2Web user“. Code kommt nur vom Admin. Alternative: ein Kindprozess mit Node's Berechtigungsmodell (kein Lesen des Zustandsordners). Seit T14.10 läuft der Code-Node (JavaScript und Python) in einem eigenen Prozess in der OS-Sandbox (PLAN §8 E67).
 - **T11.1/4** · offen · `pi2web-runner pair` und `start` verweigern den Start als root, außer mit `P2W_RUNNER_ALLOW_ROOT=1` (wie die Installationsskripte). Bisher lief der Runner auch als root, und die Wartungsskripte überspringen ihre eigene root-Prüfung, wenn der Runner sie startet.
-- **T11.1/5** · offen · **Zur Entscheidung:** `npm audit` meldet 5 niedrige Befunde, alle aus KaTeX vor 0.18.2 (über `rehype-katex`, `remark-math`, `mermaid`; GHSA-238p-pmpm-9mq7: eine schon bestehende Prototype Pollution kann `trust` umgehen). Pi2Web lässt `trust` aus. Die Behebung braucht Major-Versionen (KaTeX 0.19, Mermaid 12.4); vorgeschlagen nach der Umstellung.
+- **T11.1/5** · erledigt (T14.14) · **Zur Entscheidung:** `npm audit` meldet 5 niedrige Befunde, alle aus KaTeX vor 0.18.2 (über `rehype-katex`, `remark-math`, `mermaid`; GHSA-238p-pmpm-9mq7: eine schon bestehende Prototype Pollution kann `trust` umgehen). Pi2Web lässt `trust` aus. Die Behebung braucht Major-Versionen (KaTeX 0.19, Mermaid 12.4); vorgeschlagen nach der Umstellung. Seit T14.14 gibt ein Override allen KaTeX 0.18.10; `npm audit` meldet nichts mehr (T14.14/2).
 - **T11.1/6** · erledigt (T14.11) · Die „Rate-Limits pro Gerät“ (threat-model-remote §5.4) sind Obergrenzen für Gleichzeitiges (Sessions, wartende Anfragen, 8 Modellaufrufe), dazu Verbindungen pro Adresse und ein Handshake-Timeout vor der Geräteprüfung. Ein Limit pro Zeiteinheit gibt es nicht. Seit T14.11 gibt es zusätzlich ein Budget pro Gerät und Monat für die Modelle des Orchestrators (T12.6/3, T14.11/2).
 - **T11.1/7** · erledigt (T14.1) · Die Einladung (mit dem Einmal-Code) steht als Argument von `pi2web-runner pair` und `install-runner.sh` in der Prozessliste des PCs, solange die Kopplung läuft (höchstens 10 Minuten). Wer sie dort liest und zuerst koppelt, verbraucht die Einladung; der Admin sieht Name, Adresse und einen Prüfcode, der nicht zu dem auf dem Bildschirm des PCs passt, und der echte Runner meldet einen Fehler.
 
@@ -508,3 +509,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T14.13/1** · offen · Änderungen in den Dateien eines PCs gehen über Methoden des Kontrollkanals (Protokoll 1.6), nicht über den Transferkanal. Ein Upload wird in Stapeln von 200 Pfaden geprüft und Datei für Datei in Stücken von 512 KiB gesendet (100 MB je Datei wie lokal); erst mit dem letzten Stück erscheint die Datei. Ein PC, der während eines Uploads die Verbindung verliert, bricht ihn ab; was schon angekommen ist, bleibt. Verschieben geht nur innerhalb eines PCs, nicht zwischen PC und diesem Rechner. Einen Link aus den erlaubten Ordnern hinaus gibt der Orchestrator nicht frei (403).
 - **T14.13/2** · offen · Live-Beobachtung und HTML-Vorschau gibt es für Remote-Dateien weiter nicht. Die DOCX-Vorschau macht der Orchestrator aus den Bytes vom PC (höchstens 10 MB); eine PDF-Datei eines PCs zeigt der Viewer nicht als Dokument. Der @-Index wird 10 s gehalten und hier durchsucht; der PC schickt höchstens 600 KiB Pfade (ohne geschützte Ordner).
 - **T14.13/3** · offen · Worktrees eines PCs: Die Liste zeigt nur Worktrees in den erlaubten Ordnern. Ein neuer Worktree entsteht nur, wenn `<repo>-worktrees` in einem erlaubten Ordner liegt (bei einem Repository, das selbst ein erlaubter Ordner ist, also nicht). Wird ein Zweig schon von einem anderen Worktree benutzt, sagt die Antwort nicht, von welchem (lokal steht er dabei). Ein Worktree unter `<repo>-worktrees/<Zweig>` gehört in Sidebar und Auswahl zum Projekt seines Repositorys; das wird nur aus dem Pfad gelesen (`remoteProjectRoot`), ein von Hand anderswo angelegter Worktree ist ein eigenes Projekt.
+
+### T14.14 Rest
+
+- **T14.14/1** · offen · Ein Remote-Bild wird auch auf Klick nicht in der Seite geladen: Der Link öffnet die Adresse in einem neuen Tab, ohne Vorschau im Bildbetrachter. In einem Link (etwa ein Badge) steht nur der Name, weil Links nicht geschachtelt werden. `data:`-Bilder entfernt der URL-Filter von Markdown weiter.
+- **T14.14/2** · offen · KaTeX 0.18.10 statt der beschlossenen 0.18.11: npm führt 0.18.11 als veraltet („versehentlich mit Breaking Changes veröffentlicht“, gleich 0.19.0, das fehlende Zeichenmetriken über `strict` meldet). 0.18.10 enthält die Behebung (ab 0.18.2) ohne diese Änderung. 0.18 setzt den inneren CSS-Klassen ein Präfix; die eigenen Styles nennen nur `.katex` und `.katex-display` (geprüft mit Formeln im echten CSS).
