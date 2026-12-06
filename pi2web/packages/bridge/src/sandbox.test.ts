@@ -133,3 +133,17 @@ test("a required sandbox is on whatever the session says, and cannot be turned o
   await sandbox.load([entry({ version: 1, enabled: true, network: false })], homedir(), undefined);
   assert.equal(sandbox.status().network, false, "the session's network choice stays");
 });
+
+test("tools outside the sandbox are asked about while it is on, unless the server's settings let them run", { skip }, async () => {
+  let grants: unknown = { folders: [], hidden: [] };
+  const sandbox = new SessionSandbox(fakePi(["read"]).pi, options(() => Promise.resolve(grants)));
+  await sandbox.load([], project, undefined);
+  assert.equal(sandbox.asksBeforeOutside(), false, "off: nothing asked");
+  await sandbox.set({ enabled: true, network: false });
+  assert.equal(sandbox.asksBeforeOutside(), true, "the default asks");
+  grants = { folders: [], hidden: [], outsideTools: "allow" };
+  await sandbox.refresh();
+  assert.equal(sandbox.asksBeforeOutside(), false);
+  grants = { folders: [], hidden: [], outsideTools: "sometimes" };
+  assert.equal((await sandbox.refresh()).state, "unavailable");
+});

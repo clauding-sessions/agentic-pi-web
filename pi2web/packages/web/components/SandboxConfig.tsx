@@ -1,6 +1,7 @@
 // Settings › Sandbox (T8.1): which projects start new sessions sandboxed, and
 // the folders a sandboxed session's tools may read or write besides the
-// project (GET/PUT /api/sandbox/settings). A folder that weakens the sandbox
+// project (GET/PUT /api/sandbox/settings), and whether tools that run outside
+// the sandbox (other extensions', MCP) are asked about first (T8.1/1). A folder that weakens the sandbox
 // (the home, start files, service sockets, system folders written) is marked.
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
@@ -62,6 +63,20 @@ export function SandboxConfig({ cwd }: { cwd: string | null }) {
     <div className="settings-general">
       {loaded && !loaded.available.ok && <p role="alert" className="settings-general-error">{t("sandbox.unavailableHere", { reason: loaded.available.reason ?? "" })}</p>}
       {loaded?.unreadable && <p role="alert" className="settings-general-error">{t("sandbox.unreadable")}</p>}
+
+      <section className="settings-general-section">
+        <div className="settings-chat-options">
+          <div className="settings-chat-option settings-chat-switch-option">
+            <span>{t("sandbox.askOutsideTools")}</span>
+            <ConfigSwitch
+              checked={draft ? draft.outsideTools !== "allow" : true}
+              loading={draft === null && !error}
+              label={t("sandbox.askOutsideTools")}
+              onChange={(ask) => update({ outsideTools: ask ? "ask" : "allow" })}
+            />
+          </div>
+        </div>
+      </section>
 
       <section className="settings-general-section">
         <h3 className="settings-general-heading">{t("sandbox.projects")}</h3>

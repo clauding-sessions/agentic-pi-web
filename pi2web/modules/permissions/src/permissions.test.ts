@@ -92,6 +92,25 @@ test("the gate answers allow, deny or ask; only the dialog's token settles it, c
   assert.equal(((await gateOf().check(proc, { toolCallId: "c9", toolName: "bash", command: "rm -rf build\u001b[2J" })) as any).action, "deny");
 });
 
+test("a tool outside the sandbox is asked about where a rule allows it, even with the rules off; a deny rule still denies", async (t) => {
+  const state = mkdtempSync(join(tmpdir(), "p2w-gate-outside-"));
+  t.after(() => rmSync(state, { recursive: true, force: true }));
+  const store = new PermissionStore(state);
+  const gate = new PermissionGate(store, new SessionAllowances(state), {} as ProcessManager, "/home/u");
+  const proc = { sessionId: "s1", cwd: "/work" } as SessionProcess;
+  const check = (toolName: string, outsideSandbox?: boolean) => gate.check(proc, { toolCallId: "c", toolName, ...(outsideSandbox ? { outsideSandbox } : {}) }) as Promise<any>;
+  await store.write({ version: 1, enabled: true, defaultAction: "allow", rules: [{ tool: "boil", action: "allow" }, { tool: "mcp__*", action: "deny" }] });
+  assert.deepEqual(await check("boil"), { action: "allow" });
+  const asked = await check("boil", true);
+  assert.equal(asked.action, "ask");
+  assert.equal(asked.title, "Allow boil outside the sandbox?");
+  assert.equal((await check("mcp__gh__issues", true)).action, "deny");
+  await store.write({ version: 1, enabled: false, defaultAction: "allow", rules: [] });
+  assert.equal((await check("boil", true)).action, "ask");
+  await gate.settled(proc, { token: asked.token, remember: true });
+  assert.deepEqual(await check("boil", true), { action: "allow" }, "allowed in this session");
+});
+
 test("allowances of sessions that are gone are removed; a damaged file allows nothing", async (t) => {
   const state = mkdtempSync(join(tmpdir(), "p2w-allowances-"));
   t.after(() => rmSync(state, { recursive: true, force: true }));

@@ -43,6 +43,8 @@ export const SandboxSettingsSchema = z
     version: z.literal(1),
     folders: z.array(FolderSchema).max(MAX_SANDBOX_FOLDERS),
     projects: z.array(ProjectSchema).max(MAX_SANDBOX_PROJECTS),
+    /** Tools outside the sandbox (other extensions', MCP) in a sandboxed session: asked about (the default) or run unasked (T8.1/1). */
+    outsideTools: z.enum(["ask", "allow"]).optional(),
   })
   .refine((settings) => new Set(settings.projects.map((project) => project.path)).size === settings.projects.length, "a project is listed twice");
 

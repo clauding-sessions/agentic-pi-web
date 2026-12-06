@@ -97,6 +97,7 @@ export const deLocale: LocalePlugin = {
     "permissions.save": "Speichern",
     "permissions.unreadable": "Die Regeldatei lässt sich nicht lesen, daher wird bei jedem Werkzeugaufruf nachgefragt, bis die Regeln wieder gespeichert sind.",
     "sandbox.title": "Sandbox",
+    "sandbox.askOutsideTools": "Vor Werkzeugen außerhalb der Sandbox fragen",
     "sandbox.change": "Sandbox ändern",
     "sandbox.unavailable": "Sandbox nicht verfügbar",
     "sandbox.option.off": "Aus",

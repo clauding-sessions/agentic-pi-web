@@ -29,6 +29,8 @@ export interface SandboxSettings {
   version: 1;
   folders: GrantedFolder[];
   projects: ProjectSandbox[];
+  /** Tools outside the sandbox (other extensions', MCP): asked about (the default) or run unasked. */
+  outsideTools?: "ask" | "allow";
 }
 
 export interface SandboxSettingsResponse {
@@ -82,5 +84,6 @@ export function cleanedSandboxSettings(settings: SandboxSettings): SandboxSettin
       ...(project?.trim() ? { project: trimSlash(project.trim()) } : {}),
     })),
     projects: settings.projects.map(({ path, enabled, network }) => ({ path: trimSlash(path.trim()), enabled, network })),
+    ...(settings.outsideTools === "allow" ? { outsideTools: "allow" as const } : {}),
   };
 }

@@ -97,6 +97,7 @@ export const enLocale: LocalePlugin = {
     "permissions.save": "Save",
     "permissions.unreadable": "The rules file cannot be read, so every tool call is asked about until the rules are saved again.",
     "sandbox.title": "Sandbox",
+    "sandbox.askOutsideTools": "Ask before tools that run outside the sandbox",
     "sandbox.change": "Change sandbox",
     "sandbox.unavailable": "Sandbox unavailable",
     "sandbox.option.off": "Off",

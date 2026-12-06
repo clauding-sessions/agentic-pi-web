@@ -15,6 +15,7 @@ import { knownProviderIds, piDeviceId, piRuntime } from "./pi-runtime.ts";
 import { BridgeError, Peer } from "./channel.ts";
 import { CommandRunner } from "./commands.ts";
 import { chatOnlyModelNotice } from "./chat-only-model.ts";
+import { runsOutsideSandbox } from "./outside-tools.ts";
 import { checkToolCall } from "./permissions.ts";
 import { ToolPresets } from "./tools.ts";
 import { SessionSandbox } from "./sandbox.ts";
@@ -64,7 +65,8 @@ export default async function bridge(pi: ExtensionApi): Promise<void> {
     const limit = childRun.toolCallBlock();
     if (limit) return limit;
     const blocked = presets.mcpBlock(event.toolName) ?? sandbox.toolCallBlock(event, ctx.cwd);
-    return blocked ? { block: true, reason: blocked } : checkToolCall(peer, event, ctx);
+    if (blocked) return { block: true, reason: blocked };
+    return checkToolCall(peer, event, ctx, sandbox.asksBeforeOutside() && runsOutsideSandbox(pi, event.toolName, ownPath));
   });
   pi.on("turn_end", (event, ctx) => {
     childRun.turnEnd(event, ctx);

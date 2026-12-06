@@ -97,6 +97,7 @@ export const zhTWLocale: LocalePlugin = {
     "permissions.save": "儲存",
     "permissions.unreadable": "無法讀取規則檔案，在重新儲存規則之前，每次工具呼叫都會詢問。",
     "sandbox.title": "沙箱",
+    "sandbox.askOutsideTools": "執行沙箱外的工具前先詢問",
     "sandbox.change": "變更沙箱",
     "sandbox.unavailable": "沙箱無法使用",
     "sandbox.option.off": "關閉",

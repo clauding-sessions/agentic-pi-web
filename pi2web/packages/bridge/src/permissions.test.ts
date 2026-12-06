@@ -49,6 +49,13 @@ test("the server's allow and deny pass through; only the command and path go ove
   assert.equal(dialogs.length, 0);
 });
 
+test("a call outside the sandbox says so to the server", async () => {
+  const { ctx } = fakeCtx(undefined);
+  const { peer, sent } = fakePeer({ action: "allow" });
+  await checkToolCall(peer, event("boil", {}), ctx, true);
+  assert.deepEqual(sent, [["permission.check", { toolCallId: "c1", toolName: "boil", outsideSandbox: true }]]);
+});
+
 test("no server, a failed request or a strange answer blocks", async () => {
   const { ctx } = fakeCtx("Allow");
   for (const peer of [undefined, fakePeer(new Error("gone")).peer, fakePeer({ action: "maybe" }).peer]) {

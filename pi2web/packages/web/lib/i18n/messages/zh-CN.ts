@@ -97,6 +97,7 @@ export const zhCNLocale: LocalePlugin = {
     "permissions.save": "保存",
     "permissions.unreadable": "无法读取规则文件，在重新保存规则之前，每次工具调用都会询问。",
     "sandbox.title": "沙箱",
+    "sandbox.askOutsideTools": "运行沙箱外的工具前先询问",
     "sandbox.change": "更改沙箱",
     "sandbox.unavailable": "沙箱不可用",
     "sandbox.option.off": "关闭",

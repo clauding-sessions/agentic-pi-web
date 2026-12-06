@@ -20,14 +20,15 @@ function parseAnswer(value: unknown): PermissionAnswer | undefined {
 
 const text = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
 
-export async function checkToolCall(peer: Peer | undefined, event: ToolCallEvent, ctx: ExtensionContext): Promise<{ block: true; reason: string } | undefined> {
+/** `outsideSandbox`: the session is sandboxed and this tool runs outside it (outside-tools.ts), so the server asks. */
+export async function checkToolCall(peer: Peer | undefined, event: ToolCallEvent, ctx: ExtensionContext, outsideSandbox = false): Promise<{ block: true; reason: string } | undefined> {
   if (!peer) return { block: true, reason: UNCHECKED };
   const input = event.input as Record<string, unknown> | undefined;
   const command = text(input?.command);
   const path = text(input?.path);
   let answer: PermissionAnswer | undefined;
   try {
-    answer = parseAnswer(await peer.request(TO_SERVER.permissionCheck, { toolCallId: event.toolCallId, toolName: event.toolName, ...(command !== undefined ? { command } : {}), ...(path !== undefined ? { path } : {}) }));
+    answer = parseAnswer(await peer.request(TO_SERVER.permissionCheck, { toolCallId: event.toolCallId, toolName: event.toolName, ...(command !== undefined ? { command } : {}), ...(path !== undefined ? { path } : {}), ...(outsideSandbox ? { outsideSandbox } : {}) }));
   } catch {
     answer = undefined;
   }

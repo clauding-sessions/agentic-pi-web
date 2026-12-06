@@ -54,7 +54,11 @@ export class SandboxService {
   async grantsFor(proc: SessionProcess): Promise<SandboxGrants> {
     const { settings } = await this.#store.read();
     const gitDir = proc.remote ? undefined : await linkedWorktreeGitDir(proc.cwd);
-    return { folders: [...foldersFor(settings, proc.cwd), ...(gitDir ? [{ path: gitDir, access: "write" as const }] : [])], hidden: [this.#stateDir] };
+    return {
+      folders: [...foldersFor(settings, proc.cwd), ...(gitDir ? [{ path: gitDir, access: "write" as const }] : [])],
+      hidden: [this.#stateDir],
+      outsideTools: settings.outsideTools ?? "ask",
+    };
   }
 
   /** Every connected bridge sets its sandbox up again; one that is off answers at once. */

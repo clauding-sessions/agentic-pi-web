@@ -336,6 +336,8 @@ export interface SandboxGrants {
   folders: { path: string; access: "read" | "write" }[];
   /** Pi2Web's own folders (its state): hidden from the commands, even inside a granted folder. */
   hidden: string[];
+  /** Tools that run outside the sandbox (other extensions', MCP): asked about (the default) or run unasked (T8.1/1). */
+  outsideTools?: "ask" | "allow";
 }
 
 export const MAX_SANDBOX_FOLDERS = 100;
@@ -346,6 +348,8 @@ export interface PermissionCheck {
   toolName: string;
   command?: string;
   path?: string;
+  /** The session runs in a sandbox and this tool runs outside it: asked about unless a rule denies it (T8.1/1). */
+  outsideSandbox?: boolean;
 }
 
 export type PermissionAnswer =

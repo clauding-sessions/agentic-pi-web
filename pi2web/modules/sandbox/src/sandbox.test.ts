@@ -78,3 +78,10 @@ test("a project gets the folders for every project and its own, below it too", (
   ]);
   assert.deepEqual(foldersFor(settings, "/work/other"), [{ path: "/data/shared", access: "write" }]);
 });
+
+test("the choice for tools outside the sandbox is saved; any other value is refused", async (t) => {
+  const { call } = setup(t);
+  const settings = { version: 1, folders: [], projects: [], outsideTools: "allow" };
+  assert.deepEqual(((await (await call("/api/sandbox/settings", { settings }, "PUT")).json()) as any).settings, settings);
+  assert.equal((await call("/api/sandbox/settings", { settings: { ...settings, outsideTools: "never" } }, "PUT")).status, 400);
+});

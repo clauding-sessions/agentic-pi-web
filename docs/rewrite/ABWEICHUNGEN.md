@@ -41,7 +41,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T7.2 |  |  | 1 |
 | T7.3 | 4 |  | 7 |
 | T7.4 | 4 |  | 3 |
-| T8.1 | 6 |  | 2 |
+| T8.1 | 5 |  | 3 |
 | T9.1 | 7 |  | 2 |
 | T9.2 | 8 | 1 | 1 |
 | T9.3 | 7 |  | 3 |
@@ -66,8 +66,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.4 | 3 | 1 |  |
 | T14.5 | 6 |  |  |
 | T14.6 | 7 | 1 |  |
-| T14.7 | 4 |  |  |
-| **Summe** | **191** | **20** | **56** |
+| T14.7 | 5 |  |  |
+| **Summe** | **191** | **20** | **57** |
 
 ---
 
@@ -194,7 +194,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 ## Phase 8
 
 ### T8.1 Session-Sandbox
-- **T8.1/1** · offen · Werkzeuge anderer Extensions und von pi gestartete MCP-Server laufen außerhalb der Sandbox.
+- **T8.1/1** · erledigt (T14.7) · Werkzeuge anderer Extensions und von pi gestartete MCP-Server laufen außerhalb der Sandbox. Seit T14.7 fragt eine Sandbox-Session vor jedem solchen Aufruf; ein Schalter in Settings › Sandbox lässt sie ohne Nachfrage laufen (siehe T14.7/5). Dass sie außerhalb laufen, bleibt (MCP-Server in der Sandbox sind nicht lösbar).
 - **T8.1/2** · erledigt (T8.1 Teil 2b) · Sandbox nur pro Session statt pro Projekt; jetzt gibt es die Vorgabe pro Projekt.
 - **T8.1/3** · offen · Außerhalb der Home bleibt das System lesbar (`/etc`, `/opt`, `/srv`, `/mnt`); Werkzeuge in der Home (`~/.local/bin`, nvm, cargo) fehlen in der Sandbox.
 - **T8.1/4** · offen · macOS: Profil erzeugt und per Unit-Test geprüft, auf einem Mac noch nicht gelaufen.
@@ -465,4 +465,5 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T14.7/1** · offen · Eine Regel mit Projekt gilt im Projektordner, darunter und in verknüpften Worktrees des Projekts (git's Haupt-Checkout des Worktrees liegt im Projekt), wörtlich und über Links verglichen. Das Projekt ist ein Ordnerpfad im Textfeld der Regel, wie bei den Sandbox-Ordnern; eine Auswahl der bekannten Projekte gibt es nicht.
 - **T14.7/2** · offen · „In dieser Session erlauben“ steht je Session in `<state>/session-permissions/<id>.json`, jeder Aufruf als SHA-256 von Werkzeug und Befehl bzw. Pfad: Die Datei nennt keinen Befehl, die Liste lässt sich nicht ansehen oder einzeln zurücknehmen. Kopien (Fork, Side-Chat, Subagent) erben keine Freigabe. Dateien gelöschter Sessions räumt der Server (und der Runner) beim Start ab, nicht beim Löschen. Der Runner hält es in seinem eigenen Ordner genauso.
 - **T14.7/3** · offen · Chat only und ein Extension-Modell: Wählt man es (neue Session, Modellwechsel), sagt die Ablehnung, dass eine Extension es anbietet, wenn eine Session des Ordners mit Extensions oder der Kontrollprozess es kennt; sonst bleibt pi's „Model not found“. Wechselt eine Session mit so einem Modell nach Chat only, lehnt Pi2Web das nicht ab: pi nimmt sein Standardmodell, und die Session meldet beim Start, welches Modell fehlt und welches sie stattdessen nutzt. Diese Meldung kommt auch, wenn das Modell aus models.json gelöscht wurde (ohne Extensions nicht zu unterscheiden).
-- **T14.7/4** · offen · T14.7 kommt in drei Commits (Freigabe-Regeln, Sandbox, Runner).
+- **T14.7/4** · offen · T14.7 kommt in mehreren Commits (Freigabe-Regeln, Werkzeuge außerhalb der Sandbox, Sandbox-Pfade und -Ordner, Runner).
+- **T14.7/5** · offen · Außerhalb der Sandbox zählen Werkzeuge anderer Extensions und MCP (pi's `mcp`-Werkzeug und `mcp__…`); pi's eigene Built-ins (Code mode, Tool-Suche) und Pi2Webs eigene Werkzeuge (Subagents, Workflows, `remote_task`) nicht, Code-mode-Aufrufe werden einzeln geprüft. Die Nachfrage kommt auch, wenn eine Regel erlaubt oder die Freigabe-Regeln aus sind; Verbieten-Regeln gehen vor. „In dieser Session erlauben“ gibt so ein Werkzeug für die Session frei (es hat keinen Befehl oder Pfad). Auf einem Remote-PC wird immer gefragt (dort gibt es den Schalter nicht, siehe T14.7c), außer seine Freigaben sind aus.

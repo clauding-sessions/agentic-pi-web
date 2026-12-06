@@ -76,6 +76,8 @@ export class SessionSandbox {
   private piTools: PiTools | undefined;
   private cwd = "";
   private sessionDir: string | undefined;
+  /** Settings › Sandbox's choice for tools outside the sandbox, from the last grants; asked until known. */
+  private outsideTools: "ask" | "allow" = "ask";
 
   constructor(pi: ExtensionApi, options: SandboxOptions) {
     this.pi = pi;
@@ -152,6 +154,11 @@ export class SessionSandbox {
     return fileToolBlock(this.ready.policy, event.toolName, typeof path === "string" ? path : undefined, cwd);
   }
 
+  /** Whether a tool that runs outside the sandbox is asked about first (T8.1/1): with the sandbox on, unless Settings say otherwise. */
+  asksBeforeOutside(): boolean {
+    return this.setting.enabled && this.outsideTools !== "allow";
+  }
+
   /** pi's `user_bash` (`!` commands): run through the sandbox, or refused when it cannot start. */
   userBash(): { operations: BashOperations } | { result: { output: string; exitCode: number; cancelled: false; truncated: false } } | undefined {
     if (!this.setting.enabled) return undefined;
@@ -198,6 +205,7 @@ export class SessionSandbox {
     }
     const grants = parseGrants(answer);
     if (!grants) throw new BridgeError("unavailable", "Pi2Web sent folder settings the sandbox cannot use.");
+    this.outsideTools = grants.outsideTools ?? "ask";
     return grants;
   }
 
@@ -254,7 +262,7 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 const plainPath = (path: unknown): path is string => typeof path === "string" && path.length <= 4096 && isAbsolute(path) && !CONTROL.test(path);
 
 function parseGrants(answer: unknown): SandboxGrants | undefined {
-  const a = answer as { folders?: unknown; hidden?: unknown } | undefined;
+  const a = answer as { folders?: unknown; hidden?: unknown; outsideTools?: unknown } | undefined;
   // The settings' folders, and a linked worktree's git dir (modules/sandbox).
   if (!Array.isArray(a?.folders) || !Array.isArray(a.hidden) || a.folders.length > MAX_SANDBOX_FOLDERS + 1 || a.hidden.length > 10) return undefined;
   const folders: SandboxGrants["folders"] = [];
@@ -264,5 +272,6 @@ function parseGrants(answer: unknown): SandboxGrants | undefined {
     folders.push({ path: f.path, access: f.access });
   }
   if (!a.hidden.every(plainPath)) return undefined;
-  return { folders, hidden: a.hidden as string[] };
+  if (a.outsideTools !== undefined && a.outsideTools !== "ask" && a.outsideTools !== "allow") return undefined;
+  return { folders, hidden: a.hidden as string[], ...(a.outsideTools ? { outsideTools: a.outsideTools } : {}) };
 }
