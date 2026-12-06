@@ -8,7 +8,7 @@ import { getAvailableModels } from "@pi2web/pi-rpc";
 import { ModelsJsonError, customProviderIds, displayPath, providerNamesFrom, readModelsJson, resolveModelScope, updateGlobalSettings, type PiModel } from "@pi2web/pi-config";
 import { ServiceError, type ServerContext } from "@pi2web/server";
 import type { DefaultEditBody, EnabledEditBody } from "../models/schemas.ts";
-import { clearEnabledModels, constrainProviderEntries, pruneStaleEnabledModels, setModelsEnabled, type EnabledModelsEdit, type EnabledModelsInput } from "./enabled-models.ts";
+import { clearEnabledModels, constrainProviderEntries, pruneStaleEnabledModels, samePatterns, setModelsEnabled, type EnabledModelsEdit, type EnabledModelsInput } from "./enabled-models.ts";
 import { renameModelPatterns, renameProviderPatterns, type ProviderRename } from "./enabled-models-rename.ts";
 import { buildEnabledModelsInput, buildEnabledModelsView, enabledModelsSource, modelRef, patternsOf, readFolderSettings, type FolderSettings } from "./enabled-models-view.ts";
 import { refreshCatalogs } from "./model-catalog-refresh.ts";
@@ -105,10 +105,10 @@ export class ModelSettingsService {
     return { models, settings, providerNames: providerNamesFrom(data), customProviders: customProviderIds(data), ...(modelError ? { modelError } : {}) };
   }
 
-  #view(context: Context, input?: EnabledModelsInput) {
+  #view(context: Context) {
     const source = enabledModelsSource(context.settings);
     return buildEnabledModelsView({
-      input: input ?? buildEnabledModelsInput(source.patterns, context.models),
+      input: buildEnabledModelsInput(source.patterns, context.models),
       models: context.models,
       providerNames: context.providerNames,
       customProviders: context.customProviders,
@@ -136,7 +136,6 @@ function resync(models: PiModel[], input: EnabledModelsInput, body: { renames: P
     .flatMap((id) => models.filter((m) => m.provider === id).map(modelRef));
   const edit = setModelsEnabled(current, refs, true);
   if (!edit.ok) return edit;
-  const same = edit.patterns === undefined || original === undefined ? edit.patterns === original : edit.patterns.length === original.length && edit.patterns.every((p, i) => p === original[i]);
-  return { ok: true, patterns: edit.patterns, changed: !same };
+  return { ok: true, patterns: edit.patterns, changed: !samePatterns(edit.patterns, original) };
 }
 

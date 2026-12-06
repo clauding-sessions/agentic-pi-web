@@ -14,7 +14,8 @@ import { isRecord } from "@pi2web/shared/is-record";
 export const DEFAULT_TOOLS = ["read", "bash", "edit", "write"];
 export const CODEMODE_INLINE_BUDGET_DEFAULT = 3000;
 export const CODEMODE_INLINE_BUDGET_MAX = 1_000_000;
-const isModifier = (entry: string) => entry.startsWith("+") || entry.startsWith("-");
+/** A `defaultTools` entry that adds (`+name`) or removes (`-name`) a tool rather than naming one. */
+export const isModifier = (entry: string) => entry.startsWith("+") || entry.startsWith("-");
 
 /** A settings object's `defaultTools`; throws for one pi would refuse. */
 export function defaultToolEntries(settings: Settings): string[] | undefined {
@@ -75,14 +76,25 @@ export function inlineBudgetSetting(raw: unknown): CodemodeInlineBudgetSetting {
 
 export const isCodemodeInlineBudget = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= CODEMODE_INLINE_BUDGET_MAX;
 
+/** The global choices, and the settings they were read from. */
 export interface CodemodeGlobal {
-  preference: McpCodemodePreference;
+  settings: Settings;
+  /** Missing, with `preferenceError`, for a `defaultTools` pi would refuse. */
+  preference?: McpCodemodePreference;
+  preferenceError?: string;
   mode: CodemodeModeSetting;
   inlineBudget: CodemodeInlineBudgetSetting;
 }
 
-/** The global choices; `preference` throws for a `defaultTools` pi would refuse. */
-export async function readCodemodeGlobal(agentDir: string): Promise<{ settings: Settings; preference?: McpCodemodePreference; preferenceError?: string; mode: CodemodeModeSetting; inlineBudget: CodemodeInlineBudgetSetting }> {
+/** What a trusted project's settings decide, whatever the global value. */
+export interface ProjectCodemode {
+  preference?: McpCodemodePreference;
+  mode?: CodemodeModeSetting;
+  inlineBudget?: CodemodeInlineBudgetSetting;
+  settingsPath: string;
+}
+
+export async function readCodemodeGlobal(agentDir: string): Promise<CodemodeGlobal> {
   const settings = await readSettingsFile(globalSettingsPath(agentDir));
   let preference: McpCodemodePreference | undefined;
   let preferenceError: string | undefined;
@@ -95,10 +107,10 @@ export async function readCodemodeGlobal(agentDir: string): Promise<{ settings: 
 }
 
 /** What a trusted project's settings decide for its sessions whatever the global value; read leniently (pi reads a broken file as empty). */
-export async function readProjectCodemode(cwd: string): Promise<{ preference?: McpCodemodePreference; mode?: CodemodeModeSetting; inlineBudget?: CodemodeInlineBudgetSetting; settingsPath: string }> {
+export async function readProjectCodemode(cwd: string): Promise<ProjectCodemode> {
   const settingsPath = projectSettingsPath(cwd);
   const project = await readSettingsFile(settingsPath).catch(() => ({}) as Settings);
-  const result: { preference?: McpCodemodePreference; mode?: CodemodeModeSetting; inlineBudget?: CodemodeInlineBudgetSetting; settingsPath: string } = { settingsPath };
+  const result: ProjectCodemode = { settingsPath };
   // The project decides when both global choices give its sessions the same answer.
   const auto = codemodePreferenceOf(mergedDefaultTools(undefined, project.defaultTools));
   const always = codemodePreferenceOf(mergedDefaultTools(["+codemode"], project.defaultTools));

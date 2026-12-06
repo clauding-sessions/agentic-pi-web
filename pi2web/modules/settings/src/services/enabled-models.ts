@@ -27,7 +27,6 @@
  * `enabled-models-view.ts`.
  */
 
-
 /** How one configured pattern resolves against the available models. */
 export interface PatternResolution {
   /** The pattern exactly as stored in settings. */
@@ -218,7 +217,8 @@ function serialize(entries: readonly Entry[], input: EnabledModelsInput): string
   return entries.map((entry) => entry.pattern);
 }
 
-function samePatterns(a: string[] | undefined, b: string[] | undefined): boolean {
+/** The same list in the same order; undefined (no setting) equals only itself. */
+export function samePatterns(a: string[] | undefined, b: string[] | undefined): boolean {
   if (a === undefined || b === undefined) return a === b;
   return a.length === b.length && a.every((pattern, index) => pattern === b[index]);
 }

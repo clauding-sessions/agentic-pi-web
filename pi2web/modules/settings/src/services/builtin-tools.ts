@@ -1,10 +1,9 @@
 // The built-in tools Settings › General switches in pi's global
 // `defaultTools` (Pi Web's lib/powershell-settings.ts, without PowerShell:
 // Pi2Web runs on Linux and macOS). Every other entry is kept.
-import { DEFAULT_TOOLS, resolveDefaultToolEntries } from "./codemode-settings.ts";
+import { DEFAULT_TOOLS, isModifier, resolveDefaultToolEntries } from "./codemode-settings.ts";
 
 export const SETTINGS_BUILTIN_TOOLS: readonly string[] = ["read", "grep", "find", "ls", "edit", "write", "bash"];
-const isModifier = (entry: string) => entry.startsWith("+") || entry.startsWith("-");
 
 /** The built-in tools a global `defaultTools` list starts sessions with. */
 export function builtinToolsOf(entries: readonly string[] | undefined): string[] {

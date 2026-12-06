@@ -160,8 +160,3 @@ export async function saveApiKey(provider: string, apiKey: string, spawnTerminal
   if (end.type === "success") return { ok: true };
   return { ok: false, message: end.type === "error" ? end.message : "The API key was not saved." };
 }
-
-/** Stops every login (server shutdown, tests). */
-export function cancelAllLogins(): void {
-  for (const flow of flows.values()) flow.cancel();
-}

@@ -5,7 +5,7 @@ import test from "node:test";
 // origin check in the bridge (the request runs inside pi), the normalizers here.
 import { isOfficialUsageOrigin as isOfficialProviderUsageOrigin } from "@pi2web/bridge/auth";
 import { isProviderUsageId } from "@pi2web/shared/provider-usage-ids";
-import { normalizeProviderUsagePayload } from "./usage-normalize.ts";
+import { normalizeUsage } from "./usage-normalize.ts";
 
 test("recognizes only providers with usage adapters", () => {
   assert.equal(isProviderUsageId("openai-codex"), true);
@@ -22,7 +22,7 @@ test("accepts only the official origin for provider usage credentials", () => {
 });
 
 test("normalizes Codex windows into remaining percentages and reset times", () => {
-  const report = normalizeProviderUsagePayload("openai-codex", {
+  const report = normalizeUsage("openai-codex", {
     rate_limit: {
       primary_window: { used_percent: 12, limit_window_seconds: 18_000, reset_at: 1_800_000_000 },
       secondary_window: { used_percent: 40, limit_window_seconds: 604_800 },
@@ -35,7 +35,7 @@ test("normalizes Codex windows into remaining percentages and reset times", () =
 });
 
 test("normalizes MiniMax token-plan counts using the reported remaining percent", () => {
-  const report = normalizeProviderUsagePayload("minimax", {
+  const report = normalizeUsage("minimax", {
     model_remains: [{
       model_name: "MiniMax-M2",
       current_interval_usage_count: 20,
@@ -63,7 +63,7 @@ test("normalizes Kimi For Coding quota, rate-limit windows and plan details", ()
   assert.equal(isOfficialProviderUsageOrigin("kimi-coding", "https://api.kimi.com/coding"), true);
   assert.equal(isOfficialProviderUsageOrigin("kimi-coding", "https://proxy.example.com/coding"), false);
   // Response sample from #848 (GET https://api.kimi.com/coding/v1/usages).
-  const report = normalizeProviderUsagePayload("kimi-coding", {
+  const report = normalizeUsage("kimi-coding", {
     user: { membership: { level: "LEVEL_ADVANCED" } },
     usage: { limit: "100", remaining: "100", resetTime: "2026-09-21T03:17:42Z" },
     limits: [{
@@ -81,11 +81,11 @@ test("normalizes Kimi For Coding quota, rate-limit windows and plan details", ()
     { id: "parallel", label: "Parallel requests", value: 30, unit: "count" },
     { id: "membership", label: "Membership", value: "ADVANCED" },
   ]);
-  assert.throws(() => normalizeProviderUsagePayload("kimi-coding", { usage: { limit: "x" }, limits: [] }), /no usage data/);
+  assert.throws(() => normalizeUsage("kimi-coding", { usage: { limit: "x" }, limits: [] }), /no usage data/);
 });
 
 test("normalizes OpenCode Go windows into remaining percentages and reset times", () => {
-  const report = normalizeProviderUsagePayload("opencode-go", {
+  const report = normalizeUsage("opencode-go", {
     usage: {
       rolling: { status: "ok", percent: 3, resetsAt: "2026-09-14T05:53:50.774Z" },
       weekly: { status: "ok", percent: 1, resetsAt: "2026-09-21T00:00:00.774Z" },

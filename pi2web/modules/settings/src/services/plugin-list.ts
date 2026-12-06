@@ -204,12 +204,4 @@ export class PluginLister {
       projectResourcesLoaded: trusted,
     };
   }
-
-  /** The configured entries of a folder, as the list reads them. */
-  async entries(cwd: string): Promise<PackageEntry[]> {
-    const diagnostics: PluginDiagnostic[] = [];
-    const global = await this.settings(globalSettingsPath(this.ctx.config.piAgentDir), diagnostics);
-    const project = (await this.trusted(cwd)) ? await this.settings(projectSettingsPath(cwd), diagnostics) : {};
-    return [...packageEntries(global, "global", diagnostics), ...packageEntries(project, "project", diagnostics)];
-  }
 }

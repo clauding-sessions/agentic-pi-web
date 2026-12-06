@@ -11,7 +11,6 @@ import { checkAppUpdate } from "./app-update.ts";
 import { builtinToolsOf, SETTINGS_BUILTIN_TOOLS, withBuiltinTools } from "./builtin-tools.ts";
 import { CODEMODE_INLINE_BUDGET_MAX, defaultToolEntries, isCodemodeInlineBudget, readCodemodeGlobal, writeCodemodeInlineBudget, writeCodemodeMode, writeCodemodePreference } from "./codemode-settings.ts";
 
-
 export type NoticeKey = keyof NoticeFlags;
 
 export class GeneralSettings {

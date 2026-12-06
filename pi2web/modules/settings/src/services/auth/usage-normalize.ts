@@ -62,7 +62,8 @@ const CURRENCY: Record<"moonshotai" | "moonshotai-cn" | "minimax" | "minimax-cn"
   "minimax-cn": "CNY",
 };
 
-export function normalizeUsage(providerId: ProviderUsageId, payload: Record<string, unknown>, capturedAt: number): UsageReport {
+/** The provider's answer as a report; throws for an answer that holds no usage. */
+export function normalizeUsage(providerId: ProviderUsageId, payload: Record<string, unknown>, capturedAt = Date.now()): UsageReport {
   switch (providerId) {
     case "openai-codex": return normalizeCodex(payload, capturedAt);
     case "deepseek": return normalizeDeepSeek(payload, capturedAt);
@@ -75,14 +76,6 @@ export function normalizeUsage(providerId: ProviderUsageId, payload: Record<stri
     case "minimax":
     case "minimax-cn": return normalizeMiniMax(providerId, payload, capturedAt);
   }
-}
-
-export function normalizeProviderUsagePayload(
-  providerId: ProviderUsageId,
-  payload: Record<string, unknown>,
-  capturedAt = Date.now(),
-): UsageReport {
-  return normalizeUsage(providerId, payload, capturedAt);
 }
 
 function normalizeCodex(payload: Record<string, unknown>, capturedAt: number): UsageReport {

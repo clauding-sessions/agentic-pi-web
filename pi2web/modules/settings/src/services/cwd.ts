@@ -4,9 +4,7 @@ import { localFileScope, type FileScope } from "@pi2web/files";
 import type { ServerContext } from "@pi2web/server";
 import { SessionCatalog } from "@pi2web/session-files";
 
-export type CwdChecker = FileScope;
-
-export function cwdChecker(ctx: ServerContext): CwdChecker {
+export function cwdChecker(ctx: ServerContext): FileScope {
   const catalog = SessionCatalog.shared(ctx.config);
   return localFileScope({
     stateDir: ctx.config.stateDir,

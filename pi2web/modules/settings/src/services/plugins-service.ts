@@ -10,13 +10,13 @@ import { childEnv, ServiceError, type ServerContext } from "@pi2web/server";
 import { PluginLister } from "./plugin-list.ts";
 import { setPackagesDisabled, UNTRUSTED_PROJECT } from "./plugin-toggle.ts";
 import { checkPluginUpdates, type RunCommand } from "./plugin-updates.ts";
+import type { PluginScope } from "../models/plugin-types.ts";
 
 const CLI_TIMEOUT_MS = 10 * 60_000;
 
 // eslint-disable-next-line no-control-regex -- ANSI escape sequences start with ESC
 const ANSI = /\u001b\[[0-9;?]*[A-Za-z]/g;
 
-export type PluginScope = "global" | "project";
 export type PluginAction = "install" | "remove" | "update" | "enable" | "disable";
 
 export interface PluginsServiceOptions {

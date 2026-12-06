@@ -92,8 +92,3 @@ export function returnRemovedEntry(removal: McpHeldRemoval, now = Date.now()): v
   if (removal.expiresAt <= now || records().has(removal.token)) return;
   hold(removal, now);
 }
-
-/** How many removals are held; for tests. */
-export function heldRemovalCount(): number {
-  return records().size;
-}

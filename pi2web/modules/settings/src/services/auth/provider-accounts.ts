@@ -14,7 +14,7 @@ import { quietBrowserDir } from "../mcp/sign-in.ts";
 import { answerLogin, saveApiKey, startAccountLogin, type SpawnTerminal } from "./login-flows.ts";
 import type { LoginPageEvent } from "@pi2web/shared/login-events";
 import { controlBridge, credentialTypes, providerLists } from "./providers.ts";
-import { normalizeUsage } from "./usage-normalize.ts";
+import { normalizeUsage, type ProviderUsageResult } from "./usage-normalize.ts";
 
 const UsageAnswer = z.discriminatedUnion("status", [
   z.object({ status: z.literal("ready"), payload: z.record(z.string(), z.unknown()) }),
@@ -24,7 +24,6 @@ const USAGE_MESSAGES = {
   "auth-unavailable": "Connect this provider before querying usage.",
   "query-failed": "The provider usage query failed.",
 } as const;
-
 
 export class ProviderAccounts {
   readonly #ctx: ServerContext;
@@ -75,13 +74,13 @@ export class ProviderAccounts {
   }
 
   /** The provider's usage quotas; a provider that is not connected or does not answer says so. */
-  async usage(providerId: string) {
+  async usage(providerId: string): Promise<ProviderUsageResult> {
     if (!isProviderUsageId(providerId)) throw new ServiceError("invalid", "Unsupported provider");
     const bridge = await controlBridge(this.#ctx);
     const answer = bridge ? await bridge.request(TO_BRIDGE.providerUsage, { providerId }, UsageAnswer, 20_000).catch(() => undefined) : undefined;
     if (answer?.status === "ready") {
       try {
-        return { providerId, status: "ready" as const, report: normalizeUsage(providerId, answer.payload, Date.now()) };
+        return { providerId, status: "ready" as const, report: normalizeUsage(providerId, answer.payload) };
       } catch {
         // an answer the normalizer cannot read
       }

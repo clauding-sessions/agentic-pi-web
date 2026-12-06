@@ -5,10 +5,9 @@
 //   GET/PUT /api/subagents/settings the built-in subagents switch and their limit (<agent dir>/agents/settings.json)
 //   GET     /api/app-update         Pi2Web's own published version (B4)
 import { z } from "zod";
-import { NOTICE_KEYS } from "@pi2web/pi-config";
+import { MAX_SUBAGENT_MAX_CONCURRENT, NOTICE_KEYS } from "@pi2web/pi-config";
 import { readJson, type App } from "@pi2web/server";
-import { type GeneralSettings } from "../services/general-settings.ts";
-import { MAX_SUBAGENT_MAX_CONCURRENT } from "@pi2web/pi-config";
+import type { GeneralSettings } from "../services/general-settings.ts";
 
 const SubagentsBody = z
   .object({ enabled: z.boolean().optional(), maxConcurrent: z.number().int().min(1).max(MAX_SUBAGENT_MAX_CONCURRENT).optional() })
