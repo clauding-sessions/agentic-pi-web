@@ -1050,6 +1050,10 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - Test: `code-actions.test.mjs` „W3“ (Ausbruch aus `vm`: kein Zustandsordner, keine Home, kein `P2W_*`, Netz nur mit Schalter, beide Sprachen; mit abgeschalteter Sandbox rot).
 - [ ] **T14.11 Remote**
   - T12.4/5–7, T12.4/13, T12.5/1, T12.5/5, T12.6/9, T12.7/3, T12.7/7, T12.8/1, T11.1/6 mit T12.6/3 (Monatsbudget pro Gerät).
+  - **Stand (Teil 1):** T12.7/7, T12.7/3, T12.6/9 erledigt.
+    - Ein Update hält neue Sessions zurück, wartet bis zu 4 Minuten auf arbeitende, beendet die untätigen und führt dann das Skript aus (`packages/runner/src/maintenance.ts`, Test `maintenance.test.ts`).
+    - `install-runner.sh` nennt ohne passendes Node.js den Installationsweg je System (Test in `scripts.test.ts`).
+    - Anleitung Router, DynDNS, CGNAT und Tailscale/Headscale: `pi2web/docs/remote-tunnel.md`; README-Befehle lesen die Einladung von stdin.
 - [ ] **T14.12 Ebene „PC“ in der Sidebar** (T12.4/2)
 - [ ] **T14.13 Auf Remote-PCs schreiben und Worktrees** (T12.4/3)
 - [ ] **T14.14 Rest**

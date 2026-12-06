@@ -57,8 +57,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T12.3 | 8 |  | 3 |
 | T12.4 | 13 |  |  |
 | T12.5 | 10 |  |  |
-| T12.6 | 12 |  |  |
-| T12.7 | 12 |  |  |
+| T12.6 | 11 |  | 1 |
+| T12.7 | 10 |  | 2 |
 | T12.8 | 7 |  |  |
 | T14.1 | 3 |  |  |
 | T14.2 | 1 |  |  |
@@ -69,7 +69,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.7 | 9 |  |  |
 | T14.9 | 4 |  |  |
 | T14.10 | 4 |  |  |
-| **Summe** | **185** | **20** | **75** |
+| **Summe** | **182** | **20** | **78** |
 
 ---
 
@@ -390,7 +390,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T12.6/6** · offen · Fortsetzen: pi stellt beim Start das Modell der Session wieder her, bevor die Provider des Orchestrators registriert sind. Die Bridge holt das danach nach (letzter `model_change`, sonst Modell der letzten Antwort, dazu die Denkstufe). Dabei schreibt pi einen neuen `model_change` in die Session.
 - **T12.6/7** · offen · Verbindungsabbruch: Eine Anfrage wird nicht fortgesetzt. pi auf dem PC bekommt einen Fehler „Connection lost …“ und wiederholt ihn wie einen Netzfehler des Providers. Ohne Verbindung wartet eine Anfrage auf die nächste (PLAN §7.9).
 - **T12.6/8** · offen · WireGuard ohne QR-Code (wie T12.4/9) und ohne fertige Datei für den PC: Der Orchestrator gibt eine Einrichtungszeile `p2w-wg:…` mit öffentlichen Werten aus, `pi2web-runner wireguard setup` schreibt daraus die Datei des PCs mit dessen eigenem Schlüssel (F3). Neu dafür: `pi2web-runner wireguard key|setup`.
-- **T12.6/9** · offen · Ein Tunnel pro Orchestrator, nur IPv4 (privates Netz /16 bis /29, Vorgabe `10.77.0.0/24`), Endpunkt von Hand eingetragen. Die Datei des Orchestrators (`p2w0.conf` mit seinem privaten Schlüssel) gibt es nur als Download; angezeigt wird nur der öffentliche Schlüssel. Eine Anleitung für Router und Headscale/Tailscale steht nur knapp in der Doku.
+- **T12.6/9** · erledigt (T14.11) · Ein Tunnel pro Orchestrator, nur IPv4 (privates Netz /16 bis /29, Vorgabe `10.77.0.0/24`), Endpunkt von Hand eingetragen. Die Datei des Orchestrators (`p2w0.conf` mit seinem privaten Schlüssel) gibt es nur als Download; angezeigt wird nur der öffentliche Schlüssel. Eine Anleitung für Router und Headscale/Tailscale steht nur knapp in der Doku. Seit T14.11 steht die Anleitung in `pi2web/docs/remote-tunnel.md`: Portweiterleitung, DynDNS, Firewall, Start beim Booten, Fehlersuche (CGNAT/DS-Lite, überlappende Netze) und Tailscale/Headscale statt Pi2Webs WireGuard mit einer ACL nur für die Ports des Orchestrators.
 - **T12.6/10** · offen · „Pro Gerät“ heißt pro Peer: Ein Peer entsteht aus dem öffentlichen Schlüssel des PCs, auch vor der Kopplung (ein PC außerhalb des LANs koppelt über den Tunnel). Er wird dem Gerät zugeordnet, das sich von seiner Tunneladresse verbindet.
 - **T12.6/11** · offen · Remote- und Kopplungs-Listener binden die Tunneladresse zusätzlich, auf denselben Ports. Ist der Tunnel noch nicht oben, wird es alle 30 s erneut versucht. Ein- und Ausschalten von WireGuard bindet bzw. löst nur diese Adresse, LAN-Verbindungen bleiben.
 - **T12.6/12** · offen · Nach `wireguard setup` versucht der Runner die Tunneladresse zuerst, dann die LAN-Adressen aus der Kopplung. Abweichend von „LAN zuerst“ für diesen einen PC, damit ein PC außerhalb nicht erst auf die LAN-Adresse wartet.
@@ -398,11 +398,11 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 ### T12.7 pi und Runner pflegen
 - **T12.7/1** · offen · Die Version des Runners ist die Paketversion plus die ersten 8 Zeichen eines Hashes über den Inhalt (`0.0.0+1a2b3c4d`). So hat jeder Stand eine eigene Version, ohne dass jemand eine Nummer pflegt; ein Update erkennt „schon installiert“ am gleichen Inhalt.
 - **T12.7/2** · offen · Die Skripte sind allgemein, nicht pro Gerät: `install-runner.sh` enthält keine Einladung, sie wird als Argument übergeben (`sh install-runner.sh '<Einladung>' --folder <Ordner>`). So bleibt die Prüfsumme für alle PCs gleich und kein Geheimnis steckt in einer heruntergeladenen Datei.
-- **T12.7/3** · offen · Die Skripte installieren Node.js nicht, sie prüfen nur die Version (≥ 22.19). Der Runner liegt mit seinen Paketen und `zod` als tar.gz im Skript (rund 600 KB) und wird mit Node entpackt und geprüft, nicht mit `curl`.
+- **T12.7/3** · erledigt (T14.11) · Die Skripte installieren Node.js nicht, sie prüfen nur die Version (≥ 22.19). Der Runner liegt mit seinen Paketen und `zod` als tar.gz im Skript (rund 600 KB) und wird mit Node entpackt und geprüft, nicht mit `curl`. Seit T14.11 nennt `install-runner.sh` ohne passendes Node den Weg je System (Homebrew, NodeSource oder nvm bei apt, dnf, pacman, apk, zypper, sonst nvm oder nodejs.org); installiert wird Node weiter nicht.
 - **T12.7/4** · offen · `update-pi.sh` prüft die SHA-256 nur für pi's npm-Paket. Seine Abhängigkeiten löst npm beim Installieren auf, wie bei `npm install -g` (R28). Installiert wird mit `--ignore-scripts`. Die Prüfsumme holt der Orchestrator einmal pro Version mit `npm pack` und merkt sie sich in einer Datei.
 - **T12.7/5** · offen · `update-pi.sh` ersetzt nur ein pi, das mit dem `npm` des PCs global installiert wurde; ein anderes (z. B. aus einem Paketmanager) nur mit `--force` von Hand.
 - **T12.7/6** · offen · Der Runner aktualisiert sich selbst nur als installierte Kopie (`install-runner.sh`) unter einem Dienst (systemd/launchd setzen `P2W_RUNNER_SERVICE`). Ein von Hand gestarteter Runner lehnt `update-runner` mit `not_allowed` ab; die Karte bietet dann das Skript zum Herunterladen.
-- **T12.7/7** · offen · Updates werden mit `busy` abgelehnt, solange eine Session auf dem PC läuft, statt sie abzubrechen oder auf ihr Ende zu warten. `pi install`/`update`/`remove` laufen auch neben Sessions; neue Pakete wirken ab der nächsten Session.
+- **T12.7/7** · erledigt (T14.11) · Updates werden mit `busy` abgelehnt, solange eine Session auf dem PC läuft, statt sie abzubrechen oder auf ihr Ende zu warten. `pi install`/`update`/`remove` laufen auch neben Sessions; neue Pakete wirken ab der nächsten Session. Seit T14.11 wartet ein Update bis zu 4 Minuten, bis keine Session mehr arbeitet (läuft, startet oder auf eine Antwort wartet); solange startet keine neue. Danach beendet der Runner die untätigen Sessions (sie laufen beim nächsten Prompt weiter) und führt das Skript aus. Arbeiten nach 4 Minuten noch Sessions, lehnt er mit `busy` ab. Das Skript holt er vor dem Warten (der Transfer gilt 5 Minuten).
 - **T12.7/8** · offen · Probelauf: Der neue Runner gilt als bestätigt, sobald er einen Orchestrator erreicht (ungekoppelt oder pausiert: sobald er läuft). Endet er vorher oder nach 2 Minuten ohne Bestätigung, startet der Dienst die alte Version, und der Status meldet `failedUpdate`. Ein Neustart nach dem Update geht über Exit-Code 75 und `Restart=on-failure` bzw. `KeepAlive`.
 - **T12.7/9** · offen · Paketquellen für `pi install` sind nur `npm:`, `git:`, `https://`, `ssh://`, `git@` und absolute Pfade, nie relative (pi löste sie im Ordner des Runners auf) und nie mit `-` am Anfang. Es geht nur um globale Pakete; `-l` (Projekt) gibt es aus der Ferne nicht. Ausgabe: die letzten 64 KiB, ohne ANSI, höchstens 10 Minuten.
 - **T12.7/10** · offen · Die Skripte laufen nicht als root (Abbruch), außer vom Runner selbst (`--from-runner`) oder mit `P2W_RUNNER_ALLOW_ROOT=1` (für Container und Tests).

@@ -124,6 +124,7 @@ export class ControlAnswers {
     const folder = await checkFolder(params.cwd, settings.folders);
     if (!folder.ok) throw new RequestError("not_allowed", folder.message);
     if (params.sessionId && host.liveSession(params.sessionId)) return { sessionId: params.sessionId };
+    if (host.maintenance.updating) throw new RequestError("busy", "An update runs on the remote PC; try again once it has ended.");
     // The orchestrator first takes the old run's end; a new run of the same session is a new stream.
     if (params.sessionId && host.endingSession(params.sessionId)) throw new RequestError("busy", "The session is still ending; try again in a moment.");
     if (host.liveSessionCount() >= settings.maxSessions) throw new RequestError("busy", `The remote PC runs ${settings.maxSessions} sessions already.`);

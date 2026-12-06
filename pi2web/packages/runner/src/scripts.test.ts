@@ -180,3 +180,14 @@ esac
   assert.match(foreign.out, /was not installed with this npm/);
   assert.throws(() => piScript({ version: "1.0'; rm -rf ~", sha256: right }), /Invalid/);
 });
+
+test("without a new enough Node.js the install script says how to get it on this system (T12.7/3)", () => {
+  const pc = home("old-node");
+  const install = pc.write("install-runner.sh", runnerScript("install-runner.sh", archive).bytes);
+  const old = pc.write("node", "#!/bin/sh\n[ \"$1\" = --version ] && echo v18.0.0\nexit 1\n");
+  chmodSync(old, 0o755);
+  const { code, out } = pc.run(install, ["--no-service"], { P2W_NODE: old });
+  assert.notEqual(code, 0);
+  assert.match(out, /Node\.js v18\.0\.0 is too old/);
+  assert.match(out, process.platform === "darwin" ? /Homebrew/ : /Install it (with|from)/);
+});

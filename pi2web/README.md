@@ -114,7 +114,7 @@ to Pi2Web and the programs it starts: Pi2Web then runs once more with Node's pro
 address), invites a PC and shows the paired PCs with their folders and rights:
 
 ```bash
-pi2web-runner pair '<invitation>' --folder ~/projects   # confirm the same code on both sides
+printf '%s\n' '<invitation>' | pi2web-runner pair --folder ~/projects   # confirm the same code on both sides
 pi2web-runner start                                     # or: pi2web-runner service systemd|launchd
 pi2web-runner status | pause | resume | unpair | folders [add|remove <dir>]
 ```
@@ -142,11 +142,14 @@ pi2web-runner wireguard setup p2w-wg:… # the PC's p2w0.conf from the peer's se
 sudo wg-quick up ~/.config/pi2web-runner/p2w0.conf
 ```
 
+Router setup (port forwarding, dynamic DNS, carrier-grade NAT) and Tailscale or Headscale instead
+of Pi2Web's WireGuard: `docs/remote-tunnel.md`.
+
 On a PC without the runner, `install-runner.sh` from Settings › Remote installs it (Node.js 22.21
-or newer must be there) and pairs it in one step; every script names one version and its SHA-256:
+or newer must be there; the script says how to get it on that system) and pairs it in one step; every script names one version and its SHA-256:
 
 ```bash
-sh install-runner.sh '<invitation>' --folder ~/projects   # installs, pairs, sets up the user service
+printf '%s\n' '<invitation>' | sh install-runner.sh --folder ~/projects   # installs, pairs, sets up the user service
 pi2web-runner maintenance on                              # let the orchestrator update pi and the runner
 ```
 

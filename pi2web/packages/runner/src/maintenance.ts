@@ -17,6 +17,9 @@ import type { RunnerSettings } from "./settings.ts";
 import type { Expected } from "./transfer.ts";
 
 const TIMEOUT_MS = 10 * 60_000;
+/** How long an update waits for running sessions; with the script's 10 minutes it stays within the orchestrator's 15. */
+export const UPDATE_WAIT_MS = 4 * 60_000;
+const WAIT_STEP_MS = 1_000;
 
 export interface MaintenanceHost {
   /** The runner's folder: the scripts wait there, private. */
@@ -28,7 +31,10 @@ export interface MaintenanceHost {
   audit: AuditLog;
   /** The file of transfer `id`, checked against `expected`. */
   receive(id: string, expected: Expected): Promise<Buffer>;
-  liveSessions(): number;
+  /** Sessions in a run, starting or waiting for an answer: an update waits for them (T12.7/7). */
+  workingSessions(): number;
+  /** Ends the sessions that wait idle; the orchestrator resumes them on their next prompt. */
+  stopIdleSessions(): Promise<void>;
   installation(): Installation | undefined;
   /** Started by systemd or launchd, which start it again after it exits. */
   service: boolean;
@@ -78,9 +84,23 @@ export function runCommand(command: string, args: string[], options: { cwd: stri
 export class Maintenance {
   private readonly host: MaintenanceHost;
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly waitMs: number;
+  /** An update waits or runs: no session starts meanwhile. */
+  updating = false;
 
-  constructor(host: MaintenanceHost) {
+  constructor(host: MaintenanceHost, options: { waitMs?: number } = {}) {
     this.host = host;
+    this.waitMs = options.waitMs ?? UPDATE_WAIT_MS;
+  }
+
+  /** Waits until no session works (new ones are held back), then ends the idle ones. */
+  private async quiet(): Promise<void> {
+    for (const end = Date.now() + this.waitMs; this.host.workingSessions() > 0; await new Promise((resolve) => setTimeout(resolve, WAIT_STEP_MS))) {
+      if (Date.now() >= end) {
+        throw new RequestError("busy", `Sessions still run on the remote PC after ${Math.round(this.waitMs / 60_000)} minutes; update it once they have ended.`);
+      }
+    }
+    await this.host.stopIdleSessions();
   }
 
   private serial<T>(work: () => Promise<T>): Promise<T> {
@@ -114,44 +134,61 @@ export class Maintenance {
 
   /** An update script from the orchestrator: received, checked, run. */
   run(params: MethodParams<"maintenance.run">): Promise<MethodResult<"maintenance.run">> {
-    const { script, version, sha256, size, transferId } = params;
+    const { script, version } = params;
     this.requireSwitch({ script, version });
     const install = this.host.installation();
     if (script === "update-runner") {
       if (!install) throw new RequestError("not_allowed", "This runner does not run from a copy that install-runner.sh made; update it the way it was installed.");
       if (!this.host.service) throw new RequestError("not_allowed", "This runner does not run as a service, so nothing would start it again; run update-runner.sh on the PC.");
     }
-    if (this.host.liveSessions() > 0) throw new RequestError("busy", "Sessions run on the remote PC; update it once they have ended.");
     return this.serial(async () => {
-      let bytes: Buffer;
+      // The script first, while the orchestrator offers it; then the wait for running sessions.
+      const bytes = await this.receiveScript(params);
+      this.updating = true;
       try {
-        bytes = await this.host.receive(transferId, { size, sha256 });
-      } catch (error) {
-        this.host.audit.record("maintenance.refused", { script, version, reason: "transfer" });
-        throw new RequestError("invalid_params", `The script was not kept: ${error instanceof Error ? error.message : "the transfer failed."}`);
-      }
-      const marker = script === "update-runner" ? `\nVERSION='${version}'\n` : `\nPI_VERSION='${version}'\n`;
-      if (!bytes.toString("utf8").includes(marker)) {
-        this.host.audit.record("maintenance.refused", { script, version, reason: "version" });
-        throw new RequestError("invalid_params", `The script does not install version ${version}; nothing was run.`);
-      }
-      const folder = join(this.host.dir, "maintenance");
-      mkdirSync(folder, { recursive: true, mode: 0o700 });
-      chmodSync(folder, 0o700);
-      const file = join(folder, `${script}-${randomBytes(6).toString("hex")}.sh`);
-      writeFileSync(file, bytes, { mode: 0o600 });
-      this.host.audit.record("maintenance.script", { script, version, sha256 });
-      const env = { ...this.host.env, P2W_NODE: process.execPath, ...(install ? { P2W_RUNNER_HOME: install.home } : {}) };
-      let result: Output;
-      try {
-        result = await runCommand("/bin/sh", [file, "--from-runner"], { cwd: this.host.dir, env });
+        await this.quiet();
+        return await this.runScript(params, install, bytes);
       } finally {
-        rmSync(file, { force: true });
+        this.updating = false;
       }
-      this.host.audit.record("maintenance.script.ended", { script, version, exitCode: result.exitCode });
-      if (script === "update-pi") await this.host.refreshPi();
-      const restart = script === "update-runner" && result.exitCode === 0 && install !== undefined && staged(install) === version;
-      return { ...result, restart };
     });
+  }
+
+  private async receiveScript(params: MethodParams<"maintenance.run">): Promise<Buffer> {
+    const { script, version, sha256, size, transferId } = params;
+    let bytes: Buffer;
+    try {
+      bytes = await this.host.receive(transferId, { size, sha256 });
+    } catch (error) {
+      this.host.audit.record("maintenance.refused", { script, version, reason: "transfer" });
+      throw new RequestError("invalid_params", `The script was not kept: ${error instanceof Error ? error.message : "the transfer failed."}`);
+    }
+    const marker = script === "update-runner" ? `\nVERSION='${version}'\n` : `\nPI_VERSION='${version}'\n`;
+    if (!bytes.toString("utf8").includes(marker)) {
+      this.host.audit.record("maintenance.refused", { script, version, reason: "version" });
+      throw new RequestError("invalid_params", `The script does not install version ${version}; nothing was run.`);
+    }
+    return bytes;
+  }
+
+  private async runScript(params: MethodParams<"maintenance.run">, install: Installation | undefined, bytes: Buffer): Promise<MethodResult<"maintenance.run">> {
+    const { script, version, sha256 } = params;
+    const folder = join(this.host.dir, "maintenance");
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    chmodSync(folder, 0o700);
+    const file = join(folder, `${script}-${randomBytes(6).toString("hex")}.sh`);
+    writeFileSync(file, bytes, { mode: 0o600 });
+    this.host.audit.record("maintenance.script", { script, version, sha256 });
+    const env = { ...this.host.env, P2W_NODE: process.execPath, ...(install ? { P2W_RUNNER_HOME: install.home } : {}) };
+    let result: Output;
+    try {
+      result = await runCommand("/bin/sh", [file, "--from-runner"], { cwd: this.host.dir, env });
+    } finally {
+      rmSync(file, { force: true });
+    }
+    this.host.audit.record("maintenance.script.ended", { script, version, exitCode: result.exitCode });
+    if (script === "update-pi") await this.host.refreshPi();
+    const restart = script === "update-runner" && result.exitCode === 0 && install !== undefined && staged(install) === version;
+    return { ...result, restart };
   }
 }

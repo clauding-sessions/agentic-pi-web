@@ -5,21 +5,20 @@
 // disconnects and stays away until `resume`; `unpair` stops the sessions and forgets the
 // orchestrator. Both are the remote PC's alone.
 import { BridgeHost } from "@pi2web/bridge/host";
-import { CHANNELS, type ControlToRunner, type MethodParams, type RunnerStatus, type SessionToRunner } from "@pi2web/remote-protocol";
+import { CHANNELS, type ControlToRunner, type RunnerStatus } from "@pi2web/remote-protocol";
 import { Link, RunnerIdentity, type LinkTiming } from "@pi2web/remote-tls";
 import { sessionsDir } from "@pi2web/session-files";
 import { ChannelRefused, Waiters, openChannel } from "./channel.ts";
 import { ControlAnswers } from "./control.ts";
-import { RequestError } from "./control-error.ts";
 import { Workspace } from "./workspace.ts";
 import { RunnerGate } from "./gate.ts";
-import { RunnerSession, SessionStartError } from "./session.ts";
+import { RunnerSessions } from "./runner-sessions.ts";
 import { ModelCalls } from "./model-calls.ts";
 import { Maintenance } from "./maintenance.ts";
 import { SelfUpdate, type Installation } from "./install.ts";
 import { receiveTransfer } from "./transfer.ts";
 import { protectedFolders } from "./protected.ts";
-import { agentDir, readSettings, sandboxGrants, updateSettings, type RunnerSettings } from "./settings.ts";
+import { agentDir, readSettings, updateSettings, type RunnerSettings } from "./settings.ts";
 
 export interface RunnerLog {
   info(message: string): void;
@@ -59,8 +58,7 @@ export class Runner {
   private readonly options: RunnerOptions;
   private readonly gate: RunnerGate;
   private readonly answers: ControlAnswers;
-  private readonly sessions = new Map<string, RunnerSession>();
-  private readonly opening = new Set<string>();
+  private readonly sessions: RunnerSessions;
   private bridges: BridgeHost | undefined;
   private control: Control | undefined;
   private wakeUp: (() => void) | undefined;
@@ -98,26 +96,40 @@ export class Runner {
         audit: this.identity.audit,
         receive: async (transferId, expected) =>
           receiveTransfer(await openChannel(this.identity, { kind: "transfer", transferId }, this.software()), expected, options.timing ?? {}),
-        liveSessions: () => this.liveCount(),
+        workingSessions: () => this.sessions.workingCount(),
+        stopIdleSessions: () => this.sessions.stopIdle(),
         installation: () => options.install,
         service: options.service ?? false,
         refreshPi: () => this.refreshPi(),
       }),
       sessionsDir: () => this.sessionsDir(),
-      liveSession: (id) => (this.sessions.get(id)?.pi.alive ? this.sessions.get(id) : undefined),
-      endingSession: (id) => this.sessions.get(id)?.pi.alive === false,
-      liveSessionCount: () => this.liveCount(),
-      startSession: (spec) => this.startSession(spec),
-      stopSession: (id) => this.stopSession(id),
+      liveSession: (id) => this.sessions.live(id),
+      endingSession: (id) => this.sessions.ending(id),
+      liveSessionCount: () => this.sessions.liveCount(),
+      startSession: (spec) => this.sessions.start(spec),
+      stopSession: (id) => this.sessions.stop(id),
     });
     this.modelCalls = new ModelCalls({
       open: (callId) => openChannel(this.identity, { kind: "model", callId }, this.software()),
       connected: (signal) => (this.control?.link.open ? Promise.resolve() : this.connected.wait(signal)),
       ...(options.timing ? { timing: options.timing } : {}),
     });
+    this.sessions = new RunnerSessions({
+      identity: this.identity,
+      gate: this.gate,
+      modelCalls: this.modelCalls,
+      env: options.env,
+      hidden: [options.dir, ...(options.install ? [options.install.home] : [])],
+      ...(options.timing ? { timing: options.timing } : {}),
+      settings: () => this.settings(),
+      piPath: () => this.pi.path,
+      bridges: () => this.bridges,
+      controlOpen: () => this.control?.link.open === true,
+      software: () => this.software(),
+      changed: () => this.statusChanged(),
+    });
   }
 
-  private liveCount = (): number => [...this.sessions.values()].filter((s) => s.pi.alive).length;
   settings = (): RunnerSettings => readSettings(this.options.dir);
 
   start(): void {
@@ -140,7 +152,7 @@ export class Runner {
       pi: this.pi.version,
       platform: process.platform === "darwin" ? "darwin" : "linux",
       folders: settings.folders,
-      sessions: [...this.sessions.values()].map((s) => s.status()),
+      sessions: this.sessions.statuses(),
       ...(minor >= 2 ? { rights: { sandbox: settings.sandbox, approvals: settings.approvals, maintenance: settings.maintenance } } : {}),
       ...(minor >= 4 ? { install: this.updates.status() } : {}),
     };
@@ -253,90 +265,9 @@ export class Runner {
     this.identity.audit.record("connection.opened");
     this.updates.confirm();
     link.send({ type: "status", status: this.status(opened.welcome.minor) });
-    for (const session of this.sessions.values()) void this.openSession(session);
+    this.sessions.reopenAll();
     this.connected.release();
     return whenClosed;
-  }
-
-  /** The session's channel, opened while the control channel is up and reopened when it drops. */
-  private async openSession(session: RunnerSession): Promise<void> {
-    if (this.opening.has(session.id)) return;
-    this.opening.add(session.id);
-    try {
-      while (this.control?.link.open && !session.done && !session.stream.connected && this.sessions.get(session.id) === session) {
-        try {
-          const opened = await openChannel(this.identity, { kind: "session", sessionId: session.id, received: session.stream.received }, this.software());
-          const link: Link<SessionToRunner> = new Link(opened.framed, {
-            schema: CHANNELS.session.toRunner,
-            timing: this.options.timing ?? {},
-            onMessage: (message) => void session.receive(message),
-            onClose: () => {
-              session.stream.detach(link);
-              if (!session.done) setTimeout(() => void this.openSession(session), 1_000).unref();
-            },
-          });
-          if (opened.welcome.kind !== "session") throw new ChannelRefused("protocol_error", "Unexpected welcome.");
-          try {
-            session.attach(link, opened.welcome.received);
-          } catch (error) {
-            link.close("protocol_error", error instanceof Error ? error.message : undefined);
-          }
-          return;
-        } catch {
-          await new Promise((resolve) => setTimeout(resolve, 1_000).unref());
-        }
-      }
-    } finally {
-      this.opening.delete(session.id);
-    }
-  }
-
-  private async startSession(spec: { id: string; cwd: string; sessionArgs: string[]; params: MethodParams<"session.start"> }): Promise<void> {
-    const piPath = this.pi.path;
-    if (!piPath || !this.bridges) throw new RequestError("failed", "pi is not installed on the remote PC.");
-    const settings = this.settings();
-    const session = new RunnerSession({
-      id: spec.id,
-      cwd: spec.cwd,
-      sessionArgs: spec.sessionArgs,
-      piPath,
-      env: this.options.env,
-      bridges: this.bridges,
-      gate: this.gate,
-      audit: this.identity.audit,
-      sandbox: settings.sandbox,
-      sandboxGrants: () => ({ ...sandboxGrants(this.settings()), hidden: [this.options.dir, ...(this.options.install ? [this.options.install.home] : [])] }),
-      ...(spec.params.models ? { models: spec.params.models } : {}),
-      modelCalls: this.modelCalls,
-      onChange: () => this.statusChanged(),
-      onDone: () => this.sessionDone(session),
-    });
-    this.sessions.set(spec.id, session);
-    const { cwd: _cwd, sessionId: _id, models: _models, ...choice } = spec.params;
-    try {
-      await session.start(choice);
-    } catch (error) {
-      this.sessions.delete(spec.id);
-      this.identity.audit.record("session.failed", { sessionId: spec.id });
-      throw new RequestError("failed", error instanceof SessionStartError ? error.message : "pi could not start the session.");
-    }
-    this.identity.audit.record("session.started", { sessionId: spec.id, cwd: spec.cwd, resumed: spec.sessionArgs[0] === "--session", sandbox: settings.sandbox, approvals: settings.approvals, models: spec.params.models ? "orchestrator" : "own" });
-    this.statusChanged();
-    void this.openSession(session);
-  }
-
-  private async stopSession(id: string): Promise<boolean> {
-    const session = this.sessions.get(id);
-    if (!session?.pi.alive) return false;
-    this.identity.audit.record("session.stop", { sessionId: id });
-    await session.stop();
-    return true;
-  }
-
-  private sessionDone(session: RunnerSession): void {
-    if (this.sessions.get(session.id) !== session) return;
-    this.sessions.delete(session.id);
-    this.statusChanged();
   }
 
   /** Sends the status soon; also after a local change of the settings (folders, remote maintenance). */
@@ -349,7 +280,7 @@ export class Runner {
 
   /** A local change of the settings (cli.ts): the orchestrator hears the rights, each sandbox sets up again. */
   settingsChanged(): void {
-    for (const session of this.sessions.values()) session.refreshSandbox();
+    this.sessions.refreshSandbox();
     this.statusChanged();
   }
 
@@ -369,7 +300,7 @@ export class Runner {
 
   /** Stops every session, says goodbye and forgets the orchestrator: key, certificate, pins. */
   async unpair(): Promise<boolean> {
-    await Promise.all([...this.sessions.values()].map((s) => s.stop()));
+    await this.sessions.stopAll();
     this.closeLinks("unpair");
     this.sessions.clear();
     const was = this.identity.unpair();
@@ -378,7 +309,7 @@ export class Runner {
   }
 
   private closeLinks(reason: "pause" | "unpair" | "shutdown"): void {
-    const sessionLinks = [...this.sessions.values()].flatMap((s) => (s.stream.link ? [s.stream.link] : []));
+    const sessionLinks = this.sessions.links();
     this.control?.link.close(reason);
     this.control = undefined;
     for (const link of sessionLinks) link.close(reason);
@@ -392,7 +323,7 @@ export class Runner {
     this.wake();
     clearTimeout(this.statusTimer);
     this.modelCalls.close();
-    await Promise.all([...this.sessions.values()].map((s) => s.stop()));
+    await this.sessions.stopAll();
     await this.looping;
     await this.bridges?.close();
     this.identity.audit.record("runner.stopped");

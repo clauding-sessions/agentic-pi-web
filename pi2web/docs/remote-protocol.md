@@ -261,6 +261,8 @@ is down it is tried again every 30 s, and turning WireGuard on or off binds
 or releases only that address. A peer is tied to the device that connects
 from its address.
 
+Router setup and Tailscale/Headscale instead: `remote-tunnel.md`.
+
 ## Session channel
 
 | Direction | Message | Numbered |

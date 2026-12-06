@@ -43,10 +43,23 @@ case "$(uname -s)" in
 esac
 [ -f "$0" ] || fail "Run the file itself: sh {{SCRIPT}}"
 
+# How to get Node.js here (T12.7/3): the script does not install it. Distribution packages are
+# often older than needed; NodeSource and nvm give current versions without changing the system's.
+node_hint() {
+  if [ "$OS" = darwin ]; then say "Install it with Homebrew (brew install node) or the installer from nodejs.org."
+  elif command -v apt-get >/dev/null 2>&1; then say "Install it from NodeSource (https://github.com/nodesource/distributions) or with nvm (https://github.com/nvm-sh/nvm); Debian's and Ubuntu's own package is often older."
+  elif command -v dnf >/dev/null 2>&1; then say "Install it with sudo dnf install nodejs (Fedora 41 or newer has version 22), from NodeSource or with nvm (https://github.com/nvm-sh/nvm)."
+  elif command -v pacman >/dev/null 2>&1; then say "Install it with sudo pacman -S nodejs npm."
+  elif command -v apk >/dev/null 2>&1; then say "Install it with sudo apk add nodejs npm (Alpine 3.21 or newer has version 22)."
+  elif command -v zypper >/dev/null 2>&1; then say "Install it with sudo zypper install nodejs22, or with nvm (https://github.com/nvm-sh/nvm)."
+  else say "Install it with nvm (https://github.com/nvm-sh/nvm) or from nodejs.org."
+  fi
+}
+
 NODE=${P2W_NODE:-$(command -v node || true)}
-[ -n "$NODE" ] || fail "Node.js $MIN_NODE or newer is needed (nodejs.org or the system's package manager)."
+[ -n "$NODE" ] || fail "Node.js $MIN_NODE or newer is needed. $(node_hint)"
 "$NODE" -e 'const v=(s)=>s.split(".").map(Number);const [a,b]=[v(process.versions.node),v(process.argv[1])];for(let i=0;i<3;i++)if(a[i]!==b[i])process.exit(a[i]>b[i]?0:1)' "$MIN_NODE" ||
-  fail "Node.js $("$NODE" --version) is too old; $MIN_NODE or newer is needed."
+  fail "Node.js $("$NODE" --version) is too old; $MIN_NODE or newer is needed. $(node_hint)"
 command -v tar >/dev/null 2>&1 || fail "tar is missing."
 
 if [ -n "${P2W_RUNNER_HOME:-}" ]; then HOME_DIR=$P2W_RUNNER_HOME
