@@ -107,7 +107,7 @@ test("Settings › Remote: a PC's models and the WireGuard tunnel", { skip, time
 
 test("a remote PC's session in the real UI: reply, extension dialogs, the PC in the sidebar, disconnected", { skip, timeout: 120_000 }, async () => {
   const cwd = `/@remote/${deviceId}${pcProject}`;
-  const { page, errors } = await ui.openComposer(undefined, cwd);
+  const { page, errors } = await ui.openComposer(cwd);
   const input = page.locator("textarea").first();
   await input.fill("hello there");
   await input.press("Enter");

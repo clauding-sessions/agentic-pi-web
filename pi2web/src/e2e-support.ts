@@ -1,7 +1,6 @@
 // For the browser tests: the real server and the system pi with a mock model,
-// and Chromium through Playwright. Every route is the real one; a test may
-// answer a later task's route in the browser (`openComposer`'s `routes`).
-// Tests skip without pi, Playwright or a build.
+// and Chromium through Playwright. Every route is the real one. Tests skip
+// without pi, Playwright or a build.
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
@@ -27,12 +26,8 @@ export interface Locator {
   locator(selector: string): Locator;
   setInputFiles(files: { name: string; mimeType: string; buffer: Buffer }[]): Promise<void>;
 }
-export interface Route {
-  fulfill(response: { json: unknown }): Promise<void>;
-}
 export interface Page {
   on(event: "pageerror", listener: (e: Error) => void): void;
-  route(url: string | RegExp, handler: (route: Route) => Promise<void> | void): Promise<void>;
   goto(url: string): Promise<unknown>;
   locator(selector: string): Locator;
   textContent(selector: string): Promise<string | null>;
@@ -62,8 +57,8 @@ export interface Ui {
   home: string;
   project: string;
   origin: string;
-  /** A page on the project's (or `cwd`'s) new-session composer; `routes` answers more of later tasks' routes. */
-  openComposer(routes?: (page: Page) => Promise<void>, cwd?: string): Promise<{ page: Page; errors: string[] }>;
+  /** A page on the project's (or `cwd`'s) new-session composer. */
+  openComposer(cwd?: string): Promise<{ page: Page; errors: string[] }>;
   /** An authenticated request to the server, as the page makes it. */
   api(path: string, init?: { method?: string; body?: unknown }): Promise<Response>;
   stop(): Promise<void>;
@@ -101,11 +96,10 @@ export async function startUi(llmOptions: MockLlmOptions): Promise<Ui> {
     home,
     project,
     origin: startUrl.origin,
-    async openComposer(routes, cwd = project) {
+    async openComposer(cwd = project) {
       const page = await browser.newPage();
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
-      await routes?.(page);
       await page.goto(startUrl.href);
       await page.goto(new URL(`/?cwd=${encodeURIComponent(cwd)}`, startUrl.origin).href);
       return { page, errors };
