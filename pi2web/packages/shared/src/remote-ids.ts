@@ -63,3 +63,18 @@ export function parseRemotePath(path: string): { deviceId: string; path: string 
   if (inner.split("/").some((segment) => segment === "." || segment === "..")) return undefined;
   return { deviceId, path: inner.replace(/\/{2,}/g, "/") };
 }
+
+/**
+ * The project a remote folder belongs to: a worktree where Pi2Web makes them
+ * (`<repo>-worktrees/<branch>`, the runner makes them nowhere else) groups
+ * under its repository, as a local one does; any other folder is its own.
+ * Read from the path alone, so the session list needs no request to the PC.
+ */
+export function remoteProjectRoot(path: string): string {
+  const slash = path.lastIndexOf("/");
+  const parent = path.slice(0, slash);
+  if (slash <= 0 || !parent.endsWith("-worktrees") || path.length === slash + 1) return path;
+  const repo = parent.slice(0, -"-worktrees".length);
+  const parsed = parseRemotePath(repo);
+  return parsed && parsed.path !== "/" && !repo.endsWith("/") ? repo : path;
+}

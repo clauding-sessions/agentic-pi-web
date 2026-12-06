@@ -2,6 +2,7 @@
 // The path is the URL's own segments after /api/files/, each decoded alone.
 import type { Context } from "hono";
 import {
+  DOCX_PREVIEW_MAX_BYTES,
   IMAGE_PREVIEW_MAX_BYTES,
   documentPreviewKind,
   fileBodyStream,
@@ -13,30 +14,20 @@ import {
   pathFromSegments,
   readTextPreviewChunk,
 } from "@pi2web/files";
-import { contentDisposition, fail, readQuery, sse, type App } from "@pi2web/server";
+import { docxPreview } from "@pi2web/files/docx";
+import { contentDisposition, documentCsp, fail, frameAncestorsCsp, readQuery, sse, type App } from "@pi2web/server";
 import { basename } from "node:path";
 import type { Stats } from "node:fs";
 import type { FileHandle } from "node:fs/promises";
 import { ReadQuery } from "../models/schemas.ts";
-import { docxToHtml } from "../services/docx-preview.ts";
 import type { FileReadService } from "../services/file-read-service.ts";
-import { docxPreviewPage } from "../views/docx-preview-page.ts";
 
 /** The viewer's watch heartbeat (packages/web/lib/files/file-version.ts: FILE_WATCH_HEARTBEAT_MS). */
 export const FILE_WATCH_HEARTBEAT_MS = 30_000;
 
 // Every API answer gets `frame-ancestors 'none'; sandbox` unless it sets its
 // own policy (packages/server/src/headers.ts). The viewer frames PDFs and the
-// DOCX preview, so file bodies say who may frame them: the app, and the
-// launchers P2W_FRAME_ANCESTORS names (frame-ancestors checks every ancestor).
-// A PDF gets nothing more, or Chrome's viewer may refuse it.
-export const frameAncestors = (extra: readonly string[]) => ["frame-ancestors 'self'", ...extra].join(" ");
-
-// SVG is the one preview type a browser runs as a document: opened directly
-// (a link in a transcript), a repository's SVG would run script in our origin.
-// The policy only affects documents; the viewer's <img> ignores it.
-export const documentCsp = (extra: readonly string[]) =>
-  `default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; ${frameAncestors(extra)}`;
+// DOCX preview; SVG and the preview are documents (documentCsp).
 
 const streamed = new WeakSet<Response>();
 
@@ -81,7 +72,9 @@ async function answer(c: Context, query: { type: string; offset?: string | undef
   if (query.type === "download") return stream(c, handle, info, filePath, mediaMime(filePath) ?? "application/octet-stream", true, ancestors);
   if (query.type === "preview") {
     if (getFileExt(filePath) !== "docx") fail(400, "No preview for this file type");
-    const page = docxPreviewPage(await docxToHtml(handle, info), basename(filePath));
+    if (info.size > DOCX_PREVIEW_MAX_BYTES) fail(413, "DOCX too large for preview (>10MB)");
+    // Read through the handle the route checked, not by path again.
+    const page = await docxPreview(await handle.readFile(), basename(filePath));
     return new Response(page, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
@@ -110,7 +103,7 @@ function stream(c: Context, handle: FileHandle, info: Stats, filePath: string, c
     "Accept-Ranges": "bytes",
     "Content-Disposition": contentDisposition(asDownload ? "attachment" : "inline", basename(filePath), "download"),
     "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": contentType === "image/svg+xml" ? documentCsp(ancestors) : frameAncestors(ancestors),
+    "Content-Security-Policy": contentType === "image/svg+xml" ? documentCsp(ancestors) : frameAncestorsCsp(ancestors),
   };
   const range = parseRange(c.req.header("range"), info.size);
   if (range === "invalid") {

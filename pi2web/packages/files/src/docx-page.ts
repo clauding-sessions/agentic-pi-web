@@ -1,6 +1,6 @@
 // The DOCX preview page around mammoth's HTML: a sheet of paper with the
-// file's name on top. The body is the document's own content; the route
-// serves it as a document that may load nothing and run nothing.
+// file's name on top. The body is the document's own content; the routes
+// serve it as a document that may load nothing and run nothing.
 
 function escapeHtml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");

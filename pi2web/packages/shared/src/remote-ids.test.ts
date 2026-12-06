@@ -2,7 +2,7 @@
 // the device and its own names, and nothing else parses as one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isRemotePath, isRemoteSessionId, parseRemotePath, parseRemoteSessionId, remotePath, remoteSessionId } from "./remote-ids.ts";
+import { isRemotePath, isRemoteSessionId, parseRemotePath, parseRemoteSessionId, remotePath, remoteProjectRoot, remoteSessionId } from "./remote-ids.ts";
 
 const device = "d-abcdefghij_-";
 
@@ -29,4 +29,14 @@ test("a remote folder names the device and an absolute path there; dot segments 
   for (const bad of [`/@remote/${device}/a/../b`, `/@remote/${device}/./a`, `/@remote/${device}/a\0`, "/@remote/d-x/a", "/home/u"]) {
     assert.equal(parseRemotePath(bad), undefined, bad);
   }
+});
+
+test("a remote worktree where Pi2Web makes them groups under its repository; any other folder is its own project", () => {
+  const pc = "/@remote/d-abcdefghijkl";
+  assert.equal(remoteProjectRoot(`${pc}/work/repo-worktrees/feature`), `${pc}/work/repo`);
+  assert.equal(remoteProjectRoot(`${pc}/work/repo`), `${pc}/work/repo`);
+  assert.equal(remoteProjectRoot(`${pc}/work/repo-worktrees`), `${pc}/work/repo-worktrees`);
+  assert.equal(remoteProjectRoot(`${pc}/work/repo-worktrees/feature/src`), `${pc}/work/repo-worktrees/feature/src`);
+  assert.equal(remoteProjectRoot(`${pc}/-worktrees/feature`), `${pc}/-worktrees/feature`);
+  assert.equal(remoteProjectRoot(`${pc}/work/-worktrees/feature`), `${pc}/work/-worktrees/feature`);
 });

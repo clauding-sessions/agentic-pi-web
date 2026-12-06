@@ -2,11 +2,10 @@
 // upload and upload-check: the path is the folder; mkdir: the parent, body
 // { name }; move: the entry, body { destination, name } (a rename keeps the
 // folder); delete: the entry; allow-link: the link, body { target } as listed.
-import type { Context } from "hono";
 import { MAX_UPLOAD_TOTAL_BYTES } from "@pi2web/files";
-import { fail, readJson, readQuery, type App } from "@pi2web/server";
+import { fail, readJson, readQuery, readUploadForm, type App } from "@pi2web/server";
 import { AllowLinkBody, DeleteBody, MkdirBody, MoveBody, UploadCheckBody, WriteQuery } from "../models/schemas.ts";
-import type { FileWriteService, UploadFile } from "../services/file-write-service.ts";
+import type { FileWriteService } from "../services/file-write-service.ts";
 import { filePathOf } from "./read-routes.ts";
 
 /** Multipart framing and the `paths` fields beside the files; a folder adds one per file. */
@@ -19,7 +18,7 @@ export function writeRoutes(app: App, files: FileWriteService): void {
     const { type, conflict } = readQuery(c, WriteQuery);
     const target = filePathOf(c);
     if (type === "upload") {
-      const result = await files.upload(target, await uploadedFiles(c), conflict);
+      const result = await files.upload(target, await readUploadForm(c, MAX_UPLOAD_TOTAL_BYTES), conflict);
       if (result.kind === "conflict") return c.json({ error: "One or more files already exist", conflicts: result.conflicts, nonReplaceable: result.nonReplaceable }, 409);
       const { uploaded, skipped, errors } = result;
       return c.json({ uploaded, skipped, errors }, errors.length > 0 ? 207 : 200);
@@ -38,25 +37,4 @@ export function writeRoutes(app: App, files: FileWriteService): void {
     }
     return c.json(await files.checkUpload(target, (await readJson(c, UploadCheckBody)).paths));
   });
-}
-
-/** The multipart body's files, each with its `paths` entry, or its own name without them. */
-async function uploadedFiles(c: Context): Promise<UploadFile[]> {
-  let form: FormData;
-  try {
-    form = await c.req.raw.formData();
-  } catch {
-    // The body limit answers a body over the limit itself, before this.
-    fail(400, "Invalid upload");
-  }
-  const files = form.getAll("files").filter((entry) => typeof entry !== "string");
-  if (files.reduce((total, file) => total + file.size, 0) > MAX_UPLOAD_TOTAL_BYTES) fail(413, "Uploads must total 100MB or less");
-  const pathEntries = form.getAll("paths");
-  if (pathEntries.length > 0 && (pathEntries.length !== files.length || pathEntries.some((p) => typeof p !== "string"))) {
-    fail(400, "paths must name each file");
-  }
-  return files.map((file, index) => ({
-    path: pathEntries.length > 0 ? (pathEntries[index] as string) : file.name,
-    bytes: async () => new Uint8Array(await file.arrayBuffer()),
-  }));
 }

@@ -37,6 +37,18 @@ export function pageCsp({ frameAncestors, scriptHashes = [] }: PageCspOptions): 
   ].join("; ");
 }
 
+// A file body the app frames (a PDF, the DOCX preview) says who may frame it:
+// the app, and the launchers P2W_FRAME_ANCESTORS names (frame-ancestors
+// checks every ancestor). A PDF gets nothing more, or Chrome's viewer may
+// refuse it.
+export const frameAncestorsCsp = (extra: readonly string[]) => ["frame-ancestors 'self'", ...extra].join(" ");
+
+// A file body a browser runs as a document (an SVG opened directly, the DOCX
+// preview page): it may load nothing but inline images and styles, and run
+// nothing. The viewer's <img> ignores the policy.
+export const documentCsp = (extra: readonly string[]) =>
+  `default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; ${frameAncestorsCsp(extra)}`;
+
 /** For API answers and anything that is not our page: nothing may run or frame it. */
 export const API_CSP = "default-src 'none'; frame-ancestors 'none'; sandbox";
 

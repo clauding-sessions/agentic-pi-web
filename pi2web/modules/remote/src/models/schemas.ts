@@ -1,4 +1,5 @@
 // The request bodies and ids of Settings › Remote and of a remote PC's files.
+import { UPLOAD_CONFLICT_STRATEGIES } from "@pi2web/files";
 import { PI_PACKAGE_COMMANDS, PackageSourceSchema } from "@pi2web/remote-protocol";
 import { WireGuardKeySchema } from "@pi2web/remote-tls";
 import { SCRIPT_NAMES } from "@pi2web/runner/maintenance";
@@ -43,3 +44,21 @@ export const FileQuery = z.object({
 export const CwdQuery = z.object({ cwd: z.string().min(1).max(4200) });
 export const DiffQuery = z.object({ cwd: z.string().min(1).max(4200), path: z.string().min(1).max(4200) });
 export const BrowseQuery = z.object({ path: z.string().max(4200).optional() });
+
+// Changing a remote PC's files and worktrees (T12.4/3): the local routes' bodies.
+const MAX_PATH = 4200;
+const entryName = z.string().min(1).max(255);
+export const WriteQuery = z.object({
+  type: z.enum(["upload", "upload-check", "allow-link", "mkdir", "move", "delete"]).default("upload"),
+  conflict: z.enum(UPLOAD_CONFLICT_STRATEGIES).default("error"),
+});
+export const MkdirBody = z.object({ name: entryName });
+export const MoveBody = z.object({ destination: z.string().min(1).max(MAX_PATH), name: entryName });
+export const DeleteBody = z.object({}).passthrough();
+export const UploadCheckBody = z.object({ paths: z.array(z.string().max(MAX_PATH)).max(10_000) });
+export const FileIndexQuery = z.object({
+  cwd: z.string().min(1).max(MAX_PATH),
+  q: z.string().optional().transform((q) => q?.slice(0, 500) ?? ""),
+});
+export const AddWorktreeBody = z.object({ cwd: z.string().min(1).max(MAX_PATH), branch: z.string().min(1).max(200) });
+export const RemoveWorktreeBody = z.object({ cwd: z.string().min(1).max(MAX_PATH), path: z.string().min(1).max(MAX_PATH), force: z.boolean().optional() });

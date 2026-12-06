@@ -10,6 +10,7 @@ import type { TLSSocket } from "node:tls";
 import { fileURLToPath } from "node:url";
 import type { ControlRequest } from "@pi2web/remote-protocol";
 import { Workspace } from "./workspace.ts";
+import { WorkspaceWriter } from "./workspace-write.ts";
 import { RunnerIdentity } from "@pi2web/remote-tls";
 import { main, piEnv, readInvitation, rootProblem } from "./cli.ts";
 import { heldProtected, protectedFolders } from "./protected.ts";
@@ -113,6 +114,7 @@ function host(dir: string, started: string[]): ControlHost {
     status: () => ({ software: "0", pi: null, platform: "linux", folders: [dir], sessions: [] }),
     sessionsDir: () => Promise.resolve(join(dir, "sessions")),
     workspace: new Workspace({ folders: () => [dir], sessionsDir: () => Promise.resolve(join(dir, "sessions")) }),
+    writer: new WorkspaceWriter({ folders: () => [dir], audit: { record() {} } }),
     maintenance: new Maintenance({
       dir,
       settings: () => DEFAULT_SETTINGS,

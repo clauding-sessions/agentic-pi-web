@@ -180,11 +180,15 @@ closes all its connections at once.
 - The UI's reads (protocol 1.2, T12.4) go through the runner's file layer with
   `readOutsideRoots: false`: only inside the allowed folders, links resolved;
   session lists and files only for sessions whose folder is allowed; Git
-  results cut to the allowed folders; chunks of at most 512 KiB; read only.
+  results cut to the allowed folders; chunks of at most 512 KiB. The changes
+  of protocol 1.6 (T14.13: new folder, move, delete, upload, worktrees) take
+  the same layer and the local file tree's checks, and each goes into the
+  runner's audit log (R30).
   Inside an allowed folder the runner's own folder, pi's agent folder,
   `~/.ssh`, `~/.gnupg`, the install folder and pi's session folder stay out of
   the file tree and Git (T14.1), so `--folder ~` does not hand over
-  `auth.json` or the device key; pairing warns about such a folder.
+  `auth.json` or the device key, nor changes them; pairing warns about such a
+  folder.
   The orchestrator puts a download together up to 64 MiB and serves remote
   files with `nosniff` and, for SVG and HTML, a CSP sandbox without script.
 
@@ -216,7 +220,7 @@ listeners also bind the tunnel address; mTLS stays on inside the tunnel.
 | R6 | A3 | Send malformed, huge or many frames | Zod, frame limits, rate limits, bounded replay | — |
 | R7 | A3 | Use its certificate as the orchestrator's | EKU clientAuth only, listener key pinned (tested) | — |
 | R8 | A3 | Reach other devices or local sessions | Ids namespaced per device; no channel between devices | — |
-| R9 | A3 | Attack the admin through content (transcripts, file previews, HTML, dialog texts, device and session names) | Same rendering rules as local content (S3, S4: sandboxed HTML, text only in dialogs); remote files with `nosniff` and a CSP sandbox; names shown as text (T12.4) | — |
+| R9 | A3 | Attack the admin through content (transcripts, file previews, HTML, dialog texts, device and session names) | Same rendering rules as local content (S3, S4: sandboxed HTML, text only in dialogs); remote files with `nosniff` and a CSP sandbox; names shown as text (T12.4); a remote DOCX is turned into the local preview's page here (mammoth, no outside files, a document CSP that runs nothing; at most 10 MB, T14.13) | A flaw in mammoth's parsing, as for a local DOCX |
 | R10 | A3 | Inject instructions into a delegating session through a `remote_task` result | The result is tool output, like any fetched content (T12.5) | Prompt injection is not solved in general |
 | R24 | — | Injected instructions in a delegating session send tasks to a PC (a chain to a device with full rights) | `remote_task` only in this machine's own sessions, never in subagents, side chats or workflow agents; the PC's sandbox and approvals apply to the task; a permission rule for `remote_task` makes each delegation ask; audit `task.delegated` (T12.5) | The default rules allow `remote_task` |
 | R25 | — | Public or outside workflow data runs tasks on a PC | The Remote agent node does not run behind public data unless it is set to Run (an error at validation, a refusal at run time; no read-only fallback, the PC decides its tools); outside data from file and session triggers is flagged; refused on an instance without a password like a writing agent (T12.5) | Nodes set to Run |
@@ -230,6 +234,7 @@ listeners also bind the tunnel address; mTLS stays on inside the tunnel.
 | R14 | A5 | Read the device key, the bridge key or the model proxy token and act as the device | Sandbox on by default hides the home and pi's folders; the bridge key is deleted after reading (as local) | With full rights the agent can do what the device can: forge results, spend its model budget |
 | R15 | A5 | Change or delete the local audit log | Log outside the allowed folders, hidden in the sandbox | With full rights the log is not tamper-proof |
 | R16 | A5 | Reach the orchestrator's listener from the remote PC | Needs the device key (R14) | As R14 |
+| R30 | A4 | Change or delete files on the PC from the orchestrator's file tree (new folder, move, delete, upload, worktrees) | Only in the allowed folders with links resolved, never in a protected folder (also not through a link), never an allowed folder itself; the local file tree's checks (`packages/files`); a worktree only at `<repo>-worktrees` inside an allowed folder; uploads staged privately and put in place only complete; each change in the runner's audit log with its path (1.6, T14.13, PLAN E69) | Whoever is logged in to the orchestrator changes the allowed folders as the runner's user, like a session there with full rights; no trash |
 | R17 | A5 | Leave the allowed folders | The runner enforces them with resolved paths (reusing `packages/files`); the sandbox limits bash. Done in T12.3: `session.start` only in allowed folders (real paths), resume only in the same folder, pi commands that name paths outside the session refused, the sandbox required by the device unless turned off on the remote PC | Without sandbox bash is not limited (plan §7.4.7) |
 | R18 | A6 | Read keys or talk to the runner on the remote PC | Key files `0600`; local control over a Unix socket in a `0700` folder; no TCP port (done in T12.3: `runner.sock`, `0600`, a second runner on the same folder is refused) | root on the remote PC |
 | R19 | A6 | Use the runner's local model proxy | Loopback only, a random token per pi process | Processes of the same user (as R14) |

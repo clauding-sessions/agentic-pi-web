@@ -6,9 +6,12 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./docx": "./src/docx-preview.ts",
+    "./testing": "./src/testing.ts"
   },
   "dependencies": {
-    "@pi2web/shared": "0.0.0"
+    "@pi2web/shared": "0.0.0",
+    "mammoth": "1.13.0"
   }
 }

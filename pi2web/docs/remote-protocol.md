@@ -1,7 +1,7 @@
 # Remote protocol
 
 The messages between a Pi2Web orchestrator and `pi2web-runner` (PLAN §7),
-version **1.5**. Code and tests: `packages/remote-protocol` (only `zod`).
+version **1.6**. Code and tests: `packages/remote-protocol` (only `zod`).
 Security reasoning: `threat-model-remote.md`. Certificates, the listeners
 and the runner's identity: `packages/remote-tls` (T12.2); the runner itself:
 `packages/runner`, command `pi2web-runner` (T12.3; see "The runner" below).
@@ -20,6 +20,7 @@ message: see "WireGuard" below.
 | 1.3 (T12.6) | the `model` channel, `models` in `session.start`, refusal reason `not_allowed` |
 | 1.4 (T12.7) | `maintenance.pi`, `maintenance.run`, `install` in the status; the transfer channel from the orchestrator |
 | 1.5 (T14.11) | methods on a running session, answered by its pi (`session.title`, `session.tools.*`, `session.sandbox.*`, `session.copy`, `session.action.*`), the PC's own models (`models.list`), `sessions.search` |
+| 1.6 (T14.13) | changes in the allowed folders (`files.mkdir`, `files.move`, `files.delete`, `files.uploadCheck`, `files.upload`), the `@` index (`files.index`), Git worktrees (`worktree.*`); error code `conflict` |
 
 ## Connections and framing
 
@@ -114,6 +115,15 @@ comes as a full status.
 | `sessions.search` (1.5) | `{ query }` (1–200 characters) | `{ results, truncated }`: at most 30 hits in the sessions of the allowed folders, each with its session id, entry, block and 400 characters of text on each side |
 | `models.list` (1.5) | `{}` | `{ offer, settings }`: the PC's available models (its own logins) in the offer's shape, and from pi's global settings there `enabledModels`, the default model and reasoning levels; a short pi with `--no-session`, kept 30 s |
 | `session.sandbox.set` (1.5) | `{ sessionId, enabled, network }` | the same status; refused when the PC requires the sandbox and it would go off; recorded in the audit log |
+| `files.mkdir` (1.6) | `{ parent, name }` | `{ path }`: a new folder; audit log |
+| `files.move` (1.6) | `{ path, destination, name }` | `{ path }`: moved into `destination` under `name` (a rename keeps the folder); never replaces (`conflict`); audit log |
+| `files.delete` (1.6) | `{ path }` | `{}`: a file, or a folder with everything in it; no allowed folder itself; audit log |
+| `files.uploadCheck` (1.6) | `{ folder, paths }` (at most 200) | `{ conflicts, nonReplaceable }`: which upload paths exist, and which of them are folders or links |
+| `files.upload` (1.6) | `{ folder, path, uploadId, offset, data, last, replace }` | `{}`: one chunk (at most 512 KiB, base64) in order from 0 into a staging folder beside the place; with `last` the file appears, new or (`replace`) over a regular file; 100 MB a file, 16 open, dropped after 2 minutes without a chunk; audit log |
+| `files.index` (1.6) | `{ cwd }` | `{ files, truncated }`: relative paths (Git's list in a work tree, else a walk), protected folders left out, at most 600 KiB of paths |
+| `worktree.list` (1.6) | `{ cwd }` | `{ isGit, mainPath, currentPath, worktrees }`: only worktrees in the allowed folders |
+| `worktree.add` (1.6) | `{ cwd, branch }` | `{ path, branch }`: at `<repo>-worktrees/<branch>`, only when that lies in an allowed folder (`not_allowed` otherwise); audit log |
+| `worktree.remove` (1.6) | `{ cwd, path, force }` | `{}`: a linked worktree in the allowed folders; with changes only with `force` (`conflict`); audit log |
 
 Renewing a device certificate: `device.key`, then `device.certificate` with
 what the CA signed. The old certificate stays valid until it expires. A
@@ -124,7 +134,8 @@ A method the runner does not know is answered with `unsupported_method`, not
 a protocol error, so a minor version can add methods (models and maintenance
 follow in T12.6–T12.7). Error codes:
 `unsupported_method`, `invalid_params`, `not_allowed`, `not_found`, `busy`,
-`failed`. Paths are absolute remote paths, display data on the orchestrator,
+`failed`, and from 1.6 `conflict` (an entry in the way, a worktree with
+changes; sent only for 1.6 methods). Paths are absolute remote paths, display data on the orchestrator,
 never joined with a local path; the runner checks them against its allowed
 folders.
 
@@ -133,6 +144,13 @@ false` (`packages/files`): every path, links resolved, must lie in an allowed
 folder; a refusal is `not_allowed` or `not_found` with a fixed text, never a
 path. They only read. A runner before 1.2 answers `unsupported_method`, and
 the orchestrator shows its sessions only once it ran them.
+
+The 1.6 changes (T12.4/3, PLAN E69) take the same file layer and the local
+file tree's checks (`createDirectory`, `moveEntry`, `deleteEntry`, the upload
+path rules), and never a path in a protected folder (`protected.ts`), even
+inside an allowed one or through a link. Each change goes into the runner's
+audit log with its path. They run as the runner's user, like a session there:
+whoever is logged in to the orchestrator changes the PC's allowed folders.
 
 ## The orchestrator's side (T12.4)
 
@@ -147,8 +165,15 @@ treats them as ids and absolute paths:
 
 The server never joins such a path with a local one: the remote module answers
 the file tree, file viewer, folder picker and Git for these paths before the
-local modules (`workspace-routes.ts`) and hands every other path on. Remote
-files are read only here.
+local modules (`workspace-routes.ts`; the changes: `workspace-write-routes.ts`)
+and hands every other path on. A remote PC's files are changed through the
+local routes' requests and answers: an upload is checked in batches of 200
+and sent file by file in 512 KiB chunks; the `@` index is kept 10 s and
+searched here; the DOCX preview is made here from the PC's bytes (10 MB).
+Not offered: live refresh of a remote file, the HTML preview, approving a
+link out of the allowed folders. A worktree at `<repo>-worktrees/<branch>`
+groups under its repository in the session list and the picker
+(`remoteProjectRoot`), read from the path alone.
 
 The transport prefixes the ids of its own commands (`o<random>-…`) and
 ignores responses without its prefix, so a run taken over after an

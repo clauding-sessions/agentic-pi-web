@@ -14,3 +14,4 @@ export * from "./pc-models.ts";
 export * from "./transfer.ts";
 export * from "./version.ts";
 export * from "./workspace.ts";
+export * from "./workspace-write.ts";

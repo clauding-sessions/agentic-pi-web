@@ -13,6 +13,7 @@ import { MessageTextSchema, ReceivedSchema, RemotePathSchema, SessionIdSchema, S
 import { LIMITS } from "./limits.ts";
 import { CertificatePemSchema, KeyPinSchema, PublicKeySchema, SignatureSchema } from "./pairing.ts";
 import { WORKSPACE_METHODS } from "./workspace.ts";
+import { WORKSPACE_WRITE_METHODS } from "./workspace-write.ts";
 import { ModelOfferSchema } from "./model.ts";
 import { MAINTENANCE_METHODS, RunnerInstallSchema } from "./maintenance.ts";
 import { PC_MODEL_METHODS } from "./pc-models.ts";
@@ -79,6 +80,8 @@ export const METHODS = {
   // 1.5 (T14.11): acting on a running session through its pi (session-methods.ts).
   ...SESSION_METHODS,
   ...PC_MODEL_METHODS,
+  // 1.6 (T14.13): writing in the allowed folders, the `@` index, worktrees (workspace-write.ts).
+  ...WORKSPACE_WRITE_METHODS,
 } as const;
 
 export type Method = keyof typeof METHODS;
@@ -102,7 +105,8 @@ export const RequestSchema = z.strictObject({
   params: z.unknown(),
 });
 
-export const ERROR_CODES = ["unsupported_method", "invalid_params", "not_allowed", "not_found", "busy", "failed"] as const;
+// `conflict` (1.6): the target exists already, or a worktree has changes; sent only for the 1.6 methods.
+export const ERROR_CODES = ["unsupported_method", "invalid_params", "not_allowed", "not_found", "busy", "failed", "conflict"] as const;
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
 export const ResponseSchema = z.discriminatedUnion("ok", [

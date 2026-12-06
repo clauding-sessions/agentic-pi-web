@@ -1,16 +1,18 @@
 // The file tree, file viewer, folder picker and Git of a remote PC (T12.4):
 // the same routes as for local folders, answered from the device when the
 // path is in the remote namespace (`/@remote/<device>/…`), handed on to the
-// local modules otherwise. These routes are registered before theirs.
+// local modules otherwise. These routes are registered before theirs; the
+// ones that change files are workspace-write-routes.ts.
 import type { Context } from "hono";
 import { pathFromSegments } from "@pi2web/files";
-import { contentDisposition, readQuery, requireJsonBody, ServiceError, type App } from "@pi2web/server";
+import { docxPreview } from "@pi2web/files/docx";
+import { contentDisposition, documentCsp, readQuery, requireJsonBody, ServiceError, type App } from "@pi2web/server";
 import { isRemotePath } from "@pi2web/shared/remote-ids";
 import type { z } from "zod";
 import { BrowseQuery, CwdQuery, DiffQuery, FileQuery } from "../models/schemas.ts";
 import type { RemoteWorkspace } from "../services/remote-workspace.ts";
 
-export function workspaceRoutes(app: App, workspace: RemoteWorkspace): void {
+export function workspaceRoutes(app: App, workspace: RemoteWorkspace, frameAncestors: readonly string[]): void {
   app.get("/api/files/*", async (c, next) => {
     const device = workspace.target(filePathOf(c));
     if (!device) return next();
@@ -18,7 +20,18 @@ export function workspaceRoutes(app: App, workspace: RemoteWorkspace): void {
     c.header("Cache-Control", "no-store");
     if (type === "list") return c.json(await workspace.list(device, hidden === "1"));
     if (type === "watch") throw new ServiceError("conflict", "Live refresh is not available for a remote file.");
-    if (type === "preview") throw new ServiceError("conflict", "No preview for a remote file of this type.");
+    if (type === "preview") {
+      if (!workspace.hasPreview(device)) throw new ServiceError("invalid", "No preview for this file type");
+      const file = await workspace.bytes(device, "preview");
+      return new Response(await docxPreview(file.body, file.name), {
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Content-Security-Policy": documentCsp(frameAncestors),
+          "Referrer-Policy": "no-referrer",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    }
     if (type === "meta") return c.json(await workspace.meta(device));
     // Text comes in chunks; a media file is shown from its bytes.
     if (type === "read" && !workspace.isMedia(device)) return c.json(await workspace.text(device, Number(offset ?? 0)));
@@ -35,11 +48,6 @@ export function workspaceRoutes(app: App, workspace: RemoteWorkspace): void {
     });
   });
 
-  app.post("/api/files/*", async (c, next) => {
-    if (!workspace.target(filePathOf(c))) return next();
-    throw new ServiceError("conflict", "Files of a remote PC are read only here.");
-  });
-
   app.get("/api/git/status", async (c, next) => {
     const device = remoteQuery(c, CwdQuery, (q) => workspace.target(q.cwd));
     if (!device) return next();
@@ -52,18 +60,6 @@ export function workspaceRoutes(app: App, workspace: RemoteWorkspace): void {
     const device = workspace.target(query.data.cwd);
     if (!device) return next();
     return c.json(await workspace.gitDiff(device, query.data.path));
-  });
-
-  app.get("/api/worktrees", async (c, next) => {
-    const device = remoteQuery(c, CwdQuery, (q) => workspace.target(q.cwd));
-    if (!device) return next();
-    return c.json(workspace.worktrees(device));
-  });
-
-  app.get("/api/file-index", async (c, next) => {
-    const device = remoteQuery(c, CwdQuery, (q) => workspace.target(q.cwd));
-    if (!device) return next();
-    return c.json(c.req.query("q") ? { matches: [] } : { files: [], truncated: false });
   });
 
   app.post("/api/cwd/validate", async (c, next) => {
@@ -83,7 +79,7 @@ export function workspaceRoutes(app: App, workspace: RemoteWorkspace): void {
 }
 
 /** The path in the URL; a refused one (`..`, an encoded `/`) answers with its own status, as the local routes do. */
-function filePathOf(c: Context): string {
+export function filePathOf(c: Context): string {
   return pathFromSegments(new URL(c.req.url).pathname.slice("/api/files/".length).split("/"));
 }
 

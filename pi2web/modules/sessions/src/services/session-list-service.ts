@@ -3,6 +3,7 @@
 // sessions; and the search through the sessions' contents.
 import { SEARCH_MAX_RESULTS, projectIdentityKey, resolveProject, searchSessionContents, withProject, type SessionCatalog, type SessionInfo, type SessionSearchResponse } from "@pi2web/session-files";
 import type { RemoteSessionRow, ServerContext } from "@pi2web/server";
+import { remoteProjectRoot } from "@pi2web/shared/remote-ids";
 import type { UiStateStore } from "../models/ui-state-store.ts";
 
 export class SessionListService {
@@ -65,14 +66,15 @@ export class SessionListService {
     };
   }
 
-  /** The paired PCs' sessions as rows; their project is their folder (Git and worktrees of a remote PC are not resolved here). */
+  /** The paired PCs' sessions as rows; their project is their folder, or the repository of a worktree Pi2Web made (remoteProjectRoot). */
   async #remoteRows(): Promise<SessionInfo[]> {
     const rows = await (this.#ctx.remote?.listSessions() ?? Promise.resolve([] as RemoteSessionRow[])).catch(() => []);
     return rows.map((row) => this.#remoteRow(row));
   }
 
   #remoteRow(row: RemoteSessionRow): SessionInfo {
-    return { ...row, path: "", projectRoot: row.cwd, projectKey: projectIdentityKey(row.cwd), transient: false };
+    const root = remoteProjectRoot(row.cwd);
+    return { ...row, path: "", projectRoot: root, projectKey: projectIdentityKey(root), transient: false };
   }
 
   /** Sessions pi runs whose file is not written yet (a new session before its first reply). */
@@ -87,7 +89,8 @@ export class SessionListService {
           const row: SessionInfo = { path: p.sessionFile ?? "", id: p.sessionId, cwd: p.cwd, created: now, modified: now, messageCount: 0, firstMessage: "", transient: true };
           if (!p.remote) return withProject(row, await resolveProject(p.cwd));
           const { deviceId, deviceName, connected } = p.remote;
-          return { ...row, projectRoot: p.cwd, projectKey: projectIdentityKey(p.cwd), remote: { deviceId, deviceName, online: connected } };
+          const root = remoteProjectRoot(p.cwd);
+          return { ...row, projectRoot: root, projectKey: projectIdentityKey(root), remote: { deviceId, deviceName, online: connected } };
         }),
     );
   }

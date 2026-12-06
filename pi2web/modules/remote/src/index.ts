@@ -13,11 +13,13 @@
 //   …/api/remote/wireguard*                     the tunnel for PCs outside the LAN (wireguard-routes.ts)
 //   …/api/remote/scripts/*, …/devices/:id/pi|update  pi and the runner on the PCs (maintenance-routes.ts, T12.7)
 //   /api/files/*, /api/git/*, /api/cwd/* …       a remote PC's files and Git (workspace-routes.ts)
+//   POST /api/files/*, /api/file-index, /api/worktrees  changing them (workspace-write-routes.ts, T12.4/3)
 import type { P2wModule } from "@pi2web/server";
 import { maintenanceRoutes } from "./controllers/maintenance-routes.ts";
 import { remoteRoutes } from "./controllers/remote-routes.ts";
 import { wireguardRoutes } from "./controllers/wireguard-routes.ts";
 import { workspaceRoutes } from "./controllers/workspace-routes.ts";
+import { workspaceWriteRoutes } from "./controllers/workspace-write-routes.ts";
 import { RemoteService, type RemoteModuleOptions } from "./services/remote-service.ts";
 
 export { DEFAULT_PAIRING_PORT, DEFAULT_REMOTE_PORT, DEFAULT_SETTINGS, type RemoteSettings } from "./models/remote-settings.ts";
@@ -30,7 +32,8 @@ export function createRemoteModule(options: RemoteModuleOptions = {}): P2wModule
     routes(app, ctx) {
       const remote = (service = new RemoteService(ctx, options));
       // Files, Git and folders of a remote PC: before the local modules' routes, which get every other path.
-      workspaceRoutes(app, remote.workspace);
+      workspaceRoutes(app, remote.workspace, ctx.config.frameAncestors);
+      workspaceWriteRoutes(app, remote.workspace, remote.files);
       remoteRoutes(app, remote);
       maintenanceRoutes(app, remote);
       wireguardRoutes(app, remote);

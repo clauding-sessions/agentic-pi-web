@@ -2,6 +2,8 @@ export { createApp, type App, type AppEnv, type Logger, type P2wModule, type Ser
 export { AuthThrottle, Authenticator } from "./auth.ts";
 export { ConfigError, DEFAULT_PUBLIC_PORT, expandHome, isLoopbackHost, loadConfig, type Config } from "./config.ts";
 export { contentDisposition, fail, jsonError, readJson, readQuery, requireJsonBody } from "./http.ts";
+export { readUploadForm, type UploadedFile } from "./upload-form.ts";
+export { documentCsp, frameAncestorsCsp } from "./headers.ts";
 export { ServiceError, serviceErrorStatus, type ServiceErrorKind } from "./service-error.ts";
 export { checkPi, resolvePiPath, type PiCheck } from "@pi2web/pi-rpc";
 export { ProcessManager, type ExitReason, type OpenTarget } from "./processes.ts";

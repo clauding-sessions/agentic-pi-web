@@ -11,6 +11,7 @@ import { sessionsDir } from "@pi2web/session-files";
 import { ChannelRefused, Waiters, openChannel } from "./channel.ts";
 import { ControlAnswers } from "./control.ts";
 import { Workspace } from "./workspace.ts";
+import { WorkspaceWriter } from "./workspace-write.ts";
 import { RunnerGate } from "./gate.ts";
 import { PcModels } from "./pc-models.ts";
 import { RunnerSessions } from "./runner-sessions.ts";
@@ -70,6 +71,7 @@ export class Runner {
   private readonly modelCalls: ModelCalls;
   private readonly updates: SelfUpdate;
   private readonly models: PcModels;
+  private readonly writer: WorkspaceWriter;
   private pi: { path: string | undefined; version: string | null };
   connection: ConnectionState = "connecting";
 
@@ -86,11 +88,13 @@ export class Runner {
     });
     this.gate = new RunnerGate(options.dir, this.identity.audit, () => this.settings().approvals);
     this.models = new PcModels({ piPath: () => this.pi.path, env: options.env });
+    this.writer = new WorkspaceWriter({ folders: () => this.settings().folders, protectedFolders: () => protectedFolders({ ...options, installHome: options.install?.home }), audit: this.identity.audit });
     this.answers = new ControlAnswers({
       identity: this.identity,
       settings: () => this.settings(),
       status: (minor) => this.status(minor),
       workspace: new Workspace({ folders: () => this.settings().folders, sessionsDir: () => this.sessionsDir(), protectedFolders: () => protectedFolders({ ...options, installHome: options.install?.home }) }),
+      writer: this.writer,
       maintenance: new Maintenance({
         dir: options.dir,
         settings: () => this.settings(),
@@ -329,6 +333,7 @@ export class Runner {
     this.wake();
     clearTimeout(this.statusTimer);
     this.modelCalls.close();
+    this.writer.close();
     await this.sessions.stopAll();
     await this.looping;
     await this.bridges?.close();

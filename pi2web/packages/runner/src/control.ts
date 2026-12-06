@@ -15,6 +15,7 @@ import {
   type MethodResult,
   type RunnerStatus,
   type SessionMethod,
+  type WorkspaceWriteMethod,
 } from "@pi2web/remote-protocol";
 import type { RunnerIdentity } from "@pi2web/remote-tls";
 import { findSessionFile } from "@pi2web/session-files";
@@ -23,6 +24,7 @@ import { checkFolder } from "./folders.ts";
 import type { RunnerSettings } from "./settings.ts";
 import { RequestError } from "./control-error.ts";
 import { WORKSPACE_METHOD_NAMES, type Workspace, type WorkspaceMethod } from "./workspace.ts";
+import { WORKSPACE_WRITE_METHOD_NAMES, type WorkspaceWriter } from "./workspace-write.ts";
 import type { Maintenance } from "./maintenance.ts";
 
 
@@ -33,6 +35,8 @@ export interface ControlHost {
   /** The status for a connection with this negotiated minor version. */
   status(minor: number): RunnerStatus;
   workspace: Workspace;
+  /** Changes in the allowed folders, the `@` index and worktrees (1.6). */
+  writer: WorkspaceWriter;
   maintenance: Maintenance;
   sessionsDir(): Promise<string>;
   liveSession(id: string): { id: string } | undefined;
@@ -88,6 +92,7 @@ export class ControlAnswers {
     const { host } = this;
     const method: Method = check.method;
     if (this.isWorkspace(method)) return host.workspace.answer(method, check.params as never);
+    if ((WORKSPACE_WRITE_METHOD_NAMES as readonly string[]).includes(method)) return host.writer.answer(method as WorkspaceWriteMethod, check.params as never);
     if ((SESSION_METHOD_NAMES as readonly string[]).includes(method)) return host.sessionMethod(method as SessionMethod, check.params as never);
     switch (method) {
       case "status.get":

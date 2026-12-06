@@ -1078,7 +1078,13 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
 - [x] **T14.12 Ebene „PC“ in der Sidebar** (T12.4/2)
   - **Ergebnis:** Neue Zeilenart `device` über den Ordnern eines PCs (`packages/web/lib/session-tree/devices.ts`, `build.ts` mit `pushGroupRows`), zuklappbar mit Laufzählern; die Zeilen darunter rücken ein (`is-on-device`). T12.4/2 erledigt, Abweichung T14.12/1.
     - Tests: `session-tree.test.mjs` (Reihenfolge, Zuklappen, angehefteter Ordner ohne Session), `remote.e2e.test.ts` (PC-Zeile in der echten Oberfläche).
-- [ ] **T14.13 Auf Remote-PCs schreiben und Worktrees** (T12.4/3)
+- [x] **T14.13 Auf Remote-PCs schreiben und Worktrees** (T12.4/3)
+  - **Ergebnis:** Der Dateibaum ändert die erlaubten Ordner eines PCs über dieselben Routen wie lokal: neuer Ordner, Umbenennen/Verschieben, Löschen, Hochladen (mit Konfliktfrage), dazu `@`-Index, DOCX-Vorschau und Git-Worktrees. Protokoll 1.6 (PLAN E69, Bedrohungsmodell R30). T12.4/3 erledigt, Abweichungen T14.13/1–3.
+    - Protokoll: `packages/remote-protocol/src/workspace-write.ts` (`files.mkdir|move|delete|uploadCheck|upload|index`, `worktree.list|add|remove`), Fehlercode `conflict`.
+    - Runner: `workspace-write.ts` (Prüfungen von `@pi2web/files`, geschützte Ordner, Audit-Log), `uploads.ts` (Stücke in einen privaten Ordner neben dem Ziel), `remote-worktrees.ts` (nur unter `<repo>-worktrees` in einem erlaubten Ordner).
+    - Orchestrator: `modules/remote/src/services/remote-files.ts` und `controllers/workspace-write-routes.ts`; `device-ask.ts` gemeinsam mit `remote-workspace.ts`. Das Projekt eines Remote-Ordners liest `remoteProjectRoot` (`@pi2web/shared/remote-ids`) aus dem Pfad, für Sidebar-Zeilen, Ordnerprüfung und Worktree-Liste gleich.
+    - Dabei zusammengelegt: das Lesen des Upload-Formulars (`readUploadForm` in `@pi2web/server`), die Dokument-CSP (`documentCsp`, `frameAncestorsCsp` in `@pi2web/server`), die DOCX-Vorschau (`@pi2web/files/docx`, mammoth dort) und ihr Testdokument (`@pi2web/files/testing`).
+    - Tests: `packages/runner/src/workspace-write.test.ts`, `src/remote-files.integration.test.ts` (ganzes Programm, echter Runner), `remote-ids.test.ts`, `messages.test.ts`.
 - [ ] **T14.14 Rest**
   - T11.1/2 (Remote-Bilder auf Klick), T11.1/5 (KaTeX per Override), T5.2/1 (`--ignore-submodules=dirty`).
 - [ ] **T14.15 Entwurf: Oberflächen fremder Extensions** (T1.6/1)

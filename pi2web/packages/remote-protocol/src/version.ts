@@ -10,7 +10,7 @@ import { z } from "zod";
 // 1.3 (T12.6): the model channel, `models` in session.start (model.ts).
 // 1.4 (T12.7): maintenance.pi, maintenance.run, transfers to the runner, `install` in the status (maintenance.ts).
 // 1.5 (T14.11): session.title (session-methods.ts).
-export const PROTOCOL_VERSION = { major: 1, minor: 5 } as const;
+export const PROTOCOL_VERSION = { major: 1, minor: 6 } as const;
 
 export const ProtocolVersionSchema = z.strictObject({
   major: z.number().int().min(0).max(65535),

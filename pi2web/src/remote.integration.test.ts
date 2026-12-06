@@ -69,12 +69,11 @@ test("real pi on a remote PC: led like a local session, extension dialog include
   // Settings that belong to the PC are not changed from here.
   assert.equal((await call(`/api/agent/${sessionId}`, { type: "set_sandbox", enabled: false, network: false })).status, 409);
 
-  // The PC's file tree, a file and Git; writing is refused.
+  // The PC's file tree, a file and Git (changes there: remote-files.integration.test.ts).
   const files = `/api/files${cwd}`;
   const listed = await json(call(`${files}?type=list`));
   assert.ok(listed.entries.some((e: any) => e.name === "README.md"));
   assert.equal((await json(call(`${files}/README.md?type=read`))).content, "# Remote PC\n");
-  assert.equal((await call(`${files}/new?type=mkdir`, {})).status, 409);
   assert.equal((await call(`/api/files/@remote/${deviceId}/etc?type=list`)).status, 403);
   const status = await json(call(`/api/git/status?cwd=${encodeURIComponent(cwd)}`));
   assert.ok(status.files.some((f: any) => f.filePath === `${cwd}/README.md`), JSON.stringify(status));

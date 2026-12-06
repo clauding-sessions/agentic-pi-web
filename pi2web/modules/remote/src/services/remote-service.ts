@@ -18,6 +18,7 @@ import { DelegationReports } from "./delegation-reports.ts";
 import { RemoteMaintenance, npmPackDigest, type MaintenanceOptions } from "./maintenance.ts";
 import { ModelProxy } from "./model-proxy.ts";
 import { RemoteReads } from "./remote-reads.ts";
+import { RemoteFiles } from "./remote-files.ts";
 import { RemoteWorkspace } from "./remote-workspace.ts";
 import { RemoteSessions } from "./session-host.ts";
 import { RemoteTaskTool } from "./task-tool.ts";
@@ -48,6 +49,7 @@ export class RemoteService {
   readonly offers = new TransferOffers();
   readonly maintenance: RemoteMaintenance;
   readonly workspace: RemoteWorkspace;
+  readonly files: RemoteFiles;
   private tunnelRetry: NodeJS.Timeout | undefined;
   /** Why the listener is not running although the mode is on. */
   problem: string | undefined;
@@ -81,6 +83,7 @@ export class RemoteService {
       ...(options.archive ? { archive: options.archive } : {}),
     });
     this.workspace = new RemoteWorkspace({ connections: this.connections, deviceName: (id) => this.deviceName(id) });
+    this.files = new RemoteFiles(this.connections);
     this.reads = new RemoteReads(this.connections, () => this.activeDevices());
     this.sessions = new RemoteSessions({
       connections: this.connections,

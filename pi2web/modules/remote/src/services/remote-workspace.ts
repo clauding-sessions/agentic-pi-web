@@ -1,26 +1,18 @@
 // The file tree, file viewer, folder picker and Git of a remote PC (T12.4),
 // answered by the PC's runner. A path in the remote namespace
 // (`/@remote/<device>/…`) names the device and the path there; everything the
-// runner sends back is renamed into that namespace. Read only: uploads, new
-// folders, moves, deletes, worktrees and live refresh are refused for a
-// remote folder.
-import { IMAGE_PREVIEW_MAX_BYTES, getImageMime, languageOf, mediaMime } from "@pi2web/files";
-import { methodAvailable, type Method, type MethodParams, type MethodResult } from "@pi2web/remote-protocol";
+// runner sends back is renamed into that namespace. What changes files there
+// (new folders, moves, deletes, uploads, worktrees) is remote-files.ts; live
+// refresh is not offered for a remote folder.
+import { DOCX_PREVIEW_MAX_BYTES, IMAGE_PREVIEW_MAX_BYTES, getFileExt, getImageMime, languageOf, mediaMime } from "@pi2web/files";
+import type { Method, MethodParams, MethodResult } from "@pi2web/remote-protocol";
 import { ServiceError } from "@pi2web/server";
-import { isRemotePath, parseRemotePath, remotePath } from "@pi2web/shared/remote-ids";
+import { isRemotePath, parseRemotePath, remotePath, remoteProjectRoot } from "@pi2web/shared/remote-ids";
 import type { RemoteConnections } from "./connections.ts";
-import { RemoteRequestError } from "./device-control.ts";
+import { askDevice, type RemoteTarget } from "./device-ask.ts";
 
 /** A download from a remote PC is put together here before it goes out. */
 const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024;
-const REQUEST_TIMEOUT_MS = 30_000;
-
-/** A paired device and the path on it. */
-export interface RemoteTarget {
-  deviceId: string;
-  name: string;
-  path: string;
-}
 
 export interface RemoteWorkspaceDeps {
   connections: RemoteConnections;
@@ -52,7 +44,12 @@ export class RemoteWorkspace {
 
   async meta(device: RemoteTarget) {
     const end = await this.#ask(device, "files.bytes", { path: device.path, offset: Number.MAX_SAFE_INTEGER });
-    return { size: end.size, mtime: end.mtime, language: languageOf(device.path), mime: mediaMime(device.path) ?? "text/plain", previewKind: null };
+    return { size: end.size, mtime: end.mtime, language: languageOf(device.path), mime: mediaMime(device.path) ?? "text/plain", previewKind: this.hasPreview(device) ? "docx" : null };
+  }
+
+  /** A document the viewer shows as a page (the DOCX preview); a remote PDF is shown as text or downloaded. */
+  hasPreview(device: RemoteTarget): boolean {
+    return getFileExt(device.path) === "docx";
   }
 
   /** An image, audio or video file: shown from its bytes, not read as text. */
@@ -65,9 +62,9 @@ export class RemoteWorkspace {
     return { content: chunk.content, nextOffset: chunk.nextOffset, truncated: chunk.truncated, binary: chunk.binary, language: languageOf(device.path), size: chunk.size, mtime: chunk.mtime };
   }
 
-  /** The whole file, put together from its chunks: an image to show (small) or a download. */
-  async bytes(device: RemoteTarget, purpose: "show" | "download"): Promise<{ body: Buffer; name: string; mime: string | null }> {
-    const limit = purpose === "show" && getImageMime(device.path) ? IMAGE_PREVIEW_MAX_BYTES : MAX_DOWNLOAD_BYTES;
+  /** The whole file, put together from its chunks: an image to show or a document to preview (small), or a download. */
+  async bytes(device: RemoteTarget, purpose: "show" | "preview" | "download"): Promise<{ body: Buffer; name: string; mime: string | null }> {
+    const limit = purpose === "preview" ? DOCX_PREVIEW_MAX_BYTES : purpose === "show" && getImageMime(device.path) ? IMAGE_PREVIEW_MAX_BYTES : MAX_DOWNLOAD_BYTES;
     const tooLarge = () => new ServiceError("too_large", `The file on ${device.name} is too large to show here.`);
     const chunks: Buffer[] = [];
     let offset = 0;
@@ -95,19 +92,14 @@ export class RemoteWorkspace {
     return this.#ask(device, "git.diff", { cwd: device.path, path: file.path });
   }
 
-  /** A remote PC's worktrees are not managed from here: its folder is its own project. */
-  worktrees(device: RemoteTarget) {
-    const cwd = this.#named(device, device.path);
-    return { projectRoot: cwd, projectKey: cwd, isGit: false, isTopLevel: true, currentWorktreePath: null, worktrees: [] };
-  }
-
   /** The runner checks the folder for real when the session starts; here it must look like one of its allowed folders. */
   validateFolder(device: RemoteTarget) {
     if (!this.#folders(device).some((folder) => inside(device.path, folder))) {
       throw new ServiceError("invalid", "The folder is not one of the allowed folders of the remote PC.");
     }
     const named = this.#named(device, device.path);
-    return { success: true, cwd: named, projectRoot: named, projectKey: named };
+    const root = remoteProjectRoot(named);
+    return { success: true, cwd: named, projectRoot: root, projectKey: root };
   }
 
   /** The folder picker: the PC's own top lists its allowed folders, nothing above them. */
@@ -132,20 +124,10 @@ export class RemoteWorkspace {
     return remotePath(device.deviceId, path);
   }
 
-  async #ask<M extends Method>(device: RemoteTarget, method: M, params: MethodParams<M>): Promise<MethodResult<M>> {
-    const control = this.#deps.connections.control(device.deviceId);
-    if (!control.online) throw new ServiceError("unavailable", `${device.name} is not connected.`);
-    if (!methodAvailable(method, control.minor)) throw new ServiceError("conflict", `The runner on ${device.name} is too old for this; update it.`);
-    try {
-      return await control.request(method, params, REQUEST_TIMEOUT_MS);
-    } catch (error) {
-      if (!(error instanceof RemoteRequestError)) throw error;
-      // The runner's refusals are short and fixed ("Access denied", "Not found"); a timeout says which PC.
-      if (error.code === "timeout") throw new ServiceError("upstream", `${device.name} did not answer in time.`);
-      const kind = error.code === "not_found" ? "not_found" : error.code === "not_allowed" ? "forbidden" : error.code === "invalid_params" ? "invalid" : "upstream";
-      throw new ServiceError(kind, error.message);
-    }
+  #ask<M extends Method>(device: RemoteTarget, method: M, params: MethodParams<M>): Promise<MethodResult<M>> {
+    return askDevice(this.#deps.connections, device, method, params);
   }
+
 }
 
 const inside = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`);

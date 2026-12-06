@@ -14,7 +14,7 @@ import { startMockLlm, writeMockAgentDir, type MockLlm, type MockLlmOptions } fr
 import { RunnerIdentity, pairRunner } from "@pi2web/remote-tls";
 import { DEFAULT_SETTINGS, Runner, writeSettings, type RunnerSettings } from "@pi2web/runner";
 import type { ProcessManager } from "@pi2web/server";
-import { realPiTestApp, systemPi } from "@pi2web/server/testing";
+import { realPiTestApp, systemPi, type RawCall } from "@pi2web/server/testing";
 import { MODULES } from "./modules.ts";
 
 const quiet = { info() {}, warn() {} };
@@ -70,6 +70,8 @@ export interface RemotePcApp {
   pcAgent: string;
   llm: MockLlm;
   call: Call;
+  /** A raw request (multipart uploads). */
+  raw: RawCall;
   processes: ProcessManager;
   runner: Runner;
   deviceId: string;
@@ -104,7 +106,7 @@ export async function remotePcApp(
 
   const remote = createRemoteModule();
   const modules = [remote, ...MODULES.filter((m) => m !== remoteModule)];
-  const { call, processes } = realPiTestApp(t, modules, home, join(home, "agent"));
+  const { call, raw, processes } = realPiTestApp(t, modules, home, join(home, "agent"));
   const pc: { runner?: Runner } = {};
   t.after(async () => {
     await pc.runner?.close();
@@ -147,6 +149,7 @@ export async function remotePcApp(
     pcAgent,
     llm,
     call,
+    raw,
     processes,
     runner,
     deviceId,
