@@ -2,8 +2,6 @@
 // as leaving when more wait, the next shown once one is gone. Taken out of
 // hooks/useAgentSession.ts unchanged.
 
-import { randomId } from "./random-id";
-
 export type NoticeType = "info" | "success" | "warning" | "error";
 
 export type NoticeItem = {
@@ -24,10 +22,6 @@ export type NoticeAction =
   | { type: "remove"; id: string };
 
 const MAX_NOTICES = 5;
-
-export function createNoticeId(): string {
-  return randomId();
-}
 
 export function markOldestNoticeExiting(notices: NoticeItem[]): NoticeItem[] {
   const index = notices.findIndex((notice) => !notice.exiting);

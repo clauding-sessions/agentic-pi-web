@@ -2,7 +2,8 @@
 // /name, /session, a bare /mcp, /copy, /clone and /side, and the side chat they and the
 // selected-text popover start.
 import { useCallback, type RefObject } from "react";
-import type { BuiltinSlashCommandResult, ChatInputHandle, SlashCommandInfo } from "@/lib/agent-session-types";
+import type { BuiltinSlashCommandResult, SlashCommandInfo } from "@/lib/agent-session-types";
+import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { sendAgentCommand, type AgentStateResponse } from "@/lib/api/agent";
 import { createSideChat, SIDE_REFUSAL_MESSAGES } from "@/lib/api/side-chat";
 import { copyText } from "@/lib/clipboard";

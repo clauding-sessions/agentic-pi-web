@@ -1,7 +1,7 @@
 // What the user does to a run under way: Stop, recall the queue, compact, stop a compaction.
 // Stop and recall give the queued texts back to the composer, as Esc and Alt+Up do in pi's TUI.
 import { useCallback, type RefObject } from "react";
-import type { ChatInputHandle } from "@/lib/agent-session-types";
+import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { readCompactResult } from "@/lib/agent-session/live-state";
 import { sendAgentCommand } from "@/lib/api/agent";
 import type { NoticeType } from "@/lib/notice-queue";

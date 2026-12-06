@@ -1,7 +1,8 @@
 // The chat's notices: added from anywhere in the controller, shown oldest first, each for
 // NOTICE_VISIBLE_MS while not hovered or focused, then animated out.
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
-import { createNoticeId, noticeReducer, type NoticeType } from "@/lib/notice-queue";
+import { noticeReducer, type NoticeType } from "@/lib/notice-queue";
+import { randomId } from "@/lib/random-id";
 
 const NOTICE_VISIBLE_MS = 5000;
 const NOTICE_EXIT_ANIMATION_MS = 180;
@@ -15,7 +16,7 @@ export function useNotices() {
     dispatchNotice({
       type: "add",
       notice: {
-        id: notice.id ?? createNoticeId(),
+        id: notice.id ?? randomId(),
         message,
         type: notice.type ?? "info",
       },

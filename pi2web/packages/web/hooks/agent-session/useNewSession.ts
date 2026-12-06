@@ -2,7 +2,7 @@
 // its first prompt, its draft rekeyed to the session's id; and a submission given back to the
 // composer's draft, wherever that draft now lives.
 import { useCallback, useEffect, useRef, type RefObject } from "react";
-import type { ChatInputHandle } from "@/lib/agent-session-types";
+import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { sendAgentCommand, startNewSession, type AgentStateResponse } from "@/lib/api/agent";
 import { rekeyDraft, restoreDraftSubmission } from "@/lib/draft-store";
 import type { SandboxChoice } from "@/lib/sandbox";

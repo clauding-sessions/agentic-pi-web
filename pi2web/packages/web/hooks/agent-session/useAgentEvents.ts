@@ -3,7 +3,8 @@
 // events go to useTranscriptEvents.
 import { useCallback, type RefObject } from "react";
 import { stripAnsi } from "@pi2web/shared/ansi";
-import type { AgentEndInfo, ChatInputHandle } from "@/lib/agent-session-types";
+import type { AgentEndInfo } from "@/lib/agent-session-types";
+import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { normalizeQueuedMessages, readCompactResult } from "@/lib/agent-session/live-state";
 import type { AgentEventLike } from "@/lib/agent-event-wire";
 import { readAgentState, type AgentStateResponse } from "@/lib/api/agent";

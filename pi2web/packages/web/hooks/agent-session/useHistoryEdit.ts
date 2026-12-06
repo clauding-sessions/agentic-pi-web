@@ -1,7 +1,7 @@
 // Editing a past message only prefills the composer; the branch moves when it is sent,
 // so cancelling or reloading never hides the rest of the conversation.
 import { useCallback, useState, type RefObject } from "react";
-import type { ChatInputHandle } from "@/lib/agent-session-types";
+import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { getDraft, holdStoredDraft } from "@/lib/draft-store";
 import type { UserMessage } from "@/lib/types";
 

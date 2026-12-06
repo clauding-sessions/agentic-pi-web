@@ -4,7 +4,8 @@
 // read, the event stream, the lease and the mount's session read go out in that order, and
 // the model list after them.
 import { useCallback, useRef } from "react";
-import type { AgentEndInfo, ChatInputHandle, NewSessionChoices, ThinkingLevelOption } from "@/lib/agent-session-types";
+import type { AgentEndInfo, NewSessionChoices, ThinkingLevelOption } from "@/lib/agent-session-types";
+import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import type { DebugClientSession } from "@/lib/debug-types";
 import type { BlockingExtensionUiRequest } from "@/lib/extension-ui-types";
 import type { TranslationParams } from "@/lib/i18n/types";

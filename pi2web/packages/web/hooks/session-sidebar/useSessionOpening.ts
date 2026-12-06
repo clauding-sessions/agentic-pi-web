@@ -3,6 +3,7 @@
 // above a fresh composer moves the sidebar with (SessionSidebarControl).
 import { useCallback, useImperativeHandle, useRef, type Ref } from "react";
 import { newSessionTargetForProject, type NewSessionOptions, type NewSessionTarget } from "@/lib/new-session-context";
+import { randomId } from "@/lib/random-id";
 import type { SessionFamily } from "@/lib/session-family";
 import type { SelectSessionOptions, SessionSidebarControl } from "@/lib/session-sidebar/control";
 import type { SidebarProject } from "@/lib/session-tree/types";
@@ -10,14 +11,6 @@ import type { SessionInfo } from "@/lib/types";
 import type { FolderPicker } from "./useFolderPicker";
 import type { SessionList } from "./useSessionList";
 import type { SidebarCwd } from "./useSidebarCwd";
-
-/** Temporary id for a session that does not exist yet: pi is spawned lazily
- *  when the user sends the first message, so no backend call is needed. */
-function createTempSessionId(): string {
-  return typeof crypto.randomUUID === "function"
-    ? crypto.randomUUID()
-    : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
-}
 
 interface Options {
   controlRef?: Ref<SessionSidebarControl>;
@@ -67,7 +60,9 @@ export function useSessionOpening({ controlRef, selectedSessionId, onSelectSessi
     // A worktree without sessions has no other source of identity yet.
     if (projectKey && projectRoot) setValidatedProject({ cwd, root: projectRoot, key: projectKey });
     setSelectedCwd(cwd);
-    onNewSession?.(createTempSessionId(), cwd, projectKey, carryComposer ? { carryComposer: true } : undefined);
+    // A temporary id for a session that does not exist yet: pi is spawned lazily
+    // when the user sends the first message, so no backend call is needed.
+    onNewSession?.(randomId(), cwd, projectKey, carryComposer ? { carryComposer: true } : undefined);
   }, [onNewSession, setSelectedCwd, setValidatedProject]);
   // The handle below is made once: it calls the newest closure.
   const startNewSessionInRef = useRef(startNewSessionIn);

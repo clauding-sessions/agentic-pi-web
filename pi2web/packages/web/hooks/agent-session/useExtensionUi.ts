@@ -2,7 +2,7 @@
 // each on screen), notices, statuses, widgets, the title and the composer's text; and the answers.
 import { useCallback, useRef, useState, type RefObject } from "react";
 import { stripAnsi } from "@pi2web/shared/ansi";
-import type { ChatInputHandle } from "@/lib/agent-session-types";
+import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { sendAgentCommand, type AgentStateResponse } from "@/lib/api/agent";
 import {
   enqueueExtensionUiRequest,
