@@ -5,6 +5,7 @@
 // request leaves. The answer is cached 12 hours; PI_OFFLINE and
 // P2W_SKIP_VERSION_CHECK turn the check off.
 import { readFile } from "node:fs/promises";
+import { isOffline } from "../models/offline.ts";
 
 export interface AppUpdateResponse {
   currentVersion: string;
@@ -32,7 +33,7 @@ async function ownPackage(): Promise<{ name: string; private: boolean }> {
 
 export async function checkAppUpdate(currentVersion: string, fetcher: typeof fetch = fetch, env: NodeJS.ProcessEnv = process.env): Promise<AppUpdateResponse> {
   const none = { currentVersion, latestVersion: currentVersion, updateAvailable: false, releaseUrl: "" };
-  const offline = ["1", "true", "yes"].includes((env.PI_OFFLINE ?? "").toLowerCase()) || env.P2W_SKIP_VERSION_CHECK === "1";
+  const offline = isOffline(env) || env.P2W_SKIP_VERSION_CHECK === "1";
   const pkg = await ownPackage();
   if (offline || pkg.private || !pkg.name) return none;
   if (cached && Date.now() - cached.at < CACHE_MS && cached.answer.currentVersion === currentVersion) return cached.answer;

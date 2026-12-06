@@ -6,6 +6,7 @@
 // Two presses at once share one pass.
 import { getAvailableModels } from "@pi2web/pi-rpc";
 import type { ServerContext } from "@pi2web/server";
+import { isOffline } from "../models/offline.ts";
 
 export interface CatalogRefreshResult {
   /** pi refreshed every provider it tried. */
@@ -19,8 +20,6 @@ export interface CatalogRefreshResult {
 const TIMEOUT_MS = 60_000;
 const passes = new WeakMap<ServerContext, Promise<CatalogRefreshResult>>();
 
-const truthy = (value: string | undefined) => value !== undefined && value !== "" && value !== "0" && value.toLowerCase() !== "false";
-
 async function signature(ctx: ServerContext): Promise<string> {
   const control = await ctx.processes.control();
   const models = await getAvailableModels(control.client);
@@ -28,7 +27,7 @@ async function signature(ctx: ServerContext): Promise<string> {
 }
 
 async function refresh(ctx: ServerContext): Promise<CatalogRefreshResult> {
-  if (truthy(process.env.PI_OFFLINE)) return { completed: false, changed: false, reason: "offline" };
+  if (isOffline()) return { completed: false, changed: false, reason: "offline" };
   let before: string;
   let code: number;
   try {

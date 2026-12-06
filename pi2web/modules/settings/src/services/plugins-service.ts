@@ -7,6 +7,7 @@
 // runs at a time: two npm installs into pi's package folder would race.
 import { globalSettingsPath, mergeSettings, projectSettingsPath, readSettingsLenient } from "@pi2web/pi-config";
 import { childEnv, ServiceError, type ServerContext } from "@pi2web/server";
+import { isOffline } from "../models/offline.ts";
 import { PluginLister } from "./plugin-list.ts";
 import { setPackagesDisabled, UNTRUSTED_PROJECT } from "./plugin-toggle.ts";
 import { checkPluginUpdates, type RunCommand } from "./plugin-updates.ts";
@@ -93,7 +94,7 @@ export class PluginsService {
       trusted ? await readSettingsLenient(projectSettingsPath(cwd)) : {},
     );
     const npmCommand = Array.isArray(settings.npmCommand) && settings.npmCommand.length > 0 && settings.npmCommand.every((v) => typeof v === "string" && v !== "") ? (settings.npmCommand as string[]) : ["npm"];
-    const offline = ["1", "true", "yes"].includes((process.env.PI_OFFLINE ?? "").toLowerCase());
+    const offline = isOffline();
     return checkPluginUpdates(selected, {
       cwd,
       npmCommand,
