@@ -1091,8 +1091,9 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - Git: `packages/git/src/status.ts` mit `--ignore-submodules=dirty`; `submodules.test.ts` zeigt den geänderten Submodul-Commit und, mit einer Filter-Falle in der Konfiguration des Submoduls, dass dort kein Prozess läuft (mit `=none` schlägt er fehl).
     - Remote-Bilder: `remoteImage()` (`lib/markdown/links.ts`) und `components/RemoteImageLink.tsx` für Markdown-Bilder und Bildblöcke mit URL; Tests in `MarkdownBody.test.mjs`.
     - KaTeX: Override auf 0.18.10 (0.18.11 ist auf npm veraltet), `npm audit` ohne Befunde; Formeln mit dem gebauten CSS im Browser geprüft. `docs/dependencies.md`, `docs/threat-model.md`.
-- [ ] **T14.15 Entwurf: Oberflächen fremder Extensions** (T1.6/1)
+- [x] **T14.15 Entwurf: Oberflächen fremder Extensions** (T1.6/1)
   - Entwurf in `docs/plans/`, keine Umsetzung.
+  - **Ergebnis:** `docs/plans/extension-ui-adapters.md`. Erkennen ohne Hack über das dokumentierte `ui_prompt_start` (`kind: "custom"`), das pi auch im RPC-Modus sendet; Zuordnung über `sourceInfo` (Werkzeug) und den Prompt, den der Server geschickt hat (Befehl). Meldung im Verlauf; „Für Pi2Web anpassen“ erzeugt in einer Builder-Session eine Adapter-Extension: Pi2Webs fester Baustein `withCustomUi` plus eine erzeugte Zuordnung auf Dialoge. Geladen wird sie nur in Pi2Web-Sessions (`--no-extensions` mit ersetztem Original) und nur, solange Hash und Version der Extension stimmen. Fünf offene Fragen, Tasks E1–E7.
 
 ## Phase 11: Release
 
