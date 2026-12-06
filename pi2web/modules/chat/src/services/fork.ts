@@ -1,4 +1,4 @@
-// pi's own fork and clone (docs/rpc-commands.md): pi copies the session into a
+// pi's own fork and clone (pi's docs/rpc-commands.md): pi copies the session into a
 // new one and switches its process to the copy, as /fork and /clone do in its
 // TUI. The process then serves the copy (ProcessManager.replaceSession), the
 // pages of the source reconnect to a pi of their own, and the page that asked
@@ -75,7 +75,7 @@ async function followSwitch(adapter: SessionAdapter, processes: ProcessManager):
 /**
  * Pi Web's checks before a clone: nothing to copy until the session has been
  * written (pi writes it with its first reply), and only the branch pi is on,
- * since RPC cannot move pi's leaf (that is T7.2's bridge command).
+ * the one pi's clone copies.
  */
 async function cloneRefusal(proc: SessionProcess, leafId: string | null | undefined): Promise<CopyResult | undefined> {
   if (!proc.sessionFile || !existsSync(proc.sessionFile)) return { cancelled: true };

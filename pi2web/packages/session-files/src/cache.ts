@@ -1,4 +1,4 @@
-// Whole-file reads, kept while the file is unchanged (size and mtime): the
+// Whole-file reads, kept while the file is unchanged (size, mtime, inode): the
 // history, context and entry routes read the same session again and again.
 // Parsed entries hold about the file's size in memory, so the cache is bounded
 // by count and by summed size, and a file over MAX_FILE_BYTES is never kept

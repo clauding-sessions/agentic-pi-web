@@ -43,7 +43,7 @@ export function agentRoutes(app: App, chat: ChatService): void {
       await chat.respondUi(id, requestId, response);
       return c.json({ success: true, data: null });
     }
-    // Extension argument completions need the bridge (T7.1); until then there are none.
+    // pi's RPC cannot ask an extension for argument completions (docs/proposals/rpc-argument-completions.md).
     if (body.type === "get_argument_completions") return c.json({ success: true, data: null });
     return c.json({ success: true, data: await chat.command(id, body) });
   });

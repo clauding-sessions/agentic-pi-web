@@ -116,7 +116,7 @@ function rememberMessages(path: string, stamp: { mtimeMs: number; size: number }
   const projected = cache.textChars - (existing?.textChars ?? 0) + textChars;
   if (projected > CACHE_TEXT_CHARS) {
     // Only sessions older than this one may be dropped. `modified` is the UTC ISO
-    // string session-reader builds, so comparing strings orders it. A session read
+    // string the catalog builds, so comparing strings orders it. A session read
     // twice is not old because it was stored last, and once a library outgrows the
     // bound, dropping a newer session makes the next keystroke read it again: the
     // thrash the bound exists to prevent. If the older entries cannot free enough,
@@ -262,7 +262,7 @@ function parseTerms(query: string): string[] {
   return terms;
 }
 
-// ponytail: scan recent files without an index; add indexing if measured latency warrants it.
+// Recent files are scanned without an index; one is worth adding only if measured latency asks for it.
 export async function searchSessionContents(
   sessions: readonly SessionInfo[],
   query: string,

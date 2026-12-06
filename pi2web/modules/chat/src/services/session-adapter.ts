@@ -64,8 +64,8 @@ export class SessionAdapter {
   /** /compact commands waiting for the run to end: true to go, false when withdrawn. */
   private readonly compactWaits = new Set<(go: boolean) => void>();
   private ended = false;
-  /** A fork or clone is under way: pi may switch sessions. */
-  holding: string | undefined; // what exclusive() is doing, as a refusal says it (read by the Debug panel)
+  /** What exclusive() is doing ("copied", "moved to another branch"), as a refusal names it; the Debug panel reads it. */
+  holding: string | undefined;
   private readonly expandReferences: (text: string) => Promise<string>;
   /** Prompts go to pi in the order they came, however long their expansion takes. */
   private admission: Promise<void> = Promise.resolve();

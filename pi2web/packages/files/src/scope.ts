@@ -5,8 +5,8 @@
 // link committed to a cloned repository (to `~/.ssh`, to `/`) does not open
 // them by accident. Single files outside are readable when asked for by path
 // (a chat link to `/tmp/run.log`), as pi could read them. On a remote runner
-// (Phase 12) the same check with `readOutsideRoots: false` is the runner's
-// list of allowed folders.
+// the same check with `readOutsideRoots: false` is the runner's list of
+// allowed folders.
 import { isWithin, hasParentSegment, realOrUndefined } from "./paths.ts";
 
 export type RootSource = () => Promise<Iterable<string>>;

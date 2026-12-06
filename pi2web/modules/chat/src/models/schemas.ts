@@ -4,7 +4,7 @@ import { z } from "zod";
 export const ToolNamesSchema = z.array(z.string().regex(/^[a-z]{1,32}$/)).max(16);
 
 /**
- * pi RPC commands the browser may send (docs/rpc-commands.md). fork and clone
+ * pi RPC commands the browser may send (pi's docs/rpc-commands.md). fork and clone
  * switch the process to the copy, so the route follows them (fork.ts);
  * new_session and switch_session are not sent; export_html, which writes a
  * file wherever it is told, is not either: the export route runs

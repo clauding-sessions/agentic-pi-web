@@ -6,7 +6,7 @@
 // over them the quote keeps the beginning and the recent end, with a note
 // saying how many messages are left out between them (#1716). The cut works in
 // whole turns, so a question is never kept without the reply it got. Read-only:
-// entries come from a SessionManager, never a running wrapper.
+// entries come from the session's file, never from a running pi.
 
 import type { SessionEntry } from "@pi2web/session-files";
 
