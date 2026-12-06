@@ -10,16 +10,16 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { getCommands } from "@pi2web/pi-rpc";
 import { TrustStore } from "@pi2web/pi-config";
-import type { ServerContext } from "@pi2web/server";
+import { ServiceError, type ServerContext } from "@pi2web/server";
 import { isRecord } from "@pi2web/shared/is-record";
 import { isModelInvocationDisabled, readFrontmatter } from "../models/skill-frontmatter.ts";
 import { annotateSkillsWithInstallInfo } from "../models/skill-lock.ts";
 import type { SkillInfo } from "../models/skill-types.ts";
 
-export const SKILL_FILE_MAX_BYTES = 1024 * 1024;
+const SKILL_FILE_MAX_BYTES = 1024 * 1024;
 
-/** A regular file up to `maxBytes`, read without following a FIFO; undefined when missing. */
-export async function readRegularText(path: string, maxBytes = SKILL_FILE_MAX_BYTES): Promise<string | undefined> {
+/** A regular file up to 1 MiB, read without following a FIFO; undefined when missing. */
+export async function readRegularText(path: string): Promise<string | undefined> {
   let handle;
   try {
     handle = await open(path, constants.O_RDONLY | constants.O_NONBLOCK);
@@ -28,8 +28,8 @@ export async function readRegularText(path: string, maxBytes = SKILL_FILE_MAX_BY
   }
   try {
     const info = await handle.stat();
-    if (!info.isFile()) throw new Error("not a regular file");
-    if (info.size > maxBytes) throw new Error("too large");
+    if (!info.isFile()) throw new ServiceError("invalid", "Skill document is not a regular file");
+    if (info.size > SKILL_FILE_MAX_BYTES) throw new ServiceError("too_large", "Skill document is larger than 1 MiB");
     return await handle.readFile("utf8");
   } finally {
     await handle.close();

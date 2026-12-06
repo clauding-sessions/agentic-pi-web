@@ -8,7 +8,7 @@ import { TrustStore } from "@pi2web/pi-config";
 import { ServiceError, type ServerContext } from "@pi2web/server";
 import { setDisableModelInvocation } from "../models/skill-frontmatter.ts";
 import type { SkillInfo } from "../models/skill-types.ts";
-import { SkillLister, readRegularText, SKILL_FILE_MAX_BYTES } from "./skill-list.ts";
+import { SkillLister, readRegularText } from "./skill-list.ts";
 import { searchSkills } from "./skill-search.ts";
 import { SKILLS_SH, buildSkillUpdateArgs, checkSkillUpdates } from "./skill-updates.ts";
 import type { RunSkillsCli } from "./skills-cli.ts";
@@ -73,13 +73,7 @@ export class SkillsService {
       if (!MARKDOWN.test(real)) throw new ServiceError("unsupported", "Only Markdown documents can be opened");
       target = real;
     }
-    let content: string | undefined;
-    try {
-      content = await readRegularText(target, SKILL_FILE_MAX_BYTES);
-    } catch (error) {
-      const large = error instanceof Error && error.message === "too large";
-      throw new ServiceError(large ? "too_large" : "invalid", large ? "Skill document is larger than 1 MiB" : "Skill document is not a regular file");
-    }
+    const content = await readRegularText(target);
     if (content === undefined) throw new ServiceError("not_found", "Skill file not found");
     return content;
   }
