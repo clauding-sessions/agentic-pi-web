@@ -418,6 +418,7 @@ export const workflowMessagesEn: Record<string, string> = {
   "workflows.settings.publicUrlHint": "Base of webhook, resume and execution links (P2W_PUBLIC_URL wins)",
   "workflows.settings.executions": "Executions",
   "workflows.settings.maxConcurrent": "Executions at the same time",
+  "workflows.settings.maxAgentProcesses": "Agent processes at the same time",
   "workflows.settings.maxQueue": "Queue length",
   "workflows.settings.maxTimeout": "Longest timeout (seconds)",
   "workflows.settings.retention": "Retention",

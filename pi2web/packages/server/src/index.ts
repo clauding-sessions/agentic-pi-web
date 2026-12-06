@@ -6,6 +6,7 @@ export { ServiceError, serviceErrorStatus, type ServiceErrorKind } from "./servi
 export { checkPi, resolvePiPath, type PiCheck } from "@pi2web/pi-rpc";
 export { ProcessManager, type ExitReason, type OpenTarget } from "./processes.ts";
 export { ProcessError } from "./process-errors.ts";
+export { PoolWaitTimeout, type PoolWait } from "./process-pool.ts";
 export { SessionProcess } from "./session-process.ts";
 export { childEnv } from "./child-env.ts";
 export { sessionsWithin } from "./session-folders.ts";

@@ -34,6 +34,14 @@ export interface CreateAgentSessionInput {
   thinkingLevel?: string;
   /** undefined = the configured tools; [] = Chat only. */
   toolNames?: string[];
+  /** How long the start may wait for a free workflow agent process (T9.3/6). */
+  wait?: AgentStartWait;
+}
+
+/** Until when (epoch ms) a start may wait for a free workflow agent process, and what cancels the wait. */
+export interface AgentStartWait {
+  until: number;
+  signal?: AbortSignal;
 }
 
 export interface PersistentSessionRecord {
@@ -57,7 +65,7 @@ export interface AgentSessionDriver {
   /** Profiles, models and target schemas for resolveAgentPlan (06 §4). */
   loadPlanSources?(cwd: string): Promise<PlanSources>;
   /** Reopens an existing session (persistent mode). */
-  openSession?(sessionId: string, sessionFile: string): Promise<AgentSessionLike>;
+  openSession?(sessionId: string, sessionFile: string, wait?: AgentStartWait): Promise<AgentSessionLike>;
   /** Copies a template session's branch, with the workflow-run entry right after its header. */
   forkTemplate?(templateSessionId: string, input: CreateAgentSessionInput): Promise<AgentSessionLike>;
   persistent?: {

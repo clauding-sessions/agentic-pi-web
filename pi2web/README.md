@@ -81,7 +81,7 @@ modules/     One package per feature area (chat, sessions, files, …): routes, 
 | `P2W_FRAME_ANCESTORS` | unset | Origins that may embed the UI in a frame |
 | `P2W_STATE_DIR` | `~/.pi/pi2web` | Server key and access token (mode 0700), the push key and subscriptions (`push.json`); also the workflow data (`workflows.db`, `workflows/`, `workflow-data/`, `workflows.key`) |
 | `P2W_IDLE_TIMEOUT_MS` | `600000` | Stop an idle session's pi after this long; `0` never |
-| `P2W_MAX_PROCESSES` | `20` | Most pi session processes at once |
+| `P2W_MAX_PROCESSES` | `20` | Most pi session processes at once; workflow agent nodes have their own limit (Workflows › Settings, default 5) |
 | `P2W_PI_BIN` | `pi` on `PATH` | The pi executable |
 | `P2W_WEB_DIR` | `packages/web/dist` when built | The built web app; without one, a placeholder page |
 | `P2W_APP_NAME` | `Pi2Web` | Name of the installed web app (PWA manifest) |

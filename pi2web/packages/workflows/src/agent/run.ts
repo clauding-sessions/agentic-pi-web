@@ -114,7 +114,9 @@ async function driveSession(input: DriveInput): Promise<Item> {
   const unsubscribe = session.onEvent((event) => monitor.handle(event));
   const stopPolling = monitor.pollSubagentUsage();
   ctx.signal.addEventListener("abort", monitor.abortFromSignal, { once: true });
-  const timeout = setTimeout(() => monitor.requestAbort(new WorkflowError("agent_timeout", `The agent did not finish within ${Math.round(options.limits.timeoutMs / 1000)} s`)), options.limits.timeoutMs);
+  // The time limit counts from the run's start: waiting for a free agent process uses it up (T9.3/6).
+  const remaining = Math.max(0, startedAt + options.limits.timeoutMs - Date.now());
+  const timeout = setTimeout(() => monitor.requestAbort(new WorkflowError("agent_timeout", `The agent did not finish within ${Math.round(options.limits.timeoutMs / 1000)} s`)), remaining);
 
   let usedFallback: ModelRef | undefined;
   let structured: unknown;

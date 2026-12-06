@@ -77,6 +77,8 @@ export async function openRunSession(options: AgentRunOptions, driver: AgentSess
     ...(plan.model ? { model: { provider: plan.model.provider, modelId: plan.model.modelId } } : {}),
     ...(plan.model?.thinkingLevel ? { thinkingLevel: plan.model.thinkingLevel } : {}),
     ...(plan.toolNames !== undefined ? { toolNames: plan.toolNames } : {}),
+    // A free agent process is waited for within the node's time limit (T9.3/6).
+    wait: { until: startedAt + options.limits.timeoutMs, signal: ctx.signal },
   };
 
   // ---- the session (06 §6)
@@ -90,9 +92,11 @@ export async function openRunSession(options: AgentRunOptions, driver: AgentSess
       const sameConfig = record && (options.keepSessionOnConfigChange || record.profileHash === plan.profileHash);
       if (record && sameConfig && driver.openSession) {
         try {
-          session = await driver.openSession(record.sessionId, record.sessionPath);
+          session = await driver.openSession(record.sessionId, record.sessionPath, createInput.wait);
           reused = true;
-        } catch {
+        } catch (error) {
+          // No free agent process in time: a new session would not get one either.
+          if (error instanceof WorkflowError && error.code === "agent_timeout") throw error;
           hints.push("The remembered session could not be reopened; a new one started");
           session = await driver.createSession(createInput);
         }

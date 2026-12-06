@@ -11,6 +11,7 @@ import type { SubagentResolver } from "@pi2web/shared/subagent";
 import { CrashLog } from "./crash-log.ts";
 import { Lifecycles, observeForDebug } from "./lifecycle.ts";
 import { ProcessError, piStartError, waitStarted } from "./process-errors.ts";
+import { ProcessPool, type PoolWait } from "./process-pool.ts";
 import { SessionProcess } from "./session-process.ts";
 import { writePromptFiles } from "./prompt-files.ts";
 import { CHAT_ONLY_RELATION, sessionRelation, type SessionRelation } from "./session-relation.ts";
@@ -47,8 +48,11 @@ export interface ProcessManagerOptions {
 }
 
 export type OpenTarget =
-  /** `args`: pi options for this start only (a new subagent's model), ignored when the session runs already. */
-  | { sessionFile: string; cwd: string; sessionId: string; args?: readonly string[] }
+  /**
+   * `args`: pi options for this start only (a new subagent's model), ignored when the session runs already.
+   * `pool`: a workflow agent's start, in the workflow pool (process-pool.ts), waiting for a place as given.
+   */
+  | { sessionFile: string; cwd: string; sessionId: string; args?: readonly string[]; pool?: PoolWait }
   /** `chatOnly`: a new session pinned to Chat only, started without tools (session-relation.ts). `toolNames`: a remote session's preset, given at its start. */
   | { cwd: string; sessionId?: string; chatOnly?: boolean; toolNames?: readonly string[] };
 
@@ -62,6 +66,8 @@ export class ProcessManager {
   private readonly procs = new Map<string, SessionProcess>();
   private readonly starting = new Map<string, Promise<SessionProcess>>();
   private readonly crashes = new CrashLog();
+  /** Workflow agents' processes: their own limit, outside the chats' (T9.3/6). */
+  readonly workflowPool = new ProcessPool();
   /** Each session id's starts and last stop, for the Debug panel. */
   readonly lifecycles = new Lifecycles();
   private readonly startListeners = new Set<(proc: SessionProcess) => void>();
@@ -103,7 +109,17 @@ export class ProcessManager {
       "sessionFile" in target
         ? sessionRelation(target.sessionFile, subagentResolver?.(target.cwd))
         : Promise.resolve(target.chatOnly ? CHAT_ONLY_RELATION : undefined);
-    const start = relation.then((r) => this.start(sessionId, target.cwd, args, r)).finally(() => this.starting.delete(sessionId));
+    const pool = "sessionFile" in target ? target.pool : undefined;
+    const place = pool ? this.workflowPool.take(sessionId, pool, () => this.stopIdleAgent()) : Promise.resolve();
+    const start = place
+      .then(() => relation)
+      .then((r) => this.start(sessionId, target.cwd, args, r))
+      .catch((error: unknown) => {
+        // A start that ended before pi ran gives its place back; a tracked one does on exit.
+        if (!this.procs.has(sessionId)) this.workflowPool.release(sessionId);
+        throw error;
+      })
+      .finally(() => this.starting.delete(sessionId));
     this.starting.set(sessionId, start);
     return start;
   }
@@ -303,7 +319,10 @@ export class ProcessManager {
       proc.bridge?.dispose();
       // The group may outlive pi when a tool left a command behind.
       client.kill("SIGKILL");
-      if (this.procs.get(proc.sessionId) === proc) this.procs.delete(proc.sessionId);
+      if (this.procs.get(proc.sessionId) === proc) {
+        this.procs.delete(proc.sessionId);
+        this.workflowPool.release(proc.sessionId);
+      }
       this.lifecycles.closed(proc.sessionId);
       const clean = exit.code === 0 && exit.signal === null;
       const reason: ExitReason = !proc.ready ? "failed" : proc.closing ? "stopped" : clean ? "exited" : "crashed";
@@ -348,11 +367,28 @@ export class ProcessManager {
     await this.close(proc.sessionId);
   }
 
+  /**
+   * Stops the least recently used idle session of the workflow pool: not busy, shown on no page,
+   * no subagent going. None while one is stopping already: its place is about to free.
+   */
+  private async stopIdleAgent(): Promise<boolean> {
+    const members = [...this.procs.values()].filter((p) => this.workflowPool.has(p.sessionId));
+    if (members.some((p) => p.closing)) return false;
+    const parents = new Set(this.activeSubagents().map((run) => run.parentSessionId));
+    const idle = members.filter((p) => !p.busy && p.watchers === 0 && !parents.has(p.sessionId)).sort((a, b) => a.lastActivityAt - b.lastActivityAt)[0];
+    if (!idle) return false;
+    await this.close(idle.sessionId);
+    return true;
+  }
+
   /** At the limit, stops the least recently used idle session; refuses when all are busy. `starting`, the one starting now, does not count. */
   private async makeRoom(starting: string): Promise<void> {
+    // The workflow pool keeps its own limit (process-pool.ts).
+    const pool = this.workflowPool;
+    if (pool.has(starting)) return;
     // Remote sessions run on their PC: its runner keeps its own limit.
-    const sessions = [...this.procs.values()].filter((p) => p.sessionId !== CONTROL_ID && !p.closing && !p.remote);
-    const startingSessions = [...this.starting.keys()].filter((id) => id !== CONTROL_ID && id !== starting).length;
+    const sessions = [...this.procs.values()].filter((p) => p.sessionId !== CONTROL_ID && !p.closing && !p.remote && !pool.has(p.sessionId));
+    const startingSessions = [...this.starting.keys()].filter((id) => id !== CONTROL_ID && id !== starting && !pool.has(id)).length;
     if (sessions.length + startingSessions < this.options.maxProcesses) return;
     const idle = sessions.filter((p) => !p.busy).sort((a, b) => a.lastActivityAt - b.lastActivityAt)[0];
     if (!idle) throw new ProcessError("Too many sessions are busy. Stop one or wait until one finishes.");

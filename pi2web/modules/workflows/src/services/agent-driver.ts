@@ -1,18 +1,19 @@
 // The engine's agent sessions over pi's RPC (T9.3, PLAN §8 E40): a Pi Agent
 // node's session is a session of its own, started by the process manager like
-// any chat (process limit, sidebar, chat page), with the resources its node
+// any chat (sidebar, chat page), but in the workflow pool with a limit of its
+// own (Workflows › Settings, T9.3/6), with the resources its node
 // chose read from its own file at every start (session-relation.ts). Pi Web
 // ran it in-process through the SDK (lib/workflows/agent/session.ts).
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import { runGit, addWorktree, removeWorktree } from "@pi2web/git";
 import { getAvailableModels, type ModelInfo } from "@pi2web/pi-rpc";
-import type { ProcessManager, ServerContext } from "@pi2web/server";
+import { PoolWaitTimeout, type ProcessManager, type ServerContext } from "@pi2web/server";
 import { computeSessionStats, findSessionFile, readSessionFile, sessionsDir } from "@pi2web/session-files";
 import { WORKFLOW_RUN_META_TYPE } from "@pi2web/shared/workflow-session";
 import { WorkflowError, type WorkflowService } from "@pi2web/workflows";
 import type { ModelRef, PlanProfile, PlanSources } from "@pi2web/workflows/agent/plan";
-import { databaseAgentSessionDriver, type AgentSessionDriver, type AgentSessionLike, type CreateAgentSessionInput } from "@pi2web/workflows/agent/session";
+import { databaseAgentSessionDriver, type AgentSessionDriver, type AgentSessionLike, type AgentStartWait, type CreateAgentSessionInput } from "@pi2web/workflows/agent/session";
 import { parseModelReference } from "@pi2web/workflows/nodes/agent-run-input";
 import { branchMessages, checkedSessionFile, templateBranch, writeSessionFile } from "./agent-files.ts";
 import { RpcAgentSession } from "./agent-session.ts";
@@ -34,6 +35,8 @@ const THINKING = new Set(["off", "minimal", "low", "medium", "high", "xhigh", "m
 const MODEL_ARG = /^[^-\s][^\s]{0,299}$/;
 const MODELS_TTL_MS = 10_000;
 const PATCH_MAX_BYTES = 32 * 1024 * 1024;
+/** Workflow agent processes when the setting cannot be read (Workflows › Settings, T9.3/6). */
+const DEFAULT_AGENT_PROCESSES = 5;
 
 /** The models pi can use now (providers with credentials), from the control process; briefly cached. */
 export function availableModels(processes: ProcessManager): () => Promise<ModelInfo[]> {
@@ -72,15 +75,26 @@ export function createRpcAgentDriver(deps: AgentDriverDeps): AgentSessionDriver 
 
   const modelArgs = (input: CreateAgentSessionInput): string[] => piModelArgs(input.model, input.thinkingLevel);
 
-  /** Starts pi on a file the server wrote; a file nothing ran in goes again when pi does not start. */
-  const start = async (sessionId: string, cwd: string, sessionFile: string, args: string[]): Promise<AgentSessionLike> => {
+  // Agent nodes' processes have a limit of their own; a start over it waits (T9.3/6).
+  processes.workflowPool.setLimit(() => deps.service()?.settings.get().maxAgentProcesses ?? DEFAULT_AGENT_PROCESSES);
+
+  /**
+   * Starts pi on a session file in the workflow pool. A `fresh` file (one the server just wrote,
+   * nothing ran in it) goes again when pi does not start; a remembered session's stays.
+   */
+  const start = async (sessionId: string, cwd: string, sessionFile: string, args: string[], wait: AgentStartWait | undefined, fresh: boolean): Promise<AgentSessionLike> => {
     files.set(sessionId, sessionFile);
     try {
-      const proc = await processes.open({ sessionFile, cwd, sessionId, args });
+      const proc = await processes.open({ sessionFile, cwd, sessionId, args, ...(wait ? { pool: wait } : {}) });
       return new RpcAgentSession(processes, proc, sessionFile);
     } catch (error) {
-      files.delete(sessionId);
-      await rm(sessionFile, { force: true }).catch(() => undefined);
+      if (fresh) {
+        files.delete(sessionId);
+        await rm(sessionFile, { force: true }).catch(() => undefined);
+      }
+      if (error instanceof PoolWaitTimeout && wait) {
+        throw new WorkflowError("agent_timeout", "No workflow agent process became free within the node's time limit (Workflows › Settings › Agent processes)");
+      }
       throw error;
     }
   };
@@ -101,7 +115,7 @@ export function createRpcAgentDriver(deps: AgentDriverDeps): AgentSessionDriver 
         meta: { customType: WORKFLOW_RUN_META_TYPE, data: input.meta },
         ...(input.toolNames !== undefined && !input.meta.resourceSnapshot ? { toolNames: input.toolNames } : {}),
       });
-      return start(sessionId, input.cwd, sessionFile, args);
+      return start(sessionId, input.cwd, sessionFile, args, input.wait, true);
     },
     hasUnsettledSubagents: (sessionId) => processes.activeSubagents().some((run) => run.parentSessionId === sessionId),
     isWatched: (sessionId) => (processes.get(sessionId)?.watchers ?? 0) > 0,
@@ -128,12 +142,12 @@ export function createRpcAgentDriver(deps: AgentDriverDeps): AgentSessionDriver 
         subagentsEnabled: () => deps.subagentsEnabled(),
       } satisfies PlanSources;
     },
-    async openSession(sessionId, sessionFile) {
+    async openSession(sessionId, sessionFile, wait) {
       const checked = await checkedSessionFile(ctx.config, sessionId, sessionFile);
       if (!checked) throw new WorkflowError("session_start_failed", "The remembered session is gone");
       const live = processes.get(sessionId);
       if (live) return new RpcAgentSession(processes, live, checked.path);
-      return start(sessionId, checked.cwd, checked.path, []);
+      return start(sessionId, checked.cwd, checked.path, [], wait, false);
     },
     async forkTemplate(templateSessionId, input) {
       const template = /^[\w-]{1,128}$/.test(templateSessionId) ? await findSessionFile(await sessionsDir(ctx.config), templateSessionId).catch(() => undefined) : undefined;
@@ -147,7 +161,7 @@ export function createRpcAgentDriver(deps: AgentDriverDeps): AgentSessionDriver 
         meta: { customType: WORKFLOW_RUN_META_TYPE, data: input.meta },
         copied: await templateBranch(template.path),
       });
-      return start(sessionId, input.cwd, sessionFile, args);
+      return start(sessionId, input.cwd, sessionFile, args, input.wait, true);
     },
     async sessionUsage(sessionId) {
       const path = await fileOf(sessionId);

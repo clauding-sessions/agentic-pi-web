@@ -418,6 +418,7 @@ export const workflowMessagesZhTW: Record<string, string> = {
   "workflows.settings.publicUrlHint": "Webhook、繼續與執行連結的基礎位址（P2W_PUBLIC_URL 優先）",
   "workflows.settings.executions": "執行",
   "workflows.settings.maxConcurrent": "同時執行數",
+  "workflows.settings.maxAgentProcesses": "同時執行的代理程序",
   "workflows.settings.maxQueue": "佇列長度",
   "workflows.settings.maxTimeout": "最長逾時（秒）",
   "workflows.settings.retention": "保留",

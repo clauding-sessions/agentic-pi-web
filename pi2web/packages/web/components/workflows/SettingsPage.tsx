@@ -135,6 +135,7 @@ export function SettingsPage() {
             <NumberField label={t("workflows.settings.maxConcurrent")} value={settings.maxConcurrentExecutions} min={1} max={64} onChange={(value) => patch({ maxConcurrentExecutions: value })} />
             <NumberField label={t("workflows.settings.maxQueue")} value={settings.maxQueueLength} min={1} max={100_000} onChange={(value) => patch({ maxQueueLength: value })} />
             <NumberField label={t("workflows.settings.maxTimeout")} value={settings.maxExecutionTimeout} min={1} max={7 * 86_400} onChange={(value) => patch({ maxExecutionTimeout: value })} />
+            <NumberField label={t("workflows.settings.maxAgentProcesses")} value={settings.maxAgentProcesses} min={1} max={64} onChange={(value) => patch({ maxAgentProcesses: value })} />
           </section>
 
           <section className="wf-card" aria-labelledby="wf-set-retention">

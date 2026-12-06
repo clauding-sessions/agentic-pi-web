@@ -40,6 +40,8 @@ export interface GlobalSettings {
   pruneAgentSessions: boolean;
   providerRateLimits: Record<string, { requestsPerMinute: number }>;
   showWorkflowSessionsInSidebar: boolean;
+  /** Agent nodes' pi processes at once; a start over it waits within the node's time limit. */
+  maxAgentProcesses: number;
 }
 
 export interface AuditEntry {

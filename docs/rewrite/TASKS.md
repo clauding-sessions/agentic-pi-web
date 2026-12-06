@@ -1018,6 +1018,10 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - OAuth2-Rücksprung: RFC-6749-Fehlercodes in der Meldung (`packages/workflows/src/http/oauth2-errors.ts`, Token-Fehler tragen ihn in `details.oauthError`), Tests in `oauth2-routes.test.ts`.
     - Ein Transkript-Konverter: `modules/chat/.../session-markdown.ts` liegt jetzt als `@pi2web/session-files/markdown`, der zweite in `modules/sessions` ist weg; der Pi-Session-Node nutzt Pi Webs Grenzen.
     - `apply_patch` in `writtenFiles`: Regel in `@pi2web/shared/apply-patch-paths`, Werkzeugnamen in `@pi2web/shared/tool-names` (aus dem Web hierher verschoben); Chat und Agent-Node nutzen beide. Tests in `apply-patch-paths.test.ts` und `written-files.test.mjs`.
+  - **Stand (Teil 3):** T9.3/6 erledigt.
+    - Workflow-Pool im ProcessManager (`packages/server/src/process-pool.ts`): eigenes Limit aus `maxAgentProcesses` (Workflows › Settings), außerhalb von `P2W_MAX_PROCESSES`; ein voller Pool beendet erst eine untätige Agent-Session, sonst wartet der Start bis zum Zeitlimit des Nodes (`CreateAgentSessionInput.wait`), dann `agent_timeout`.
+    - Behoben: eine gemerkte Session verlor ihre Datei, wenn pi für sie nicht startete (`agent-driver.ts`, `fresh`).
+    - Tests: `process-pool.test.ts`, `src/workflow-agent-pool.integration.test.ts` (echtes pi).
 - [ ] **T14.9 Plugin-Prozess für Workflow-Plugins** (T9.5/3, W4)
 - [ ] **T14.10 Code-Node in der OS-Sandbox** (T11.1/3, W3)
 - [ ] **T14.11 Remote**

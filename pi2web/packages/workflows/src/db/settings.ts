@@ -16,6 +16,8 @@ export interface GlobalWorkflowSettings {
   pruneAgentSessions: boolean;
   providerRateLimits: Record<string, { requestsPerMinute: number }>;
   showWorkflowSessionsInSidebar: boolean;
+  /** pi processes of agent nodes at once, apart from the chats' limit; a start over it waits (T9.3/6). */
+  maxAgentProcesses: number;
 }
 
 export function defaultTimezone(): string {
@@ -37,6 +39,7 @@ export const DEFAULT_GLOBAL_SETTINGS: Readonly<GlobalWorkflowSettings> = Object.
   pruneAgentSessions: false,
   providerRateLimits: {},
   showWorkflowSessionsInSidebar: true,
+  maxAgentProcesses: 5,
 });
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
@@ -74,6 +77,7 @@ export function normalizeGlobalSettings(input: Partial<GlobalWorkflowSettings>, 
     showWorkflowSessionsInSidebar: typeof input.showWorkflowSessionsInSidebar === "boolean"
       ? input.showWorkflowSessionsInSidebar
       : base.showWorkflowSessionsInSidebar,
+    maxAgentProcesses: clampInt(input.maxAgentProcesses, 1, 64, base.maxAgentProcesses),
   };
 }
 
