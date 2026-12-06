@@ -5,6 +5,7 @@
 // goes. `summary` drops every body. Iterative throughout: a linear session is
 // one chain thousands of entries deep. Ported from Pi Web's lib/project-tree.ts.
 import { withoutMessageSignatures } from "@pi2web/shared/message-signatures";
+import { isRecord } from "@pi2web/shared/is-record";
 import type { SessionEntry } from "./files.ts";
 
 /** The navigator still walks the tree recursively: deeper nodes are flattened. */
@@ -32,8 +33,6 @@ export interface SummaryTreeNode {
   branchPreview?: BranchPreview;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 const time = (entry: SessionEntry) => (typeof entry.timestamp === "string" ? Date.parse(entry.timestamp) : NaN) || 0;
 
 /** pi's SessionManager.getTree(): an orphan is a root; the latest label of an entry wins, an empty one clears it. */

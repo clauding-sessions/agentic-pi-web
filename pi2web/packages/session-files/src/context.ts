@@ -5,6 +5,7 @@
 import { getThinkingPreview, getTurnAnchors, type TurnAnchorMessage } from "@pi2web/shared/message-display";
 import { withoutMessageSignatures } from "@pi2web/shared/message-signatures";
 import { normalizeToolCalls } from "@pi2web/shared/normalize";
+import { isRecord } from "@pi2web/shared/is-record";
 import type { SessionEntry } from "./files.ts";
 
 export const MAX_TOOL_RESULT_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -30,9 +31,6 @@ export interface BuildContextOptions {
   /** For the lazy URLs of historical tool-result images. */
   sessionId?: string;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** Entries that render as a message of their own: they spend the `tail` budget, tool traffic does not. */
 function countsTowardTail(entry: SessionEntry): boolean {

@@ -5,6 +5,9 @@
 // relation entries are the ones Pi Web wrote (`pi-web:*` custom entries); the
 // bridge (T7.3) writes the same, so old and new sessions read alike.
 import { SUBAGENT_META_TYPE, SUBAGENT_RESULT_TYPE, SUBAGENT_STATUS_TYPE } from "@pi2web/shared/subagent";
+import { isRecord } from "@pi2web/shared/is-record";
+import { SIDE_META_TYPE } from "@pi2web/shared/side-chat";
+import { WORKFLOW_BUILDER_META_TYPE, WORKFLOW_RUN_META_TYPE } from "@pi2web/shared/workflow-session";
 
 export interface RelationMeta {
   subagent?: { parentSessionId: string; profile: string; description: string; status: SubagentStatus };
@@ -37,12 +40,6 @@ export interface ScanTotals {
   meta?: RelationMeta | undefined;
 }
 
-export const SIDE_META_TYPE = "pi-web:side";
-export const WORKFLOW_RUN_META_TYPE = "pi-web:workflow-run";
-export const WORKFLOW_BUILDER_META_TYPE = "pi-web:workflow-builder";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 const str = (value: unknown, fallback: string) => (typeof value === "string" ? value : fallback);
 
 export const newTotals = (): ScanTotals => ({ messageCount: 0, firstMessage: "" });

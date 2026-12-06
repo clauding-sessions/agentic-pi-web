@@ -8,9 +8,9 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { open, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { basename } from "node:path";
+import { isRecord } from "@pi2web/shared/is-record";
 import { HEADER_MAX_BYTES, listSessionFiles } from "./files.ts";
 import { foldEntry, newTotals, readRelationMeta, type ScanTotals, type ScannedSession } from "./scan-rules.ts";
-
 
 interface ResumePoint {
   ino: number;
@@ -34,9 +34,6 @@ const INDEX_FORMAT_VERSION = 1;
 const PERSIST_DELAY_MS = 5_000;
 const SAMPLE_BYTES = 512;
 const MAX_CONCURRENT_SCANS = 10;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function parseLine(line: string): Record<string, unknown> | null {
   if (!line.trim()) return null;

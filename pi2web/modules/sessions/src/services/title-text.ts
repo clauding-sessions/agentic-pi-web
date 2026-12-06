@@ -1,5 +1,6 @@
 // The text side of a session's automatic title (from Pi Web's session-title):
 // what the title model is asked, and how its answer becomes a title.
+import { isRecord } from "@pi2web/shared/is-record";
 
 export const TITLE_SYSTEM_PROMPT = "You name chat sessions from a transcript. Reply with the title only.";
 const MAX_TITLE_LENGTH = 80;
@@ -18,9 +19,6 @@ Requirements:
 - Use 4-12 words for space-separated languages, or 8-24 characters for CJK text when practical.
 - Do not call any tools.
 - Return only the title as plain text, with no quotes, label, markdown, or explanation.`;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** A user message's text, with images as a placeholder; "" when it has neither. */
 export function messageText(content: unknown): string {

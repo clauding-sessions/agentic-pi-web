@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { open, readdir, readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { isRecord } from "@pi2web/shared/is-record";
 
 export interface SessionDirConfig {
   /** The user's home, for a `~` in pi's `sessionDir` setting. */
@@ -54,9 +55,6 @@ export interface SessionContents {
 export const CURRENT_SESSION_VERSION = 3;
 /** A header longer than this is no header. */
 export const HEADER_MAX_BYTES = 64 * 1024;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function expandHome(path: string, home: string): string {
   if (path === "~") return home;

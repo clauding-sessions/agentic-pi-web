@@ -5,9 +5,7 @@
 import { existsSync } from "node:fs";
 import { findSessionFile, readSessionCached, sessionsDir } from "@pi2web/session-files";
 import { ServiceError, type ServerContext, type SessionProcess } from "@pi2web/server";
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
+import { isRecord } from "@pi2web/shared/is-record";
 
 /** Sessions the user named since the server started: an automatic title never goes over theirs. */
 export const userNamed = new Set<string>();

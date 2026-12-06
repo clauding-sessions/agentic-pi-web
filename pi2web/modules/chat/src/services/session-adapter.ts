@@ -8,6 +8,7 @@
 // it goes out, in the order prompts were sent. See docs/event-adapter.md.
 import { RpcCommandError, type RpcCommand, type UiRequest, type UiResponse } from "@pi2web/pi-rpc";
 import type { ExitReason, ProcessManager, SessionProcess } from "@pi2web/server";
+import { isRecord } from "@pi2web/shared/is-record";
 import { isNestedToolEvent, toClientEvent, type ClientEvent } from "./events.ts";
 import { ExtensionDisplay } from "./extension-ui.ts";
 import { ParkedPrompts, isCompactionBusy, mergeRecalled, type Recalled } from "./queue.ts";
@@ -43,9 +44,6 @@ export interface AdapterOptions {
   /** Expands the composer's # session references (session-reference.ts). */
   expandReferences?: (text: string) => Promise<string>;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 export class SessionAdapter {
   readonly proc: SessionProcess;

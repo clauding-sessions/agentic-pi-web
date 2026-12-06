@@ -3,6 +3,7 @@
 // reads them unchanged. Pure functions; the adapter and the stream use them.
 // See docs/event-adapter.md.
 import { withoutContentSignatures, withoutMessageSignatures } from "@pi2web/shared/message-signatures";
+import { isRecord } from "@pi2web/shared/is-record";
 
 export type ClientEvent = { type: string } & Record<string, unknown>;
 
@@ -20,10 +21,6 @@ const OMITTED = new Set([
   // A `!` command's output per chunk: the adapter sends `bash_output` snapshots.
   "bash_execution_update",
 ]);
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 
 /**
  * A tool call another tool made while it ran (`ctx.executeTool()`, which

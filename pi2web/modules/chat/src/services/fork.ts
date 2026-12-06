@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
 import { RpcCommandError } from "@pi2web/pi-rpc";
 import { ServiceError, type ProcessManager, type SessionProcess } from "@pi2web/server";
 import type { z } from "zod";
+import { isRecord } from "@pi2web/shared/is-record";
 import type { SessionAdapter } from "./session-adapter.ts";
 import { SessionIdSchema, type CloneCommandSchema, type ForkCommandSchema } from "../models/schemas.ts";
 
@@ -21,9 +22,6 @@ export interface CopyResult {
   /** Fork only: the text of the message forked from, for the copy's composer. */
   text?: string;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
  * Forks or clones the session `adapter` serves. Refused while it works: pi's

@@ -3,12 +3,10 @@
 // this as a `message_start` snapshot, as Pi Web's server sent the SDK's own.
 // Blocks keep pi's shape (`partialJson` while a call's arguments stream); the
 // browser normalizes them (lib/normalize.ts there).
+import { isRecord } from "@pi2web/shared/is-record";
 
 type Block = Record<string, unknown> & { type: string };
 type Message = Record<string, unknown> & { content: Block[] };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 export class ReplyBuilder {
   private message: Message | undefined;

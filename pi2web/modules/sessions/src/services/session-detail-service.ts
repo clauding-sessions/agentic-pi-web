@@ -26,6 +26,7 @@ import {
   type SessionEntry,
 } from "@pi2web/session-files";
 import { isRemotePath } from "@pi2web/shared/remote-ids";
+import { isRecord } from "@pi2web/shared/is-record";
 import { readLiveSession, type LiveSession } from "./live.ts";
 
 export interface DetailOptions {
@@ -46,9 +47,6 @@ export interface ContextOptions {
 
 const DEFAULT_TAIL = 50;
 const MAX_TAIL = 1000;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /**
  * A freshness token for the page's view cache: the file's fingerprint, the

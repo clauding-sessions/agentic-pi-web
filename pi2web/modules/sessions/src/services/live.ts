@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { findSessionFile, parseSessionLines, readSessionCached, sessionContents, sessionsDir, type SessionContents, type SessionEntry } from "@pi2web/session-files";
 import type { ServerContext, SessionProcess } from "@pi2web/server";
 import { parseRemoteSessionId, remotePath } from "@pi2web/shared/remote-ids";
+import { isRecord } from "@pi2web/shared/is-record";
 
 export interface LiveSession {
   id: string;
@@ -15,9 +16,6 @@ export interface LiveSession {
   /** pi runs this session now. */
   live: boolean;
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The session `id`, or undefined when neither a file nor a running pi has it. */
 export async function readLiveSession(ctx: ServerContext, id: string): Promise<LiveSession | undefined> {

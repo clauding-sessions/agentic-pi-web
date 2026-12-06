@@ -8,6 +8,7 @@
 // PC's folder and model here (T12.8/1); a delegated one is named after its task.
 import type { ServerContext, SessionProcess } from "@pi2web/server";
 import type { SessionCatalog } from "@pi2web/session-files";
+import { isRecord } from "@pi2web/shared/is-record";
 import { ModelRef, type TitleSettingsStore } from "../models/title-settings-store.ts";
 import { renameSession } from "./rename.ts";
 import { answerText, messageText, parseGeneratedTitle, titleInput, TITLE_SYSTEM_PROMPT } from "./title-text.ts";
@@ -15,9 +16,6 @@ import { answerText, messageText, parseGeneratedTitle, titleInput, TITLE_SYSTEM_
 const TITLE_TIMEOUT_MS = 90_000;
 /** Title runs at once; a session started while all are busy keeps no title. */
 const MAX_CONCURRENT = 4;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The model pi runs the session with, as `get_state` names it. */
 async function sessionModel(proc: SessionProcess): Promise<ModelRef | undefined> {

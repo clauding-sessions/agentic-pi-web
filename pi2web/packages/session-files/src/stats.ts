@@ -3,8 +3,9 @@
 // `usage` entries (cache warming is billed but never in the context). The
 // summarized history stays in the file, so the totals only grow. Ported from
 // Pi Web's lib/session-stats.ts.
+import { isRecord } from "@pi2web/shared/is-record";
+import { SIDE_META_TYPE } from "@pi2web/shared/side-chat";
 import type { SessionEntry } from "./files.ts";
-import { SIDE_META_TYPE } from "./scan-rules.ts";
 
 export interface SessionFileStats {
   userMessages: number;
@@ -16,8 +17,6 @@ export interface SessionFileStats {
   cost: number;
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : 0);
 
 function addUsage(stats: SessionFileStats, usage: unknown): void {
