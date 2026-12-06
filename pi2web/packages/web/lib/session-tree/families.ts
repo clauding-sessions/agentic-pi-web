@@ -3,7 +3,8 @@
 import type { SessionFamily } from "../sessions/session-family";
 import { type SessionUiFamilyState, type SessionUiState, storedProjectName } from "@pi2web/shared/ui-state";
 import { workspaceKeyOf } from "../navigation/workspace-memory";
-import type { SessionTreeInput, SidebarFamilyStatus, SidebarProject } from "./types";
+import { parseRemotePath } from "@pi2web/shared/remote-ids";
+import type { SessionTreeInput, SidebarDevice, SidebarFamilyStatus, SidebarProject } from "./types";
 
 export type FamilyFlagsInput = Pick<SessionTreeInput, "uiState" | "runningIds" | "awaitingIds" | "disconnectedIds" | "unreadIds" | "selectedSessionId">;
 
@@ -178,15 +179,25 @@ export function createProjectResolver(
   currentProject: { key: string; root: string } | null,
 ) {
   const roots = new Map<string, string>();
-  const devices = new Map<string, { name: string; online: boolean }>();
+  const devices = new Map<string, SidebarDevice>();
   const projects = new Map<string, SidebarProject>();
+
+  // A remote folder without a session here (pinned, current) takes its PC from the key, and its name from the PC's other folders.
+  const deviceOf = (key: string): SidebarDevice | undefined => {
+    const known = devices.get(key);
+    if (known) return known;
+    const deviceId = parseRemotePath(key)?.deviceId;
+    if (!deviceId) return undefined;
+    for (const device of devices.values()) if (device.id === deviceId) return device;
+    return { id: deviceId, name: deviceId, online: false };
+  };
 
   return {
     noteFamily(family: SessionFamily) {
       const key = familyProjectKey(family);
       if (!roots.has(key)) roots.set(key, familyProjectRoot(family));
       const remote = family.root.remote;
-      if (remote && !devices.has(key)) devices.set(key, { name: remote.deviceName, online: remote.online });
+      if (remote && !devices.has(key)) devices.set(key, { id: remote.deviceId, name: remote.deviceName, online: remote.online });
     },
     get(key: string): SidebarProject {
       const cached = projects.get(key);
@@ -205,7 +216,7 @@ export function createProjectResolver(
         customName,
         pinned: pinnedEntry !== undefined,
         current,
-        ...(devices.has(key) ? { device: devices.get(key) } : {}),
+        ...(deviceOf(key) ? { device: deviceOf(key) } : {}),
       };
       projects.set(key, project);
       return project;

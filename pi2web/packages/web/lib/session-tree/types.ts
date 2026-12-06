@@ -40,7 +40,7 @@ export const RECENT_SECTIONS: readonly RecentSection[] = ["today", "yesterday", 
 export type SidebarRowKind =
   | "pinned-header" | "session" | "pinned-more" | "group" | "group-more" | "group-empty"
   | "recent-header" | "spacer" | "footer-open" | "footer-archived" | "archive-group"
-  | "workflow-runs" | "workflow-runs-all";
+  | "workflow-runs" | "workflow-runs-all" | "device";
 
 /**
  * The sidebar's two row sizes, app/globals.css's --row-height and
@@ -53,7 +53,7 @@ export const ROW_SIZES: Record<SidebarLayout, { regular: number; compact: number
 };
 
 function rowHeightsFor({ regular, compact }: { regular: number; compact: number }): Record<SidebarRowKind, number> {
-  return { "pinned-header": regular, session: regular, "pinned-more": compact, group: regular, "group-more": compact, "group-empty": regular, "recent-header": regular, spacer: 8, "footer-open": regular, "footer-archived": regular, "archive-group": regular, "workflow-runs": regular, "workflow-runs-all": compact };
+  return { "pinned-header": regular, session: regular, "pinned-more": compact, group: regular, "group-more": compact, "group-empty": regular, "recent-header": regular, spacer: 8, "footer-open": regular, "footer-archived": regular, "archive-group": regular, "workflow-runs": regular, "workflow-runs-all": compact, device: regular };
 }
 
 /**
@@ -82,8 +82,11 @@ export const PINNED_MORE_KEY = "pinned";
  * `name` is what the sidebar shows: the user's display name for the project
  * (`customName`, from its group menu's Rename…), else its folder's name.
  */
-/** `device`: the remote PC whose folder this is (T12.4); its name leads the group's header. */
-export interface SidebarProject { key: string; root: string; name: string; customName: string | null; pinned: boolean; current: boolean; device?: { name: string; online: boolean } }
+/** `device`: the remote PC whose folder this is (T12.4); the group sits under the PC's own header row. */
+export interface SidebarProject { key: string; root: string; name: string; customName: string | null; pinned: boolean; current: boolean; device?: SidebarDevice }
+
+/** A remote PC in the sidebar (T12.4/2): its id, name, and whether it is connected. */
+export interface SidebarDevice { id: string; name: string; online: boolean }
 
 /** `disconnected`: a remote session whose PC is out of reach; pi works on there. */
 export interface SidebarFamilyStatus { running: boolean; awaiting: boolean; unread: boolean; selected: boolean; transient: boolean; disconnected?: boolean }
@@ -98,6 +101,8 @@ export type SidebarRow =
   | { kind: "session"; key: string; family: SessionFamily; context: SessionRowContext; project: SidebarProject; status: SidebarFamilyStatus }
   | { kind: "pinned-more"; key: "pinned-more"; hidden: number; canShowLess: boolean; nextShown: number }
   | { kind: "group"; key: string; project: SidebarProject; expanded: boolean; running: number; awaiting: number; unread: number }
+  // A remote PC's header over its folders' groups (T12.4/2); `count` is its folders.
+  | { kind: "device"; key: `device:${string}`; device: SidebarDevice; count: number; expanded: boolean; running: number; awaiting: number; unread: number }
   | { kind: "group-more"; key: string; projectKey: string; hidden: number; canShowLess: boolean; nextShown: number }
   | { kind: "group-empty"; key: string; project: SidebarProject }
   | { kind: "recent-header"; key: `recent:${RecentSection}`; section: RecentSection; count: number; collapsed: boolean; running: number; awaiting: number; unread: number }
@@ -137,6 +142,8 @@ export interface SessionTreeInput {
   recent?: RecentListInput;
   /** [agentic-fork] Projects whose "Workflow runs" header is open (folded by default). */
   workflowRunsExpanded?: ReadonlySet<string>;
+  /** Remote PCs (device ids) whose header is folded (open by default). */
+  devicesCollapsed?: ReadonlySet<string>;
 }
 
 /** [agentic-fork] Shown at most in a project's open "Workflow runs" (06-pi-agent.md §10). */

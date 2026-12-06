@@ -747,7 +747,26 @@ a.session-tree-main {
   text-overflow: ellipsis;
 }
 
-/* A remote PC's name before its folder (T12.4). */
+/* A remote PC's header over its folders (T12.4/2): a section label in the
+   pinned header's look, the PC's name as written; its folders' rows sit one
+   step in. */
+.session-tree-device-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.session-tree-device.is-offline .session-tree-device-name {
+  color: var(--text-dim);
+}
+
+.session-tree-row.is-on-device {
+  --session-tree-inset-left: 16px;
+}
+
+/* A remote PC's name before its folder in the archive view (T12.4). */
 .session-tree-group-device {
   flex: none;
   max-width: 45%;

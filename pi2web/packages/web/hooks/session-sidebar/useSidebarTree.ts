@@ -32,7 +32,7 @@ interface Options {
 
 export function useSidebarTree({ list, uiState, uiStateSynced, applyUiStateRequest, unreadSessionIds, selectedSessionId, selectedProject, prefs, archiveMounted }: Options) {
   const { allSessions, runningSessionIds, awaitingInputSessionIds, remoteDisconnectedSessionIds, loading, sessionDetailsLoaded } = list;
-  const { groupExpansion, setGroupExpansion, pinnedCollapsed, listMode, recentCollapsed, archiveCollapsed, workflowRunsExpanded } = prefs;
+  const { groupExpansion, setGroupExpansion, pinnedCollapsed, listMode, recentCollapsed, archiveCollapsed, workflowRunsExpanded, devicesCollapsed } = prefs;
   // Project groups: the groups kept open for the page after they stopped
   // being current (keepOutgoingGroupOpen; never saved) and how many families
   // "show more" has revealed per group (SHOW_MORE_STEP a click), beside the
@@ -110,7 +110,8 @@ export function useSidebarTree({ list, uiState, uiStateSynced, applyUiStateReque
     listMode,
     recent: recentList,
     workflowRunsExpanded, // [agentic-fork]
-  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, remoteDisconnectedSessionIds, unreadSessionIds, selectedSessionId, currentProject, shownGroupExpansion, moreShown, pinnedCollapsed, listMode, recentList, workflowRunsExpanded]);
+    devicesCollapsed,
+  }), [allSessions, uiState, runningSessionIds, awaitingInputSessionIds, remoteDisconnectedSessionIds, unreadSessionIds, selectedSessionId, currentProject, shownGroupExpansion, moreShown, pinnedCollapsed, listMode, recentList, workflowRunsExpanded, devicesCollapsed]);
   // Built while the archive view is rendered, its way out included: it
   // leaves as it was, not empty.
   const archiveCollapsedSet = useMemo(() => new Set(archiveCollapsed), [archiveCollapsed]);

@@ -55,7 +55,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T12.1 | 5 |  | 2 |
 | T12.2 | 9 |  | 1 |
 | T12.3 | 8 |  | 3 |
-| T12.4 | 9 |  | 4 |
+| T12.4 | 8 |  | 5 |
 | T12.5 | 8 |  | 2 |
 | T12.6 | 10 |  | 2 |
 | T12.7 | 10 |  | 2 |
@@ -70,7 +70,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.9 | 4 |  |  |
 | T14.10 | 4 |  |  |
 | T14.11 | 8 |  |  |
-| **Summe** | **181** | **20** | **87** |
+| T14.12 | 1 |  |  |
+| **Summe** | **181** | **20** | **88** |
 
 ---
 
@@ -357,7 +358,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 
 ### T12.4 Remote im Orchestrator-UI
 - **T12.4/1** · offen · Namensräume für Remote-Daten: Session-ID `remote.<Gerät>.<Session>` und Ordner `/@remote/<Gerät>/<Pfad>` (in `@pi2web/shared/remote-ids`), statt `<Gerät>:<Session>` aus dem Bedrohungsmodell. Beide passen durch die vorhandenen Schemas für IDs und Pfade, und keine lokale Session und kein lokaler Pfad kann so aussehen. Die Routen des Remote-Moduls stehen vorn und reichen lokale IDs und Pfade unverändert weiter.
-- **T12.4/2** · offen · „Gruppiert nach PC“ heißt: Jeder Ordner eines PCs ist eine eigene Gruppe der Sidebar, deren Kopf den Namen des PCs trägt (offline gedimmt). Eine eigene Ebene „PC“ über den Ordnern gibt es nicht.
+- **T12.4/2** · erledigt (T14.12) · „Gruppiert nach PC“ heißt: Jeder Ordner eines PCs ist eine eigene Gruppe der Sidebar, deren Kopf den Namen des PCs trägt (offline gedimmt). Eine eigene Ebene „PC“ über den Ordnern gibt es nicht. Seit T14.12 stehen die Ordner eines PCs unter einer eigenen Zeile für den PC (T14.12/1).
 - **T12.4/3** · offen · Dateien und Git des Remote-PCs nur lesend: Dateibaum, Datei lesen, Download bis 64 MiB, Git-Status und Diff. Hochladen, neuer Ordner, Verschieben und Löschen antworten 409. Es gibt keine Live-Beobachtung, keine HTML-Vorschau, keine Worktrees und einen leeren @-Index. Das Projekt einer Remote-Session ist ihr erlaubter Ordner auf dem PC.
 - **T12.4/4** · offen · Lesen geht über Methoden des Kontrollkanals (Protokoll 1.2: `sessions.list`, `session.read`, `files.list`, `files.text`, `files.bytes`, `git.status`, `git.diff`), in Stücken bis 512 KiB, nicht über den Transferkanal. Der Runner prüft jeden Pfad gegen seine erlaubten Ordner (reale Pfade).
 - **T12.4/5** · erledigt (T14.11) · Rechte und Ordner eines PCs zeigt die Oberfläche nur an (Settings › Remote, Sandbox-Anzeige im Composer). `set_sandbox`, `get_tools` und `set_tools` antworten bei Remote-Sessions mit 409. Die Werkzeugauswahl gilt nur beim Start. Ist auf dem PC die Sandbox Pflicht, zeigt der Composer „an, mit Netz“. Seit T14.11 gehen `get_tools`, `set_tools`, `get_sandbox` und `set_sandbox` über die Kontrollmethoden `session.tools.*` und `session.sandbox.*` (Protokoll 1.5) an das pi der Session auf dem PC; der PC behält seine Regeln (T14.11/3).
@@ -499,3 +500,4 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T14.11/6** · offen · Die Suche fragt alle verbundenen PCs mit Runner ab 1.5 gleichzeitig; jeder PC sucht in den Sessions seiner freigegebenen Ordner mit denselben Regeln (höchstens 500 Dateien, 3 s, 30 Treffer). Ein PC, der nicht binnen 5 s antwortet, fehlt, und die Antwort gilt als unvollständig. Die Treffer von hier und von den PCs werden nach letzter Änderung der Session sortiert und auf 30 gekürzt. Ein Treffer in einer Session, die in der zuletzt gelesenen Liste des PCs fehlt, entfällt.
 - **T14.11/7** · offen · `remote_task` wartet im Vordergrund höchstens `wait_timeout` Sekunden (Vorgabe 30 Minuten, aufgerundet auf ganze Sekunden), im Hintergrundmodus gar nicht. Danach läuft die Remote-Session weiter; Stop in der delegierenden Session erreicht sie nicht mehr, gestoppt wird sie in ihrer eigenen Session (Sidebar unter dem PC). Werkzeuge zum Nachfragen oder Steuern wie `get_subagent_result` und `steer_subagent` gibt es für Remote-Tasks nicht; der Bericht kommt von selbst. Er geht als Nachricht (`pi2web:remote-task-notification`) über denselben Weg wie der eines Subagents in die delegierende Session, die dafür neu gestartet wird, wenn ihr pi beendet ist. Eine Session ohne Datei kann nicht delegieren.
 - **T14.11/8** · offen · Nach einem Neustart folgt der Orchestrator offenen Delegationen, sobald ihr PC verbunden ist (alle 15 s versucht): Ein Lauf, der noch geht, wird übernommen und abgewartet; einer, der inzwischen endete, wird aus der Session gelesen (Antworten seit der letzten Nutzernachricht). Hat der Nutzer in der Remote-Session inzwischen selbst geschrieben, berichtet der Orchestrator den letzten Lauf. Eine Delegation, deren PC 30 Tage nicht zurückkommt, wird ohne Bericht verworfen. Beim Herunterfahren endende Läufe bleiben offen und berichten nach dem nächsten Start; ein Bericht kann so doppelt ankommen, wenn der Orchestrator mitten in der Zustellung stoppt.
+- **T14.12/1** · offen · Die Zeile eines PCs steht dort, wo sein erster Ordner in der Reihenfolge der Gruppen stünde; seine übrigen Ordner rücken zu ihr auf, auch aus dem Band der angehefteten Projekte. Die Ordner eines PCs lassen sich nicht ziehen (die Reihenfolge unter dem PC folgt der Projektliste); die PC-Zeile selbst auch nicht. Zugeklappte PCs merkt sich der Browser (`pi2web:devices-collapsed`), nicht der Server; zugeklappt zeigt die Zeile, was in seinen Ordnern läuft. Ein angehefteter Ordner ohne Session hier nimmt den PC aus seinem Pfad und dessen Namen von den anderen Ordnern des PCs, sonst die Geräte-Id. Die Liste „Zuletzt“ und das Archiv haben keine PC-Ebene; das Archiv zeigt den PC weiter im Gruppenkopf.

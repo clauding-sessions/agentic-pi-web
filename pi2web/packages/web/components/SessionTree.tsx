@@ -60,6 +60,8 @@ export interface SessionTreeProps {
   onToggleRecentSection?(section: RecentSection): void;
   /** [agentic-fork] A project's "Workflow runs" header. */
   onToggleWorkflowRuns?(projectKey: string): void;
+  /** A remote PC's header (T12.4/2). */
+  onToggleDevice?(deviceId: string): void;
   onArchiveFamily(family: SessionFamily): void;
   onRestoreFamily(family: SessionFamily): void;
   onOpenRowMenu(row: SessionRow, anchor: SidebarMenuAnchor, opener: HTMLElement | null): void;
@@ -145,7 +147,7 @@ export function SessionTree(props: SessionTreeProps): ReactNode {
   const groupsPerBand = useMemo(() => {
     const count = { pinned: 0, other: 0 };
     for (const row of rows) {
-      if (row.kind === "group") count[row.project.pinned ? "pinned" : "other"]++;
+      if (row.kind === "group" && !row.project.device) count[row.project.pinned ? "pinned" : "other"]++;
     }
     return count;
   }, [rows]);
@@ -247,8 +249,8 @@ export function SessionTree(props: SessionTreeProps): ReactNode {
                     height={height}
                     menuOpen={menuOpen}
                     renaming={renaming}
-                    // A header that is a name field is no handle to drag.
-                    canDrag={canMoveGroups && !renaming && groupsPerBand[row.project.pinned ? "pinned" : "other"] > 1}
+                    // A header that is a name field is no handle to drag; a PC's folders stay under the PC.
+                    canDrag={canMoveGroups && !renaming && !row.project.device && groupsPerBand[row.project.pinned ? "pinned" : "other"] > 1}
                     dragPhase={dragView?.projectKey === row.project.key ? dragView.phase : null}
                     drag={groupDrag.handlers}
                     handlers={handlersRef}

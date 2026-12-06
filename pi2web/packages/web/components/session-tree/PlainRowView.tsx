@@ -1,11 +1,13 @@
 // The sidebar tree's rows with at most one control: the pinned and date
-// section headers, "show more" / "show less", a project's workflow runs, an
-// empty group, and the footer links.
+// section headers, a remote PC's header, "show more" / "show less", a
+// project's workflow runs, an empty group, and the footer links.
 import { memo } from "react";
 import { Link } from "@/components/Link"; // [agentic-fork]
 import { useI18n } from "@/hooks/useI18n";
 import { PINNED_MORE_KEY, type RecentSection, type SidebarRow } from "@/lib/session-tree/types";
+import { isRemotePath } from "@pi2web/shared/remote-ids";
 import type { SessionTreeHandlers } from "../SessionTree";
+import { ActivitySummary } from "../SessionTreeBadges";
 import { ArchiveIcon, ChevronIcon, FolderPlusIcon } from "../SidebarIcons";
 
 const RECENT_SECTION_LABELS = {
@@ -31,8 +33,24 @@ export const PlainRowView = memo(function PlainRowView({
 }) {
   const { t } = useI18n();
   const style = { top, height };
+  // A remote folder's rows sit one step in, under its PC's header (T12.4/2).
+  const onDevice = "projectKey" in row && isRemotePath(row.projectKey) ? " is-on-device" : "";
 
   switch (row.kind) {
+    case "device": {
+      const { device } = row;
+      const title = device.online ? device.name : `${device.name} · ${t("sidebar.remoteOffline")}`;
+      return (
+        <div className={`session-tree-row session-tree-pinned-header session-tree-device${device.online ? "" : " is-offline"}`} style={style} data-row-key={row.key}>
+          <button type="button" className="session-tree-pinned-toggle" aria-expanded={row.expanded} title={title} onClick={() => handlers.current.onToggleDevice?.(device.id)}>
+            <ChevronIcon size={12} strokeWidth={3} className={`session-tree-chevron${row.expanded ? " is-open" : ""}`} />
+            <span className="session-tree-device-name">{device.name}</span>
+            <span className="session-tree-pinned-count">· {row.count}</span>
+            {!row.expanded && <ActivitySummary running={row.running} awaiting={row.awaiting} unread={row.unread} t={t} />}
+          </button>
+        </div>
+      );
+    }
     case "pinned-header":
     case "recent-header": {
       // A date section is a section label like the pinned one, in its look.
@@ -83,7 +101,7 @@ export const PlainRowView = memo(function PlainRowView({
     case "group-more": {
       const moreKey = row.kind === "pinned-more" ? PINNED_MORE_KEY : row.projectKey;
       return (
-        <div className="session-tree-row session-tree-more" style={style} data-row-key={row.key}>
+        <div className={`session-tree-row session-tree-more${onDevice}`} style={style} data-row-key={row.key}>
           {row.hidden > 0 && (
             <button
               type="button"
@@ -110,7 +128,7 @@ export const PlainRowView = memo(function PlainRowView({
     // [agentic-fork] A project's workflow sessions, folded: a section header like the pinned one.
     case "workflow-runs":
       return (
-        <div className="session-tree-row session-tree-pinned-header session-tree-workflow-runs" style={style} data-row-key={row.key}>
+        <div className={`session-tree-row session-tree-pinned-header session-tree-workflow-runs${onDevice}`} style={style} data-row-key={row.key}>
           <button
             type="button"
             className="session-tree-pinned-toggle"
@@ -132,13 +150,13 @@ export const PlainRowView = memo(function PlainRowView({
     // [agentic-fork] The rest of a project's workflow sessions live in Workflows › Executions.
     case "workflow-runs-all":
       return (
-        <div className="session-tree-row session-tree-group-more" style={style} data-row-key={row.key}>
+        <div className={`session-tree-row session-tree-group-more${onDevice}`} style={style} data-row-key={row.key}>
           <Link className="session-tree-more-toggle" href="/workflows/executions">{t("workflows.sidebar.allInExecutions", { count: row.hidden })}</Link>
         </div>
       );
     case "group-empty":
       return (
-        <div className="session-tree-row session-tree-group-empty" style={style} data-row-key={row.key}>
+        <div className={`session-tree-row session-tree-group-empty${row.project.device ? " is-on-device" : ""}`} style={style} data-row-key={row.key}>
           <span className="session-tree-group-empty-label">{t("sidebar.noLiveSessions")}</span>
           {!row.project.pinned && (
             <button

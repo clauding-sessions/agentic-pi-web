@@ -49,6 +49,7 @@ export const SessionRowView = memo(function SessionRowView({
     status.selected ? "is-selected" : "",
     status.running ? "is-running" : "",
     context === "archive" ? "is-archived" : "",
+    context === "group" && row.project.device ? "is-on-device" : "",
     menuOpen ? "is-menu-open" : "",
     confirming ? "is-confirming" : "",
     renaming ? "is-renaming" : "",

@@ -225,6 +225,7 @@ export function SessionSidebar({ selectedSessionId, onSelectSession, onSelectSid
     onTogglePinned: folds.handleTogglePinned,
     onToggleRecentSection: folds.handleToggleRecentSection,
     onToggleWorkflowRuns: prefs.toggleWorkflowRuns, // [agentic-fork]
+    onToggleDevice: prefs.toggleDevice,
     onArchiveFamily: archive.archiveFamily,
     onRestoreFamily: archive.restoreFamily,
     onOpenRowMenu: menu.openRowMenu,

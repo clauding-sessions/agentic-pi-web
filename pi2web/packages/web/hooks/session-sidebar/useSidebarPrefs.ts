@@ -15,7 +15,7 @@ import {
   loadSidebarTab,
   type SidebarTab,
 } from "@/lib/session-sidebar/sidebar-prefs";
-import { loadWorkflowRunsExpanded, saveWorkflowRunsExpanded } from "@/lib/session-sidebar/sidebar-storage";
+import { loadDevicesCollapsed, loadWorkflowRunsExpanded, saveDevicesCollapsed, saveWorkflowRunsExpanded } from "@/lib/session-sidebar/sidebar-storage";
 
 export function useSidebarPrefs() {
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>(() => loadSidebarTab());
@@ -48,6 +48,18 @@ export function useSidebarPrefs() {
     });
   }, []);
 
+  // Remote PCs whose header is folded (open by default); remembered in this browser (T12.4/2).
+  const [devicesCollapsed, setDevicesCollapsed] = useState<ReadonlySet<string>>(() => new Set(loadDevicesCollapsed()));
+  const toggleDevice = useCallback((deviceId: string) => {
+    setDevicesCollapsed((previous) => {
+      const next = new Set(previous);
+      if (next.has(deviceId)) next.delete(deviceId);
+      else next.add(deviceId);
+      saveDevicesCollapsed(next);
+      return next;
+    });
+  }, []);
+
   return {
     sidebarTab, setSidebarTab,
     filesCollapsed, setFilesCollapsed,
@@ -58,6 +70,7 @@ export function useSidebarPrefs() {
     recentCollapsed, setRecentCollapsed,
     archiveCollapsed, setArchiveCollapsed,
     workflowRunsExpanded, toggleWorkflowRuns,
+    devicesCollapsed, toggleDevice,
   };
 }
 

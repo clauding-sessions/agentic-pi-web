@@ -10,7 +10,7 @@ import { ChevronIcon, MoreIcon, PinIcon, PlusIcon } from "../SidebarIcons";
 import { RenameInput } from "./RowEditors";
 
 /**
- * A project's header: its toggle (chevron, device, name, pin, and while
+ * A project's header: its toggle (chevron, name, pin, and while
  * folded what runs in it), "+" for a new session and ⋯. It can be dragged
  * within its band, or be the field for the project's display name.
  */
@@ -45,6 +45,7 @@ export const GroupRowView = memo(function GroupRowView({
   const className = [
     "session-tree-row session-tree-group",
     project.current ? "is-current" : "",
+    project.device ? "is-on-device" : "",
     menuOpen ? "is-active" : "",
     dragPhase === "armed" ? "is-drag-armed" : "",
   ].filter(Boolean).join(" ");
@@ -97,7 +98,6 @@ export const GroupRowView = memo(function GroupRowView({
             column of its own, so the name starts where the session titles
             below it do and every header's chevron lines up. */}
         <ChevronIcon size={12} strokeWidth={3} className={`session-tree-chevron${expanded ? " is-open" : ""}`} />
-        <DeviceLabel project={project} t={t} />
         <span className="session-tree-group-name">{project.name}</span>
         {project.pinned && <PinIcon size={10} className="session-tree-group-pin" label={t("sidebar.pinnedProject")} />}
         {!expanded && <ActivitySummary running={row.running} awaiting={row.awaiting} unread={row.unread} t={t} />}

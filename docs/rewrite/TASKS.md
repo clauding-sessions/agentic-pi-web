@@ -1075,7 +1075,9 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
     - Offene Delegationen in `delegations.json` (`models/delegation-store.ts`); `delegation-reports.ts` folgt ihnen nach einem Neustart wieder und berichtet.
     - Abweichungen T14.11/7–8. Tests: `delegation-reports.integration.test.ts` (echter Runner und pi: Hintergrund, abgelaufene Wartezeit, Neustart mit beendetem und laufendem Lauf), `delegation.test.ts`.
   - **Ergebnis:** Alle Remote-Punkte der Durchsicht sind umgesetzt: Update wartet auf arbeitende Sessions, Node-Hinweis, Tunnel-Anleitung, Titel auf dem PC, Monatsbudget, Werkzeuge und Sandbox, Modelle vor dem Start, Fork/Klonen/`navigate_tree`/Export/#-Verweise/Suche, `remote_task` im Hintergrund und über einen Neustart. Protokoll 1.5. Löschen von Remote-Sessions bleibt 409 (entschieden). Abweichungen T14.11/1–8.
-- [ ] **T14.12 Ebene „PC“ in der Sidebar** (T12.4/2)
+- [x] **T14.12 Ebene „PC“ in der Sidebar** (T12.4/2)
+  - **Ergebnis:** Neue Zeilenart `device` über den Ordnern eines PCs (`packages/web/lib/session-tree/devices.ts`, `build.ts` mit `pushGroupRows`), zuklappbar mit Laufzählern; die Zeilen darunter rücken ein (`is-on-device`). T12.4/2 erledigt, Abweichung T14.12/1.
+    - Tests: `session-tree.test.mjs` (Reihenfolge, Zuklappen, angehefteter Ordner ohne Session), `remote.e2e.test.ts` (PC-Zeile in der echten Oberfläche).
 - [ ] **T14.13 Auf Remote-PCs schreiben und Worktrees** (T12.4/3)
 - [ ] **T14.14 Rest**
   - T11.1/2 (Remote-Bilder auf Klick), T11.1/5 (KaTeX per Override), T5.2/1 (`--ignore-submodules=dirty`).

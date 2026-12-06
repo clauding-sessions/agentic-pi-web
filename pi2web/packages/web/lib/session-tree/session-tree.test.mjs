@@ -143,23 +143,50 @@ test("folded headers split running and awaiting families, pinned section include
   assert.equal(group.unread, 1);
 });
 
-test("a remote PC's folder is its own group with the PC's name; a disconnected run is flagged", () => {
-  const remote = "/@remote/d-abcdefghijkl/home/u/app";
+test("a remote PC's folders sit under one header for the PC, at its first folder's place; a disconnected run is flagged", () => {
+  const box = "d-abcdefghijkl";
+  const app = `/@remote/${box}/home/u/app`;
+  const lib = `/@remote/${box}/home/u/lib`;
+  const device = { deviceId: box, deviceName: "Build box", online: false };
   const sessions = [
-    session("local"),
-    session("remote.d-abcdefghijkl.r1", { project: remote, remote: { deviceId: "d-abcdefghijkl", deviceName: "Build box", online: false } }),
+    session("remote.d-abcdefghijkl.r1", { project: app, remote: device, modified: "2026-01-03T00:00:00.000Z" }),
+    session("local", { modified: "2026-01-02T00:00:00.000Z" }),
+    session("remote.d-abcdefghijkl.r2", { project: lib, remote: device, modified: "2026-01-01T00:00:00.000Z" }),
   ];
-  const model = buildSessionTree(input({
+  const build = (devicesCollapsed) => buildSessionTree(input({
     sessions,
     runningIds: new Set(["remote.d-abcdefghijkl.r1"]),
     disconnectedIds: new Set(["remote.d-abcdefghijkl.r1"]),
-    groupExpansion: { [remote]: true, "/work/alpha": true },
+    groupExpansion: { [app]: true, [lib]: true, "/work/alpha": true },
+    devicesCollapsed,
   }));
-  const devices = new Map(model.rows.filter((item) => item.kind === "group").map((group) => [group.project.name, group.project.device]));
-  assert.deepEqual(Object.fromEntries(devices), { app: { name: "Build box", online: false }, alpha: undefined });
+  const model = build(undefined);
+  const heads = model.rows.filter((row) => row.kind === "device" || row.kind === "group").map((row) => (row.kind === "device" ? `pc:${row.device.name}:${row.count}` : row.project.name));
+  assert.deepEqual(heads, ["pc:Build box:2", "app", "lib", "alpha"], "the PC's folders together, under the PC, where its newest folder is");
+  const header = model.rows.find((row) => row.kind === "device");
+  assert.deepEqual(header.device, { id: box, name: "Build box", online: false });
+  assert.equal(header.expanded, true);
   const rows = model.rows.filter((item) => item.kind === "session");
   assert.equal(rows.find((row) => row.family.root.id === "remote.d-abcdefghijkl.r1").status.disconnected, true);
   assert.equal(rows.find((row) => row.family.root.id === "local").status.disconnected, undefined);
+
+  const folded = build(new Set([box]));
+  const pc = folded.rows.find((row) => row.kind === "device");
+  assert.equal(pc.expanded, false);
+  assert.equal(pc.running, 1, "a folded PC shows what runs in its folders");
+  assert.deepEqual(folded.rows.filter((row) => row.kind === "group").map((row) => row.project.name), ["alpha"]);
+});
+
+test("a remote folder with no session here still sits under its PC", () => {
+  const box = "d-abcdefghijkl";
+  const pinned = `/@remote/${box}/srv/data`;
+  const model = buildSessionTree(input({
+    sessions: [session("remote.d-abcdefghijkl.r1", { project: `/@remote/${box}/home/u/app`, remote: { deviceId: box, deviceName: "Build box", online: true } })],
+    uiState: uiState({ projects: { [pinned]: { root: pinned, pinnedAt: 1 } } }),
+  }));
+  const groups = model.rows.filter((row) => row.kind === "group");
+  assert.deepEqual(groups.map((row) => [row.project.name, row.project.device?.name]), [["data", "Build box"], ["app", "Build box"]]);
+  assert.equal(model.rows.filter((row) => row.kind === "device").length, 1);
 });
 
 test("family ids list the root first, then every subagent", () => {

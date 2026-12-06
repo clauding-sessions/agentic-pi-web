@@ -132,7 +132,7 @@ test("a remote PC's session in the real UI: reply, extension dialogs, the PC in 
   await waitFor(page, (t) => t.includes("answers: Green true Ada my note"), "the notification");
 
   // The sidebar: the PC's folder is a group headed by the PC's name.
-  assert.ok((await countUntil(page, ".session-tree-group-device:has-text('Build box')", (n) => n > 0)) > 0, "the PC's name in the sidebar");
+  assert.ok((await countUntil(page, ".session-tree-device-name:has-text('Build box')", (n) => n > 0)) > 0, "the PC's name in the sidebar");
 
   // The PC out of reach: pi works on there, the row says so.
   const { sessions } = await json(ui.api("/api/sessions"));

@@ -32,6 +32,7 @@ import {
   isGroupExpanded,
   timeOf,
 } from "./families";
+import { deviceSegments, isDeviceExpanded } from "./devices";
 import { shownMoreFor, visibleFamilies } from "./show-more";
 
 export function sessionRow(
@@ -206,43 +207,24 @@ export function buildSessionTree(input: SessionTreeInput): SessionTreeModel {
     return { rows, projects: orderedProjects, archivedCount, unorderedKeysByBand, projectKeysToRecord };
   }
 
-  for (const [index, project] of orderedProjects.entries()) {
+  // A remote PC's folders follow its header row (T12.4/2); a folded PC hides them.
+  for (const [index, segment] of deviceSegments(orderedProjects).entries()) {
     // A gap between two groups, open or folded (#1338): headers right on the
     // rows above them read as one list.
-    if (index > 0) rows.push({ kind: "spacer", key: `group-spacer:${project.key}` });
-    // [agentic-fork] Workflow sessions fold into one header below the project's own sessions.
-    const allGroupFamilies = projectFamilies.get(project.key) ?? [];
-    const groupFamilies = allGroupFamilies.filter((family) => !isWorkflowFamily(family));
-    const workflowFamilies = allGroupFamilies.filter(isWorkflowFamily);
-    const expanded = isGroupExpanded(project, input.groupExpansion);
-    const { running, awaiting, unread } = activityCounts(allGroupFamilies, input);
-    rows.push({ kind: "group", key: `group:${project.key}`, project, expanded, running, awaiting, unread });
-
-    if (expanded && workflowFamilies.length > 0) {
-      if (groupFamilies.length > 0) {
-        const { visible, revealed, nextShown } = visibleFamilies(groupFamilies, GROUP_VISIBLE_LIMIT, shownMoreFor(input.moreShown, project.key), input);
-        for (const family of visible) rows.push(sessionRow(family, "group", project, input));
-        const more = moreRowState(groupFamilies.length, visible.length, revealed);
-        if (more) rows.push({ kind: "group-more", key: `more:${project.key}`, projectKey: project.key, ...more, nextShown });
-      }
-      // The open session's row shows: its header opens with it.
-      const selected = input.selectedSessionId;
-      const open = (input.workflowRunsExpanded?.has(project.key) ?? false)
-        || (selected !== null && workflowFamilies.some((family) => familyIds(family).includes(selected)));
-      rows.push({ kind: "workflow-runs", key: `workflow-runs:${project.key}`, projectKey: project.key, count: workflowFamilies.length, expanded: open, ...activityCounts(workflowFamilies, input) });
-      if (open) for (const family of workflowFamilies.slice(0, WORKFLOW_RUNS_VISIBLE_LIMIT)) rows.push(sessionRow(family, "group", project, input));
-      if (open && workflowFamilies.length > WORKFLOW_RUNS_VISIBLE_LIMIT) {
-        rows.push({ kind: "workflow-runs-all", key: `workflow-runs-all:${project.key}`, projectKey: project.key, hidden: workflowFamilies.length - WORKFLOW_RUNS_VISIBLE_LIMIT });
-      }
-    } else if (expanded) {
-      if (groupFamilies.length === 0) {
-        rows.push({ kind: "group-empty", key: `empty:${project.key}`, project });
-      } else {
-        const { visible, revealed, nextShown } = visibleFamilies(groupFamilies, GROUP_VISIBLE_LIMIT, shownMoreFor(input.moreShown, project.key), input);
-        for (const family of visible) rows.push(sessionRow(family, "group", project, input));
-        const more = moreRowState(groupFamilies.length, visible.length, revealed);
-        if (more) rows.push({ kind: "group-more", key: `more:${project.key}`, projectKey: project.key, ...more, nextShown });
-      }
+    if ("project" in segment) {
+      if (index > 0) rows.push({ kind: "spacer", key: `group-spacer:${segment.project.key}` });
+      pushGroupRows(rows, segment.project, projectFamilies.get(segment.project.key) ?? [], input);
+      continue;
+    }
+    const { device, projects: folders } = segment;
+    if (index > 0) rows.push({ kind: "spacer", key: `group-spacer:device:${device.id}` });
+    const expanded = isDeviceExpanded(device, input.devicesCollapsed);
+    const counts = activityCounts(folders.flatMap((project) => projectFamilies.get(project.key) ?? []), input);
+    rows.push({ kind: "device", key: `device:${device.id}`, device, count: folders.length, expanded, ...counts });
+    if (!expanded) continue;
+    for (const [folderIndex, project] of folders.entries()) {
+      if (folderIndex > 0) rows.push({ kind: "spacer", key: `group-spacer:${project.key}` });
+      pushGroupRows(rows, project, projectFamilies.get(project.key) ?? [], input);
     }
   }
 
@@ -253,6 +235,43 @@ export function buildSessionTree(input: SessionTreeInput): SessionTreeModel {
   if (archivedCount > 0) rows.push({ kind: "footer-archived", key: "footer-archived", count: archivedCount });
 
   return { rows, projects: orderedProjects, archivedCount, unorderedKeysByBand, projectKeysToRecord };
+}
+
+/** One project's group: its header, and while open its sessions (workflow sessions folded under their own header). */
+function pushGroupRows(rows: SidebarRow[], project: SidebarProject, allGroupFamilies: readonly SessionFamily[], input: SessionTreeInput): void {
+  // [agentic-fork] Workflow sessions fold into one header below the project's own sessions.
+  const groupFamilies = allGroupFamilies.filter((family) => !isWorkflowFamily(family));
+  const workflowFamilies = allGroupFamilies.filter(isWorkflowFamily);
+  const expanded = isGroupExpanded(project, input.groupExpansion);
+  const { running, awaiting, unread } = activityCounts(allGroupFamilies, input);
+  rows.push({ kind: "group", key: `group:${project.key}`, project, expanded, running, awaiting, unread });
+
+  if (expanded && workflowFamilies.length > 0) {
+    if (groupFamilies.length > 0) {
+      const { visible, revealed, nextShown } = visibleFamilies(groupFamilies, GROUP_VISIBLE_LIMIT, shownMoreFor(input.moreShown, project.key), input);
+      for (const family of visible) rows.push(sessionRow(family, "group", project, input));
+      const more = moreRowState(groupFamilies.length, visible.length, revealed);
+      if (more) rows.push({ kind: "group-more", key: `more:${project.key}`, projectKey: project.key, ...more, nextShown });
+    }
+    // The open session's row shows: its header opens with it.
+    const selected = input.selectedSessionId;
+    const open = (input.workflowRunsExpanded?.has(project.key) ?? false)
+      || (selected !== null && workflowFamilies.some((family) => familyIds(family).includes(selected)));
+    rows.push({ kind: "workflow-runs", key: `workflow-runs:${project.key}`, projectKey: project.key, count: workflowFamilies.length, expanded: open, ...activityCounts(workflowFamilies, input) });
+    if (open) for (const family of workflowFamilies.slice(0, WORKFLOW_RUNS_VISIBLE_LIMIT)) rows.push(sessionRow(family, "group", project, input));
+    if (open && workflowFamilies.length > WORKFLOW_RUNS_VISIBLE_LIMIT) {
+      rows.push({ kind: "workflow-runs-all", key: `workflow-runs-all:${project.key}`, projectKey: project.key, hidden: workflowFamilies.length - WORKFLOW_RUNS_VISIBLE_LIMIT });
+    }
+  } else if (expanded) {
+    if (groupFamilies.length === 0) {
+      rows.push({ kind: "group-empty", key: `empty:${project.key}`, project });
+    } else {
+      const { visible, revealed, nextShown } = visibleFamilies(groupFamilies, GROUP_VISIBLE_LIMIT, shownMoreFor(input.moreShown, project.key), input);
+      for (const family of visible) rows.push(sessionRow(family, "group", project, input));
+      const more = moreRowState(groupFamilies.length, visible.length, revealed);
+      if (more) rows.push({ kind: "group-more", key: `more:${project.key}`, projectKey: project.key, ...more, nextShown });
+    }
+  }
 }
 
 /**
