@@ -87,6 +87,11 @@ export interface ModelRegistryView {
   getProvider(id: string): ProviderView | undefined;
   getProviderAuthStatus(id: string): { configured: boolean; source?: string };
   getProviderAuth(id: string): Promise<ProviderAuthResult | undefined>;
+  getProviderDisplayName(id: string): string;
+  /** Reads models.json again; with `allowNetwork`, fetches the remote catalogs (all, or `providers`) first. */
+  refresh(options?: { allowNetwork?: boolean; force?: boolean; providers?: readonly string[]; signal?: AbortSignal }): Promise<{ aborted: boolean; errors: ReadonlyMap<string, Error> }>;
+  getRegisteredNativeProvider?(id: string): unknown;
+  getRegisteredProviderConfig?(id: string): unknown;
 }
 
 /** pi's dialog options, as far as the bridge sets them. */

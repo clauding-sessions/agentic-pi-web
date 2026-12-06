@@ -94,22 +94,14 @@ test("the defaults: only a model the selector offers, written as pi's Ctrl+S wri
   assert.equal((await call("/api/models/default", { provider: "alpha" }, "PUT")).status, 400);
 });
 
-test("the catalog refresh runs pi's own command once for presses at once, and not offline", async (t) => {
-  const runs: string[][] = [];
-  const { call, json } = await setup(t, {
-    cli: async (args) => {
-      runs.push([...args]);
-      await new Promise((r) => setTimeout(r, 50));
-      return { code: 0, stdout: "", stderr: "" };
-    },
-  });
-  const [a, b] = await Promise.all([json(call("/api/models/refresh", {})), json(call("/api/models/refresh", { provider: "zeta" }))]);
-  assert.deepEqual([a.body, b.body], [{ completed: true, changed: false }, { completed: true, changed: false }]);
-  assert.deepEqual(runs, [["update", "--models"]]);
+test("the catalog refresh runs in pi's bridge: without one it says so, offline it never asks", async (t) => {
+  const { call, json } = await setup(t);
+  // The fake pi has no bridge; the real pass is in models-settings.integration.test.ts.
+  assert.deepEqual((await json(call("/api/models/refresh", { provider: "zeta" }))).body, { completed: false, changed: false, reason: "runtime" });
+  assert.equal((await call("/api/models/refresh", { provider: "-rf" })).status, 400);
   process.env.PI_OFFLINE = "1";
   t.after(() => delete process.env.PI_OFFLINE);
   assert.deepEqual((await json(call("/api/models/refresh", {}))).body, { completed: false, changed: false, reason: "offline" });
-  assert.equal(runs.length, 1);
 });
 
 test("models.json: read leniently, saved checked; a file pi cannot read is never replaced", async (t) => {

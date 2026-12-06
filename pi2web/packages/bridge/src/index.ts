@@ -5,6 +5,9 @@
 // started by hand with it stays a plain pi.
 import { connect } from "node:net";
 import { listProviders, queryUsage } from "./auth.ts";
+import { AuthFlows } from "./auth-login.ts";
+import { fetchCatalogs, providerNames, reloadModels } from "./models-catalog.ts";
+import { knownProviderIds, piDeviceId, piRuntime } from "./pi-runtime.ts";
 import { BridgeError, Peer } from "./channel.ts";
 import { CommandRunner } from "./commands.ts";
 import { checkToolCall } from "./permissions.ts";
@@ -19,7 +22,7 @@ import { ModelSource } from "./model-source.ts";
 import { takeBridgeConfig, type BridgeConfig } from "./config.ts";
 import { loadChosenMcp } from "./mcp.ts";
 import type { ExtensionApi, ExtensionContext, SessionStartEvent } from "./pi-api.ts";
-import { BRIDGE_COMMAND, BRIDGE_PROTOCOL, HANDSHAKE_TIMEOUT_MS, MODEL_EVENT, TO_BRIDGE, TO_SERVER, type BridgeSession } from "./protocol.ts";
+import { AUTH_EVENT, BRIDGE_COMMAND, BRIDGE_PROTOCOL, HANDSHAKE_TIMEOUT_MS, MODEL_EVENT, TO_BRIDGE, TO_SERVER, type BridgeSession } from "./protocol.ts";
 
 export default async function bridge(pi: ExtensionApi): Promise<void> {
   const config = takeBridgeConfig();
@@ -57,7 +60,25 @@ export default async function bridge(pi: ExtensionApi): Promise<void> {
     peer = await connectPeer(config, sessionOf(event, ctx), (channel) => {
       channel.handle(TO_BRIDGE.ping, () => ({ pong: true }));
       channel.handle(TO_BRIDGE.systemPrompt, () => ({ systemPrompt: ctx.getSystemPrompt() }));
-      channel.handle(TO_BRIDGE.authProviders, () => ({ providers: listProviders(ctx.modelRegistry) }));
+      channel.handle(TO_BRIDGE.authProviders, async () => ({ providers: listProviders(ctx.modelRegistry, await knownProviderIds()) }));
+      channel.handle(TO_BRIDGE.providerNames, (params) => providerNames(ctx.modelRegistry, params));
+      channel.handle(TO_BRIDGE.modelsFetch, (params) => fetchCatalogs(ctx.modelRegistry, params));
+      channel.handle(TO_BRIDGE.modelsReload, () => reloadModels(ctx.modelRegistry));
+      // Logins run in the control process; their credential stays in pi (auth-login.ts).
+      let deviceId = "";
+      const logins = new AuthFlows({
+        runtime: piRuntime,
+        deviceId: () => deviceId,
+        registry: () => ctx.modelRegistry,
+        notify: (flowId, event) => channel.notify(AUTH_EVENT, { flowId, event }),
+      });
+      channel.handle(TO_BRIDGE.authLogin, async (params) => {
+        deviceId ||= await piDeviceId(ctx.cwd);
+        return logins.login(params);
+      });
+      channel.handle(TO_BRIDGE.authAnswer, (params) => logins.answer(params));
+      channel.handle(TO_BRIDGE.authCancel, (params) => logins.cancel(params));
+      channel.onClose(() => logins.close());
       channel.handle(TO_BRIDGE.providerUsage, (params) => {
         const providerId = (params as { providerId?: unknown } | undefined)?.providerId;
         if (typeof providerId !== "string") throw new BridgeError("bad_request", "Unsupported provider.");

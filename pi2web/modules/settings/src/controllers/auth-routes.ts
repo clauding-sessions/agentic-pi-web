@@ -1,6 +1,6 @@
 // Provider accounts (T6.2, PLAN §8 E30):
 //   GET    /api/auth/providers                OAuth and API-key provider lists
-//   POST   /api/auth/api-key/:provider        { apiKey } save | DELETE remove
+//   POST   /api/auth/api-key/:provider        { apiKey, serverUrl? } save (serverUrl: llama.cpp) | DELETE remove
 //   POST   /api/auth/logout/:provider         OAuth logout
 //   GET    /api/auth/login/:provider          the login's events (SSE) | POST { token, code } the user's answer
 //   POST   /api/provider-usage/query          { providerId } usage quotas
@@ -23,7 +23,8 @@ export function authRoutes(app: App, accounts: ProviderAccounts): void {
 
   app.post("/api/auth/api-key/:provider", async (c) => {
     const provider = providerParam(c.req.param("provider"));
-    await accounts.saveApiKey(provider, (await readJson(c, ApiKeyBody)).apiKey);
+    const { apiKey, serverUrl } = await readJson(c, ApiKeyBody);
+    await accounts.saveApiKey(provider, apiKey, serverUrl);
     return c.json({ success: true });
   });
 
@@ -52,7 +53,7 @@ export function authRoutes(app: App, accounts: ProviderAccounts): void {
   app.post("/api/auth/login/:provider", async (c) => {
     const provider = providerParam(c.req.param("provider"));
     const { token, code } = await readJson(c, AnswerBody);
-    accounts.answer(provider, token, code);
+    await accounts.answer(provider, token, code);
     return c.json({ ok: true, provider });
   });
 

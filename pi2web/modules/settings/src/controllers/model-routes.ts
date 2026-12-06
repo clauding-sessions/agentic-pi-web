@@ -1,13 +1,15 @@
 // Settings › Models, the model switches and the defaults:
 //   GET/PUT /api/models/enabled   the `enabledModels` switches
 //   PUT     /api/models/default   the model / reasoning level new sessions start with (pi's Ctrl+S)
-//   POST    /api/models/refresh   pi's remote catalogs, fetched now (`pi update --models`)
+//   POST    /api/models/refresh   { provider? } pi's remote catalogs, fetched now (all, or the provider's)
 // The folder passes the same check as every settings request (checkedCwd).
 import { z } from "zod";
 import { checkedCwd, type FileScope } from "@pi2web/files";
 import { readJson, readQuery, type App } from "@pi2web/server";
-import { DefaultEdit, EnabledEdit, OptionalCwd, Ref } from "../models/schemas.ts";
+import { DefaultEdit, EnabledEdit, OptionalCwd, ProviderId } from "../models/schemas.ts";
 import type { ModelSettingsService } from "../services/model-settings-service.ts";
+
+const RefreshBody = z.object({ provider: ProviderId.optional() });
 
 export function modelRoutes(app: App, models: ModelSettingsService, scope: FileScope): void {
   app.get("/api/models/enabled", async (c) => {
@@ -27,8 +29,7 @@ export function modelRoutes(app: App, models: ModelSettingsService, scope: FileS
   });
 
   app.post("/api/models/refresh", async (c) => {
-    // An empty body means every provider; pi's command refreshes them all anyway.
-    await readJson(c, z.object({ provider: Ref.optional() })).catch(() => ({}));
-    return c.json(await models.refresh());
+    // `{}` means every provider.
+    return c.json(await models.refresh((await readJson(c, RefreshBody)).provider));
   });
 }

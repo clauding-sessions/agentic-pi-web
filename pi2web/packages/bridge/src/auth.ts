@@ -20,8 +20,11 @@ const USAGE_ENDPOINTS: Readonly<Record<string, string>> = {
 };
 const MAX_USAGE_BYTES = 65_536;
 
-/** pi's registry has no list of providers: those with models of any type, plus those extensions registered. */
-export function listProviders(registry: ModelRegistryView): ProviderInfo[] {
+/**
+ * pi's registry has no list of providers: those with models of any type, those extensions registered, and
+ * `known` (every provider of pi's runtime, pi-runtime.ts), so one whose catalog is empty before a login is listed too.
+ */
+export function listProviders(registry: ModelRegistryView, known: readonly string[] = []): ProviderInfo[] {
   const counts = new Map<string, number>();
   for (const model of registry.getAll()) counts.set(model.provider, (counts.get(model.provider) ?? 0) + 1);
   const ids = new Set(counts.keys());
@@ -33,6 +36,7 @@ export function listProviders(registry: ModelRegistryView): ProviderInfo[] {
     }
   }
   for (const id of registry.getRegisteredProviderIds()) ids.add(id);
+  for (const id of known) ids.add(id);
   const out: ProviderInfo[] = [];
   for (const id of [...ids].sort()) {
     const provider = registry.getProvider(id);

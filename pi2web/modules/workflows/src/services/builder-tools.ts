@@ -23,7 +23,7 @@ const DEFINITIONS: Record<BuilderToolName, Omit<WorkflowToolDef, "name" | "timeo
   node_types_list: { label: "List node types", description: "All node types: type, name, description, group (trigger, agent, subnode, flow, transform, action, core), ports.", parameters: { type: "object", properties: { category: { type: "string", description: "Only this group, e.g. trigger or subnode" } } } },
   node_type_get: { label: "Get node type", description: "One node type with all its parameters (properties, defaults, options, displayOptions).", parameters: { type: "object", properties: { type: { type: "string", description: "e.g. pi.agent or core.if" } }, required: ["type"] } },
   agent_profiles_list: { label: "List agent profiles", description: "The person's own agent profiles (Settings › Agents), usable as Pi Agent nodes and subagents.", parameters: { type: "object", properties: { cwd: cwdParameter } } },
-  models_list: { label: "List models", description: "Models with configured credentials, as provider/model, with reasoning support.", parameters: empty },
+  models_list: { label: "List models", description: "Models with configured credentials, as provider/model, with reasoning support and price (US dollars per million input and output tokens) where pi knows it.", parameters: empty },
   skills_list: { label: "List skills", description: "Skills a session in the folder can load.", parameters: { type: "object", properties: { cwd: cwdParameter } } },
   mcp_servers_list: { label: "List MCP servers", description: "MCP servers configured in mcp.json (global, and the project's when trusted).", parameters: { type: "object", properties: { cwd: cwdParameter } } },
   projects_list: { label: "List projects", description: "Project folders Pi2Web knows, newest first; a Pi Agent's cwd must be one of them.", parameters: empty },
@@ -80,7 +80,7 @@ export interface BuilderLists {
   options: EditorOptions;
   profiles?: AgentProfiles | undefined;
   skills?: SkillList | undefined;
-  models(): Promise<{ provider: string; id: string; name?: string; reasoning?: boolean; contextWindow?: number }[]>;
+  models(): Promise<{ provider: string; id: string; name?: string; reasoning?: boolean; contextWindow?: number; cost?: { input: number; output: number } }[]>;
 }
 
 /** One call of a builder tool other than the test run; the answer is the tool's text. */
@@ -114,6 +114,7 @@ export async function builderCall(builder: WorkflowBuilder, workflowId: string, 
         ...(model.name ? { name: model.name } : {}),
         reasoning: model.reasoning === true,
         ...(model.contextWindow ? { contextWindow: model.contextWindow } : {}),
+        ...(model.cost && (model.cost.input > 0 || model.cost.output > 0) ? { usdPerMillionTokens: { input: model.cost.input, output: model.cost.output } } : {}),
       })));
     case "skills_list": {
       const cwd = await lists.options.folderOrHome(parsed(Cwd, params).cwd);

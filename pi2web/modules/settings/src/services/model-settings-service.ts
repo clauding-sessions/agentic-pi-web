@@ -87,9 +87,9 @@ export class ModelSettingsService {
     };
   }
 
-  /** pi's remote catalogs, fetched now (`pi update --models`). */
-  refresh() {
-    return refreshCatalogs(this.#ctx);
+  /** pi's remote catalogs, fetched now: all, or the provider's. */
+  refresh(provider?: string) {
+    return refreshCatalogs(this.#ctx, provider);
   }
 
   async #load(cwd: string | undefined): Promise<Context> {

@@ -83,6 +83,21 @@ export const TO_BRIDGE = {
   /** `{ providerId }` → UsageAnswer: the provider's own usage endpoint, asked with pi's credential inside pi. */
   providerUsage: "auth.usage",
   /**
+   * AuthLoginRequest → `{}` once pi stored the credential: the provider's own login (pi's ModelRuntime), its steps
+   * and questions as AUTH_EVENT. Fails with `cancelled` or `failed` and pi's message.
+   */
+  authLogin: "auth.login",
+  /** `{ flowId, promptId, value }` → `{}`: the answer to an open question of a login. */
+  authAnswer: "auth.answer",
+  /** `{ flowId }` → `{}`: the login stops; nothing is stored. */
+  authCancel: "auth.cancel",
+  /** `{ ids }` → `{ names: Record<string, string> }`: pi's display names of these providers. */
+  providerNames: "auth.providerNames",
+  /** `{ providers? }` → ModelsRefreshAnswer: pi's catalogs fetched now (all, or these providers), then models.json read again. */
+  modelsFetch: "models.fetch",
+  /** → `{}`: models.json and pi's stored catalogs read again, without the network (an open session sees a change). */
+  modelsReload: "models.reload",
+  /**
    * `{ action: "navigate_tree", targetId }` → `{ token }`: a session action pi gives only to commands, prepared to run
    * when the server sends the prompt `/${BRIDGE_COMMAND} <token>` (commands.ts).
    */
@@ -191,6 +206,31 @@ export interface ProviderInfo {
   oauthName?: string;
   status: { configured: boolean; source?: string };
   modelCount: number;
+}
+
+export interface AuthLoginRequest {
+  flowId: string;
+  providerId: string;
+  type: "oauth" | "api_key";
+}
+
+/** A login's step as the server sees it (pi-ai's AuthEvent, and its questions with an id to answer). */
+export type AuthFlowEvent =
+  | { type: "info"; message: string; links?: { url: string; label?: string }[] }
+  | { type: "auth_url"; url: string; instructions?: string }
+  | { type: "device_code"; userCode: string; verificationUri: string; intervalSeconds?: number; expiresInSeconds?: number }
+  | { type: "progress"; message: string }
+  | { type: "prompt"; promptId: string; kind: "text" | "secret" | "select" | "manual_code"; message: string; placeholder?: string; options?: { id: string; label: string }[] }
+  /** The question was settled another way (the browser came back to pi's callback): no answer is needed. */
+  | { type: "prompt_closed"; promptId: string };
+
+/** A login's steps, from the bridge to the server: `{ flowId, event }`. */
+export const AUTH_EVENT = "auth.event";
+
+export interface ModelsRefreshAnswer {
+  aborted: boolean;
+  /** Providers whose catalog could not be fetched, with pi's message. */
+  errors: { providerId: string; message: string }[];
 }
 
 export type UsageAnswer =

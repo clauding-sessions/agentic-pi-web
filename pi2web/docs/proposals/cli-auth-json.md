@@ -48,8 +48,11 @@ without a terminal.
 The same two as RPC commands (`get_auth_providers`, `login` with
 `extension_ui_request`-style prompts) would serve RPC clients equally well.
 
-## Until then
+## Since pi 1.8
 
-Pi2Web builds Settings › Providers after its bridge extension (T7.1): the
-extension context's `modelRegistry` answers names and auth status, and the
-login runs `pi auth login` in a pseudo-terminal.
+pi's SDK exports `ModelRuntime`. Pi2Web's bridge extension creates one in
+the control process and runs pi's own login with it (T14.3): every step and
+question goes to the server as an event, the answers come back over the
+bridge, pi stores the credential under its own lock. Pi2Web no longer needs
+this proposal; a CLI or RPC form would still serve clients without an
+extension.

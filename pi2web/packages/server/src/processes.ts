@@ -163,9 +163,9 @@ export class ProcessManager {
     return runCli ? runCli(args, options) : Promise.reject(new PiOnceError("pi is not available"));
   }
 
-  /** A long-running pi CLI command (`pi mcp login`, `pi auth login` in a terminal), followed and stopped by the caller; stopped at shutdown; not counted. */
-  spawnCli(args: readonly string[], options: { cwd: string; env?: Record<string, string>; terminal?: boolean }): ReturnType<typeof spawnPiCli> {
-    return spawnPiCli(this.stopped ? undefined : this.options.piPath, { ...this.options.env, ...options.env }, args, options.cwd, options.terminal);
+  /** A long-running pi CLI command (`pi mcp login`), followed and stopped by the caller; stopped at shutdown; not counted. */
+  spawnCli(args: readonly string[], options: { cwd: string; env?: Record<string, string> }): ReturnType<typeof spawnPiCli> {
+    return spawnPiCli(this.stopped ? undefined : this.options.piPath, { ...this.options.env, ...options.env }, args, options.cwd);
   }
 
   /** A short-lived pi in `cwd` for one question (`--no-session`; e.g. the skills a folder loads); not counted against the limit. */

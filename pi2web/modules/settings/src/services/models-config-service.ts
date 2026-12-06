@@ -1,8 +1,8 @@
 // Settings › Models, the models.json editor: pi's models.json read
 // leniently and saved whole (pi-config), the models.dev presets, a
 // provider's upstream model list, one request to a draft model
-// (model-probe.ts). pi reads models.json when it starts: after a save the
-// control process starts again; open sessions see the change after /reload.
+// (model-probe.ts). After a save every pi on this machine reads models.json
+// again (models-reload.ts).
 import { getAvailableModels } from "@pi2web/pi-rpc";
 import { ModelsJsonError, readModelsJson, writeModelsJson } from "@pi2web/pi-config";
 import { ServiceError, type ServerContext } from "@pi2web/server";
@@ -15,6 +15,7 @@ import { ImageMaxBytesError, checkImageMaxBytes } from "@pi2web/shared/model-ima
 import { ProviderEntryError, checkProviderEntries } from "@pi2web/shared/model-provider-check";
 import { readCapped } from "./http-fetch.ts";
 import { draftApiKey, probeModel } from "./model-probe.ts";
+import { reloadModels } from "./models-reload.ts";
 
 export const MODELS_DEV_URL = "https://models.dev/api.json";
 const CATALOG_TTL_MS = 60 * 60 * 1000;
@@ -64,7 +65,7 @@ export class ModelsConfigService {
     }
   }
 
-  /** Checks and saves the whole file; the control process starts again to read it. */
+  /** Checks and saves the whole file; every pi on this machine reads it again. */
   async save(config: Record<string, unknown>): Promise<void> {
     try {
       const normalized = normalizeContextWindowOverrides(config);
@@ -76,7 +77,7 @@ export class ModelsConfigService {
       if (error instanceof ModelsJsonError) throw new ServiceError("conflict", error.message);
       throw error;
     }
-    await this.#ctx.processes.close("control");
+    await reloadModels(this.#ctx);
   }
 
   /** models.dev presets matching the search, and the one recommended for the provider and base URL. */

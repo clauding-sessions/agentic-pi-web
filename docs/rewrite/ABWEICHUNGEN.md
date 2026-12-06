@@ -24,7 +24,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T2.1 |  | 1 |  |
 | T3.2 |  | 1 |  |
 | T3.3 |  | 1 |  |
-| T3.5 | 1 |  |  |
+| T3.5 |  |  | 1 |
 | T4.2 |  | 1 | 1 |
 | T4.3 | 3 |  | 2 |
 | T4.4 | 1 |  |  |
@@ -32,8 +32,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T5.2 | 1 |  |  |
 | T5.3 |  | 1 |  |
 | T5.4 | 1 | 2 |  |
-| T6.1 | 5 |  |  |
-| T6.2 | 5 |  |  |
+| T6.1 | 1 |  | 4 |
+| T6.2 |  |  | 5 |
 | T6.3 | 2 |  |  |
 | T6.4 | 2 |  | 1 |
 | T6.5 | 7 |  |  |
@@ -44,7 +44,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T8.1 | 6 |  | 2 |
 | T9.1 | 7 |  | 2 |
 | T9.2 | 8 | 1 | 1 |
-| T9.3 | 8 |  | 2 |
+| T9.3 | 7 |  | 3 |
 | T9.4 | 7 | 2 |  |
 | T9.5 | 10 |  | 1 |
 | T9.6 | 6 |  |  |
@@ -62,7 +62,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T12.8 | 7 |  |  |
 | T14.1 | 3 |  |  |
 | T14.2 | 1 |  |  |
-| **Summe** | **206** | **18** | **19** |
+| T14.3 | 2 |  |  |
+| **Summe** | **197** | **18** | **30** |
 
 ---
 
@@ -85,7 +86,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T3.3/1** · bestätigt (2026-12-01, PLAN §8 E7) · Ein Dialog in `session_start` lässt den Start sofort mit Begründung scheitern (pi 1.7 liest stdin erst danach, eine Antwort beendet pi); Dialoge mit `timeout` werden abgewartet. Fehlerbericht: `pi2web/docs/proposals/rpc-session-start-dialogs.md`.
 
 ### T3.5 Modelle (über RPC nicht erreichbar)
-- **T3.5/1** · offen · Eingebaute Provider erscheinen mit ihrer ID statt pi's Anzeigenamen (über RPC nicht erreichbar); siehe T6.1/1. Projekt-`settings.json` und pi's Modell-Ladefehler liest Pi2Web aus den Dateien (nur vertraute Ordner), den System-Prompt über die Bridge (T7.1).
+- **T3.5/1** · erledigt (T14.3) · Eingebaute Provider erschienen mit ihrer ID statt pi's Anzeigenamen (über RPC nicht erreichbar); seit T14.3 kommen die Namen über die Bridge (`auth.providerNames`), siehe T6.1/1. Projekt-`settings.json` und pi's Modell-Ladefehler liest Pi2Web aus den Dateien (nur vertraute Ordner), den System-Prompt über die Bridge (T7.1).
 
 ## Phase 4
 
@@ -123,18 +124,18 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 ## Phase 6
 
 ### T6.1 Modelle, models.json, Katalog
-- **T6.1/1** · offen · Eingebaute Provider heißen in den Listen mit ihrer ID (pi's Anzeigenamen sind über RPC nicht erreichbar); models.json-Provider mit ihrem `name`.
-- **T6.1/2** · offen · Nach dem Speichern von models.json oder einem Katalog-Refresh sehen offene Sessions die Änderung erst nach `/reload` oder ihrem nächsten Start; Pi Web sah sie bei der nächsten Modellwahl.
-- **T6.1/3** · offen · Der Katalog-Refresh holt immer alle Provider (pi's Befehl kennt keinen einzelnen).
-- **T6.1/4** · offen · Der Modelltest meldet keinen HTTP-Status (pi gibt ihn nicht aus) und kann Provider aus Extensions nicht testen (wie Pi Web).
+- **T6.1/1** · erledigt (T14.3) · Eingebaute Provider hießen in den Listen mit ihrer ID (pi's Anzeigenamen sind über RPC nicht erreichbar). Seit T14.3 fragt `/api/models` pi's Anzeigenamen über die Bridge des antwortenden Prozesses; ohne Bridge gelten die `name`s aus models.json.
+- **T6.1/2** · erledigt (T14.3) · Nach dem Speichern von models.json oder einem Katalog-Refresh sahen offene Sessions die Änderung erst nach `/reload`. Seit T14.3 liest jedes lokale pi sie sofort neu (Bridge `models.reload`, pi's `ModelRegistry.refresh`), auch nach einem Login.
+- **T6.1/3** · erledigt (T14.3) · Der Katalog-Refresh holte immer alle Provider (pi's Befehl kennt keinen einzelnen). Seit T14.3 läuft er im Kontrollprozess über die Bridge (`models.fetch`) und holt nur den gewählten Provider.
+- **T6.1/4** · erledigt (T14.3) · Der Modelltest meldete keinen HTTP-Status (pi gibt ihn nicht aus). Seit T14.3 lädt der Test-pi eine kleine Extension, die pi's `after_provider_response` mitschreibt; Provider aus Extensions testet er weiterhin nicht (wie Pi Web).
 - **T6.1/5** · offen · Discovery folgt keiner Weiterleitung (der Schlüssel ginge mit).
 
 ### T6.2 Anmeldung bei Providern
-- **T6.2/1** · offen · Provider, die weder Modelle haben noch von einer Extension registriert sind (z. B. ein dynamischer Katalog, der vor dem Login leer ist), fehlen in der Liste.
-- **T6.2/2** · offen · Der Login liest pi's Menschentext; ändert pi ihn, muss `login-output.ts` angepasst werden (Vorschlag an pi: `pi2web/docs/proposals/cli-auth-json.md`).
-- **T6.2/3** · offen · llama.cpp lässt sich hier nicht einrichten (pi's CLI hat keinen API-Key-Login dafür); es bleibt models.json.
-- **T6.2/4** · offen · Der Gerätecode kommt ohne Intervall und Ablaufzeit (pi druckt sie nicht).
-- **T6.2/5** · offen · Braucht `script` auf dem Server (README).
+- **T6.2/1** · erledigt (T14.3) · Provider, die weder Modelle hatten noch von einer Extension registriert waren (z. B. ein dynamischer Katalog, der vor dem Login leer ist), fehlten in der Liste. Seit T14.3 nennt pi's `ModelRuntime` alle Provider, die es kennt.
+- **T6.2/2** · erledigt (T14.3) · Der Login las pi's Menschentext. Seit T14.3 führt die Bridge pi's eigenen Login über `ModelRuntime` (SDK-Export) aus und schickt jeden Schritt als Ereignis; `login-output.ts` ist entfallen.
+- **T6.2/3** · erledigt (T14.3) · llama.cpp ließ sich hier nicht einrichten. Seit T14.3 beantwortet der Server pi's Fragen des llama.cpp-Logins mit Serveradresse und optionalem Schlüssel; pi prüft den Server selbst.
+- **T6.2/4** · erledigt (T14.3) · Der Gerätecode kam ohne Intervall und Ablaufzeit (pi druckt sie nicht); pi's Ereignis trägt beides.
+- **T6.2/5** · erledigt (T14.3) · Brauchte `script` auf dem Server; der Login läuft ohne Terminal.
 
 ### T6.3 Skills
 - **T6.3/1** · offen · `diagnostics` bleibt leer (RPC meldet pi's Ladefehler von Skills nicht).
@@ -232,7 +233,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T9.3/4** · erledigt (T14.1) · Die MCP-Serverauswahl wird über `mcp__<server>__*` in pi's Allow-List durchgesetzt; ist keiner der gewählten Server gültig, startet pi mit `--no-mcp`. Mit „alle Extension-Werkzeuge“ (`allExtensionTools`) lässt sie sich nicht durchsetzen.
 - **T9.3/5** · offen · Ein Side-Eintrag gewinnt über andere Beziehungs-Einträge: eine Side-Chat-Kopie einer Agent-Session bleibt ein Side-Chat.
 - **T9.3/6** · offen · Agent- und Builder-Sessions stehen in der Sidebar und zählen gegen das Prozesslimit (Pi Web: im Server-Prozess über das SDK).
-- **T9.3/7** · offen · `models_list` des Builders liefert keine Preise (RPC schickt keine mit).
+- **T9.3/7** · erledigt (T14.3) · `models_list` des Builders lieferte keine Preise. pi's Modelle tragen `cost` auch über RPC; seit T14.3 nennt die Liste Dollar je Million Ein- und Ausgabe-Tokens, wo pi sie kennt.
 - **T9.3/8** · offen · Werkzeugfehler: Engine-Meldungen als „Error: …“, alles andere „The tool failed.“ statt `String(error)`; `/pi2web-bridge` als Builder-Nachricht 400, eine von pi abgelehnte Nachricht 502.
 - **T9.3/9** · erledigt (T9.5) · Pi-Session-Node (`host.sessions`) und Löschen der Agent-Sessions beim Prunen (`host.deleteSessions`) sind über eine Übergabe aus dem Sessions-Modul verdrahtet (siehe T9.5/5 und T9.5/6).
 - **T9.3/10** · offen · Nicht gegen das echte pi übernommen: Golden-Prompt-Wiedergabe A3b.1 (aufgezeichnete Modellantworten) und aus A3.1/A3.2 alles außer „Sub-Workflow als Werkzeug“ (Subagents mit eigenen Modellen, Structured-Output-Korrektur, Fallback-Modell, persistente Session, Worktree, Budget, `forkTemplate`); deren Engine-Logik decken die Unit-Tests aus T9.1 ab.
@@ -422,3 +423,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 ### T14.2 Mindestversionen und Verteilung
 
 - **T14.2/1** · offen · Den Proxy aus pi's `httpProxy` nutzt Pi2Web über einen zweiten Start seiner selbst: Node liest `NODE_USE_ENV_PROXY` nur beim Start eines Prozesses. Der erste Prozess reicht dann nur Signale weiter und gibt den Exit-Code des zweiten zurück. Node unterstützt nur http(s)-Proxys; ein SOCKS-Proxy in der Einstellung gilt weiter nur für pi.
+
+### T14.3 Modelle und Login über pi's SDK
+
+- **T14.3/1** · offen · Einen API-Key speichert der Server über pi's API-Key-Login: Er wählt die Methode „API key“, gibt den Schlüssel in pi's verdeckte Frage und llama.cpp's Serveradresse in die Textfrage. Fragt ein Provider mehr (eine Extension mit eigenem Formular), meldet die Seite das mit dem Befehl für ein Terminal; Pi Web schrieb den Schlüssel selbst nach auth.json.
+- **T14.3/2** · offen · `POST /api/models/refresh` verlangt einen JSON-Body (`{}` für alle Provider, `{ provider }` für einen); ein leerer Body wird mit 400 abgewiesen.

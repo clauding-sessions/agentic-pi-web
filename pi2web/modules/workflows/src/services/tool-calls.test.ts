@@ -25,7 +25,13 @@ test("tools per session, calls only of those, the builder's question and its tok
   const calls = new WorkflowToolCalls({
     service: () => service,
     builder: () => builder,
-    lists: { options: {} as never, models: async () => [] },
+    lists: {
+      options: {} as never,
+      models: async () => [
+        { provider: "p", id: "priced", reasoning: true, contextWindow: 1000, cost: { input: 3, output: 15 } },
+        { provider: "p", id: "free", cost: { input: 0, output: 0 } },
+      ],
+    },
   });
   const workflow = service.store.create({
     name: "Target",
@@ -56,6 +62,12 @@ test("tools per session, calls only of those, the builder's question and its tok
   // The builder reads its own workflow, whatever the call says.
   const got = await calls.call(build, { tool: "workflow_get", toolCallId: "c", params: { workflowId: "other" } });
   assert.equal(JSON.parse((got as { text: string }).text).workflow.id, workflow.id);
+  // The models with pi's prices, where pi knows them.
+  const models = await calls.call(build, { tool: "models_list", toolCallId: "c", params: {} });
+  assert.deepEqual(JSON.parse((models as { text: string }).text), [
+    { model: "p/priced", reasoning: true, contextWindow: 1000, usdPerMillionTokens: { input: 3, output: 15 } },
+    { model: "p/free", reasoning: false },
+  ]);
   assert.match((await calls.call(build, { tool: "node_type_get", toolCallId: "c", params: {} }) as { text: string }).text, /arguments are not valid/);
 
   // A real test run asks first; no means no run, and a token works once.

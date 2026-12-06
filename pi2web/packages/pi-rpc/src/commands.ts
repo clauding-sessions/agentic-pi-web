@@ -78,6 +78,8 @@ export const ModelInfoSchema = z.looseObject({
   reasoning: z.boolean().optional(),
   input: z.array(z.string()).optional(),
   contextWindow: z.number().optional(),
+  /** US dollars per million tokens, as pi-ai prices them. */
+  cost: z.looseObject({ input: z.number(), output: z.number() }).optional(),
   thinkingLevelMap: z.record(z.string(), z.string().nullable()).optional(),
 });
 export type ModelInfo = z.infer<typeof ModelInfoSchema>;

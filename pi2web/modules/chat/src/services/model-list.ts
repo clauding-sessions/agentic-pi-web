@@ -5,6 +5,7 @@
 // them. The shape is Pi Web's (lib/models-cache.ts `ModelsData`).
 import { stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
+import { TO_BRIDGE } from "@pi2web/bridge";
 import { getAvailableModels } from "@pi2web/pi-rpc";
 import { ServiceError, type ServerContext, type SessionProcess } from "@pi2web/server";
 import {
@@ -24,6 +25,7 @@ import {
 } from "@pi2web/pi-config";
 import { cwdMissingBody } from "@pi2web/shared/missing-cwd";
 import { isRemotePath } from "@pi2web/shared/remote-ids";
+import { z } from "zod";
 
 export interface ModelsData {
   models: Record<string, string>;
@@ -47,6 +49,7 @@ export interface PiSettings {
   modelThinkingLevels?: unknown;
 }
 
+const NAMES_TIMEOUT_MS = 5_000;
 const str = (value: unknown) => (typeof value === "string" && value ? value : undefined);
 const level = (value: unknown) => (typeof value === "string" && (THINKING_LEVELS as readonly string[]).includes(value) ? value : undefined);
 
@@ -59,8 +62,8 @@ function keepWarning(code: string, pattern: string, anyScoped: boolean): boolean
 
 /**
  * The selector's data from pi's available models and its settings (global, and
- * a trusted project's over them). `providerNames` are models.json's `name`s;
- * pi's own display names for built-in providers are not reachable over RPC.
+ * a trusted project's over them). `providerNames` are pi's display names
+ * (models.json's `name`, a built-in provider's own).
  */
 export function buildModelsData(available: PiModel[], settings: PiSettings, scopeAll: boolean, providerNames: ReadonlyMap<string, string> = new Map()): ModelsData {
   const patterns = Array.isArray(settings.enabledModels)
@@ -143,8 +146,18 @@ export async function selectorModels(ctx: ServerContext, cwd: string | undefined
     trusted && cwd ? readSettingsLenient(projectSettingsPath(cwd)) : {},
     readModelsJson(agentDir).then((data) => ({ data }), (error: unknown) => ({ error })),
   ]);
-  const providerNames = "data" in modelsJson ? providerNamesFrom(modelsJson.data) : new Map<string, string>();
+  const providerNames = await displayNames(proc, models, "data" in modelsJson ? providerNamesFrom(modelsJson.data) : new Map<string, string>());
   const data = buildModelsData(models, mergeSettings(global, project), all, providerNames);
   if ("error" in modelsJson) data.modelError = modelsJson.error instanceof ModelsJsonError ? modelsJson.error.message : "models.json cannot be read";
   return data;
+}
+
+const NamesAnswer = z.object({ names: z.record(z.string(), z.string().max(200)) });
+
+/** pi's display names of the providers through the process's bridge; models.json's names while it does not answer. */
+async function displayNames(proc: SessionProcess, models: readonly PiModel[], fallback: ReadonlyMap<string, string>): Promise<ReadonlyMap<string, string>> {
+  const ids = [...new Set(models.map((m) => m.provider))].slice(0, 500);
+  if (!proc.bridge?.connected || ids.length === 0) return fallback;
+  const answer = await proc.bridge.request(TO_BRIDGE.providerNames, { ids }, NamesAnswer, NAMES_TIMEOUT_MS).catch(() => undefined);
+  return answer ? new Map([...fallback, ...Object.entries(answer.names)]) : fallback;
 }

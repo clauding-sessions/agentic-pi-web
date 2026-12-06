@@ -1,161 +1,182 @@
-// Logins through `pi auth login` in a pseudo-terminal (T6.2, PLAN §8 E30):
-// pi runs the provider's own flow and stores the credential in auth.json
-// itself, under its own lock. An account sign-in is shown to the page as it
-// happens (login-output.ts) and answered through a per-question token; an API
-// key is typed into pi's hidden prompt and never put on a command line.
-import type { ChildProcess } from "node:child_process";
+// Logins through pi's own provider flows in the control process (T6.2,
+// T14.3, PLAN §8 E30): the bridge runs pi's ModelRuntime login, which stores
+// the credential in auth.json under pi's lock, and sends each step here
+// (AUTH_EVENT). An account sign-in is shown to the page as it happens and
+// answered by the flow's token; an API key is typed into pi's question by
+// this server and never put on a command line or in a page event.
 import { randomUUID } from "node:crypto";
-import { ServiceError } from "@pi2web/server";
-import { LoginOutput, terminalAnswer, type LoginEvent } from "./login-output.ts";
+import { AUTH_EVENT, TO_BRIDGE, type AuthFlowEvent } from "@pi2web/bridge";
+import { BridgeError, ServiceError, type BridgeLink } from "@pi2web/server";
 import type { LoginPageEvent } from "@pi2web/shared/login-events";
+import { z } from "zod";
 
 export const LOGIN_TIMEOUT_MS = 10 * 60_000;
 const MAX_FLOWS = 4;
+const MAX_ANSWER = 8_192;
+/** pi asks for the pasted code right after it gives the address: an answer that comes first waits this long for the question. */
+const QUESTION_WAIT_MS = 2_000;
 
-/** Starts pi with these arguments in a terminal (ProcessManager.spawnCli with `terminal`). */
-export type SpawnTerminal = (args: readonly string[]) => ChildProcess;
+type Prompt = Extract<AuthFlowEvent, { type: "prompt" }>;
 
-class Flow {
-  readonly provider: string;
-  readonly token: string;
-  private readonly child: ChildProcess;
-  private readonly output: LoginOutput;
-  private readonly secrets: string[] = [];
-  private waiting: "prompt" | "select" | undefined;
-  private options: string[] = [];
-  private saved = false;
-  private cancelled = false;
-  private exited = false;
-  private lastLine = "";
-  private readonly timer: NodeJS.Timeout;
-  readonly done: Promise<LoginPageEvent>;
-
-  constructor(provider: string, child: ChildProcess, onEvent: (flow: Flow, event: LoginEvent) => void) {
-    this.provider = provider;
-    this.token = `${provider}-${randomUUID()}`;
-    this.child = child;
-    this.output = new LoginOutput((event) => {
-      if (event.type === "prompt" || event.type === "select") this.waiting = event.type;
-      if (event.type === "select") this.options = event.options.map((o) => o.id);
-      if (event.type === "saved") this.saved = true;
-      // pi follows some errors with a list ("Providers: …"): the error is the line before it.
-      if (event.type === "progress" && !/^(Providers|Stored credentials): /.test(event.message)) this.lastLine = event.message;
-      onEvent(this, event);
-    });
-    const read = (chunk: Buffer) => this.output.push(chunk.toString("utf8"));
-    child.stdout?.on("data", read);
-    child.stderr?.on("data", read);
-    child.stdin?.on("error", () => undefined);
-    this.timer = setTimeout(() => this.cancel(), LOGIN_TIMEOUT_MS);
-    this.done = new Promise((resolve) => {
-      child.on("error", () => resolve({ type: "error", message: "pi could not be started." }));
-      child.on("close", (code) => {
-        this.exited = true;
-        clearTimeout(this.timer);
-        this.output.end();
-        if (this.cancelled || /^Login cancelled\.?$/.test(this.lastLine)) resolve({ type: "cancelled" });
-        else if (code === 0 && this.saved) resolve({ type: "success" });
-        else resolve({ type: "error", message: this.mask(this.lastLine).slice(0, 300) || "The login failed." });
-      });
-    });
-  }
-
-  /** Still running and not cancelled: answers can reach it. */
-  get active(): boolean {
-    return !this.cancelled && !this.exited;
-  }
-
-  /** Types an answer into pi's question; refused when pi is not asking. */
-  answer(text: string, secret = false): void {
-    const value = terminalAnswer(text);
-    if (value === undefined) throw new ServiceError("invalid", "Enter a single line.");
-    if (!this.waiting) throw new ServiceError("conflict", "No question is waiting.");
-    if (this.waiting === "select" && !this.options.includes(value)) throw new ServiceError("invalid", "Choose one of the options.");
-    this.waiting = undefined;
-    if (secret) this.secrets.push(value);
-    else this.output.answered(value);
-    this.child.stdin?.write(`${value}\r`);
-  }
-
-  cancel(): void {
-    if (this.cancelled) return;
-    this.cancelled = true;
-    killGroup(this.child);
-  }
-
-  /** pi's words with every key typed into it taken out. */
-  mask(text: string): string {
-    return this.secrets.reduce((out, secret) => out.split(secret).join("****"), text);
-  }
-}
-
-function killGroup(child: ChildProcess): void {
-  try {
-    if (child.pid) process.kill(-child.pid, "SIGTERM");
-  } catch {
-    child.kill("SIGTERM");
-  }
+interface Flow {
+  provider: string;
+  bridge: BridgeLink;
+  open: Prompt | undefined;
+  /** pi gave an address to open: its pasted code answers the open question. */
+  sawAuthUrl: boolean;
+  /** Called when pi asks its next question. */
+  asked: (() => void)[];
 }
 
 const flows = new Map<string, Flow>();
+const FlowEventSchema = z.object({ flowId: z.string(), event: z.looseObject({ type: z.string() }) });
 
-function begin(provider: string, args: readonly string[], spawnTerminal: SpawnTerminal, onEvent: (flow: Flow, event: LoginEvent) => void): Flow {
+/** Runs one login in the control process; `onStep` gets its steps. Ends with success, cancelled or error. */
+async function run(bridge: BridgeLink, provider: string, type: "oauth" | "api_key", onStep: (flowId: string, flow: Flow, step: AuthFlowEvent) => void, signal: AbortSignal): Promise<LoginPageEvent> {
   // A new login for the provider replaces one still open (a second tab, a page that came back).
-  for (const flow of flows.values()) if (flow.provider === provider) flow.cancel();
+  for (const [flowId, flow] of flows) if (flow.provider === provider) void flow.bridge.request(TO_BRIDGE.authCancel, { flowId }, z.unknown()).catch(() => undefined);
   if (flows.size >= MAX_FLOWS) throw new ServiceError("too_many", "Too many logins are open. Finish or cancel one.");
-  const flow = new Flow(provider, spawnTerminal(args), onEvent);
-  flows.set(flow.token, flow);
-  void flow.done.then(() => flows.delete(flow.token));
-  return flow;
+  const flowId = randomUUID();
+  const flow: Flow = { provider, bridge, open: undefined, sawAuthUrl: false, asked: [] };
+  flows.set(flowId, flow);
+  const off = bridge.onEvent((name, data) => {
+    if (name !== AUTH_EVENT) return;
+    const parsed = FlowEventSchema.safeParse(data);
+    if (!parsed.success || parsed.data.flowId !== flowId) return;
+    const step = parsed.data.event as AuthFlowEvent;
+    if (step.type === "prompt") {
+      flow.open = step;
+      for (const resolve of flow.asked.splice(0)) resolve();
+    }
+    if (step.type === "prompt_closed" && flow.open?.promptId === step.promptId) flow.open = undefined;
+    if (step.type === "auth_url") flow.sawAuthUrl = true;
+    onStep(flowId, flow, step);
+  });
+  const cancel = () => void bridge.request(TO_BRIDGE.authCancel, { flowId }, z.unknown()).catch(() => undefined);
+  if (signal.aborted) cancel();
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    await bridge.request(TO_BRIDGE.authLogin, { flowId, providerId: provider, type }, z.unknown(), LOGIN_TIMEOUT_MS);
+    return { type: "success" };
+  } catch (error) {
+    if (error instanceof BridgeError && error.code === "cancelled") return { type: "cancelled" };
+    if (error instanceof BridgeError && error.code === "timeout") {
+      cancel();
+      return { type: "error", message: "The login took too long." };
+    }
+    return { type: "error", message: error instanceof BridgeError ? error.message.slice(0, 300) : "The login failed." };
+  } finally {
+    off();
+    signal.removeEventListener("abort", cancel);
+    flows.delete(flowId);
+  }
+}
+
+/** Sends the answer to the flow's open question. */
+async function reply(flowId: string, flow: Flow, value: string): Promise<void> {
+  if (value.length > MAX_ANSWER || /[\r\n]/.test(value.trim())) throw new ServiceError("invalid", "Enter a single line.");
+  if (!flow.open) await nextQuestion(flow);
+  const open = flow.open;
+  if (!open) throw new ServiceError("conflict", "No question is waiting.");
+  if (open.kind === "select" && !open.options?.some((option) => option.id === value)) throw new ServiceError("invalid", "Choose one of the options.");
+  flow.open = undefined;
+  await flow.bridge.request(TO_BRIDGE.authAnswer, { flowId, promptId: open.promptId, value: value.trim() }, z.unknown()).catch(() => {
+    throw new ServiceError("conflict", "The question is no longer open.");
+  });
+}
+
+function nextQuestion(flow: Flow): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(done, QUESTION_WAIT_MS);
+    function done() {
+      clearTimeout(timer);
+      flow.asked = flow.asked.filter((waiter) => waiter !== done);
+      resolve();
+    }
+    flow.asked.push(done);
+  });
+}
+
+/** What the page sees of a step; undefined for a step it does not show. */
+function pageEvent(flowId: string, flow: Flow, step: AuthFlowEvent): LoginPageEvent | undefined {
+  switch (step.type) {
+    case "auth_url":
+      return { type: "auth", url: step.url, instructions: step.instructions ?? null, token: flowId };
+    case "device_code":
+      return { type: "device_code", userCode: step.userCode, verificationUri: step.verificationUri, intervalSeconds: step.intervalSeconds ?? null, expiresInSeconds: step.expiresInSeconds ?? null };
+    case "info":
+      return { type: "progress", message: [step.message, ...(step.links ?? []).map((link) => link.url)].filter(Boolean).join(" ") };
+    case "progress":
+      return { type: "progress", message: step.message };
+    case "prompt":
+      // After an address to open, the page's field for the pasted code answers it.
+      if (step.kind === "manual_code" && flow.sawAuthUrl) return undefined;
+      if (step.kind === "select") return { type: "select_request", message: step.message, options: step.options ?? [], token: flowId };
+      return { type: "prompt_request", message: step.message, placeholder: step.placeholder ?? null, token: flowId };
+    default:
+      return undefined;
+  }
 }
 
 /**
- * An account sign-in (`pi auth login <provider>`), its events sent to the page as they come; ends with success,
- * error or cancelled. `signal` (the page went away) cancels it.
+ * An account sign-in, its steps sent to the page as they come; ends with success, error or cancelled. `signal`
+ * (the page went away) cancels it.
  */
-export function startAccountLogin(provider: string, spawnTerminal: SpawnTerminal, send: (event: LoginPageEvent) => void, signal: AbortSignal): Promise<LoginPageEvent> {
-  const flow = begin(provider, ["auth", "login", provider], spawnTerminal, (current, event) => {
-    if (event.type === "auth") send({ ...event, token: current.token });
-    else if (event.type === "device_code") send({ ...event, intervalSeconds: null, expiresInSeconds: null });
-    else if (event.type === "prompt" && !event.afterAuth) send({ type: "prompt_request", message: event.message, placeholder: event.placeholder, token: current.token });
-    else if (event.type === "select") send({ type: "select_request", message: event.message, options: event.options, token: current.token });
-    else if (event.type === "progress") send({ type: "progress", message: current.mask(event.message) });
-  });
-  if (signal.aborted) flow.cancel();
-  signal.addEventListener("abort", () => flow.cancel(), { once: true });
-  return flow.done;
+export function startAccountLogin(bridge: BridgeLink, provider: string, send: (event: LoginPageEvent) => void, signal: AbortSignal): Promise<LoginPageEvent> {
+  return run(
+    bridge,
+    provider,
+    "oauth",
+    (flowId, flow, step) => {
+      const event = pageEvent(flowId, flow, step);
+      if (event) send(event);
+    },
+    signal,
+  );
 }
 
 /** The page's answer to the open question of the login with this token. */
-export function answerLogin(provider: string, token: string, code: string): void {
+export async function answerLogin(provider: string, token: string, code: string): Promise<void> {
   const flow = flows.get(token);
-  if (!flow?.active) throw new ServiceError("not_found", "No pending login for this token.");
+  if (!flow) throw new ServiceError("not_found", "No pending login for this token.");
   if (flow.provider !== provider) throw new ServiceError("invalid", "The token does not match the provider.");
-  flow.answer(code);
+  await reply(token, flow, code);
 }
 
-/** Saves an API key with `pi auth login <provider> --api-key`: the key goes into pi's hidden prompt; a choice of method takes the API key; anything else pi asks fails the save. */
-export async function saveApiKey(provider: string, apiKey: string, spawnTerminal: SpawnTerminal): Promise<{ ok: true } | { ok: false; message: string }> {
-  let typed = false;
+/**
+ * Saves an API key with the provider's own API-key login: a choice of method takes the API key, the key goes into
+ * pi's hidden question, a server address (llama.cpp) into its text question; anything else pi asks fails the save.
+ */
+export async function saveApiKey(bridge: BridgeLink, provider: string, key: { apiKey: string; serverUrl?: string | undefined }): Promise<{ ok: true } | { ok: false; message: string }> {
   let failure: string | undefined;
-  const flow = begin(provider, ["auth", "login", provider, "--api-key"], spawnTerminal, (current, event) => {
-    try {
-      if (event.type === "select") {
-        const option = event.options.find((o) => /\b(api key|bearer token)\b/i.test(o.label));
-        if (!option) throw new ServiceError("invalid", `${provider} needs a setup step this page cannot answer. Run "pi auth login ${provider} --api-key" in a terminal.`);
-        current.answer(option.id);
-      } else if (event.type === "prompt" && !typed) {
-        typed = true;
-        current.answer(apiKey, true);
-      } else if (event.type === "prompt" || event.type === "auth" || event.type === "device_code") {
-        throw new ServiceError("invalid", `${provider} needs more settings than an API key. Run "pi auth login ${provider} --api-key" in a terminal.`);
+  let typedKey = false;
+  let typedUrl = false;
+  const stop = new AbortController();
+  const end = await run(
+    bridge,
+    provider,
+    "api_key",
+    (flowId, flow, step) => {
+      const fail = (message: string) => {
+        failure ??= message;
+        stop.abort();
+      };
+      if (step.type === "auth_url" || step.type === "device_code") return fail(`${provider} needs a sign-in, not an API key.`);
+      if (step.type !== "prompt") return;
+      let value: string | undefined;
+      if (step.kind === "select") value = step.options?.find((option) => /\b(api key|bearer token)\b/i.test(option.label))?.id;
+      else if (step.kind === "secret" && !typedKey) {
+        typedKey = true;
+        value = key.apiKey;
+      } else if (step.kind === "text" && key.serverUrl !== undefined && !typedUrl) {
+        typedUrl = true;
+        value = key.serverUrl;
       }
-    } catch (error) {
-      failure = error instanceof ServiceError ? error.message : "The API key could not be saved.";
-      current.cancel();
-    }
-  });
-  const end = await flow.done;
+      if (value === undefined) return fail(`${provider} needs more settings than an API key. Run "pi auth login ${provider} --api-key" in a terminal.`);
+      reply(flowId, flow, value).catch(() => fail("The API key could not be saved."));
+    },
+    stop.signal,
+  );
   if (failure) return { ok: false, message: failure };
   if (end.type === "success") return { ok: true };
   return { ok: false, message: end.type === "error" ? end.message : "The API key was not saved." };

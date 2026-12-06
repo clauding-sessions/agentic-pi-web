@@ -1,19 +1,18 @@
 // Provider accounts (T6.2, PLAN §8 E30): the provider lists from pi's
-// registry through the bridge, logins and API keys through `pi auth login` in
-// a terminal, logouts through `pi auth logout`, usage through the bridge. pi
-// stores and removes every credential itself; after a change the control
-// process starts again, since its model runtime read the credentials at its
-// start.
-import { rm } from "node:fs/promises";
-import { delimiter } from "node:path";
+// registry through the bridge, logins and API keys through pi's own login
+// flows in the control process (login-flows.ts), logouts through
+// `pi auth logout`, usage through the bridge. pi stores and removes every
+// credential itself; after a change the control process starts again, since
+// its model runtime read the credentials at its start, and every open session
+// reads its models again (models-reload.ts), so a new provider shows at once.
 import { TO_BRIDGE } from "@pi2web/bridge";
 import { ServiceError, type ServerContext } from "@pi2web/server";
 import { isProviderUsageId } from "@pi2web/shared/provider-usage-ids";
 import { z } from "zod";
-import { quietBrowserDir } from "../mcp/sign-in.ts";
-import { answerLogin, saveApiKey, startAccountLogin, type SpawnTerminal } from "./login-flows.ts";
+import { answerLogin, saveApiKey, startAccountLogin } from "./login-flows.ts";
 import type { LoginPageEvent } from "@pi2web/shared/login-events";
 import { controlBridge, credentialTypes, providerLists } from "./providers.ts";
+import { reloadModels } from "../models-reload.ts";
 import { normalizeUsage, type ProviderUsageResult } from "./usage-normalize.ts";
 
 const UsageAnswer = z.discriminatedUnion("status", [
@@ -37,9 +36,10 @@ export class ProviderAccounts {
     return providerLists(this.#ctx);
   }
 
-  async saveApiKey(provider: string, apiKey: string): Promise<void> {
-    if (!apiKey.trim()) throw new ServiceError("invalid", "apiKey is required");
-    const result = await this.#withTerminal((spawnTerminal) => saveApiKey(provider, apiKey, spawnTerminal));
+  /** An API key, or a server address with an optional key (llama.cpp), through the provider's own API-key login. */
+  async saveApiKey(provider: string, apiKey: string, serverUrl?: string): Promise<void> {
+    if (!apiKey.trim() && !serverUrl?.trim()) throw new ServiceError("invalid", "apiKey is required");
+    const result = await saveApiKey(await this.#bridge(), provider, { apiKey: apiKey.trim(), ...(serverUrl?.trim() ? { serverUrl: serverUrl.trim() } : {}) });
     if (!result.ok) throw new ServiceError("invalid", result.message);
     await this.#forgetCredentials();
   }
@@ -60,7 +60,7 @@ export class ProviderAccounts {
   /** An account login: `send` gets its events (a URL to open, a question); resolves with how it ended. */
   async login(provider: string, send: (event: LoginPageEvent) => void, signal: AbortSignal): Promise<LoginPageEvent> {
     try {
-      const end = await this.#withTerminal((spawnTerminal) => startAccountLogin(provider, spawnTerminal, send, signal));
+      const end = await startAccountLogin(await this.#bridge(), provider, send, signal);
       if (end.type === "success") await this.#forgetCredentials();
       return end;
     } catch (error) {
@@ -69,8 +69,8 @@ export class ProviderAccounts {
   }
 
   /** The user's answer to the login's question (a code pasted from the provider's page). */
-  answer(provider: string, token: string, code: string): void {
-    answerLogin(provider, token, code);
+  answer(provider: string, token: string, code: string): Promise<void> {
+    return answerLogin(provider, token, code);
   }
 
   /** The provider's usage quotas; a provider that is not connected or does not answer says so. */
@@ -89,19 +89,14 @@ export class ProviderAccounts {
     return { providerId, status, message: USAGE_MESSAGES[status] };
   }
 
-  /** pi in a terminal, with a PATH whose `xdg-open`/`open` do nothing: the page opens the sign-in in the user's own browser. */
-  async #withTerminal<T>(run: (spawnTerminal: SpawnTerminal) => Promise<T>): Promise<T> {
-    const { processes, config } = this.#ctx;
-    const noOpen = await quietBrowserDir();
-    const path = `${noOpen}${delimiter}${process.env.PATH ?? ""}`;
-    try {
-      return await run((args) => processes.spawnCli(args, { cwd: config.home, terminal: true, env: { PATH: path, NO_COLOR: "1" } }));
-    } finally {
-      await rm(noOpen, { recursive: true, force: true });
-    }
+  async #bridge() {
+    const bridge = await controlBridge(this.#ctx);
+    if (!bridge) throw new ServiceError("unavailable", "pi's bridge is not connected.");
+    return bridge;
   }
 
-  #forgetCredentials() {
-    return this.#ctx.processes.close("control");
+  async #forgetCredentials() {
+    await this.#ctx.processes.close("control");
+    await reloadModels(this.#ctx, "control");
   }
 }

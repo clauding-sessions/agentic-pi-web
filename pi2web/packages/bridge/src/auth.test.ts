@@ -15,6 +15,8 @@ function registry(providers: ProviderView[], auth: Record<string, { apiKey?: str
     getProvider: (id) => providers.find((p) => p.id === id),
     getProviderAuthStatus: (id) => (id === "openai" ? { configured: true, source: "stored" } : { configured: false }),
     getProviderAuth: async (id) => (auth[id] ? { auth: auth[id] } : undefined),
+    getProviderDisplayName: (id) => providers.find((p) => p.id === id)?.name ?? id,
+    refresh: async () => ({ aborted: false, errors: new Map() }),
   };
 }
 
@@ -27,10 +29,14 @@ test("providers come from every model type and the extensions' registrations, wi
       provider("deepseek"),
       provider("typesafe", { auth: { apiKey: { name: "env" } } }),
       provider("local"),
+      provider("llama.cpp"),
     ]),
+    // pi's runtime knows llama.cpp before it has a model; an id no provider answers for is left out.
+    ["llama.cpp", "gone"],
   );
   assert.deepEqual(list.map((p) => [p.id, p.hasApiKeyLogin, p.hasOAuth, p.oauthName, p.status.configured, p.modelCount]), [
     ["deepseek", true, false, undefined, false, 1],
+    ["llama.cpp", true, false, undefined, false, 0],
     ["local", true, false, undefined, false, 0],
     ["openai", true, true, "ChatGPT", true, 2],
     ["typesafe", false, false, undefined, false, 0],
