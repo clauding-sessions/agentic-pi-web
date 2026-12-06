@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { Script, createContext } from "node:vm";
 import ts from "typescript";
 import { createJiti } from "jiti";
+import { readSources } from "../test-support/sources.mjs";
 
 const jiti = createJiti(import.meta.url, { interopDefault: true });
 const { agentStatusUrl } = await jiti.import("../lib/api/agent.ts");
 const { ApiError, readOkJson } = await jiti.import("../lib/api/http.ts");
 
-const source = ts.createSourceFile("useAgentSession.ts", await readFile(new URL("./useAgentSession.ts", import.meta.url), "utf8"), ts.ScriptTarget.Latest, true);
+const source = ts.createSourceFile("useAgentSession.ts", await readSources(import.meta.url, "./useAgentSession.ts", "./agent-session/"), ts.ScriptTarget.Latest, true);
 const nodes = [];
 function visit(node) { nodes.push(node); ts.forEachChild(node, visit); }
 visit(source);
