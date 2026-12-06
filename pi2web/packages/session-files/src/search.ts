@@ -7,7 +7,8 @@ import { SIDE_BOUNDARY_MESSAGE_TYPE, SIDE_SESSION_NAME } from "@pi2web/shared/si
 import type { SessionInfo } from "./catalog.ts";
 
 const MAX_FILES = 500;
-const MAX_RESULTS = 30;
+/** Hits one search answers with at most. */
+export const SEARCH_MAX_RESULTS = 30;
 const MAX_FILE_BYTES = 16 * 1024 * 1024;
 const MAX_LINE_CHARS = 1024 * 1024;
 const TIME_BUDGET_MS = 3000;
@@ -295,7 +296,7 @@ export async function searchSessionContents(
   if (candidates.length > scoped.length) response.truncated = true;
 
   for (const session of scoped) {
-    if (response.results.length >= MAX_RESULTS || signal.aborted || Date.now() >= deadline) {
+    if (response.results.length >= SEARCH_MAX_RESULTS || signal.aborted || Date.now() >= deadline) {
       response.truncated = true;
       break;
     }

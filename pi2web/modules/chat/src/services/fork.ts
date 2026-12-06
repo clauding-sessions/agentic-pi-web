@@ -3,9 +3,12 @@
 // (copySessionBranch), as pi's /fork and /clone copy it. The session itself
 // is left alone: a run goes on, its pages stay, and it needs no pi to be
 // copied. Extensions' `session_before_fork` hooks do not run, since no
-// session is replaced. The page that asked opens the copy.
+// session is replaced. The page that asked opens the copy. A remote PC's
+// session (T12.4/6) is copied on its PC, by its own pi there: it is resumed
+// first when it does not run, as a rename does, and the copy is a session of
+// the same PC.
 import { existsSync } from "node:fs";
-import { copySessionBranch, ServiceError, type ProcessManager, type ServerContext, type SessionProcess } from "@pi2web/server";
+import { copySessionBranch, ServiceError, type ProcessManager, type RemoteSessionHost, type ServerContext, type SessionProcess } from "@pi2web/server";
 import { findSessionFile, sessionsDir } from "@pi2web/session-files";
 import type { z } from "zod";
 import type { CloneCommandSchema, ForkCommandSchema } from "../models/schemas.ts";
@@ -22,8 +25,8 @@ export interface CopyResult {
 
 /** A fork or clone of session `sessionId`: only its file is needed, never its pi. */
 export async function copySessionById(ctx: ServerContext, sessionId: string, command: CopyCommand, adapterOf: (proc: SessionProcess) => SessionAdapter | undefined): Promise<CopyResult> {
+  if (ctx.remote?.ownsSession(sessionId)) return copyRemoteSession(ctx, ctx.remote, sessionId, command, adapterOf);
   const proc = ctx.processes.get(sessionId);
-  if (proc?.remote) throw new ServiceError("conflict", "Not available for a remote session.");
   const file = proc ? proc.sessionFile : (await findSessionFile(await sessionsDir(ctx.config), sessionId))?.path;
   if (!proc && !file) throw new ServiceError("not_found", "Session not found");
   return copySession(ctx.processes, file, command, proc && adapterOf(proc));
@@ -45,6 +48,24 @@ export async function copySession(processes: ProcessManager, file: string | unde
       processes,
       command.type === "fork" ? { file, position: "before", entryId: command.entryId } : { file, position: "at", entryId: command.leafId ?? null },
     );
+    return { cancelled: false, newSessionId: copy.sessionId, ...(copy.text !== undefined ? { text: copy.text } : {}) };
+  } finally {
+    if (adapter?.copying === command.type) adapter.copying = undefined;
+  }
+}
+
+async function copyRemoteSession(
+  ctx: ServerContext,
+  remote: RemoteSessionHost,
+  sessionId: string,
+  command: CopyCommand,
+  adapterOf: (proc: SessionProcess) => SessionAdapter | undefined,
+): Promise<CopyResult> {
+  const proc = ctx.processes.get(sessionId) ?? (await ctx.processes.open({ sessionId, cwd: "" }));
+  const adapter = adapterOf(proc);
+  if (adapter) adapter.copying = command.type;
+  try {
+    const copy = await remote.copy(sessionId, command.type === "fork" ? { position: "before", entryId: command.entryId } : { position: "at", entryId: command.leafId ?? null });
     return { cancelled: false, newSessionId: copy.sessionId, ...(copy.text !== undefined ? { text: copy.text } : {}) };
   } finally {
     if (adapter?.copying === command.type) adapter.copying = undefined;

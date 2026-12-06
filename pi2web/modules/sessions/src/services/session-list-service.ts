@@ -1,7 +1,7 @@
 // The session list the sidebar shows: pi's files, the paired PCs' sessions,
 // and sessions pi runs before their file is written; the running and waiting
 // sessions; and the search through the sessions' contents.
-import { projectIdentityKey, resolveProject, searchSessionContents, withProject, type SessionCatalog, type SessionInfo } from "@pi2web/session-files";
+import { SEARCH_MAX_RESULTS, projectIdentityKey, resolveProject, searchSessionContents, withProject, type SessionCatalog, type SessionInfo, type SessionSearchResponse } from "@pi2web/session-files";
 import type { RemoteSessionRow, ServerContext } from "@pi2web/server";
 import type { UiStateStore } from "../models/ui-state-store.ts";
 
@@ -39,11 +39,19 @@ export class SessionListService {
     };
   }
 
-  async search(rawQuery: string, signal: AbortSignal) {
+  /** This machine's sessions and, at the same time, the paired PCs' (T12.4/13): the newest hits first, at most as many as here. */
+  async search(rawQuery: string, signal: AbortSignal): Promise<SessionSearchResponse> {
     const query = rawQuery.trim();
     // The last list is enough to search: a rebuild costs more than a session created a moment ago is worth.
     const sessions = query ? await this.#catalog.list({ allowStale: true }) : [];
-    return searchSessionContents(sessions, query, signal);
+    const remote = query && this.#ctx.remote ? this.#ctx.remote.searchSessions(query, signal).catch(() => ({ results: [], truncated: true })) : undefined;
+    const local = await searchSessionContents(sessions, query, signal);
+    if (!remote) return local;
+    const fromPcs = await remote;
+    if (fromPcs.results.length === 0) return { ...local, truncated: local.truncated || fromPcs.truncated };
+    const results = [...local.results, ...fromPcs.results.map(({ session, ...hit }) => ({ ...hit, session: this.#remoteRow(session) }))]
+      .sort((a, b) => b.session.modified.localeCompare(a.session.modified));
+    return { results: results.slice(0, SEARCH_MAX_RESULTS), truncated: local.truncated || fromPcs.truncated || results.length > SEARCH_MAX_RESULTS };
   }
 
   #running() {
@@ -60,7 +68,11 @@ export class SessionListService {
   /** The paired PCs' sessions as rows; their project is their folder (Git and worktrees of a remote PC are not resolved here). */
   async #remoteRows(): Promise<SessionInfo[]> {
     const rows = await (this.#ctx.remote?.listSessions() ?? Promise.resolve([] as RemoteSessionRow[])).catch(() => []);
-    return rows.map((row) => ({ ...row, path: "", projectRoot: row.cwd, projectKey: projectIdentityKey(row.cwd), transient: false }));
+    return rows.map((row) => this.#remoteRow(row));
+  }
+
+  #remoteRow(row: RemoteSessionRow): SessionInfo {
+    return { ...row, path: "", projectRoot: row.cwd, projectKey: projectIdentityKey(row.cwd), transient: false };
   }
 
   /** Sessions pi runs whose file is not written yet (a new session before its first reply). */

@@ -4,6 +4,7 @@
 import type { BridgeHost } from "@pi2web/bridge/host";
 import { CHANNELS, type MethodParams, type MethodResult, type RunnerStatus, type SessionMethod, type SessionToRunner } from "@pi2web/remote-protocol";
 import { Link, type LinkTiming, type RunnerIdentity } from "@pi2web/remote-tls";
+import { findSessionFile } from "@pi2web/session-files";
 import { ChannelRefused, openChannel, type ChannelSoftware } from "./channel.ts";
 import { RequestError } from "./control-error.ts";
 import type { RunnerGate } from "./gate.ts";
@@ -32,6 +33,8 @@ export interface RunnerSessionsHost {
   controlOpen(): boolean;
   software(): ChannelSoftware;
   changed(): void;
+  /** pi's session folder on the PC. */
+  sessionsDir(): Promise<string>;
 }
 
 export class RunnerSessions {
@@ -132,15 +135,17 @@ export class RunnerSessions {
   async method<M extends SessionMethod>(method: M, params: MethodParams<M>): Promise<MethodResult<M>> {
     const session = this.live(params.sessionId);
     if (!session) throw new RequestError("not_found", "No such session runs on the remote PC.");
-    // Changes to a session's sandbox or tools are the PC owner's to read later.
+    // Changes to a session's sandbox or tools, and copies, are the PC owner's to read later.
     if (method === "session.sandbox.set") {
       const { enabled, network } = params as MethodParams<"session.sandbox.set">;
       this.host.identity.audit.record("session.sandbox", { sessionId: params.sessionId, enabled, network });
     } else if (method === "session.tools.set") {
       const { toolNames } = params as MethodParams<"session.tools.set">;
       this.host.identity.audit.record("session.tools", { sessionId: params.sessionId, tools: toolNames ? toolNames.join(",").slice(0, 500) : "default" });
+    } else if (method === "session.copy") {
+      this.host.identity.audit.record("session.copy", { sessionId: params.sessionId, position: (params as MethodParams<"session.copy">).position });
     }
-    return session.bridgeMethod(method, params);
+    return session.bridgeMethod(method, params, async () => (await findSessionFile(await this.host.sessionsDir(), params.sessionId))?.path);
   }
 
   async stop(id: string): Promise<boolean> {

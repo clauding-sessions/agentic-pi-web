@@ -6,6 +6,7 @@
 // them.
 import type { RpcClient } from "@pi2web/pi-rpc";
 import type { UsageRecord } from "@pi2web/shared/run-usage";
+import type { BridgeActionChannel } from "./bridge-action.ts";
 import { ProcessError, waitStarted } from "./process-errors.ts";
 import type { OpenTarget } from "./processes.ts";
 import { SessionProcess } from "./session-process.ts";
@@ -31,6 +32,17 @@ export interface RemoteSessionRow {
   firstMessage: string;
   parentSessionId?: string;
   remote: { deviceId: string; deviceName: string; online: boolean };
+}
+
+/** One hit of a PC's session search, in the remote namespace. */
+export interface RemoteSearchResult {
+  session: RemoteSessionRow;
+  entryId?: string;
+  blockIndex: number;
+  titleMatch?: boolean;
+  before: string;
+  match: string;
+  after: string;
 }
 
 export interface RemoteOpenTarget {
@@ -77,6 +89,8 @@ export interface RemoteSessionHost {
   open(target: RemoteOpenTarget): Promise<RemoteOpened>;
   /** The paired PCs' sessions; a PC out of reach shows the list it sent last. */
   listSessions(): Promise<RemoteSessionRow[]>;
+  /** The paired PCs' hits for the sidebar's search, each with its session's row; a PC out of reach or before 1.5 gives none (T12.4/13). */
+  searchSessions(query: string, signal?: AbortSignal): Promise<{ results: RemoteSearchResult[]; truncated: boolean }>;
   /** A remote session's file as its PC has it, or undefined (unknown id, PC out of reach, not in its allowed folders). */
   readSessionFile(sessionId: string): Promise<string | undefined>;
   /** What the session's PC reported last about sandbox and approvals; undefined while it never did. */
@@ -91,6 +105,10 @@ export interface RemoteSessionHost {
   sandbox(sessionId: string): Promise<RemoteSandbox>;
   /** Turns the session's sandbox on or off on its PC; a sandbox the PC requires stays on. */
   setSandbox(sessionId: string, choice: { enabled: boolean; network: boolean }): Promise<RemoteSandbox>;
+  /** Fork (`before` a message) or clone (`at` an entry, null: the leaf) of the running session, on its PC; the copy's id here. */
+  copy(sessionId: string, request: { position: "at" | "before"; entryId: string | null }): Promise<{ sessionId: string; text?: string }>;
+  /** The running session's bridge on its PC, for an action pi gives only to commands (navigate_tree). */
+  actions(sessionId: string): BridgeActionChannel;
   /** The models a new session in this remote folder can use; undefined when the PC cannot say (offline, runner before 1.5). */
   models(cwd: string): Promise<RemotePcModels | undefined>;
 }

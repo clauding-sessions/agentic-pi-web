@@ -340,6 +340,30 @@ test("every method checks its parameters and its result", () => {
       badParams: { sessionId: "s1", enabled: true, network: true, folders: [{ path: "/", access: "write" }] },
       badResult: { enabled: false, network: true, state: "maybe" },
     },
+    "session.copy": {
+      params: { sessionId: "s1", position: "before", entryId: "a1b2c3d4" },
+      result: { sessionId: "s2", text: "Fix it" },
+      badParams: { sessionId: "s1", position: "before", entryId: null },
+      badResult: { sessionId: "s2", file: "/home/pc/.pi/agent/sessions/x.jsonl" },
+    },
+    "session.action.prepare": {
+      params: { sessionId: "s1", action: { action: "navigate_tree", targetId: "a1b2c3d4", summarize: true } },
+      result: { token: "0123456789abcdef0123456789abcdef" },
+      badParams: { sessionId: "s1", action: { action: "fork", targetId: "a1b2c3d4" } },
+      badResult: { token: "short" },
+    },
+    "session.action.outcome": {
+      params: { sessionId: "s1", token: "0123456789abcdef0123456789abcdef" },
+      result: { status: "done", result: { cancelled: false } },
+      badParams: { sessionId: "s1", token: "../x" },
+      badResult: { status: "failed", message: "x".repeat(301) },
+    },
+    "sessions.search": {
+      params: { query: "deploy" },
+      result: { results: [{ sessionId: "s1", entryId: "a1b2", blockIndex: 0, before: "the ", match: "deploy", after: " step" }], truncated: false },
+      badParams: { query: " " },
+      badResult: { results: [{ sessionId: "s1", blockIndex: 0, before: "", match: "x".repeat(401), after: "" }], truncated: false },
+    },
     "models.list": {
       params: {},
       result: { offer: { providers: [] }, settings: { defaultProvider: "anthropic", defaultModel: "m1", enabledModels: ["anthropic/*"] } },

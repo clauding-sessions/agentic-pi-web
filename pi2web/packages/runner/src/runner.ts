@@ -132,6 +132,7 @@ export class Runner {
       controlOpen: () => this.control?.link.open === true,
       software: () => this.software(),
       changed: () => this.statusChanged(),
+      sessionsDir: () => this.sessionsDir(),
     });
   }
 

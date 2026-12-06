@@ -6,7 +6,7 @@
 // holds, on its own as soon as its channel is back, so a run that ends while
 // nobody watches still notifies.
 import { RpcClient } from "@pi2web/pi-rpc";
-import { ProcessError, type ProcessManager, type RemoteOpenTarget, type RemoteOpened, type RemotePcModels, type RemoteSandbox, type RemoteSessionHost, type RemoteSessionInfo, type RemoteSessionRow, type RemoteTool } from "@pi2web/server";
+import { ProcessError, type BridgeActionChannel, type ProcessManager, type RemoteOpenTarget, type RemoteOpened, type RemotePcModels, type RemoteSandbox, type RemoteSearchResult, type RemoteSessionHost, type RemoteSessionInfo, type RemoteSessionRow, type RemoteTool } from "@pi2web/server";
 import { isRemotePath, isRemoteSessionId, parseRemotePath, parseRemoteSessionId, remotePath, remoteSessionId } from "@pi2web/shared/remote-ids";
 import type { ModelOffer } from "@pi2web/remote-protocol";
 import type { RemoteConnections } from "./connections.ts";
@@ -71,6 +71,10 @@ export class RemoteSessions implements RemoteSessionHost {
     return this.deps.reads.list();
   }
 
+  searchSessions(query: string, signal?: AbortSignal): Promise<{ results: RemoteSearchResult[]; truncated: boolean }> {
+    return this.deps.reads.search(query, signal);
+  }
+
   readSessionFile(sessionId: string): Promise<string | undefined> {
     return this.deps.reads.sessionFile(sessionId);
   }
@@ -94,6 +98,14 @@ export class RemoteSessions implements RemoteSessionHost {
 
   setSandbox(sessionId: string, choice: { enabled: boolean; network: boolean }): Promise<RemoteSandbox> {
     return this.methods.setSandbox(sessionId, choice);
+  }
+
+  copy(sessionId: string, request: { position: "at" | "before"; entryId: string | null }): Promise<{ sessionId: string; text?: string }> {
+    return this.methods.copy(sessionId, request);
+  }
+
+  actions(sessionId: string): BridgeActionChannel {
+    return this.methods.actions(sessionId);
   }
 
   models(cwd: string): Promise<RemotePcModels | undefined> {

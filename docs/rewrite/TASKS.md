@@ -1065,6 +1065,11 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
   - **Stand (Teil 4):** T12.4/7 erledigt.
     - `models.list` (Protokoll 1.5, `packages/runner/src/pc-models.ts`): ein kurzes pi auf dem PC listet dessen Modelle im Format des Angebots (`buildOffer` liegt jetzt in `@pi2web/remote-protocol`, `pc-models.ts`). Der Modell-Selektor nimmt für einen neuen Remote-Ordner `modules/remote/src/services/pc-model-list.ts`.
     - Abweichung T14.11/4. Test: `pc-model-list.integration.test.ts` (eigene Logins, Angebot, kein Schlüssel auf der Leitung).
+  - **Stand (Teil 5):** T12.4/6 (ohne Löschen, entschieden) und T12.4/13 erledigt.
+    - `session.copy`, `session.action.prepare|outcome` (Protokoll 1.5): Fork, Klonen und `navigate_tree` macht pi auf dem PC; `runBridgeAction` nimmt dafür einen Kanal (`BridgeActionChannel`), lokal die eigene Bridge, remote die des PCs.
+    - HTML-Export und #-Verweise lesen die Session-Datei vom PC. Das Token-Muster für #-Verweise liegt nur noch in `@pi2web/shared/session-reference-token` (vorher doppelt im Chat-Modul) und kennt Remote-Ids.
+    - `sessions.search` auf dem Runner (`workspace.ts`), auf dem Orchestrator `RemoteReads.search`; `SessionListService.search` mischt die Treffer ein.
+    - Abweichungen T14.11/5–6. Tests: `session-copy.integration.test.ts`, `remote-search.integration.test.ts` (echter Runner und pi), `session-export.test.ts`, `session-reference.test.ts`.
 - [ ] **T14.12 Ebene „PC“ in der Sidebar** (T12.4/2)
 - [ ] **T14.13 Auf Remote-PCs schreiben und Worktrees** (T12.4/3)
 - [ ] **T14.14 Rest**

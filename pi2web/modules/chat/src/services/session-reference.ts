@@ -17,13 +17,9 @@
 // SDK (@pi2web/session-files).
 
 import type { SessionContents } from "@pi2web/session-files";
+import { isRemoteSessionId } from "@pi2web/shared/remote-ids";
+import { SESSION_REFERENCE_TAG, SESSION_REFERENCE_TOKEN_RE } from "@pi2web/shared/session-reference-token";
 import { TRANSCRIPT_MAX_CHARS, sessionToMarkdown } from "@pi2web/session-files/markdown";
-
-export const SESSION_REFERENCE_TOKEN_RE =
-  /\[([^\]\r\n]*)\]\(#session:([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})\)/g;
-
-/** The element name the expanded block opens and closes with. */
-export const SESSION_REFERENCE_TAG = "session-reference";
 
 /** One line telling the model what the quoted text is, ahead of the transcript. */
 export const SESSION_REFERENCE_NOTE =
@@ -112,8 +108,10 @@ export function findSessionReferences(text: string): SessionReference[] {
 
 export interface ReferenceSession {
   id: string;
-  /** The session file the quote was read from: the agent can `read` it for detail. */
+  /** The session file the quote was read from: the agent can `read` it for detail. For a remote PC's session, its id. */
   path: string;
+  /** The session is a remote PC's (T12.4/6): its file is there, out of the agent's reach. */
+  remote?: boolean;
   title?: string;
   /** The session's project folder, for the block's tooltip. */
   cwd?: string;
@@ -158,7 +156,7 @@ export function buildReferenceBlock(ref: ReferenceSession, tokenTitle: string): 
     `<${SESSION_REFERENCE_TAG} ${attributes}>`,
     // The path in the body, not only in the tag: the expanded block shows the
     // body, so the user sees the file the agent is told it may read.
-    `${SESSION_REFERENCE_NOTE} The whole session is in ${ref.path}`,
+    ref.remote ? `${SESSION_REFERENCE_NOTE} The whole session is on a remote PC; its file cannot be opened from here.` : `${SESSION_REFERENCE_NOTE} The whole session is in ${ref.path}`,
     "",
     body,
     `</${SESSION_REFERENCE_TAG}>`,
@@ -221,6 +219,8 @@ export interface SessionReferenceSendDeps {
   readSession: (filePath: string) => Promise<SessionContents>;
   /** The session file's last change, ISO, for the block's tooltip; unknown is fine. */
   modifiedAt?: (filePath: string) => Promise<string | undefined>;
+  /** A remote PC's session as its PC has it (T12.4/6); null when the PC does not send it. */
+  readRemote?: (id: string) => Promise<SessionContents | null>;
 }
 
 /** The send-time resolver: read the referenced session file from disk and
@@ -232,22 +232,29 @@ export async function resolveSessionReferenceForSend(
   deps: SessionReferenceSendDeps,
   maxChars: number = TRANSCRIPT_MAX_CHARS,
 ): Promise<ReferenceSession | null> {
+  if (isRemoteSessionId(id)) {
+    const session = await deps.readRemote?.(id);
+    return session ? referenceOf(id, session, maxChars, { path: id, remote: true }) : null;
+  }
   const filePath = await deps.resolveSessionPath(id);
   if (!filePath) return null;
   const session = await deps.readSession(filePath);
-  const rendered = sessionToMarkdown(session.entries, session.leafId, { maxChars: Math.min(maxChars, TRANSCRIPT_MAX_CHARS) });
   let modified: string | undefined;
   try {
     modified = await deps.modifiedAt?.(filePath);
   } catch {
     modified = undefined;
   }
+  return referenceOf(id, session, maxChars, { path: filePath, ...(modified ? { modified } : {}) });
+}
+
+function referenceOf(id: string, session: SessionContents, maxChars: number, source: { path: string; remote?: boolean; modified?: string }): ReferenceSession {
+  const rendered = sessionToMarkdown(session.entries, session.leafId, { maxChars: Math.min(maxChars, TRANSCRIPT_MAX_CHARS) });
   return {
     id,
-    path: filePath,
+    ...source,
     title: session.name,
     cwd: typeof session.header.cwd === "string" && session.header.cwd ? session.header.cwd : undefined,
-    modified,
     markdown: rendered.markdown,
     messageCount: rendered.messageCount,
     omittedMessages: rendered.omittedMessages,

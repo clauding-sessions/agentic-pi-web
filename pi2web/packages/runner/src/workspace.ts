@@ -1,6 +1,6 @@
 // What the orchestrator's UI reads of this PC (protocol 1.2, T12.4): the
 // session list, a session's file, the file tree, file contents, Git status
-// and diffs. Everything stays inside the allowed folders, resolved through
+// and diffs; since 1.5 the search through the sessions' messages (T12.4/13). Everything stays inside the allowed folders, resolved through
 // links (packages/files FileScope with `readOutsideRoots: false`); a session
 // counts when its folder is in one. The protected folders (protected.ts: keys,
 // pi's credentials) stay out even when an allowed folder holds them. Reads
@@ -19,11 +19,11 @@ import {
   readTextPreviewChunk,
 } from "@pi2web/files";
 import { getGitFileDiff, getGitStatus, gitHiddenReasons } from "@pi2web/git";
-import { LIMITS, type MethodParams, type MethodResult, type RemoteSessionSummary } from "@pi2web/remote-protocol";
-import { SessionCatalog, findSessionFile } from "@pi2web/session-files";
+import { LIMITS, SEARCH_RESULTS, type MethodParams, type MethodResult, type RemoteSessionSummary } from "@pi2web/remote-protocol";
+import { SessionCatalog, findSessionFile, searchSessionContents, type SessionInfo } from "@pi2web/session-files";
 import { RequestError } from "./control-error.ts";
 
-export const WORKSPACE_METHOD_NAMES = ["sessions.list", "session.read", "files.list", "files.text", "files.bytes", "git.status", "git.diff"] as const;
+export const WORKSPACE_METHOD_NAMES = ["sessions.list", "session.read", "files.list", "files.text", "files.bytes", "git.status", "git.diff", "sessions.search"] as const;
 export type WorkspaceMethod = (typeof WORKSPACE_METHOD_NAMES)[number];
 
 export interface WorkspaceHost {
@@ -75,6 +75,8 @@ export class Workspace {
         return this.gitStatus(params as MethodParams<"git.status">);
       case "git.diff":
         return this.gitDiff(params as MethodParams<"git.diff">);
+      case "sessions.search":
+        return this.search(params as MethodParams<"sessions.search">);
     }
   }
 
@@ -84,15 +86,40 @@ export class Workspace {
     return real !== undefined && roots.some((root) => isWithin(real, root));
   }
 
-  private async sessions(): Promise<MethodResult<"sessions.list">> {
+  /** pi's sessions in the allowed folders, newest first, up to `max`; `all` counts every session pi has here. */
+  private async listed(max: number): Promise<{ sessions: SessionInfo[]; all: number }> {
     this.catalog ??= new SessionCatalog(() => this.host.sessionsDir());
     this.catalog.invalidate();
     const roots = await this.scope.realRoots();
     const listed = (await this.catalog.list({ force: true })).sort((a, b) => b.modified.localeCompare(a.modified));
+    const sessions: SessionInfo[] = [];
+    for (const session of listed) {
+      if (sessions.length >= max) break;
+      if (/^[\w.-]{1,128}$/.test(session.id) && (await this.inFolders(session.cwd, roots))) sessions.push(session);
+    }
+    return { sessions, all: listed.length };
+  }
+
+  private async search({ query }: MethodParams<"sessions.search">): Promise<MethodResult<"sessions.search">> {
+    // The search takes the newest 500 itself, within 3 s; only what the allowed folders hold is searched.
+    const { sessions } = await this.listed(Number.MAX_SAFE_INTEGER);
+    const found = await searchSessionContents(sessions, query);
+    const results = found.results.slice(0, SEARCH_RESULTS).map((hit) => ({
+      sessionId: hit.session.id,
+      ...(hit.entryId && hit.entryId.length <= 64 ? { entryId: hit.entryId } : {}),
+      blockIndex: Math.min(hit.blockIndex, 100_000),
+      ...(hit.titleMatch ? { titleMatch: true } : {}),
+      before: cut(hit.before, 400),
+      match: cut(hit.match, 400),
+      after: cut(hit.after, 400),
+    }));
+    return { results, truncated: found.truncated || found.results.length > results.length };
+  }
+
+  private async sessions(): Promise<MethodResult<"sessions.list">> {
+    const { sessions: listed, all } = await this.listed(LIMITS.sessionList);
     const sessions: RemoteSessionSummary[] = [];
     for (const session of listed) {
-      if (sessions.length >= LIMITS.sessionList) break;
-      if (!/^[\w.-]{1,128}$/.test(session.id) || !(await this.inFolders(session.cwd, roots))) continue;
       sessions.push({
         sessionId: session.id,
         cwd: session.cwd,
@@ -104,7 +131,7 @@ export class Workspace {
         ...(session.parentSessionId && /^[\w.-]{1,128}$/.test(session.parentSessionId) ? { parentSessionId: session.parentSessionId } : {}),
       });
     }
-    return { sessions, truncated: sessions.length < listed.length && sessions.length >= LIMITS.sessionList };
+    return { sessions, truncated: sessions.length < all && sessions.length >= LIMITS.sessionList };
   }
 
   private async readSession({ sessionId, offset }: MethodParams<"session.read">): Promise<MethodResult<"session.read">> {

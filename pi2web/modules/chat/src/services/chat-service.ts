@@ -7,7 +7,7 @@ import { isAbsolute } from "node:path";
 import { TO_BRIDGE } from "@pi2web/bridge";
 import { RpcCommandError, type RpcCommand, type UiResponse } from "@pi2web/pi-rpc";
 import { ProcessError, ServiceError, type DebugRunExtras, type ServerContext, type SessionProcess } from "@pi2web/server";
-import { findSessionFile, readSessionFile, sessionTotalActiveMs, sessionsDir } from "@pi2web/session-files";
+import { findSessionFile, parseSessionLines, readSessionFile, sessionContents, sessionTotalActiveMs, sessionsDir } from "@pi2web/session-files";
 import { CWD_MISSING_REASON, cwdMissingBody } from "@pi2web/shared/missing-cwd";
 import type { SandboxChoice } from "@pi2web/shared/sandbox-project";
 import { z } from "zod";
@@ -27,7 +27,7 @@ import { copySessionById } from "./fork.ts";
 import { validateAgentImages } from "./images.ts";
 import { applyModelChoice, modelRefusal, stateSummary, type ModelChoice } from "./model-choice.ts";
 import { trackLiveNotices } from "./live-notices.ts";
-import { remoteCommand } from "./remote-commands.ts";
+import { remoteActions, remoteCommand } from "./remote-commands.ts";
 import { getSandbox, setSandbox } from "./sandbox.ts";
 import { SessionAdapter, type AdapterSink } from "./session-adapter.ts";
 import { expandSessionReferences, resolveSessionReferenceForSend } from "./session-reference.ts";
@@ -132,7 +132,7 @@ export class ChatService {
     }
     switch (command.type) {
       case "navigate_tree":
-        return navigateTree(this.#adapterOf(proc), command.targetId, command.summarize);
+        return navigateTree(this.#adapterOf(proc), command.targetId, command.summarize, remoteActions(this.#ctx.remote, proc));
       case "reload":
         await this.#reload(proc);
         return null;
@@ -298,6 +298,11 @@ export class ChatService {
         return readSessionFile(path);
       },
       modifiedAt: async (path: string) => (await stat(path)).mtime.toISOString(),
+      // A remote PC's session: its file as the PC sends it (T12.4/6).
+      readRemote: async (id: string) => {
+        const text = await this.#ctx.remote?.readSessionFile(id);
+        return text ? sessionContents(parseSessionLines(text)) : null;
+      },
     };
     return expandSessionReferences(text, (id, maxChars) => resolveSessionReferenceForSend(id, deps, maxChars));
   }

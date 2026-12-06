@@ -202,3 +202,24 @@ test("resolveSessionReferenceForSend reads a session without a header or a file 
   assert.equal(reference.modified, undefined);
   assert.equal(reference.messageCount, 0);
 });
+test("a remote PC's session is referenced by its id and quoted from the file its PC sends (T12.4/6)", async () => {
+  const remoteId = `remote.d-abcdefghijkl.${UUID}`;
+  const refs = findSessionReferences(`see [Build](#session:${remoteId}) and [x](#session:remote.bad.${UUID})`);
+  assert.deepEqual(refs.map((ref) => ref.id), [remoteId], "a malformed remote id is no reference");
+
+  const asked: string[] = [];
+  const reference = await resolveSessionReferenceForSend(remoteId, {
+    resolveSessionPath: async () => assert.fail("no local file for a remote session"),
+    readSession: async () => assert.fail("no local file for a remote session"),
+    readRemote: async (id) => {
+      asked.push(id);
+      return { header: { cwd: "/@remote/d-abcdefghijkl/home/pc/app" }, entries: [], leafId: null, name: "Build" };
+    },
+  });
+  assert.deepEqual(asked, [remoteId]);
+  assert.ok(reference);
+  assert.equal(reference.path, remoteId);
+  const block = buildReferenceBlock(reference, "Build");
+  assert.match(block, /on a remote PC; its file cannot be opened from here/);
+  assert.equal(await resolveSessionReferenceForSend(remoteId, { resolveSessionPath: async () => null, readSession: async () => assert.fail("") }), null);
+});

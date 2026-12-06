@@ -16,6 +16,10 @@ const Base64Chunk = z
   .regex(/^[A-Za-z0-9+/]*={0,2}$/);
 const Name = z.string().min(1).max(255).refine((name) => !name.includes("/") && !name.includes("\0") && name !== "." && name !== "..", "file name");
 
+/** The search's hits per PC and the text kept on each side of one (the search itself keeps 80 characters and a title). */
+export const SEARCH_RESULTS = 30;
+const SEARCH_SNIPPET_CHARS = 400;
+
 export const RemoteSessionSummarySchema = z.strictObject({
   sessionId: SessionIdSchema,
   cwd: RemotePathSchema,
@@ -56,6 +60,18 @@ export const RemoteGitStatusSchema = z.strictObject({
   additions: Size,
   deletions: Size,
 });
+
+/** One hit of `sessions.search`: where in which session, and the text around it (pi2web's search rules, @pi2web/session-files). */
+export const RemoteSearchHitSchema = z.strictObject({
+  sessionId: SessionIdSchema,
+  entryId: z.string().max(64).optional(),
+  blockIndex: z.number().int().min(0).max(100_000),
+  titleMatch: z.boolean().optional(),
+  before: z.string().max(SEARCH_SNIPPET_CHARS),
+  match: z.string().max(SEARCH_SNIPPET_CHARS),
+  after: z.string().max(SEARCH_SNIPPET_CHARS),
+});
+export type RemoteSearchHit = z.infer<typeof RemoteSearchHitSchema>;
 
 export const WORKSPACE_METHODS = {
   /** The sessions of the PC that work in its allowed folders, newest first. */
@@ -103,5 +119,11 @@ export const WORKSPACE_METHODS = {
     since: 2,
     params: z.strictObject({ cwd: RemotePathSchema, path: RemotePathSchema }),
     result: z.strictObject({ supported: z.boolean(), status: GitStatusKind.optional(), patch: z.string().max(LIMITS.readChunkBytes).optional() }),
+  },
+  /** The sidebar's search through the messages of the sessions in the allowed folders (1.5, T12.4/13). */
+  "sessions.search": {
+    since: 5,
+    params: z.strictObject({ query: z.string().trim().min(1).max(200) }),
+    result: z.strictObject({ results: z.array(RemoteSearchHitSchema).max(SEARCH_RESULTS), truncated: z.boolean() }),
   },
 } as const;

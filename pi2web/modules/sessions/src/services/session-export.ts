@@ -5,13 +5,17 @@
 // sandboxed document (S3, PLAN §8 E17): its scripts run, but in an opaque
 // origin with no cookies, storage or same-origin requests, and nothing may
 // frame it. Beyond the task's header, it may load nothing from the network.
-import { mkdtemp, open, rm, type FileHandle } from "node:fs/promises";
+// A remote PC's session (T12.4/6) is exported here the same way, from the
+// file as its PC has it (read over the device's link into the temporary
+// folder): pi only renders it, nothing of it runs.
+import { mkdtemp, open, rm, writeFile, type FileHandle } from "node:fs/promises";
 import { constants } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { ServiceError, type ServerContext } from "@pi2web/server";
 import { findSessionFile, sessionsDir } from "@pi2web/session-files";
+import { parseRemoteSessionId } from "@pi2web/shared/remote-ids";
 
 /**
  * The export's own policy. `sandbox allow-scripts allow-popups` and
@@ -53,16 +57,26 @@ export class SessionExportService {
     this.#ctx = ctx;
   }
 
+  /** The path comes from pi's session directory by the checked header, never from the client. */
+  async #localSource(id: string): Promise<ExportSource> {
+    const file = await findSessionFile(await sessionsDir(this.#ctx.config), id);
+    if (file) return { name: basename(file.path, ".jsonl"), path: file.path };
+    // pi writes a session with its first reply.
+    if (this.#ctx.processes.get(id)) throw new ServiceError("conflict", "Nothing to export yet: the session has not been saved");
+    throw new ServiceError("not_found", "Session not found");
+  }
+
+  /** The file as the session's PC has it; undefined there (out of reach, not yet written) is not found here. */
+  async #remoteSource(id: string): Promise<ExportSource> {
+    const content = await this.#ctx.remote?.readSessionFile(id);
+    if (!content) throw new ServiceError("not_found", "The session's remote PC did not send it. Is the PC connected?");
+    return { name: parseRemoteSessionId(id)?.sessionId ?? "remote", content };
+  }
+
   /** pi's HTML export of the session, as a stream that closes its file when read. */
   async export(id: string): Promise<SessionExport> {
     const ctx = this.#ctx;
-    // The path comes from pi's session directory by the checked header, never from the client.
-    const file = await findSessionFile(await sessionsDir(ctx.config), id);
-    if (!file) {
-      // pi writes a session with its first reply.
-      if (ctx.processes.get(id)) throw new ServiceError("conflict", "Nothing to export yet: the session has not been saved");
-      throw new ServiceError("not_found", "Session not found");
-    }
+    const source = ctx.remote?.ownsSession(id) ? await this.#remoteSource(id) : await this.#localSource(id);
     if (this.#active >= MAX_CONCURRENT) throw new ServiceError("unavailable", "Too many exports at once. Try again in a moment.");
 
     this.#active++;
@@ -71,9 +85,14 @@ export class SessionExportService {
     let handle: FileHandle | undefined;
     try {
       const output = join(dir, "session.html");
+      let input = source.path;
+      if (input === undefined) {
+        input = join(dir, "session.jsonl");
+        await writeFile(input, source.content ?? "", { mode: 0o600, flag: "wx" });
+      }
       try {
         // The temporary folder is pi's working directory: no project's settings come into play.
-        await ctx.processes.exportHtml(file.path, output, { cwd: dir, timeoutMs: EXPORT_TIMEOUT_MS });
+        await ctx.processes.exportHtml(input, output, { cwd: dir, timeoutMs: EXPORT_TIMEOUT_MS });
       } catch (error) {
         ctx.log.warn(`Export of session ${id} failed: ${error instanceof Error ? error.message : "unknown error"}.`);
         throw exportFailed();
@@ -88,13 +107,20 @@ export class SessionExportService {
       await rm(dir, { recursive: true, force: true });
       const body = Readable.toWeb(handle.createReadStream()) as ReadableStream<Uint8Array>;
       handle = undefined;
-      return { name: `pi-session-${basename(file.path, ".jsonl")}.html`, size: info.size, body };
+      return { name: `pi-session-${source.name}.html`, size: info.size, body };
     } finally {
       this.#active--;
       await handle?.close();
       await rm(dir, { recursive: true, force: true });
     }
   }
+}
+
+/** A local session's file, or a remote one's content; `name` goes into the saved file's name. */
+interface ExportSource {
+  name: string;
+  path?: string;
+  content?: string;
 }
 
 function exportFailed(): ServiceError {

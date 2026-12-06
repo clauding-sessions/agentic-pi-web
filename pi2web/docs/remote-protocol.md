@@ -19,7 +19,7 @@ message: see "WireGuard" below.
 | 1.2 (T12.4) | the UI's reads (`sessions.list`, `session.read`, `files.*`, `git.*`), `rights` in the status |
 | 1.3 (T12.6) | the `model` channel, `models` in `session.start`, refusal reason `not_allowed` |
 | 1.4 (T12.7) | `maintenance.pi`, `maintenance.run`, `install` in the status; the transfer channel from the orchestrator |
-| 1.5 (T14.11) | methods on a running session, answered by its pi (`session.title`, `session.tools.*`, `session.sandbox.*`), the PC's own models (`models.list`) |
+| 1.5 (T14.11) | methods on a running session, answered by its pi (`session.title`, `session.tools.*`, `session.sandbox.*`, `session.copy`, `session.action.*`), the PC's own models (`models.list`), `sessions.search` |
 
 ## Connections and framing
 
@@ -108,6 +108,10 @@ comes as a full status.
 | `session.tools.get` (1.5) | `{ sessionId }` | `{ tools }`: pi's tools of the session (name, description up to 2 000 characters, active), at most 500 |
 | `session.tools.set` (1.5) | `{ sessionId, toolNames? }` | `{}`: pins the session's tools (`[]`: none), or clears the pin; recorded in the session and the runner's audit log |
 | `session.sandbox.get` (1.5) | `{ sessionId }` | `{ enabled, network, state, reason? }`; the session's own folders stay on the PC |
+| `session.copy` (1.5) | `{ sessionId, position: at\|before, entryId }` | `{ sessionId, text? }`: fork (before a message of the user) or clone (at an entry, null: the leaf) by pi's SessionManager on the PC; the copy is a new session beside the original; audit log |
+| `session.action.prepare` (1.5) | `{ sessionId, action: { action: navigate_tree, targetId, summarize? } }` | `{ token }`: the bridge's command runs it when the orchestrator sends the prompt `/pi2web-bridge <token>` on the session channel (PLAN E31) |
+| `session.action.outcome` (1.5) | `{ sessionId, token }` | `{ status: done, result } \| { status: failed, message } \| { status: unknown }` |
+| `sessions.search` (1.5) | `{ query }` (1–200 characters) | `{ results, truncated }`: at most 30 hits in the sessions of the allowed folders, each with its session id, entry, block and 400 characters of text on each side |
 | `models.list` (1.5) | `{}` | `{ offer, settings }`: the PC's available models (its own logins) in the offer's shape, and from pi's global settings there `enabledModels`, the default model and reasoning levels; a short pi with `--no-session`, kept 30 s |
 | `session.sandbox.set` (1.5) | `{ sessionId, enabled, network }` | the same status; refused when the PC requires the sandbox and it would go off; recorded in the audit log |
 

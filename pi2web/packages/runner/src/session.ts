@@ -150,8 +150,9 @@ export class RunnerSession {
   }
 
   /** A control method on this session, answered by its bridge (session-methods.ts). */
-  bridgeMethod<M extends SessionMethod>(method: M, params: MethodParams<M>): Promise<MethodResult<M>> {
-    return answerSessionMethod(this.bridge, method, params);
+  /** `file`: where pi keeps this session's file on the PC, once written. */
+  bridgeMethod<M extends SessionMethod>(method: M, params: MethodParams<M>, file: () => Promise<string | undefined>): Promise<MethodResult<M>> {
+    return answerSessionMethod({ bridge: this.bridge, file }, method, params);
   }
 
   private fromPi(output: PiOutput): void {

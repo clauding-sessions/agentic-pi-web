@@ -2,8 +2,9 @@
 // a local bridge (T12.4/5): its tools and its sandbox reach the session's pi
 // on the PC (protocol 1.5, modules/remote session-methods.ts), which keeps the
 // PC's rules; the session's own sandbox folders are the PC's to set. Moving to
-// another branch would make a session on this side. Undefined: as local.
-import { ServiceError, type RemoteSessionHost, type SessionProcess } from "@pi2web/server";
+// another branch runs as here, with the bridge on the PC (remoteActions).
+// Undefined: as local.
+import { ServiceError, type BridgeActionChannel, type RemoteSessionHost, type SessionProcess } from "@pi2web/server";
 import type { SessionCommand } from "./chat-service.ts";
 
 export function remoteCommand(remote: RemoteSessionHost | undefined, proc: SessionProcess, command: SessionCommand): Promise<unknown> | undefined {
@@ -21,11 +22,16 @@ export function remoteCommand(remote: RemoteSessionHost | undefined, proc: Sessi
       idle(proc, "the sandbox");
       if (command.folders?.length) throw new ServiceError("conflict", "A remote session's folders are set on its PC.");
       return remote.setSandbox(id, { enabled: command.enabled, network: command.network });
-    case "navigate_tree":
-      throw new ServiceError("conflict", "Not available for a remote session.");
     default:
       return undefined;
   }
+}
+
+/** The bridge of a remote session's pi, for navigate_tree (tree.ts); undefined for a local one. */
+export function remoteActions(remote: RemoteSessionHost | undefined, proc: SessionProcess): BridgeActionChannel | undefined {
+  if (!proc.remote) return undefined;
+  if (!remote) throw new ServiceError("unavailable", "Remote sessions are not available.");
+  return remote.actions(proc.sessionId);
 }
 
 /** As here: a change during a run is refused, so a command is never half inside the sandbox. */
