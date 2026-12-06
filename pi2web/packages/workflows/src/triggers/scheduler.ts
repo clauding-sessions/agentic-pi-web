@@ -77,7 +77,7 @@ export class Scheduler {
       try {
         entry.callback();
       } catch (error) {
-        console.error(`[workflow] scheduled trigger ${entry.owner} failed:`, error instanceof Error ? error.message : error);
+        console.error(`[pi2web:workflow] scheduled trigger ${entry.owner} failed:`, error instanceof Error ? error.message : error);
       }
     }
     this.arm();

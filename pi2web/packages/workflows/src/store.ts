@@ -204,7 +204,7 @@ export class WorkflowStore {
         const id = entry.name.slice(0, -5);
         if (!isValidId(id)) continue;
         if (seen.has(id)) {
-          console.warn(`[workflow] ${join(dir, entry.name)} has the id of another workflow and is skipped`);
+          console.warn(`[pi2web:workflow] ${join(dir, entry.name)} has the id of another workflow and is skipped`);
           continue;
         }
         seen.add(id);

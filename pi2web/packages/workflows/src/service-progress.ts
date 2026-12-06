@@ -31,7 +31,7 @@ export function recordNodeProgress(event: ExecutionEvent, repositories: { execut
         ...(progress.stoppedAt ? { stoppedAt: progress.stoppedAt } : {}),
       });
     } catch (error) {
-      console.error("[workflow] could not record agent run:", error instanceof Error ? error.message : error);
+      console.error("[pi2web:workflow] could not record agent run:", error instanceof Error ? error.message : error);
     }
     return false;
   }
@@ -41,7 +41,7 @@ export function recordNodeProgress(event: ExecutionEvent, repositories: { execut
       const current = repositories.executions.getData(event.executionId)?.resolvedProfiles ?? {};
       repositories.executions.setResolvedProfiles(event.executionId, { ...current, [event.node]: progress.profile });
     } catch (error) {
-      console.error("[workflow] could not record the agent profile:", error instanceof Error ? error.message : error);
+      console.error("[pi2web:workflow] could not record the agent profile:", error instanceof Error ? error.message : error);
     }
     return true;
   }

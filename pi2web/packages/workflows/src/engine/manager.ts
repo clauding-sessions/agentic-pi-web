@@ -81,7 +81,7 @@ export class ExecutionManager {
       try {
         this.deps.executions.heartbeat(this.runningIds());
       } catch (error) {
-        console.error("[workflow] heartbeat failed:", error instanceof Error ? error.message : error);
+        console.error("[pi2web:workflow] heartbeat failed:", error instanceof Error ? error.message : error);
       }
     }, HEARTBEAT_MS);
     this.heartbeatTimer.unref?.();
@@ -220,7 +220,7 @@ export class ExecutionManager {
       return { summary: this.complete(executionId, input, result), result };
     }, (error: unknown) => {
       progress.cancel();
-      console.error(`[workflow] exec=${executionId} crashed in the engine:`, error);
+      console.error(`[pi2web:workflow] exec=${executionId} crashed in the engine:`, error);
       const result = crashedResult(error);
       return { summary: this.complete(executionId, input, result), result };
     });
@@ -258,7 +258,7 @@ export class ExecutionManager {
       if (input.retryOf && result.status === "success") this.deps.executions.setRetrySuccess(input.retryOf, executionId);
       if (input.mode !== "manual" && input.mode !== "builder_test") this.deps.saveStaticData?.(input.workflow.id, input.workflow.staticData);
     } catch (error) {
-      console.error(`[workflow] exec=${executionId} could not be saved:`, error instanceof Error ? error.message : error);
+      console.error(`[pi2web:workflow] exec=${executionId} could not be saved:`, error instanceof Error ? error.message : error);
     }
     this.slots.running.delete(executionId);
     const summary = present(this.deps.executions.get(executionId), "The execution");
@@ -274,7 +274,7 @@ export class ExecutionManager {
     try {
       this.deps.onFinished?.(summary, result, input);
     } catch (error) {
-      console.error(`[workflow] exec=${executionId} finish hook failed:`, error instanceof Error ? error.message : error);
+      console.error(`[pi2web:workflow] exec=${executionId} finish hook failed:`, error instanceof Error ? error.message : error);
     }
     this.drain();
     return summary;
@@ -331,7 +331,7 @@ export class ExecutionManager {
         if (this.resume(id, dueResumeData(this.deps.executions, id))) resumed += 1;
       }
     } catch (error) {
-      console.error("[workflow] wait sweep failed:", error instanceof Error ? error.message : error);
+      console.error("[pi2web:workflow] wait sweep failed:", error instanceof Error ? error.message : error);
     }
     return resumed;
   }

@@ -43,7 +43,7 @@ export class ProgressWriter {
       this.save(this.latest);
       this.lastWrite = Date.now();
     } catch (error) {
-      console.error(`[workflow] exec=${this.executionId} progress write failed:`, error instanceof Error ? error.message : error);
+      console.error(`[pi2web:workflow] exec=${this.executionId} progress write failed:`, error instanceof Error ? error.message : error);
     }
   }
 }

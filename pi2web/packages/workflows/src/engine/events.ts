@@ -21,7 +21,7 @@ export function publishExecutionEvent(event: ExecutionEvent): void {
     try {
       listener(event);
     } catch (error) {
-      console.error("[workflow] event listener failed:", error instanceof Error ? error.message : error);
+      console.error("[pi2web:workflow] event listener failed:", error instanceof Error ? error.message : error);
     }
   }
 }

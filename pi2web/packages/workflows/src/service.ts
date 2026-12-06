@@ -143,7 +143,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
       try {
         store.saveStaticData(workflowId, staticData);
       } catch (error) {
-        console.error(`[workflow] could not save static data of ${workflowId}:`, error instanceof Error ? error.message : error);
+        console.error(`[pi2web:workflow] could not save static data of ${workflowId}:`, error instanceof Error ? error.message : error);
       }
     },
     assertCwdAllowed,
@@ -152,7 +152,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
       try {
         credentials.update(id, { data });
       } catch (error) {
-        console.error(`[workflow] could not save the refreshed credential ${id}:`, error instanceof Error ? error.message : error);
+        console.error(`[pi2web:workflow] could not save the refreshed credential ${id}:`, error instanceof Error ? error.message : error);
       }
     },
     loadWorkflow: (id) => {
@@ -335,7 +335,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     evaluations.markInterrupted();
     store.syncIndex();
     const crashed = executions.markCrashed();
-    if (crashed.length) console.warn(`[workflow] ${crashed.length} execution(s) were interrupted by a restart`);
+    if (crashed.length) console.warn(`[pi2web:workflow] ${crashed.length} execution(s) were interrupted by a restart`);
     manager.startHeartbeat();
     manager.startWaitSweeper();
     service.status = "ready";
@@ -357,7 +357,7 @@ export function createWorkflowService(options: WorkflowServiceOptions): Workflow
     }
   } catch (error) {
     service.status = error instanceof MigrationError ? "migration_failed" : "error";
-    console.error("[workflow] start failed:", error instanceof Error ? error.message : error);
+    console.error("[pi2web:workflow] start failed:", error instanceof Error ? error.message : error);
   }
   return service;
 }

@@ -44,7 +44,7 @@ export function parkExecution(
       customData: result.customData,
     });
   } catch (error) {
-    console.error(`[workflow] exec=${executionId} could not be parked:`, error instanceof Error ? error.message : error);
+    console.error(`[pi2web:workflow] exec=${executionId} could not be parked:`, error instanceof Error ? error.message : error);
   }
   return request;
 }

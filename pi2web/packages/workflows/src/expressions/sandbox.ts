@@ -66,7 +66,7 @@ function getLuxonScript(): vm.Script | null {
       luxonScript = new vm.Script(`${readFileSync(file, "utf8")}\n;globalThis.luxon = luxon;`, { filename: "luxon.js" });
       break;
     } catch (error) {
-      console.warn("[workflow] could not load luxon for expressions:", error instanceof Error ? error.message : error);
+      console.warn("[pi2web:workflow] could not load luxon for expressions:", error instanceof Error ? error.message : error);
     }
   }
   return luxonScript;

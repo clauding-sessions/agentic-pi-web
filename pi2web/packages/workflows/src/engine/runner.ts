@@ -132,9 +132,9 @@ export class WorkflowRunner {
   private logger(): NodeLogger {
     const fallback: NodeLogger = {
       debug: () => {},
-      info: (message) => console.warn(`[workflow] exec=${this.options.executionId} ${message}`),
-      warn: (message) => console.warn(`[workflow] exec=${this.options.executionId} ${message}`),
-      error: (message) => console.error(`[workflow] exec=${this.options.executionId} ${message}`),
+      info: (message) => console.warn(`[pi2web:workflow] exec=${this.options.executionId} ${message}`),
+      warn: (message) => console.warn(`[pi2web:workflow] exec=${this.options.executionId} ${message}`),
+      error: (message) => console.error(`[pi2web:workflow] exec=${this.options.executionId} ${message}`),
     };
     return this.options.hooks?.logger ?? fallback;
   }
