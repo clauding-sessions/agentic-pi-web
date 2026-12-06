@@ -15,6 +15,8 @@ export interface SessionManagerView {
   getEntries(): readonly unknown[];
   /** The entries from the root to the current leaf. */
   getBranch(): readonly unknown[];
+  /** The messages the model reads at the current leaf (compactions and context edits applied). */
+  buildSessionContext(): { messages: readonly unknown[] };
 }
 
 /** A tool as pi lists it (`getAllTools`). */
@@ -25,6 +27,8 @@ export interface ToolInfoView {
   promptGuidelines?: readonly string[];
   exposure: "direct" | "model-only" | "codemode" | "deferred" | "hidden";
   annotations?: { readOnlyHint?: boolean };
+  /** Who registered it: pi's built-ins and built-in extensions read `source: "builtin"`. */
+  sourceInfo?: { path: string; source: string; origin?: string };
 }
 
 /** Fired before a run starts; returning `systemPrompt` replaces the run's whole system prompt. */
@@ -120,6 +124,10 @@ export interface ExtensionContext {
   ui: ExtensionUi;
   /** The run's abort signal; undefined while the agent is not streaming. */
   signal: AbortSignal | undefined;
+  /** No run is going (nothing streams, nothing waits to be sent). */
+  isIdle(): boolean;
+  /** Steering or follow-up messages wait in pi's queue. */
+  hasPendingMessages(): boolean;
   sessionManager: SessionManagerView;
   modelRegistry: ModelRegistryView;
   /** The session's model; pi's placeholder ("unknown") when it found none. */
@@ -154,6 +162,10 @@ export interface ToolDefinitionView {
 
 export interface ExtensionApi {
   appendEntry(customType: string, data?: unknown): void;
+  /** Usage the session's own messages do not carry (a subagent's run); counted, never sent to the model. */
+  appendUsage(record: { kind: string; provider: string; model: string; usage: unknown; note?: string }): void;
+  /** A user message that starts a run; never read as a command or a prompt template. */
+  sendUserMessage(content: string, options?: { deliverAs?: "steer" | "followUp" }): void;
   sendMessage(
     message: { customType: string; content: string; display: boolean; details?: unknown },
     options?: { triggerTurn?: boolean; deliverAs?: "steer" | "followUp" | "nextTurn" },
@@ -175,10 +187,13 @@ export interface ExtensionApi {
   registerCommand(name: string, options: { description?: string; handler: (args: string, ctx: ExtensionCommandContext) => Promise<void> }): void;
   on(event: "session_start", handler: (event: SessionStartEvent, ctx: ExtensionContext) => unknown): void;
   on(event: "session_shutdown", handler: (event: unknown, ctx: ExtensionContext) => unknown): void;
-  /** After navigate_tree moved the leaf (and pi restored the branch's recorded tools). */
-  on(event: "session_tree", handler: () => void): void;
+  /** `session_tree`: after navigate_tree moved the leaf (and pi restored the branch's recorded tools); `agent_settled`: after a run fully settled. */
+  on(event: "session_tree" | "agent_settled", handler: (event: unknown, ctx: ExtensionContext) => void): void;
   on(event: "before_agent_start", handler: (event: BeforeAgentStartEvent, ctx: ExtensionContext) => { systemPrompt: string } | undefined): void;
   /** `!` and `!!` commands; returning operations runs the command through them, a result replaces it. */
   on(event: "user_bash", handler: () => unknown): void;
-  on(event: "tool_call", handler: (event: ToolCallEvent, ctx: ExtensionContext) => Promise<{ block: true; reason: string } | undefined>): void;
+  /** `terminate`: pi ends the run after a batch whose every call was refused so. */
+  on(event: "tool_call", handler: (event: ToolCallEvent, ctx: ExtensionContext) => Promise<{ block: true; reason: string; terminate?: true } | undefined>): void;
+  /** After each turn (the assistant message and its tool results). */
+  on(event: "turn_end", handler: (event: { message?: { stopReason?: unknown }; toolResults?: readonly unknown[] }, ctx: ExtensionContext) => void): void;
 }

@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { RpcClient, DIALOG_METHODS, getState, type RpcClientOptions } from "@pi2web/pi-rpc";
 import type { BridgeLink } from "@pi2web/bridge/host";
+import type { SubagentResolver } from "@pi2web/shared/subagent";
 import { CrashLog } from "./crash-log.ts";
 import { Lifecycles, observeForDebug } from "./lifecycle.ts";
 import { ProcessError, piStartError, waitStarted } from "./process-errors.ts";
@@ -28,8 +29,8 @@ export interface ProcessManagerOptions {
   baseArgs?: readonly string[];
   /** Gives every session and control process its bridge (@pi2web/bridge/host); without it pi runs without the bridge. */
   bridge?: { issue(): BridgeLink | undefined };
-  /** Whether the settings leave built-in MCP and tool search on in a folder (subagent-relation). */
-  builtins?: (cwd: string) => Promise<{ mcp: boolean; toolSearch: boolean }>;
+  /** A subagent's resources in a folder: the built-in switches, its named extensions and skills (session-relation.ts). */
+  subagentResolver?: (cwd: string) => SubagentResolver;
   /** Environment for pi, already cleaned (see childEnv). */
   env: NodeJS.ProcessEnv;
   /** Idle time before a session process stops; 0 keeps it running. */
@@ -97,10 +98,10 @@ export class ProcessManager {
         ? ["--session", target.sessionFile, ...(target.args ?? [])]
         : ["--session-id", sessionId];
     // A side chat's, subagent's or Chat-only session's file says how pi runs it, every time it opens.
-    const { builtins } = this.options;
+    const { subagentResolver } = this.options;
     const relation =
       "sessionFile" in target
-        ? sessionRelation(target.sessionFile, builtins && (() => builtins(target.cwd)))
+        ? sessionRelation(target.sessionFile, subagentResolver?.(target.cwd))
         : Promise.resolve(target.chatOnly ? CHAT_ONLY_RELATION : undefined);
     const start = relation.then((r) => this.start(sessionId, target.cwd, args, r)).finally(() => this.starting.delete(sessionId));
     this.starting.set(sessionId, start);

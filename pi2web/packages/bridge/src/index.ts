@@ -4,6 +4,7 @@
 // (protocol.ts). Without the server's variables it does nothing, so a pi
 // started by hand with it stays a plain pi.
 import { connect } from "node:net";
+import { fileURLToPath } from "node:url";
 import { listProviders, queryUsage } from "./auth.ts";
 import { AuthFlows } from "./auth-login.ts";
 import { fetchCatalogs, providerNames, reloadModels } from "./models-catalog.ts";
@@ -17,7 +18,11 @@ import { checkToolCall } from "./permissions.ts";
 import { ToolPresets } from "./tools.ts";
 import { SessionSandbox } from "./sandbox.ts";
 import { setupSide } from "./side.ts";
-import { appendSubagentEntries, deliverSubagentReport, registerSubagentTools } from "./subagents.ts";
+import { appendSubagentEntries, appendSubagentUsage, registerSubagentTools } from "./subagents.ts";
+import { ChildRun } from "./subagent-run.ts";
+import { ParentReports } from "./subagent-reports.ts";
+import { applySubagentSelectors } from "./subagent-tools.ts";
+import { prepareSubagent } from "./subagent-prepare.ts";
 import { registerWorkflowTools } from "./workflow-tools.ts";
 import { registerRemoteTools } from "./remote-tools.ts";
 import { registerModelProxy } from "./model-proxy.ts";
@@ -42,23 +47,43 @@ export default async function bridge(pi: ExtensionApi): Promise<void> {
   const commands = new CommandRunner(() => pi.getCommands());
   pi.registerCommand(BRIDGE_COMMAND, { description: "Pi2Web (internal)", handler: (args, ctx) => commands.run(args, ctx) });
   const presets = new ToolPresets(pi);
+  // The path pi loaded this extension from (BridgeHost passes it): the tools registered here are Pi2Web's own.
+  const ownPath = fileURLToPath(new URL("./index.ts", import.meta.url));
   const sandbox = new SessionSandbox(pi, {
     socket: config.socket,
     required: config.sandboxRequired === true,
     grants: () => (peer ? peer.request(TO_SERVER.sandboxFolders) : Promise.reject(new Error("no server"))),
   });
+  // A subagent's run (in its own pi) and the reports a parent waits for.
+  const childRun = new ChildRun(pi);
+  const reports = new ParentReports(pi, () => childRun.atLimit());
   // Registered as the bridge loads, before any session starts: no call runs unchecked.
   pi.on("tool_call", async (event, ctx) => {
+    const limit = childRun.toolCallBlock();
+    if (limit) return limit;
     const blocked = presets.mcpBlock(event.toolName) ?? sandbox.toolCallBlock(event, ctx.cwd);
     return blocked ? { block: true, reason: blocked } : checkToolCall(peer, event, ctx);
   });
+  pi.on("turn_end", (event, ctx) => {
+    childRun.turnEnd(event, ctx);
+    reports.turnEnd(event, ctx);
+  });
+  pi.on("agent_settled", () => reports.settled());
   pi.on("user_bash", () => sandbox.userBash());
-  pi.on("before_agent_start", (event) => presets.systemPrompt(event));
+  pi.on("before_agent_start", (event, ctx) => {
+    // A tool an extension registered late (an MCP server that connected since) is held to the selectors too.
+    applySubagentSelectors(pi, ctx.sessionManager.getEntries(), ownPath);
+    return presets.systemPrompt(event);
+  });
   // pi gives a branch the tools its transcript recorded when the tree moves to it.
-  pi.on("session_tree", () => presets.reapply());
+  pi.on("session_tree", (_event, ctx) => {
+    presets.reapply();
+    applySubagentSelectors(pi, ctx.sessionManager.getEntries(), ownPath);
+  });
 
   pi.on("session_start", async (event, ctx) => {
     presets.load(ctx.sessionManager.getEntries());
+    applySubagentSelectors(pi, ctx.sessionManager.getEntries(), ownPath);
     peer?.close();
     peer = await connectPeer(config, sessionOf(event, ctx), (channel) => {
       channel.handle(TO_BRIDGE.ping, () => ({ pong: true }));
@@ -95,7 +120,12 @@ export default async function bridge(pi: ExtensionApi): Promise<void> {
       channel.handle(TO_BRIDGE.commandOutcome, (params) => commands.outcome(params));
       channel.handle(TO_BRIDGE.sideSetup, (params) => setupSide(pi, params));
       channel.handle(TO_BRIDGE.subagentEntries, (params) => appendSubagentEntries(pi, params));
-      channel.handle(TO_BRIDGE.subagentReport, (params) => deliverSubagentReport(pi, params));
+      channel.handle(TO_BRIDGE.subagentReport, (params) => reports.deliver(params, ctx));
+      channel.handle(TO_BRIDGE.subagentReportWithdraw, (params) => reports.withdraw(params));
+      channel.handle(TO_BRIDGE.subagentUsage, (params) => appendSubagentUsage(pi, params));
+      channel.handle(TO_BRIDGE.subagentRun, (params) => childRun.start(params, ctx));
+      channel.handle(TO_BRIDGE.subagentOutcome, () => childRun.outcome(ctx) ?? {});
+      channel.handle(TO_BRIDGE.subagentPrepare, (params) => prepareSubagent(pi, ctx, params));
       channel.handle(TO_BRIDGE.toolsGet, () => presets.list());
       channel.handle(TO_BRIDGE.toolsSet, (params) => presets.set(params));
       channel.handle(TO_BRIDGE.sandboxGet, () => sandbox.current());
@@ -122,6 +152,7 @@ export default async function bridge(pi: ExtensionApi): Promise<void> {
   });
 
   pi.on("session_shutdown", () => {
+    reports.close();
     peer?.close();
     peer = undefined;
   });

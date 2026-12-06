@@ -33,10 +33,27 @@ test("a child with MCP but no extensions loads the built-in MCP and tool search,
   const launch = subagentLaunch(parseSubagentSnapshot(snapshot({ mcp: true })) ?? assert.fail());
   assert.deepEqual(launch.args, ["--tools", "read,grep,tool_search,mcp__*", "--exclude-tools", "Agent,get_subagent_result,steer_subagent", "--no-skills", "--no-extensions", "-e", "builtin:mcp", "-e", "builtin:tool-search"]);
   // Turned off in the settings: an explicit -e would override that, so MCP stays off.
-  const off = subagentLaunch(parseSubagentSnapshot(snapshot({ mcp: true })) ?? assert.fail(), { mcp: false, toolSearch: true });
+  const off = subagentLaunch(parseSubagentSnapshot(snapshot({ mcp: true })) ?? assert.fail(), { builtins: { mcp: false, toolSearch: true } });
   assert.deepEqual(off.args.slice(-2), ["--no-extensions", "--no-mcp"]);
   assert.deepEqual(off.args.slice(0, 2), ["--tools", "read,grep"]);
-  const noSearch = subagentLaunch(parseSubagentSnapshot(snapshot({ mcp: true, loadExtensions: true })) ?? assert.fail(), { mcp: true, toolSearch: false });
+  const noSearch = subagentLaunch(parseSubagentSnapshot(snapshot({ mcp: true, loadExtensions: true })) ?? assert.fail(), { builtins: { mcp: true, toolSearch: false } });
   assert.deepEqual(noSearch.args.slice(0, 2), ["--tools", "read,grep,mcp__*"]);
   assert.ok(!noSearch.args.includes("-e"), "with extensions, the settings load the built-ins");
+});
+
+test("named extensions and skills load only what the server found; Code mode follows the settings", () => {
+  const named = parseSubagentSnapshot(snapshot({ tools: ["read", "codemode"], codemode: true, loadExtensions: true, allExtensionTools: true, extensions: ["teapot"], loadSkills: true, skills: ["tea"] })) ?? assert.fail();
+  const resolved = { builtins: { mcp: true, toolSearch: true, codemode: true }, extensionPaths: ["/x/teapot.ts"], skillsText: "## Skill: tea" };
+  const launch = subagentLaunch(named, resolved);
+  assert.deepEqual(launch.args, ["--no-builtin-tools", "--tools", "+read,+codemode", "--exclude-tools", "Agent,get_subagent_result,steer_subagent", "--no-skills", "--no-extensions", "-e", "/x/teapot.ts", "-e", "builtin:codemode", "--no-mcp"]);
+  assert.deepEqual(launch.appendSystemPrompt, ["Be brief.", "## Skill: tea"]);
+  const off = subagentLaunch(named, { ...resolved, builtins: { ...resolved.builtins, codemode: false } });
+  assert.equal(off.args[2], "+read");
+  assert.ok(!off.args.includes("builtin:codemode"));
+  // An exact prompt takes the skills after it.
+  const exact = subagentLaunch(parseSubagentSnapshot(snapshot({ loadSkills: true, skills: ["tea"], exactSystemPrompt: "Only this." })) ?? assert.fail(), resolved);
+  assert.equal(exact.systemPrompt, "Only this.\n\n## Skill: tea");
+  // `codemode` among the tools counts only with the switch; a damaged list makes the snapshot unreadable.
+  assert.deepEqual(parseSubagentSnapshot(snapshot({ tools: ["read", "codemode"] }))?.tools, ["read"]);
+  assert.equal(parseSubagentSnapshot(snapshot({ loadSkills: true, skills: ["", "x"] })), undefined);
 });

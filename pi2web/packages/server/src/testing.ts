@@ -13,6 +13,7 @@ import { AuthThrottle, Authenticator } from "./auth.ts";
 import { BridgeHost } from "@pi2web/bridge/host";
 import { loadConfig } from "./config.ts";
 import { resolvePiPath } from "@pi2web/pi-rpc";
+import type { SubagentResolver } from "@pi2web/shared/subagent";
 import { ProcessManager, type ProcessManagerOptions } from "./processes.ts";
 
 export const systemPi = resolvePiPath(process.env);
@@ -50,16 +51,27 @@ export function fakePiTestApp(
   return testApp(modules, { HOME: "/home/u", P2W_AUTH: "none", ...env }, processes);
 }
 
-/** The modules on the system pi with its own agent dir and the bridge, as the server runs them; every pi stops after the test. */
-export function realPiTestApp(t: { after(fn: () => unknown): void }, modules: P2wModule[], home: string, agentDir: string) {
+/**
+ * The modules on the system pi with its own agent dir and the bridge, as the server runs them; every pi stops after the test.
+ * `subagentResolver` gets the manager, as src/main.ts wires it.
+ */
+export function realPiTestApp(
+  t: { after(fn: () => unknown): void },
+  modules: P2wModule[],
+  home: string,
+  agentDir: string,
+  options: { subagentResolver?: (processes: ProcessManager, cwd: string) => SubagentResolver } = {},
+) {
   const bridge = new BridgeHost({ log });
-  const processes = new ProcessManager({
+  const resolver = options.subagentResolver;
+  const processes: ProcessManager = new ProcessManager({
     piPath: systemPi,
     bridge,
     env: { PATH: process.env.PATH, HOME: home, PI_CODING_AGENT_DIR: agentDir, PI_OFFLINE: "1" },
     idleTimeoutMs: 0,
     maxProcesses: 4,
     log,
+    ...(resolver ? { subagentResolver: (cwd: string) => resolver(processes, cwd) } : {}),
   });
   t.after(async () => {
     await processes.closeAll();

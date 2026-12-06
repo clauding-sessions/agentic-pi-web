@@ -3,22 +3,39 @@
 // process manager like any session, so it counts against the process limit,
 // shows in the sidebar and opens as a chat. Its file is written first
 // (child-file.ts); every start reads its resources from there
-// (session-relation.ts). The task is its prompt; the assistant messages it
-// appends decide the result, which the child's bridge writes into its file. At
-// most `maxConcurrent` children run at once; more wait in a queue.
+// (session-relation.ts). The child's bridge takes the task as the user's words
+// (never a command or template) and holds the run to the profile's `max_turns`;
+// when the run settled it reads the outcome from the entries the run appended
+// and writes the result into the child's file (packages/bridge/src/subagent-run.ts).
+// The run's model usage is recorded in the parent (pi's appendUsage). At most
+// `maxConcurrent` children run at once; more wait in a queue.
 import { randomUUID } from "node:crypto";
 import { TO_BRIDGE } from "@pi2web/bridge";
 import { readSubagentSettings, DEFAULT_SUBAGENT_MAX_CONCURRENT } from "@pi2web/pi-config";
-import { abort, prompt } from "@pi2web/pi-rpc";
+import { abort } from "@pi2web/pi-rpc";
 import type { BridgeLink, DebugSubagentRun, ServerContext, SessionProcess } from "@pi2web/server";
-import { isRecord } from "@pi2web/shared/is-record";
 import { SUBAGENT_NOTIFICATION_TYPE, SUBAGENT_RESULT_TYPE, SUBAGENT_STATUS_TYPE } from "@pi2web/shared/subagent";
 import { z } from "zod";
 import { appendResultLine, type ResultData } from "./child-file.ts";
-import { notificationText, runDetails, runOutcome, TERMINAL, type RunInfo } from "./run-text.ts";
+import { notificationText, runDetails, TERMINAL, type RunInfo } from "./run-text.ts";
 
 const Ok = z.object({}).loose();
 const BRIDGE_WAIT_MS = 10_000;
+/** A report waits in a running parent until its next turn boundary; a run may last hours. */
+const REPORT_WAIT_MS = 2_147_483_647;
+const Count = z.number().finite().nonnegative();
+const Usage = z.object({
+  provider: z.string().min(1).max(200),
+  model: z.string().min(1).max(300),
+  usage: z.object({ input: Count, output: Count, cacheRead: Count, cacheWrite: Count, totalTokens: Count, cost: z.object({ input: Count, output: Count, cacheRead: Count, cacheWrite: Count, total: Count }) }),
+});
+const Outcome = z.object({
+  status: z.enum(["completed", "failed", "aborted"]).optional(),
+  result: z.string().max(4 * 1024 * 1024).optional(),
+  error: z.string().max(65_536).optional(),
+  usage: z.array(Usage).max(50).optional(),
+});
+type UsageRecord = z.infer<typeof Usage>;
 
 export interface Run {
   info: RunInfo;
@@ -31,6 +48,8 @@ export interface Run {
   report: boolean;
   /** `stop()` was called (the Debug panel shows a run that is still winding down). */
   stopRequested?: boolean;
+  /** The run's model usage, recorded in the parent when it ends. */
+  usage?: UsageRecord[];
 }
 
 export interface LaunchOptions {
@@ -41,6 +60,10 @@ export interface LaunchOptions {
   firstArgs?: string[];
   /** Renames the child as the run starts (a resume with a new description). */
   name?: string;
+  /** The profile's `max_turns` for this run. */
+  maxTurns?: number;
+  /** What the child receives when it is not the task as written: with `input_files`' documents or the parent's context. */
+  prompt?: string;
 }
 
 export class SubagentRuns {
@@ -81,8 +104,11 @@ export class SubagentRuns {
     }));
   }
 
-  markConsumed(info: RunInfo): void {
-    if (TERMINAL.has(info.status)) this.consumed.add(`${info.sessionId}:${info.completedAt ?? ""}`);
+  /** The parent collected the result itself: no report follows, and one already waiting in its pi is dropped. */
+  async markConsumed(info: RunInfo, parent: SessionProcess): Promise<void> {
+    if (!TERMINAL.has(info.status)) return;
+    this.consumed.add(`${info.sessionId}:${info.completedAt ?? ""}`);
+    await parent.bridge?.request(TO_BRIDGE.subagentReportWithdraw, { sessionId: info.sessionId, ...(info.completedAt ? { completedAt: info.completedAt } : {}) }, Ok).catch(() => undefined);
   }
 
   /** Queues and runs a child; answers at once with the run, whose `completion` settles at its end. */
@@ -105,7 +131,7 @@ export class SubagentRuns {
     });
     void run.completion.then((info) => {
       if (run.report && !this.consumed.has(`${info.sessionId}:${info.completedAt ?? ""}`)) return this.reportToParent(run);
-      return undefined;
+      return this.recordUsage(run, this.ctx.processes.get(info.parentSessionId));
     });
     return run;
   }
@@ -127,7 +153,9 @@ export class SubagentRuns {
       if (signal.aborted) return this.record(run, bridge, { status: "aborted" });
       await bridge.request(TO_BRIDGE.subagentEntries, { entries: [{ customType: SUBAGENT_STATUS_TYPE, data: { version: 1, status: "running" } }], ...(options.name ? { name: options.name } : {}) }, Ok).catch(() => undefined);
       run.info = { ...run.info, status: "running" };
-      return this.record(run, bridge, await promptChild(proc, run.info.task, signal));
+      const outcome = await runChild(proc, bridge, { task: options.prompt ?? run.info.task, ...(options.maxTurns ? { maxTurns: options.maxTurns } : {}) }, signal);
+      if (outcome.usage?.length) run.usage = outcome.usage;
+      return this.record(run, bridge, outcome);
     } finally {
       this.release();
     }
@@ -187,34 +215,54 @@ export class SubagentRuns {
     try {
       const parent = this.ctx.processes.get(info.parentSessionId) ?? (await this.ctx.processes.open({ sessionFile: run.parentFile, cwd: run.cwd, sessionId: info.parentSessionId }));
       if (!parent.bridge || !(await parent.bridge.waitConnected(BRIDGE_WAIT_MS))) throw new Error("no bridge");
-      await parent.bridge.request(TO_BRIDGE.subagentReport, { customType: SUBAGENT_NOTIFICATION_TYPE, content: notificationText(info), details: runDetails(info) }, Ok);
+      await this.recordUsage(run, parent);
+      await parent.bridge.request(TO_BRIDGE.subagentReport, { customType: SUBAGENT_NOTIFICATION_TYPE, content: notificationText(info), details: runDetails(info) }, Ok, REPORT_WAIT_MS);
     } catch {
       this.ctx.log.warn(`the report of subagent ${info.sessionId} could not reach its parent`);
     }
   }
+
+  /** The run's usage in the parent's totals (pi's appendUsage), once; a parent whose pi is not running keeps none. */
+  private async recordUsage(run: Run, parent: SessionProcess | undefined): Promise<void> {
+    const records = run.usage;
+    if (!records?.length) return;
+    run.usage = undefined;
+    const note = `Subagent ${run.info.sessionId}: ${run.info.description}`.slice(0, 500);
+    await parent?.bridge?.request(TO_BRIDGE.subagentUsage, { records, note }, Ok).catch(() => {
+      this.ctx.log.warn(`the usage of subagent ${run.info.sessionId} could not be recorded in its parent`);
+    });
+  }
 }
 
-/** Sends the task and follows the run to `agent_settled`; the assistant messages it appended decide the outcome. */
-async function promptChild(proc: SessionProcess, task: string, signal: AbortSignal): Promise<Pick<RunInfo, "status" | "result" | "error">> {
-  const messages: Record<string, unknown>[] = [];
-  let settle = () => {};
-  const settled = new Promise<void>((resolve) => (settle = resolve));
+/**
+ * Hands the task to the child's bridge and follows the run to `agent_settled`; the bridge then
+ * reads the outcome from the run's entries. A task pi refused to start (no model, no credential)
+ * comes back as pi's extension error.
+ */
+async function runChild(proc: SessionProcess, bridge: BridgeLink, run: { task: string; maxTurns?: number }, signal: AbortSignal): Promise<Pick<RunInfo, "status" | "result" | "error"> & { usage?: UsageRecord[] }> {
+  let settle = (_: "settled" | string) => {};
+  const ended = new Promise<string>((resolve) => (settle = resolve));
   const off = proc.client.onEvent((event) => {
-    const message = (event as { message?: unknown }).message;
-    if (event.type === "message_end" && isRecord(message) && message.role === "assistant") messages.push(message);
-    else if (event.type === "agent_settled") settle();
+    const e = event as { type?: unknown; event?: unknown; error?: unknown };
+    if (e.type === "agent_settled") settle("settled");
+    else if (e.type === "extension_error" && e.event === "send_user_message") settle(typeof e.error === "string" && e.error ? e.error.slice(0, 2_000) : "The task did not start a run.");
   });
   const stop = () => void abort(proc.client).catch(() => undefined);
   signal.addEventListener("abort", stop, { once: true });
   try {
-    // A task is never run as a command or a prompt template.
-    const disposition = await prompt(proc.client, { message: task.startsWith("/") ? `Task: ${task}` : task });
-    if (disposition === "handled") return { status: "failed", error: "The task did not start a run." };
-    const ended = await Promise.race([settled.then(() => "settled" as const), proc.client.exited.then(() => "exited" as const)]);
-    if (ended === "exited") return { ...runOutcome(messages), status: "failed", error: "The subagent's pi stopped." };
-    return messages.length === 0 && signal.aborted ? { status: "aborted" } : runOutcome(messages);
-  } catch {
-    return signal.aborted ? { status: "aborted" } : { status: "failed", error: "The subagent could not take the task." };
+    try {
+      await bridge.request(TO_BRIDGE.subagentRun, run, Ok);
+    } catch {
+      return signal.aborted ? { status: "aborted" } : { status: "failed", error: "The subagent could not take the task." };
+    }
+    const end = await Promise.race([ended, proc.client.exited.then(() => "exited")]);
+    if (end === "exited") return { status: "failed", error: "The subagent's pi stopped." };
+    const outcome = end === "settled" ? await bridge.request(TO_BRIDGE.subagentOutcome, undefined, Outcome).catch(() => undefined) : undefined;
+    if (end !== "settled") return { status: "failed", error: end };
+    if (!outcome?.status) return { status: "failed", error: "The subagent's outcome could not be read." };
+    // Stopped before the model wrote anything: the run was stopped, not failed.
+    if (signal.aborted && outcome.status === "failed" && !outcome.result) return { status: "aborted", ...(outcome.usage ? { usage: outcome.usage } : {}) };
+    return { status: outcome.status, ...(outcome.result ? { result: outcome.result } : {}), ...(outcome.error ? { error: outcome.error } : {}), ...(outcome.usage ? { usage: outcome.usage } : {}) };
   } finally {
     off();
     signal.removeEventListener("abort", stop);

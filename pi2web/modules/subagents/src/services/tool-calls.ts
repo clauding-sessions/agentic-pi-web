@@ -16,7 +16,7 @@ import { profileSource } from "./profile-service.ts";
 import { isThinkingLevel, listProfiles, type SubagentProfile } from "./profiles.ts";
 import { backgroundText, finalText, notFoundText, runDetails, TERMINAL, waitTimeoutText, type RunInfo } from "./run-text.ts";
 import { newChildId, type Run, type SubagentRuns } from "./runs.ts";
-import { agentDescription, launchOf, modelArgs, typeDescription } from "./tool-setup.ts";
+import { agentDescription, childTask, launchOf, launchRefusal, modelArgs, typeDescription, type ParentShare } from "./tool-setup.ts";
 
 const DEFAULT_WAIT_S = 1800;
 const MAX_WAIT_S = Math.floor(2_147_483_647 / 1000);
@@ -32,9 +32,15 @@ const AgentArgs = z.object({
   run_in_background: z.boolean().optional(),
   wait_timeout: WaitTimeout,
   model: z.string().max(300).regex(/^[^-\s][^\s]*$/).optional(),
+  input_files: z.array(z.string().max(4_096)).max(8).optional(),
 });
 const ResultArgs = z.object({ agent_id: Id, wait: z.boolean().optional(), wait_timeout: WaitTimeout });
 const SandboxStatus = z.object({ enabled: z.boolean(), network: z.boolean() });
+const PrepareAnswer = z.object({
+  files: z.array(z.object({ path: z.string().max(4_096), content: z.string() })).max(8),
+  context: z.string().max(100_000).optional(),
+  codemode: z.boolean(),
+});
 const SteerArgs = z.object({ agent_id: Id, message: z.string().min(1).max(100_000) });
 
 const error = (text: string): SubagentToolAnswer => ({ text, isError: true });
@@ -113,7 +119,8 @@ export class SubagentTools {
     if (!sandbox) return error("The sandbox state of this session could not be read, so no subagent was started.");
     let run: Run;
     if (resume) {
-      if (args.model?.trim()) return error("model only applies to new subagents. Omit it to resume the existing session, or start a new subagent.");
+      const creationOptions = [args.model?.trim() && "model", args.input_files?.length && "input_files"].filter(Boolean);
+      if (creationOptions.length > 0) return error(`${creationOptions.join(", ")} only apply to new subagents. Omit them to resume the existing session, or start a new subagent.`);
       const child = await this.findChild(proc, resume);
       if (!child) return error(notFoundText(resume, await this.candidates(proc.sessionId)));
       if (policyOf(proc) && !(await this.enabledProfiles(proc)).some((p) => p.name === child.meta.profile)) return error(notAllowedText(child.meta.profile, await this.enabledProfiles(proc)));
@@ -121,11 +128,14 @@ export class SubagentTools {
       if (!(await stat(child.cwd).then((s) => s.isDirectory(), () => false))) return error(`Subagent ${resume} cannot be resumed: its folder no longer exists. Start a new subagent instead.`);
       if (sandbox.enabled && !(child.sandbox?.enabled && (sandbox.network || !child.sandbox.network))) return error(`Subagent ${resume} was started outside this session's sandbox and cannot be resumed in it. Start a new subagent instead.`);
       const description = args.description.trim();
+      // Every run counts its turns from zero, a resume included, under the profile's current limit.
+      const maxTurns = policyOf(proc)?.overrides[child.meta.profile]?.maxTurns ?? (await this.profiles(proc.cwd)).find((p) => p.name === child.meta.profile)?.maxTurns;
       run = this.runs.launch({
         info: { sessionId: resume, sessionPath: child.path, parentSessionId: proc.sessionId, parentToolCallId: toolCallId, profile: child.meta.profile, description: description || child.meta.description, task: args.prompt, runInBackground: args.run_in_background ?? child.meta.runInBackground, status: "queued", createdAt: new Date().toISOString(), resumed: true },
         cwd: child.cwd,
         parentFile,
         ...(description && description !== child.meta.description ? { name: description } : {}),
+        ...(maxTurns ? { maxTurns } : {}),
       });
     } else {
       const profiles = await this.enabledProfiles(proc);
@@ -136,15 +146,19 @@ export class SubagentTools {
       // A workflow agent's node may set the model, thinking and background mode per profile (06 §5.2); its model beats the call's.
       const override = policyOf(proc)?.overrides[found.name];
       const thinking = override?.thinking;
-      const profile = isThinkingLevel(thinking) ? { ...found, thinking } : found;
+      const profile = { ...found, ...(isThinkingLevel(thinking) ? { thinking } : {}), ...(override?.maxTurns ? { maxTurns: override.maxTurns } : {}) };
       if (override?.model) args.model = override.model;
       if (override?.runInBackground !== undefined) args.run_in_background = override.runInBackground;
+      const refusal = launchRefusal(profile);
+      if (refusal) return error(refusal);
+      const share = await this.share(proc, profile, args);
+      if (typeof share === "string") return error(share);
       const state = await getState(proc.client, { timeoutMs: 5_000 }).catch(() => undefined);
       const sessionId = newChildId();
       const createdAt = new Date().toISOString();
       const description = args.description.trim() || profile.displayName;
       const runInBackground = args.run_in_background ?? profile.runInBackground;
-      const meta = { version: 1 as const, parentSessionId: proc.sessionId, parentSessionPath: parentFile, parentToolCallId: toolCallId, profile: profile.name, description, task: args.prompt, runInBackground, createdAt, resourceSnapshot: launchOf(profile) };
+      const meta = { version: 1 as const, parentSessionId: proc.sessionId, parentSessionPath: parentFile, parentToolCallId: toolCallId, profile: profile.name, description, task: args.prompt, runInBackground, createdAt, resourceSnapshot: launchOf(profile, share) };
       let sessionPath: string;
       try {
         sessionPath = await createChildFile(sessionId, proc.cwd, parentFile, description, meta, sandbox);
@@ -156,6 +170,8 @@ export class SubagentTools {
         cwd: proc.cwd,
         parentFile,
         firstArgs: modelArgs(args.model, profile, state),
+        ...(profile.maxTurns ? { maxTurns: profile.maxTurns } : {}),
+        prompt: childTask(args.prompt, profile, share),
       });
     }
     if (run.info.runInBackground) return { text: backgroundText(run.info), details: runDetails(run.info) };
@@ -183,7 +199,7 @@ export class SubagentTools {
       if (!done) return { text: waitTimeoutText(live.info, timeoutMs), details: runDetails(live.info) };
       info = done;
     }
-    this.runs.markConsumed(info);
+    await this.runs.markConsumed(info, proc);
     return answer(info);
   }
 
@@ -224,6 +240,22 @@ export class SubagentTools {
       ...(result?.result ? { result: result.result } : {}),
       ...(result?.error ? { error: result.error } : {}),
     };
+  }
+
+  /**
+   * What a new child takes from its parent, read by the parent's bridge where its files are: `input_files`
+   * (sized for the child's model), the parent's context for `inherit_context`, whether the parent runs Code
+   * mode for `codemode: inherit`. A text is the refusal the parent's model reads.
+   */
+  private async share(proc: SessionProcess, profile: SubagentProfile, args: z.infer<typeof AgentArgs>): Promise<ParentShare | string> {
+    const inputFiles = args.input_files ?? [];
+    if (inputFiles.length === 0 && !profile.inheritContext && profile.codemode !== "inherit") return { codemode: false, files: [] };
+    const model = args.model?.trim() || profile.model;
+    const request = { ...(inputFiles.length > 0 ? { inputFiles } : {}), ...(model ? { model } : {}), ...(profile.inheritContext ? { inheritContext: true } : {}) };
+    if (!proc.bridge) return "This session's bridge is not connected, so the subagent cannot take anything from it.";
+    return proc.bridge.request(TO_BRIDGE.subagentPrepare, request, PrepareAnswer).catch((e: unknown) =>
+      e instanceof BridgeError && e.code === "bad_request" ? e.message : "This session could not hand its files or context to the subagent.",
+    );
   }
 
   /** The parent's sandbox as its bridge reports it; undefined when it cannot be read. */

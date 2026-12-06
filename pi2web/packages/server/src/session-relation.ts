@@ -11,7 +11,7 @@
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
 import { SIDE_FALLBACK_TOOLS, SIDE_META_TYPE, SIDE_TOOLS } from "@pi2web/shared/side-chat";
-import { parseSubagentSnapshot, SUBAGENT_META_TYPE, subagentLaunch, type SubagentBuiltins } from "@pi2web/shared/subagent";
+import { parseSubagentSnapshot, SUBAGENT_META_TYPE, subagentLaunch, type SubagentBuiltins, type SubagentResolver } from "@pi2web/shared/subagent";
 import { builderLaunch, parseWorkflowBuilder, parseWorkflowRun, WORKFLOW_BUILDER_META_TYPE, WORKFLOW_RUN_META_TYPE, workflowRunLaunch, type WorkflowSessionInfo } from "@pi2web/shared/workflow-session";
 import { CLEARED, parseToolSelection, TOOL_SELECTION_TYPE } from "@pi2web/bridge/tool-selection";
 import { ProcessError } from "./process-errors.ts";
@@ -43,7 +43,7 @@ export const CHAT_ONLY_RELATION: SessionRelation = {
 };
 
 /** The relation the file's entries give; undefined for a plain session or a file that cannot be read (pi reports that). */
-export async function sessionRelation(sessionFile: string, builtins?: () => Promise<SubagentBuiltins>): Promise<SessionRelation | undefined> {
+export async function sessionRelation(sessionFile: string, resolver?: SubagentResolver): Promise<SessionRelation | undefined> {
   const found = await findEntries(sessionFile, [SIDE_META_TYPE, SUBAGENT_META_TYPE, WORKFLOW_RUN_META_TYPE, WORKFLOW_BUILDER_META_TYPE, TOOL_SELECTION_TYPE]).catch(() => []);
   // A side chat copies its parent's entries: its own entry decides, and is the stricter one.
   const own = found.find((entry) => entry.customType === SIDE_META_TYPE) ?? found.find((entry) => entry.customType !== TOOL_SELECTION_TYPE);
@@ -54,19 +54,29 @@ export async function sessionRelation(sessionFile: string, builtins?: () => Prom
     const args = sideArgs(own);
     return { kind: "side", args: chatOnly ? CHAT_ONLY_RELATION.args : args };
   }
-  if (own?.customType === SUBAGENT_META_TYPE) return { kind: "subagent", ...subagentArgs(own, await builtins?.()) };
+  if (own?.customType === SUBAGENT_META_TYPE) return { kind: "subagent", ...(await subagentArgs(own, resolver)) };
   if (own?.customType === WORKFLOW_BUILDER_META_TYPE) return builderRelation(own);
   // The first workflow-run entry defines the session; later runs of a persistent session keep it.
-  if (own) return workflowRelation(own, chatOnly, await builtins?.());
+  if (own) return workflowRelation(own, chatOnly, await resolver?.builtins());
   return chatOnly ? CHAT_ONLY_RELATION : undefined;
 }
 
-/** A subagent's launch from its metadata; a damaged entry is refused, never opened with the full tools. */
-export function subagentArgs(entry: unknown, builtins?: SubagentBuiltins): Omit<SessionRelation, "kind"> {
+/**
+ * A subagent's launch from its metadata; a damaged entry is refused, never opened with the full tools.
+ * Its `extensions:` and `skills:` lists are found by name in its folder each time it starts.
+ */
+export async function subagentArgs(entry: unknown, resolver?: SubagentResolver): Promise<Omit<SessionRelation, "kind">> {
   const data = isRecord(entry) ? entry.data : undefined;
   const snapshot = isRecord(data) && data.version === 1 && typeof data.parentSessionId === "string" ? parseSubagentSnapshot(data.resourceSnapshot) : undefined;
   if (!snapshot) throw new ProcessError("This subagent's metadata cannot be read.", 409);
-  return subagentLaunch(snapshot, builtins);
+  if (!resolver) return subagentLaunch(snapshot);
+  const named = snapshot.loadExtensions && snapshot.extensions !== undefined;
+  const [builtins, extensionPaths, skillsText] = await Promise.all([
+    resolver.builtins(),
+    named && snapshot.extensions ? resolver.extensionPaths(snapshot.extensions) : undefined,
+    snapshot.loadSkills && snapshot.skills ? resolver.skillsText(snapshot.skills) : undefined,
+  ]);
+  return subagentLaunch(snapshot, { builtins, ...(extensionPaths ? { extensionPaths } : {}), ...(skillsText !== undefined ? { skillsText } : {}) });
 }
 
 /** A workflow agent's launch from its entry; a damaged snapshot is refused, never opened with the full tools. A Chat-only pin (a node without tools) keeps its options. */

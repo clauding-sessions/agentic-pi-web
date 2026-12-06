@@ -116,8 +116,18 @@ export const TO_BRIDGE = {
   sideSetup: "side.setup",
   /** `{ entries: { customType, data }[], name? }` → `{}`: a subagent's lifecycle entries (`pi-web:subagent*`), written by pi into its own file. */
   subagentEntries: "subagent.entries",
-  /** SubagentReport → `{}`: a background run's report, delivered to the parent as a custom message that starts a turn. */
+  /** SubagentReport → `{}` once pi took it: a background run's report for the parent, steered into a running turn or starting one (subagent-reports.ts). */
   subagentReport: "subagent.report",
+  /** `{ sessionId, completedAt? }` → `{}`: the parent collected that result itself; a waiting report is dropped. */
+  subagentReportWithdraw: "subagent.reportWithdraw",
+  /** `{ records: SubagentUsage[], note }` → `{}`: a child run's model usage, recorded in the parent (pi's appendUsage). */
+  subagentUsage: "subagent.usage",
+  /** `{ task, maxTurns? }` → `{}`: a child's run starts with the task as the user's words (subagent-run.ts). */
+  subagentRun: "subagent.run",
+  /** → SubagentRunOutcome, or `{}` when no run started there: the settled run's outcome and usage. */
+  subagentOutcome: "subagent.outcome",
+  /** `{ inputFiles?, model?, inheritContext? }` → SubagentPrepareAnswer: what a new child takes from this parent. */
+  subagentPrepare: "subagent.prepare",
   /** → ToolEntryView[]: every tool pi has (hidden ones left out), with whether it is active (the composer's Tools panel). */
   toolsGet: "tools.get",
   /** `{ toolNames? }` → `{}`: pin the session's built-in tools (a preset), or clear the pin; recorded as `pi-web:tool-selection` and applied. */
@@ -156,27 +166,6 @@ export interface ModelStreamRequest {
 export const MODEL_CONTEXT_PART_CHARS = 512 * 1024;
 /** The longest transcript a model request carries, in characters of its JSON text. */
 export const MAX_MODEL_CONTEXT_CHARS = 64 * 1024 * 1024;
-
-/** A background subagent's report for its parent (pi's sendMessage). */
-export interface SubagentReport {
-  customType: string;
-  content: string;
-  details: Record<string, unknown>;
-}
-
-/** What the server answers a subagent tool call with: the tool's result, as the model and the page see it. */
-export interface SubagentToolAnswer {
-  text: string;
-  details?: Record<string, unknown>;
-  isError?: boolean;
-}
-
-/** The subagent tools' descriptions; `enabled: false` registers none. */
-export interface SubagentToolConfig {
-  enabled: boolean;
-  agentDescription: string;
-  subagentTypeDescription: string;
-}
 
 /** What the server asks a new copy of a session to become a side chat with. */
 export interface SideSetup {
@@ -257,6 +246,7 @@ export interface SessionCopyAnswer {
 }
 
 export type { McpTestAnswer, McpTestRequest, ResolvedResourceView, ResourcesAnswer, ResourcesRequest, SkillsAnswer } from "./settings-protocol.ts";
+export type { SubagentInputFile, SubagentPrepareAnswer, SubagentReport, SubagentRunOutcome, SubagentToolAnswer, SubagentToolConfig, SubagentUsage } from "./subagent-protocol.ts";
 
 export interface ModelsRefreshAnswer {
   aborted: boolean;

@@ -20,7 +20,6 @@ import {
   hasPublicRoutes,
   publicListenerUrl,
   isLoopbackHost,
-  piResources,
   loadConfig,
   loadSecrets,
   rotateSecrets,
@@ -28,7 +27,8 @@ import {
   type Logger,
   type ServerContext,
 } from "@pi2web/server";
-import { builtinSwitches, globalSettingsPath, parseHttpProxy, proxyLaunchEnv, readSettingsFile, TrustStore, type Settings } from "@pi2web/pi-config";
+import { globalSettingsPath, parseHttpProxy, proxyLaunchEnv, readSettingsFile, type Settings } from "@pi2web/pi-config";
+import { subagentResolver } from "@pi2web/module-subagents";
 import { MODULES } from "./modules.ts";
 import { runWithProxy } from "./proxy-launch.ts";
 import { runWorkflowsCommand } from "./workflow-cli.ts";
@@ -110,18 +110,8 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
     const processes: ProcessManager = new ProcessManager({
       piPath: pi.ok ? pi.path : undefined,
       bridge,
-      // A subagent without extensions loads built-in MCP only where the settings leave it on (a trusted project's included).
-      // pi's resolver answers in the control process; without it neither loads (fail closed).
-      builtins: async (cwd): Promise<{ mcp: boolean; toolSearch: boolean }> => {
-        const home = env.HOME ?? "/";
-        const trusted = await new TrustStore(config.piAgentDir).status(cwd, home).then((s) => s.trusted, () => false);
-        const resolve = async (dir: string, trust: boolean) => (await piResources(processes, { cwd: dir, trusted: trust })).resources;
-        const switches = await builtinSwitches(config.piAgentDir, cwd, trusted, resolve).catch((error: unknown) => {
-          log.warn(`pi's resolver did not answer; the subagent starts without built-in MCP and tool search: ${error instanceof Error ? error.message : String(error)}`);
-          return undefined;
-        });
-        return { mcp: switches?.mcp.enabled ?? false, toolSearch: switches?.["tool-search"].enabled ?? false };
-      },
+      // A child's lists and built-ins, found by pi's resolver in its folder (a trusted project's included).
+      subagentResolver: (cwd) => subagentResolver({ processes, agentDir: config.piAgentDir, home: config.home, log }, cwd),
       env: childEnv(env),
       idleTimeoutMs: config.idleTimeoutMs,
       maxProcesses: config.maxProcesses,

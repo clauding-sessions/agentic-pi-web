@@ -15,6 +15,7 @@ import { SubagentRuns } from "./services/runs.ts";
 import { SubagentTools } from "./services/tool-calls.ts";
 
 export { ProfileError } from "./services/profile-save.ts";
+export { subagentResolver } from "./services/resources.ts";
 
 /**
  * The profiles as the workflow module uses them (src/modules.ts hands this
