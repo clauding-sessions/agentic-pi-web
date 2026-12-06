@@ -1023,6 +1023,14 @@ Entwurf und Entscheidungen: PLAN.md §7. Kommt ins erste Release, deshalb **vor 
       - `npm test`: 1 406 Tests, 1 398 bestanden, 8 übersprungen;
       - Web-Tests: 1 903 grün.
 
+- [x] **T11.1e Zweiter Durchgang über die Server-Dienste** (auf Wunsch des Nutzers, 2026-12-06)
+  - **Ziel:** Vor der Veröffentlichung alle Server-Module und -Pakete noch einmal lesen: toter Code, Doppeltes, veraltete Kommentare, Fehler.
+  - **Ergebnis:** Siehe [REVIEW-ARCHITEKTUR.md](REVIEW-ARCHITEKTUR.md), Abschnitt „Zweiter Durchgang über die Server-Dienste“. Ein Commit je Bereich; Antworten, Status und Texte der Routen unverändert.
+    - Gefunden und behoben: Der Pi Session Trigger feuerte nicht für Sitzungen, die der Server führt, und ohne „Include sessions of the pi CLI“ gar nicht.
+    - Gewollte kleine Änderung: `PI_OFFLINE` gilt jetzt überall nur bei `1`, `true` oder `yes`.
+    - Offen zur Entscheidung: Aufgaben- und Plan-Marken in etwa 180 Kommentaren (Verweise auf `docs/rewrite/`).
+    - Ergebnisse: Typecheck, Lint, LOC-Budget und Architekturprüfung grün; `npm test` 1 406 Tests, 1 398 bestanden, 8 übersprungen; Web-Tests 1 903 grün.
+
 - [ ] **T11.2 Doku und Paketierung**
   - **Doku:** README mit Positionierung und Vergleich, Installation, Konfiguration, Docker (fail closed), Bedrohungsmodell.
   - **Paket:** npm-Paket `pi2web`, Docker-Image, `CHANGELOG.md`.

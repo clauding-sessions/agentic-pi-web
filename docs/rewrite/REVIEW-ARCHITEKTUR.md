@@ -156,6 +156,45 @@ Ein Commit je Modul, jeweils `T11.1c: …`.
   Importpfade, interne Typen (`MaintenanceError` → `ServiceError`) und der Test zu Befund 6.
 - `npm run test:slow` lief hier nicht, weil `pi` fehlt.
 
+## Zweiter Durchgang über die Server-Dienste (2026-12-06)
+
+Alle Module und Pakete des Servers noch einmal gelesen, auf toten Code, Doppeltes, veraltete
+Kommentare und Fehler. Antworten, Status und Texte der Routen bleiben gleich; Ausnahme ist der
+behobene Fehler unten.
+
+| Bereich | Geändert |
+| --- | --- |
+| settings, subagents, notify | Anfrage-Schemas nach `models/schemas.ts`; toter Code entfernt; `normalizeProviderUsagePayload` in `normalizeUsage` aufgegangen; `PushRefusal` durch `ServiceError` ersetzt; doppelte Denkstufen-Prüfung zusammengelegt |
+| chat, sessions, files, git, session-files | Übersetzung von `FileError` in den Controllern entfernt (der zentrale Handler antwortet `ClientError` gleich); 15 Kopien von `isRecord` und 5 Konstanten durch `@pi2web/shared` ersetzt; ungenutzte Funktionen entfernt (`nameListReasons`, `knownPath`, `flush`, Dateityp-Helfer); die Prüfung der Sitzungs-ID der Sitzungs-Controller in `session-id.ts` |
+| workflows, remote, runner | tote Pi-Web-Publisher und Doppeltes in `meta.ts` entfernt; `isRecord` aus `@pi2web/shared`; `WorkflowError` mit `details`; doppelte Helfer zusammengelegt |
+| alle | veraltete Kommentare berichtigt (Verweise auf Pi-Web-Begriffe, erledigte Aufgaben, Dateien, die es hier nicht gibt) |
+| settings | `PI_OFFLINE` an einer Stelle gelesen (`models/offline.ts`): `1`, `true`, `yes`; die Katalog-Abfrage nahm vorher jeden anderen Wert außer `0` und `false` als gesetzt |
+| settings | `readRegularText` meldet zu große und unpassende Dateien als `ServiceError`, statt dass der Aufrufer den Fehlertext vergleicht |
+| workflows | Log-Präfix einheitlich `[pi2web:workflow]` (vorher auch `[workflow]`) |
+
+**Fehler gefunden und behoben: Der Pi Session Trigger feuerte nicht für Sitzungen des Servers.**
+Der Watcher der Sitzungsdateien übersprang jede Sitzung, die der Server selbst führt, und seit dem
+Umbau meldete niemand sonst deren Ereignisse. War „Include sessions of the pi CLI“ aus, holte der
+Trigger den Watcher gar nicht und bekam kein Ereignis. Jetzt liest der Watcher
+(`triggers/session-watcher.ts`) alle Dateien und kennzeichnet die des Servers mit `source: "pi-web"`;
+der Trigger lässt CLI-Sitzungen nur weg, wenn sie abgewählt sind. Ein Test prüft beide Quellen.
+
+**Nicht geändert, zur Entscheidung oder für später:**
+
+- **Aufgaben- und Plan-Marken in Kommentaren** („(T12.4)“, „PLAN §8 E18“, „07 §7“, „S7“) in etwa
+  180 Dateien und in `docs/api-contract.md`. Sie verweisen auf `docs/rewrite/`, das nicht im
+  Open-Source-Repo liegt. Entfernen oder durch Verweise auf `pi2web/docs/` ersetzen ist eine
+  Entscheidung für das ganze Repo (unten, Punkt 3).
+- Doppeltes über Modulgrenzen, das die Regel „kein Modul importiert ein anderes“ erlaubt: die lokale
+  Dateifreigabe in `files` und `git`, die Prüfung der Sitzungs-ID in `chat`, `bridgeOf` in zwei
+  chat-Services, Base64-Größenprüfungen, `processAlive`, `sleep` (mit verschiedenen Fehlern),
+  Wartegrenzen der Subagenten. Gehört nach `@pi2web/shared`, wenn es sich weiter ändert.
+- Der ANSI-Regex in settings weicht vom gemeinsamen ab; ihn zu tauschen änderte Texte.
+- Ungenutzte Exporte aus dem Index von `@pi2web/server`, Exporte nur für die eigene Datei
+  (meist Typen in öffentlichen Signaturen), `RemoteService` mischt `#` und `private`.
+- `checkListableDirectory` (`packages/files/src/read.ts`) prüft das Präfix lexikalisch statt mit
+  `withinAny`; verhält sich in Randfällen anders, daher nicht ohne eigenen Test geändert.
+
 ## Offen
 
 ### Web-UI (T11.1d, erledigt 2026-12-06)
@@ -190,3 +229,5 @@ Die Prüfung (`pi2web/tools/architecture.ts`) kennt jetzt auch die Regeln der We
 1. ~~Kommt T11.1d vor T11.2?~~ Erledigt: T11.1d ist abgeschlossen.
 2. `dev-page`: entfernen oder als Diagnose-Seite behalten? Empfehlung: behalten, sie kostet wenig und
    prüft den Server ohne die Web-App.
+3. Aufgaben- und Plan-Marken in Kommentaren (oben): vor der Veröffentlichung entfernen bzw. auf
+   `pi2web/docs/` umstellen? Empfehlung: ja, in einem eigenen mechanischen Commit.
