@@ -6,6 +6,7 @@ import { useI18n } from "@/hooks/useI18n";
 import { CodeBlock } from "./CodeBlock";
 import { DiagramZoomDialog, PreviewFrame, PreviewToggleButton, SvgDownloadButton } from "./diagram/DiagramChrome";
 import { downloadMermaidSvg } from "@/lib/svg-download";
+import { randomId } from "@/lib/random-id";
 
 interface MermaidBlockProps {
   code: string;
@@ -46,10 +47,7 @@ export function MermaidBlock({ code, isStreaming, defaultPreview = false }: Merm
       const parsed = await mermaid.parse(code, { suppressErrors: true });
       if (!parsed) throw new Error("Invalid Mermaid diagram");
 
-      const id =
-        typeof crypto !== "undefined" && "randomUUID" in crypto
-          ? `mermaid-${crypto.randomUUID()}`
-          : `mermaid-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const id = `mermaid-${randomId()}`;
       const result = await mermaid.render(id, code);
       if (!cancelled) {
         setRenderState({ key: currentKey, status: "ready", svg: result.svg });

@@ -4,6 +4,7 @@
 
 import { renameNodeReferences } from "../graph";
 import { newId } from "../ids";
+import { randomId } from "../../random-id";
 import type { Connection, ConnectionType, Connections, Item, ParameterValue, Params, WorkflowFile, WorkflowNode } from "../types";
 import { withKey, withoutUndefined } from "@pi2web/shared/record-keys";
 
@@ -61,7 +62,7 @@ export function addNode(workflow: WorkflowFile, input: NewNodeInput): { workflow
     typeVersion: input.typeVersion,
     position: [snap(input.position[0]), snap(input.position[1])],
     parameters: structuredClone(input.parameters ?? {}),
-    ...(input.webhook ? { webhookId: globalThis.crypto.randomUUID() } : {}),
+    ...(input.webhook ? { webhookId: randomId() } : {}),
   };
   return { workflow: { ...workflow, nodes: [...workflow.nodes, node] }, node };
 }

@@ -12,6 +12,7 @@ import { tidyUp } from "@/lib/workflows/client/layout";
 import { nodeBox } from "@/lib/workflows/client/node-box";
 import { firstNode, neighbourIn, newNodePosition, projectFolderParameters, shiftRightOf, type CreatorPreset, type CreatorRequest, type Direction } from "@/lib/workflows/client/node-placement";
 import { defaultNodeName } from "@/lib/workflows/client/node-search";
+import { randomId } from "@/lib/random-id";
 import { mainOutputs, resolveNodePorts, type ServerPorts } from "@/lib/workflows/client/ports";
 import type { NodeTypeDescription } from "@/lib/workflows/node-types";
 import type { Item, WorkflowNode } from "@/lib/workflows/types";
@@ -83,7 +84,7 @@ export function useCanvasEditing({ store, viewport, typesByName, serverPorts, pr
       const names = new Set(result.names);
       return {
         ...result.workflow,
-        nodes: result.workflow.nodes.map((node) => (names.has(node.name) && typesByName.get(node.type)?.isWebhook && !node.webhookId ? { ...node, webhookId: globalThis.crypto.randomUUID() } : node)),
+        nodes: result.workflow.nodes.map((node) => (names.has(node.name) && typesByName.get(node.type)?.isWebhook && !node.webhookId ? { ...node, webhookId: randomId() } : node)),
       };
     });
     store.select(pasted);
