@@ -6,8 +6,7 @@ import type { RelationKind } from "./session-relation.ts";
 import type { RemoteSessionInfo } from "./remote-host.ts";
 
 export class SessionProcess {
-  /** Changes when pi switches the process to another session (fork, clone: ProcessManager.replaceSession). */
-  sessionId: string;
+  readonly sessionId: string;
   readonly cwd: string;
   readonly client: RpcClient;
   /** Started for a new session (`--session-id`), not to open an existing file. */

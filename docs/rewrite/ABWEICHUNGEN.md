@@ -26,7 +26,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T3.3 |  | 1 |  |
 | T3.5 |  |  | 1 |
 | T4.2 |  | 1 | 1 |
-| T4.3 | 3 |  | 2 |
+| T4.3 |  |  | 5 |
 | T4.4 | 1 |  |  |
 | T5.1 |  | 2 |  |
 | T5.2 | 1 |  |  |
@@ -38,8 +38,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T6.4 | 2 |  | 1 |
 | T6.5 | 7 |  |  |
 | T6.6 | 1 | 1 | 1 |
-| T7.2 | 1 |  |  |
-| T7.3 | 10 |  | 1 |
+| T7.2 |  |  | 1 |
+| T7.3 | 9 |  | 2 |
 | T7.4 | 7 |  |  |
 | T8.1 | 6 |  | 2 |
 | T9.1 | 7 |  | 2 |
@@ -48,7 +48,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T9.4 | 7 | 2 |  |
 | T9.5 | 10 |  | 1 |
 | T9.6 | 6 |  |  |
-| T10.1 | 11 | 1 |  |
+| T10.1 | 9 | 1 | 2 |
 | T10.2 | 4 |  |  |
 | T11.1 | 5 | 1 | 1 |
 | T12.0 | 5 | 2 |  |
@@ -63,7 +63,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.1 | 3 |  |  |
 | T14.2 | 1 |  |  |
 | T14.3 | 2 |  |  |
-| **Summe** | **197** | **18** | **30** |
+| T14.4 | 3 | 1 |  |
+| **Summe** | **193** | **19** | **37** |
 
 ---
 
@@ -95,9 +96,9 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T4.2/2** · erledigt (T4.3) · Eine Session mit gelöschtem Ordner ließ sich nicht umbenennen (409, pi öffnet sie nicht; Pi Web schrieb den Namen selbst). Weg seit T4.3: erst in einen anderen Ordner forken, dann umbenennen.
 
 ### T4.3 Fork und Clone
-- **T4.3/1** · offen · Fork ab Nachricht und `/clone` während eines Laufs werden abgelehnt (pi's Fork bricht den Lauf ab); Pi Web ließ den Lauf weiterlaufen.
-- **T4.3/2** · offen · Der Sidebar-Fork kopiert mit `pi --fork` die ganze Datei mit allen Zweigen statt nur des aktuellen.
-- **T4.3/3** · offen · `/clone` nur auf dem Zweig, auf dem pi steht.
+- **T4.3/1** · erledigt (T14.4) · Fork ab Nachricht und `/clone` während eines Laufs wurden abgelehnt (pi's Fork bricht den Lauf ab). Seit T14.4 kopiert pi's `SessionManager` den Zweig in der Bridge des Kontrollprozesses; der Lauf geht weiter (siehe T14.4/1).
+- **T4.3/2** · erledigt (T14.4) · Der Sidebar-Fork kopierte mit `pi --fork` die ganze Datei mit allen Zweigen; seit T14.4 nur den Zweig, auf dem pi steht.
+- **T4.3/3** · erledigt (T14.4) · `/clone` ging nur auf dem Zweig, auf dem pi steht; seit T14.4 auf dem Zweig, den die Seite zeigt.
 - **T4.3/4** · erledigt (T7.2) · „Edit from here“ und Weiterschreiben eines anderen Zweigs waren bis T7.2 aus.
 - **T4.3/5** · erledigt (T7.3) · Side-Chats (`{ side: true }`) antworteten bis T7.3 mit 501.
 
@@ -163,10 +164,10 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 ## Phase 7
 
 ### T7.2 Tree-Navigation
-- **T7.2/1** · offen · Wie in Pi Web ohne Zusammenfassung des verlassenen Zweigs (`summarize` sendet die Seite nicht).
+- **T7.2/1** · erledigt (T14.4) · Ohne Zusammenfassung des verlassenen Zweigs. Seit T14.4 bietet der Zweig-Navigator einen Schalter dafür (siehe T14.4/3).
 
 ### T7.3 Side-Chats und Subagents
-- **T7.3/1** · offen · Die Side-Chat-Kopie enthält alle Zweige der Datei (`--fork`), nicht nur den aktiven (wie T4.3/2).
+- **T7.3/1** · erledigt (T14.4) · Die Side-Chat-Kopie enthielt alle Zweige der Datei (`--fork`); seit T14.4 nur den Zweig, auf dem der Elternteil steht.
 - **T7.3/2** · erledigt (T7.4) · Werkzeug-Pins des Eltern-pi zählten bis T7.4 nicht; jetzt spiegeln die aktiven Werkzeuge seinen Pin, ein Side-Chat eines Chat-only-Elternteils ist Chat only.
 - **T7.3/3** · offen · T7.3 kam in zwei Commits (Side-Chats, dann Subagents).
 - **T7.3/4** · offen · Subagents, nicht portiert: Worktree-Isolation, `input_files`, Code mode in Children, Eingrenzen per `ext:`-Selektor und per `skills:`/`extensions:`-Liste (samt Vorladen benannter Skills), `max_turns`, `inherit_context`, `persist_session`. Profile lesen und speichern diese Felder, Läufe ignorieren sie: Ein Profil schaltet Skills, Extensions und MCP nur ganz an oder aus; mit `ext:`-Selektoren bekommt ein Child keine Werkzeuge seiner Extensions.
@@ -282,8 +283,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T10.1/7** · offen · Lauf-Ende-Events im Chat-Stream (`prompt_done`, `agent_settled`) tragen jetzt `subagentsActive: true`, solange ein Subagent der Session läuft (seit T3.1 fehlte das). Damit warten Ton und Seiten-Benachrichtigung wie in Pi Web auf das Ende der ganzen Aufgabe. Dokumentiert in `pi2web/docs/event-adapter.md`.
 - **T10.1/8** · offen · Debug-Panel: Felder, für die RPC kein Gegenstück hat, sind leer: Provider-Liveness (`providers: []`), MCP (`null`, pi hostet MCP selbst), wartende Subagent-Meldungen (`[]`, sie gehen als pi-Follow-up), `pendingPrompts`, `mutatingCommands`, `customUis` (0), `waitingForMcp`, `forcedByStop`, `stale` (false). „Extensions“ zeigt die Bridge (none ohne Bridge und für Chat only, bound, binding, failed).
 - **T10.1/9** · offen · Debug-Panel: Die Client-Adresse eines Streams kommt vom Socket, nicht aus `X-Forwarded-For` (Pi2Web hat keinen Proxy davor). Gezählt werden Chat-Streams und Datei-Watches; die Event-Streams der Workflow-Ausführungen und der Provider-Anmeldung nicht, Terminals gibt es nicht mehr.
-- **T10.1/10** · offen · Debug-Panel: `replacement` heißt „fork“ für jede kopierte Session (Pi Web unterschied die Art der Ersetzung). Der letzte Befehl zählt nur, was die Session ändert: reine Status-Lesebefehle (`get_state`, `get_session_stats`, `get_messages` …), die Seiten und das Panel abfragen, nicht.
-- **T10.1/11** · offen · Debug-Panel: Die Start-Historie hält wie Pi Web 1000 Session-IDs, vergisst aber die am längsten nicht gestartete, auch wenn ihr pi noch läuft (Pi Web: nur eine ohne Wrapper).
+- **T10.1/10** · erledigt (T14.4) · Debug-Panel: `replacement` hieß „fork“ für jede kopierte Session. Seit T14.4 heißt es „fork“ oder „clone“, solange eine Kopie entsteht; der Rest des Eintrags steht jetzt unter T14.4/4.
+- **T10.1/11** · erledigt (T14.4) · Debug-Panel: Die Start-Historie vergaß die am längsten nicht gestartete Session, auch wenn ihr pi noch lief. Seit T14.4 vergisst sie nur Sessions, deren pi beendet ist.
 - **T10.1/12** · offen · PWA und Ton brauchten keine Änderung: Manifest, Service Worker (`sw.js`, Push-Anzeige mit Tag), Offline-Seite und Abschlusston kommen aus T1.6/T2.1 und lesen das Payload-Format von Pi Web (`title`, `body`, `url`, `tag`), das `modules/notify` unverändert sendet. Die Browser-Prüfung des Debug-Panels (`src/debug.e2e.test.ts`) läuft mit Headless-Chromium; dessen Client-Name ist nach Pi Webs Regel nur „Linux“.
 
 ### T10.2 Sprachen
@@ -428,3 +429,10 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 
 - **T14.3/1** · offen · Einen API-Key speichert der Server über pi's API-Key-Login: Er wählt die Methode „API key“, gibt den Schlüssel in pi's verdeckte Frage und llama.cpp's Serveradresse in die Textfrage. Fragt ein Provider mehr (eine Extension mit eigenem Formular), meldet die Seite das mit dem Befehl für ein Terminal; Pi Web schrieb den Schlüssel selbst nach auth.json.
 - **T14.3/2** · offen · `POST /api/models/refresh` verlangt einen JSON-Body (`{}` für alle Provider, `{ provider }` für einen); ein leerer Body wird mit 400 abgewiesen.
+
+### T14.4 Sessions
+
+- **T14.4/1** · entschieden (2026-12-06) · Fork ab Nachricht, `/clone`, der Sidebar-Fork und Side-Chats kopieren über pi's `SessionManager` in der Bridge des Kontrollprozesses, nicht über pi's Fork der laufenden Session: `session_before_fork`-Hooks anderer Extensions laufen dabei nicht, und die Session wechselt nicht zur Kopie; die Seite öffnet sie.
+- **T14.4/2** · offen · Ein Fork ab der ersten Nachricht legt die Datei der Kopie sofort an (Kopfzeile und die Einträge davor, etwa der Modellwechsel); pi schriebe sie erst mit ihrer ersten Nachricht. Bleibt die Kopie unbenutzt, steht sie als leere Session in der Liste.
+- **T14.4/3** · offen · Die Zusammenfassung beim Zweigwechsel ist ein Schalter im Zweig-Navigator, pro Browser gespeichert und standardmäßig aus; pi's `/tree` fragt jedes Mal und bietet eigene Anweisungen für die Zusammenfassung an, Pi2Web nicht.
+- **T14.4/4** · offen · Debug-Panel: Der letzte Befehl zählt nur, was die Session ändert; reine Status-Lesebefehle (`get_state`, `get_session_stats`, `get_messages` …), die Seiten und das Panel abfragen, zählen nicht (aus T10.1/10).

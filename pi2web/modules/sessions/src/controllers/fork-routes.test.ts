@@ -51,7 +51,7 @@ test("refusals carry the code the sidebar names", async (t) => {
   write("side", [user("side"), { type: "custom", id: "m2", parentId: null, timestamp: at(2), customType: "pi-web:side", data: { version: 1, parentSessionId: "parent", createdAt: at(2) } }], { parentSession: parent });
   assert.equal((await fork("side")).code, "side");
   // A side chat needs the bridge, which the fake pi has not: the copy is refused, not made without it.
-  assert.deepEqual(await fork("parent", { side: true }), { status: 409, code: "side-failed", error: "Side chats need pi's bridge, which is not connected." });
+  assert.deepEqual(await fork("parent", { side: true }), { status: 409, code: "side-failed", error: "Copying a session needs pi's bridge, which is not connected." });
 
   // { cwd }: an absolute folder that exists, and only for a source whose own folder is gone.
   assert.equal((await fork("parent", { cwd: "relative" })).code, "cwd-invalid");

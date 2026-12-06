@@ -85,7 +85,8 @@ export const ForkCommandSchema = z.object({ type: z.literal("fork"), entryId: En
 /** `leafId`: the branch the page shows; pi clones the branch it is on, so the two must agree. */
 export const CloneCommandSchema = z.object({ type: z.literal("clone"), leafId: EntryIdSchema.nullable().optional() });
 
-export const NavigateTreeSchema = z.object({ type: z.literal("navigate_tree"), targetId: EntryIdSchema });
+/** `summarize`: pi summarizes the branch left behind (T7.2/1). */
+export const NavigateTreeSchema = z.object({ type: z.literal("navigate_tree"), targetId: EntryIdSchema, summarize: z.boolean().optional() });
 
 const QueueMode = z.enum(["one-at-a-time", "all"]);
 export const QueueModesSchema = z

@@ -112,6 +112,21 @@ test("real pi: a message resent from an earlier entry runs on, and a reopened se
   assert.equal(`${reopened.data.model.provider}/${reopened.data.model.id}`, "mock/mock-think");
 });
 
+test("real pi: with summarize, pi writes a summary of the branch left behind (T7.2/1)", { skip, timeout: 90_000 }, async (t) => {
+  const { call, processes } = realPiTestApp(t, [...MODULES], home, join(home, "agent"));
+  const { sessionId: id } = await json(call("/api/agent/new", { cwd: home, type: "prompt", message: "first" }));
+  await settle(processes, id);
+  await call(`/api/agent/${id}`, { type: "prompt", message: "second" });
+  await settle(processes, id);
+  const [, firstReply] = (await json(call(`/api/sessions/${id}`))).context.entryIds as string[];
+  const moved = await json(call(`/api/agent/${id}`, { type: "navigate_tree", targetId: firstReply, summarize: true }));
+  assert.deepEqual(moved.data, { cancelled: false });
+  const summary = readFileSync(processes.get(id)!.sessionFile!, "utf8").split("\n").filter(Boolean).map((line) => JSON.parse(line)).find((entry) => entry.type === "branch_summary");
+  assert.ok(summary, "pi wrote a branch_summary entry");
+  assert.equal(summary.parentId, firstReply);
+  assert.equal((await call(`/api/agent/${id}`, { type: "navigate_tree", targetId: firstReply, summarize: "yes" })).status, 400);
+});
+
 test("real pi: a session_before_tree handler keeps the leaf where it is", { skip, timeout: 90_000 }, async (t) => {
   const { call, processes } = realPiTestApp(t, [...MODULES], home, join(home, "agent"));
   const { sessionId: id } = await json(call("/api/agent/new", { cwd: home, type: "prompt", message: "first" }));

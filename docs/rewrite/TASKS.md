@@ -991,8 +991,9 @@ Grundlage: [DURCHSICHT.md](DURCHSICHT.md) (Klassen A und B, Entscheidungen vom 2
 - [x] **T14.3 Modelle und Login über pi's SDK**
   - T3.5/1, T6.1/1–4, T6.2/1–5 (Login über `ModelRuntime`, llama.cpp), T9.3/7.
   - **Ergebnis:** Die Bridge führt pi's Login mit `ModelRuntime` im Kontrollprozess aus (`auth-login.ts`, Ereignisse `auth.event`, Antworten `auth.answer`); Pseudo-Terminal, `login-output.ts` und `script` sind entfallen, llama.cpp lässt sich mit Serveradresse einrichten. Katalog-Refresh je Provider über `models.fetch`; nach models.json, Refresh oder Login liest jedes lokale pi seine Modelle neu (`models.reload`). Anzeigenamen über `auth.providerNames`, HTTP-Status im Modelltest über `after_provider_response`, Preise in `models_list`. Abweichungen: T14.3/1–2; Sicherheit: PLAN §8 E56.
-- [ ] **T14.4 Sessions**
+- [x] **T14.4 Sessions**
   - T4.3/1–3 (Kopie über eine eigene `SessionManager`-Instanz), T7.3/1, T7.2/1 Zweig-Zusammenfassung, T10.1/10–11.
+  - **Ergebnis:** Neue Bridge-Anfrage `session.copy` (`packages/bridge/src/session-copy.ts`, Server: `copySessionBranch`): Fork ab Nachricht, `/clone` (jeder Zweig), Sidebar-Fork und Side-Chat kopieren nur den Zweig, auch während eines Laufs, ohne den pi der Quelle; `--fork`, `replaceSession` und `detachPages` sind entfallen. Zweigwechsel mit Zusammenfassung (Schalter im Zweig-Navigator, `navigate_tree { summarize }`). Debug-Panel: „fork“/„clone“ während einer Kopie, die Start-Historie vergisst keine laufende Session. Abweichungen: T14.4/1–4; Sicherheit: PLAN §8 E57.
 - [ ] **T14.5 Skills, Plugins, MCP**
   - T6.3/1–2, T6.4/1, T6.5/1–4, T6.5/6–7 (MCP-Test als kurzer pi-Prozess mit Bridge), T6.6/3, T9.5/4.
 - [ ] **T14.6 Subagents**

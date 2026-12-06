@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import type { SessionTreeNode } from "@/lib/types";
 import { useI18n } from "@/hooks/useI18n";
 import { buildActivePath, hasSessionBranches, selectTopLevelBranches } from "@/lib/sessions/branch-tree";
+import { setSummarizeLeftBranch, summarizeLeftBranch } from "@/lib/sessions/branch-summary-preference";
 import { TreeNodeView } from "./branch-navigator/BranchTreeNode";
 
 interface Props {
@@ -56,6 +57,21 @@ export function BranchNavigator({ tree, activeLeafId, onLeafChange, inline, cont
     onLeafChange(id);
   }, [onLeafChange]);
   const selectBranch = locked ? undefined : handleSelect;
+
+  const [summarize, setSummarize] = useState(summarizeLeftBranch);
+  const summaryToggle = (
+    <label style={{ display: "flex", alignItems: "center", gap: 6, padding: "4px 0 2px", fontSize: 11, color: "var(--text-muted)", cursor: "pointer" }}>
+      <input
+        type="checkbox"
+        checked={summarize}
+        onChange={(e) => {
+          setSummarize(e.target.checked);
+          setSummarizeLeftBranch(e.target.checked);
+        }}
+      />
+      {t("i18n.summarizeLeftBranch")}
+    </label>
+  );
 
   const lockedNotice = locked && (
     <div style={{ padding: "2px 0 4px", fontSize: 11, color: "var(--text-dim)", fontStyle: "italic" }}>
@@ -131,6 +147,7 @@ export function BranchNavigator({ tree, activeLeafId, onLeafChange, inline, cont
             {hasContent ? (
               <div style={{ padding: "4px 12px 8px 12px", maxHeight: 260, overflowY: "auto" }}>
                 {lockedNotice}
+                {summaryToggle}
                 {topLevel.map((child, idx) => (
                   <TreeNodeView
                     key={child.entry.id}
@@ -193,6 +210,7 @@ export function BranchNavigator({ tree, activeLeafId, onLeafChange, inline, cont
           {hasContent ? (
             <div style={{ padding: "4px 12px 8px 12px", maxHeight: 260, overflowY: "auto" }}>
               {lockedNotice}
+              {summaryToggle}
               {topLevel.map((child, idx) => (
                 <TreeNodeView
                   key={child.entry.id}

@@ -29,6 +29,7 @@ export interface DebugRunExtras {
   bashRunning: boolean;
   queuedMessages: number;
   runningTools: number;
+  /** A copy of the session being made now (T10.1/10); the session itself goes on. */
   replacement: "fork" | "clone" | null;
 }
 

@@ -68,3 +68,13 @@ async function readRemoteSession(ctx: ServerContext, id: string, proc: SessionPr
   const cwd = typeof contents.header.cwd === "string" && contents.header.cwd.startsWith("/") && deviceId ? remotePath(deviceId, contents.header.cwd) : undefined;
   return { id, path: "", contents: { ...contents, header: { ...contents.header, id, cwd } }, live: false };
 }
+
+/**
+ * The branch a copy of the session takes (T14.4): the leaf pi is on while it runs the session, else the file's own;
+ * null (the file's leaf) when pi's leaf is not written yet.
+ */
+export async function copyLeaf(ctx: ServerContext, id: string, path: string): Promise<string | null> {
+  const leaf = (await readLiveSession(ctx, id))?.contents.leafId;
+  if (!leaf) return null;
+  return (await readSessionCached(path)).entries.some((entry) => entry.id === leaf) ? leaf : null;
+}

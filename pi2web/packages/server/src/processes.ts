@@ -48,8 +48,6 @@ export interface ProcessManagerOptions {
 export type OpenTarget =
   /** `args`: pi options for this start only (a new subagent's model), ignored when the session runs already. */
   | { sessionFile: string; cwd: string; sessionId: string; args?: readonly string[] }
-  /** A new session `sessionId` in `cwd`, a copy of the whole file `forkFrom` (pi's `--fork`). */
-  | { forkFrom: string; cwd: string; sessionId: string }
   /** `chatOnly`: a new session pinned to Chat only, started without tools (session-relation.ts). `toolNames`: a remote session's preset, given at its start. */
   | { cwd: string; sessionId?: string; chatOnly?: boolean; toolNames?: readonly string[] };
 
@@ -67,7 +65,6 @@ export class ProcessManager {
   readonly lifecycles = new Lifecycles();
   private readonly startListeners = new Set<(proc: SessionProcess) => void>();
   private readonly exitListeners = new Set<(proc: SessionProcess, reason: ExitReason) => void>();
-  private readonly replaceListeners = new Set<(proc: SessionProcess, previousId: string) => void>();
   private readonly dismissListeners = new Set<(proc: SessionProcess, id: string) => void>();
   private stopped = false;
   private remoteHost: RemoteSessionHost | undefined;
@@ -98,18 +95,13 @@ export class ProcessManager {
     const args =
       "sessionFile" in target
         ? ["--session", target.sessionFile, ...(target.args ?? [])]
-        : "forkFrom" in target
-          ? ["--fork", target.forkFrom, "--session-id", sessionId]
-          : ["--session-id", sessionId];
+        : ["--session-id", sessionId];
     // A side chat's, subagent's or Chat-only session's file says how pi runs it, every time it opens.
-    // A copy of a Chat-only session is Chat only from its first start.
     const { builtins } = this.options;
     const relation =
       "sessionFile" in target
         ? sessionRelation(target.sessionFile, builtins && (() => builtins(target.cwd)))
-        : "forkFrom" in target
-          ? sessionRelation(target.forkFrom).then((r) => (r?.kind === "chat-only" ? r : undefined), () => undefined)
-          : Promise.resolve(target.chatOnly ? CHAT_ONLY_RELATION : undefined);
+        : Promise.resolve(target.chatOnly ? CHAT_ONLY_RELATION : undefined);
     const start = relation.then((r) => this.start(sessionId, target.cwd, args, r)).finally(() => this.starting.delete(sessionId));
     this.starting.set(sessionId, start);
     return start;
@@ -208,26 +200,6 @@ export class ProcessManager {
   onExit(listener: (proc: SessionProcess, reason: ExitReason) => void): () => void {
     this.exitListeners.add(listener);
     return () => this.exitListeners.delete(listener);
-  }
-
-  onReplace(listener: (proc: SessionProcess, previousId: string) => void): () => void {
-    this.replaceListeners.add(listener);
-    return () => this.replaceListeners.delete(listener);
-  }
-
-  /** pi switched the process to another session (RPC fork, clone): it serves `sessionId` now; refused when another process does. */
-  replaceSession(proc: SessionProcess, sessionId: string, sessionFile: string | undefined): void {
-    const previousId = proc.sessionId;
-    if (previousId === sessionId) return;
-    if (sessionId === CONTROL_ID || this.procs.has(sessionId) || this.starting.has(sessionId)) {
-      throw new ProcessError("pi switched to a session that is open already.", 500);
-    }
-    if (this.procs.get(previousId) === proc) this.procs.delete(previousId);
-    proc.sessionId = sessionId;
-    proc.sessionFile = sessionFile;
-    this.procs.set(sessionId, proc);
-    this.touch(proc);
-    this.notify(this.replaceListeners, (listener) => listener(proc, previousId));
   }
 
   async close(sessionId: string): Promise<void> {

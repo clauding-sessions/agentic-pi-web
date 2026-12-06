@@ -47,7 +47,7 @@ export class CommandRunner {
     this.prepared.delete(token);
     let outcome: CommandOutcome;
     try {
-      const result = await ctx.navigateTree(action.targetId);
+      const result = await ctx.navigateTree(action.targetId, action.summarize ? { summarize: true } : undefined);
       outcome = { status: "done", result: { cancelled: result.cancelled } };
     } catch (error) {
       outcome = { status: "failed", message: (error instanceof Error ? error.message : "").slice(0, 300) };
@@ -71,9 +71,9 @@ export class CommandRunner {
 }
 
 function parseAction(params: unknown): BridgeAction {
-  const { action, targetId } = (params ?? {}) as { action?: unknown; targetId?: unknown };
-  if (action !== "navigate_tree" || typeof targetId !== "string" || !ENTRY_ID.test(targetId)) {
+  const { action, targetId, summarize } = (params ?? {}) as { action?: unknown; targetId?: unknown; summarize?: unknown };
+  if (action !== "navigate_tree" || typeof targetId !== "string" || !ENTRY_ID.test(targetId) || (summarize !== undefined && typeof summarize !== "boolean")) {
     throw new BridgeError("bad_request", "Unsupported session action.");
   }
-  return { action, targetId };
+  return { action, targetId, ...(summarize ? { summarize } : {}) };
 }

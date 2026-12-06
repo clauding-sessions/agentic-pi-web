@@ -64,8 +64,10 @@ export class SessionAdapter {
   /** /compact commands waiting for the run to end: true to go, false when withdrawn. */
   private readonly compactWaits = new Set<(go: boolean) => void>();
   private ended = false;
-  /** What exclusive() is doing ("copied", "moved to another branch"), as a refusal names it; the Debug panel reads it. */
+  /** What exclusive() is doing ("moved to another branch"), as a refusal names it. */
   holding: string | undefined;
+  /** A copy of the session being made now (fork.ts); the Debug panel reads it. Commands go on meanwhile. */
+  copying: "fork" | "clone" | undefined;
   private readonly expandReferences: (text: string) => Promise<string>;
   /** Prompts go to pi in the order they came, however long their expansion takes. */
   private admission: Promise<void> = Promise.resolve();
@@ -249,8 +251,8 @@ export class SessionAdapter {
     this.emit({ type: "extension_ui_closed", id });
   }
 
-  /** Runs a fork, clone or branch move with page commands held off; dialog answers (`session_before_*`) still pass. */
-  async exclusive<T>(work: () => Promise<T>, doing = "copied"): Promise<T> {
+  /** Runs a branch move with page commands held off; dialog answers (`session_before_*`) still pass. */
+  async exclusive<T>(work: () => Promise<T>, doing: string): Promise<T> {
     if (this.holding) throw new RpcCommandError("fork", `The session is being ${this.holding} already.`);
     this.holding = doing;
     try {
@@ -258,12 +260,6 @@ export class SessionAdapter {
     } finally {
       this.holding = undefined;
     }
-  }
-
-  /** pi moved the process to another session: the old session's pages leave and reconnect to their own. */
-  detachPages(): void {
-    for (const sink of this.sinks) sink.close();
-    this.sinks.clear();
   }
 
   /** The process is gone: pages leave a session pi ended itself, and reconnect otherwise. */

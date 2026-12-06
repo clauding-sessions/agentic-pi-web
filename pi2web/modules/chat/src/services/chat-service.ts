@@ -23,7 +23,7 @@ import {
   type SetToolsSchema,
 } from "../models/schemas.ts";
 import { HEARTBEAT_MS } from "./events.ts";
-import { copySession } from "./fork.ts";
+import { copySessionById } from "./fork.ts";
 import { validateAgentImages } from "./images.ts";
 import { trackLiveNotices } from "./live-notices.ts";
 import { getSandbox, setSandbox } from "./sandbox.ts";
@@ -128,17 +128,15 @@ export class ChatService {
 
   /** Runs one composer command on the session, starting its pi when it is not running. */
   async command(sessionId: string, command: SessionCommand): Promise<unknown> {
+    if (command.type === "fork" || command.type === "clone") return copySessionById(this.#ctx, sessionId, command, (proc) => this.#adapters.get(proc));
     const proc = await this.#process(sessionId, command.type).catch((error: unknown) => rejectPrompt(error, command.type));
     if (proc.remote) {
       const answer = remoteOnly(proc, command.type);
       if (answer !== undefined) return answer;
     }
     switch (command.type) {
-      case "fork":
-      case "clone":
-        return copySession(this.#adapterOf(proc), this.#ctx.processes, command);
       case "navigate_tree":
-        return navigateTree(this.#adapterOf(proc), command.targetId);
+        return navigateTree(this.#adapterOf(proc), command.targetId, command.summarize);
       case "reload":
         await this.#reload(proc);
         return null;
@@ -340,7 +338,7 @@ function debugRun(adapter: SessionAdapter | undefined): DebugRunExtras | undefin
     bashRunning: live.isBashRunning,
     queuedMessages: live.queuedMessages.steering.length + live.queuedMessages.followUp.length,
     runningTools: adapter.runningTools.size,
-    replacement: adapter.holding === "copied" ? "fork" : null,
+    replacement: adapter.copying ?? null,
   };
 }
 

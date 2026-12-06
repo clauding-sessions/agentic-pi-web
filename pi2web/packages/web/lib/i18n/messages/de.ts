@@ -1683,6 +1683,7 @@ export const deLocale: LocalePlugin = {
     "i18n.noActiveSession": "Keine aktive Session",
     "i18n.noBranches": "Diese Session hat keine Zweige",
     "i18n.branchesLockedWhileRunning": "Zweige lassen sich nicht wechseln, während die Session läuft",
+    "i18n.summarizeLeftBranch": "Verlassenen Zweig zusammenfassen",
     "i18n.source": "Quelltext",
     "i18n.preview": "Vorschau",
     "i18n.diff": "Diff",

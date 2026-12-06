@@ -1,17 +1,18 @@
-// The sidebar's Fork (POST /api/sessions/:id/fork): pi copies the session into
-// a new one, `pi --fork <file> --session-id <new>`, which leaves the source as
-// it is, running or not, and never runs its extensions' fork hooks. The copy
-// is named after the source plus a short random suffix (shared
-// session-fork-name.ts); pi writes the name, over RPC, never on the command
-// line. `{ cwd }` is pi's Fork of a session whose folder is gone, into
-// another folder; `{ side: true }` a side chat (side.ts). See PLAN §8 E15.
-import { randomBytes, randomUUID } from "node:crypto";
+// The sidebar's Fork (POST /api/sessions/:id/fork): pi copies the branch the
+// session is on into a new one (copySessionBranch, T4.3/2), which leaves the
+// source as it is, running or not, and never runs its extensions' fork hooks.
+// The copy is named after the source plus a short random suffix (shared
+// session-fork-name.ts); pi writes the name. `{ cwd }` is pi's Fork of a
+// session whose folder is gone, into another folder; `{ side: true }` a side
+// chat (side.ts). See PLAN §8 E15.
+import { randomBytes } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
-import { ServiceError, type ServerContext } from "@pi2web/server";
+import { copySessionBranch, ServiceError, type ServerContext } from "@pi2web/server";
 import { findSessionFile, sessionsDir, type SessionCatalog, type SessionInfo } from "@pi2web/session-files";
 import { cwdMissingBody } from "@pi2web/shared/missing-cwd";
 import { forkSessionName, sessionDisplayTitle } from "@pi2web/shared/session-fork-name";
+import { copyLeaf } from "./live.ts";
 import { createSideChat, SideChatError } from "./side.ts";
 
 /** The list's first message for a session with no user text: no title to keep. */
@@ -76,10 +77,11 @@ export class SessionForkService {
       if (!(await isDirectory(target))) throw refusal("invalid", "cwd-invalid", `Directory does not exist: ${target}`);
       if (file.cwd && (await isDirectory(file.cwd))) throw refusal("conflict", "cwd-exists", `The session's folder still exists: ${file.cwd}`);
       // The copy keeps the source's name and history: it needs no name of its own.
-      made = await this.#copy(file.path, target, undefined);
+      made = await this.#copy(id, file.path, { cwd: target });
     } else {
       await requireFolder(file.cwd);
-      made = await this.#copy(file.path, file.cwd, forkName(source));
+      const name = forkName(source);
+      made = await this.#copy(id, file.path, name ? { name } : {});
     }
     // Only the copy was read, so its origin is added here.
     return { sessionId: made.sessionId, session: { ...made.row, parentSessionId: id, relation: { kind: "fork", originSessionId: id } } };
@@ -100,22 +102,13 @@ export class SessionForkService {
     return { sessionId, session: { ...row, parentSessionId: id, relation: { kind: "side", parentSessionId: id } } satisfies SessionInfo };
   }
 
-  /** pi makes the copy in `cwd` and, when given, names it; answers the copy's id and row. */
-  async #copy(sourcePath: string, cwd: string, name: string | undefined) {
-    const sessionId = randomUUID();
-    const proc = await this.#ctx.processes.open({ forkFrom: sourcePath, cwd, sessionId });
-    if (name) {
-      try {
-        await proc.client.request({ type: "set_session_name", name }, { timeoutMs: 10_000 });
-      } catch {
-        this.#ctx.log.warn(`The fork ${sessionId} keeps its source's name: pi did not take the new one.`);
-      }
-    }
+  /** pi copies the branch session `id` is on, into `cwd` when given, named `name` when given; answers the copy's id and row. */
+  async #copy(id: string, sourcePath: string, into: { cwd?: string; name?: string }) {
+    const copy = await copySessionBranch(this.#ctx.processes, { file: sourcePath, position: "at", entryId: await copyLeaf(this.#ctx, id, sourcePath), ...into });
     this.#catalog.invalidate();
-    // The page opens the copy next; its pi is running already and stops when idle.
-    const row = proc.sessionFile ? await this.#catalog.row(proc.sessionFile) : null;
+    const row = await this.#catalog.row(copy.file);
     if (!row) throw new ServiceError("failed", "The copy could not be read");
-    return { sessionId, row };
+    return { sessionId: copy.sessionId, row };
   }
 }
 

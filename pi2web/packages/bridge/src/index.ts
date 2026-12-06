@@ -7,6 +7,7 @@ import { connect } from "node:net";
 import { listProviders, queryUsage } from "./auth.ts";
 import { AuthFlows } from "./auth-login.ts";
 import { fetchCatalogs, providerNames, reloadModels } from "./models-catalog.ts";
+import { copySessionBranch } from "./session-copy.ts";
 import { knownProviderIds, piDeviceId, piRuntime } from "./pi-runtime.ts";
 import { BridgeError, Peer } from "./channel.ts";
 import { CommandRunner } from "./commands.ts";
@@ -64,6 +65,7 @@ export default async function bridge(pi: ExtensionApi): Promise<void> {
       channel.handle(TO_BRIDGE.providerNames, (params) => providerNames(ctx.modelRegistry, params));
       channel.handle(TO_BRIDGE.modelsFetch, (params) => fetchCatalogs(ctx.modelRegistry, params));
       channel.handle(TO_BRIDGE.modelsReload, () => reloadModels(ctx.modelRegistry));
+      channel.handle(TO_BRIDGE.sessionCopy, (params) => copySessionBranch(params));
       // Logins run in the control process; their credential stays in pi (auth-login.ts).
       let deviceId = "";
       const logins = new AuthFlows({

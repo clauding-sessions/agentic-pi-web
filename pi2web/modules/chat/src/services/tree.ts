@@ -7,14 +7,17 @@ import { BRIDGE_COMMAND } from "@pi2web/bridge";
 import { ServiceError, BridgeActionError, runBridgeAction } from "@pi2web/server";
 import type { SessionAdapter } from "./session-adapter.ts";
 
-/** Moves pi's leaf to `targetId`; `{ cancelled: true }` when a `session_before_tree` handler said no. */
-export async function navigateTree(adapter: SessionAdapter, targetId: string): Promise<{ cancelled: boolean }> {
+/**
+ * Moves pi's leaf to `targetId`, with `summarize` after pi summarized the branch left behind into the new one;
+ * `{ cancelled: true }` when a `session_before_tree` handler said no.
+ */
+export async function navigateTree(adapter: SessionAdapter, targetId: string, summarize = false): Promise<{ cancelled: boolean }> {
   const proc = adapter.proc;
   // A run, a dialog or a `!` command appends to the leaf being moved.
   if (proc.busy || adapter.liveState().isBashRunning) throw new ServiceError("conflict", "Wait for the current response to finish before moving to another branch.");
   return adapter.exclusive(async () => {
     try {
-      return await runBridgeAction(proc, { action: "navigate_tree", targetId });
+      return await runBridgeAction(proc, { action: "navigate_tree", targetId, ...(summarize ? { summarize } : {}) });
     } catch (error) {
       if (!(error instanceof BridgeActionError)) throw error;
       throw new ServiceError("invalid", error.message);

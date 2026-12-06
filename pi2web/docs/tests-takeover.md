@@ -231,7 +231,7 @@ Not taken over:
 | (new) | `src/fork.e2e.test.ts`: Fork, Fork from a message and /clone in the real UI |
 
 Not taken over:
-- An open wrapper's leaf picking the branch (`session-fork.test.mjs`, `fork-route.test.mjs`): the sidebar's Fork copies the whole file now, with pi's `--fork`.
+- An open wrapper's leaf picking the branch (`session-fork.test.mjs`, `fork-route.test.mjs`): the sidebar's Fork copies the branch pi is on (T14.4, `src/fork.integration.test.ts`).
 - A shell-only branch written by Pi Web, a side chat's copy: pi writes every copy; side chats come with T7.3.
 
 ### T4.2 (done)

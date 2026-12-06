@@ -2,6 +2,7 @@
 // navigator shows, which waits while the session is busy as the server's leaf does.
 import { useCallback, useEffect } from "react";
 import { sendAgentCommand } from "@/lib/api/agent";
+import { summarizeLeftBranch } from "@/lib/sessions/branch-summary-preference";
 import type { SessionTreeNode } from "@/lib/types";
 import type { SessionRuntime } from "./useSessionRuntime";
 
@@ -50,10 +51,19 @@ export function useBranchNavigation({
     const sid = sessionIdRef.current;
     if (!sid) return;
     await loadContext(sid, leafId);
-    if (leafId) {
+    if (!leafId) return;
+    if (!summarizeLeftBranch()) {
       sendAgentCommand(sid, { type: "navigate_tree", targetId: leafId }).catch(() => {});
+      return;
     }
-  }, [agentRunningRef, bashRunningRef, isCompacting, loadContext, sessionIdRef, setActiveLeafId]);
+    // pi writes the summary as a new entry on the branch moved to: the session is read again once it is there.
+    try {
+      const result = await sendAgentCommand<{ cancelled?: boolean }>(sid, { type: "navigate_tree", targetId: leafId, summarize: true });
+      if (!result?.cancelled && sessionIdRef.current === sid) await loadSession(sid);
+    } catch (e) {
+      console.error("Failed to navigate:", e);
+    }
+  }, [agentRunningRef, bashRunningRef, isCompacting, loadContext, loadSession, sessionIdRef, setActiveLeafId]);
 
   const branchSwitchLocked = agentRunning || bashRunning || isCompacting;
   useEffect(() => {

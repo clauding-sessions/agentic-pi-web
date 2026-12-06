@@ -1,95 +1,52 @@
-// pi's own fork and clone (pi's docs/rpc-commands.md): pi copies the session into a
-// new one and switches its process to the copy, as /fork and /clone do in its
-// TUI. The process then serves the copy (ProcessManager.replaceSession), the
-// pages of the source reconnect to a pi of their own, and the page that asked
-// moves to the copy. A copy made before the first message is not written
-// until its first message, like any new session, so the process must stay.
+// Fork from a message and /clone (T14.4, T4.3/1–3): pi's SessionManager in
+// the control process's bridge copies the branch into a new session
+// (copySessionBranch), as pi's /fork and /clone copy it. The session itself
+// is left alone: a run goes on, its pages stay, and it needs no pi to be
+// copied. Extensions' `session_before_fork` hooks do not run, since no
+// session is replaced. The page that asked opens the copy.
 import { existsSync } from "node:fs";
-import { RpcCommandError } from "@pi2web/pi-rpc";
-import { ServiceError, type ProcessManager, type SessionProcess } from "@pi2web/server";
+import { copySessionBranch, ServiceError, type ProcessManager, type ServerContext, type SessionProcess } from "@pi2web/server";
+import { findSessionFile, sessionsDir } from "@pi2web/session-files";
 import type { z } from "zod";
-import { isRecord } from "@pi2web/shared/is-record";
+import type { CloneCommandSchema, ForkCommandSchema } from "../models/schemas.ts";
 import type { SessionAdapter } from "./session-adapter.ts";
-import { SessionIdSchema, type CloneCommandSchema, type ForkCommandSchema } from "../models/schemas.ts";
 
 export type CopyCommand = z.infer<typeof ForkCommandSchema> | z.infer<typeof CloneCommandSchema>;
 
 export interface CopyResult {
   cancelled: boolean;
-  /** A `session_before_fork` handler said no (the composer then says nothing more, as pi's /clone). */
-  byExtension?: boolean;
   newSessionId?: string;
   /** Fork only: the text of the message forked from, for the copy's composer. */
   text?: string;
 }
 
-/**
- * Forks or clones the session `adapter` serves. Refused while it works: pi's
- * fork stops a run first (its teardown aborts), and that is not what a click
- * on an earlier message means.
- */
-export async function copySession(adapter: SessionAdapter, processes: ProcessManager, command: CopyCommand): Promise<CopyResult> {
-  const proc = adapter.proc;
-  if (proc.busy || adapter.liveState().isBashRunning) throw new ServiceError("conflict", "Wait for the current response to finish before copying the session.");
-  return adapter.exclusive(async () => {
-    if (command.type === "clone") {
-      const refused = await cloneRefusal(proc, command.leafId);
-      if (refused) return refused;
-    }
-    const previousId = proc.sessionId;
-    try {
-      const data = await proc.client.request(
-        command.type === "fork" ? { type: "fork", entryId: command.entryId } : { type: "clone" },
-        // A `session_before_fork` handler may ask the user first.
-        { timeoutMs: 0 },
-      );
-      if (isRecord(data) && data.cancelled === true) return { cancelled: true, ...(command.type === "clone" ? { byExtension: true } : {}) };
-      const text = command.type === "fork" && isRecord(data) && typeof data.text === "string" ? data.text : undefined;
-      const newSessionId = await followSwitch(adapter, processes);
-      if (newSessionId === previousId) throw new Error("pi did not switch to the copy");
-      return { cancelled: false, newSessionId, ...(text !== undefined ? { text } : {}) };
-    } catch (error) {
-      // pi may have switched before it failed (the copy's runtime would not start).
-      await followSwitch(adapter, processes).catch(() => undefined);
-      throw error;
-    }
-  });
+/** A fork or clone of session `sessionId`: only its file is needed, never its pi. */
+export async function copySessionById(ctx: ServerContext, sessionId: string, command: CopyCommand, adapterOf: (proc: SessionProcess) => SessionAdapter | undefined): Promise<CopyResult> {
+  const proc = ctx.processes.get(sessionId);
+  if (proc?.remote) throw new ServiceError("conflict", "Not available for a remote session.");
+  const file = proc ? proc.sessionFile : (await findSessionFile(await sessionsDir(ctx.config), sessionId))?.path;
+  if (!proc && !file) throw new ServiceError("not_found", "Session not found");
+  return copySession(ctx.processes, file, command, proc && adapterOf(proc));
 }
 
 /**
- * Asks pi which session its process serves now and, when that changed, moves
- * the process there; answers the id. The source's pages leave.
+ * Copies the session in `file`: a fork ends before the message `entryId`, a clone at the branch the page shows
+ * (`leafId`; without one, the file's leaf). `adapter` (the session's running pi, if any) shows the copy in the
+ * Debug panel while it is made. A session pi has not written yet has nothing to clone.
  */
-async function followSwitch(adapter: SessionAdapter, processes: ProcessManager): Promise<string> {
-  const proc = adapter.proc;
-  const state = await proc.client.request({ type: "get_state" }, { timeoutMs: 10_000 });
-  const id = SessionIdSchema.safeParse(isRecord(state) ? state.sessionId : undefined);
-  if (!id.success) throw new Error("pi named no valid session id");
-  if (id.data === proc.sessionId) return id.data;
-  const file = isRecord(state) && typeof state.sessionFile === "string" ? state.sessionFile : undefined;
-  processes.replaceSession(proc, id.data, file);
-  adapter.detachPages();
-  return id.data;
-}
-
-/**
- * Pi Web's checks before a clone: nothing to copy until the session has been
- * written (pi writes it with its first reply), and only the branch pi is on,
- * the one pi's clone copies.
- */
-async function cloneRefusal(proc: SessionProcess, leafId: string | null | undefined): Promise<CopyResult | undefined> {
-  if (!proc.sessionFile || !existsSync(proc.sessionFile)) return { cancelled: true };
-  if (!leafId) return undefined;
-  let piLeaf: unknown;
-  try {
-    // Only the entries after the page's leaf cross the pipe; none when it is pi's.
-    const data = await proc.client.request({ type: "get_entries", since: leafId }, { timeoutMs: 10_000 });
-    piLeaf = isRecord(data) ? data.leafId : undefined;
-  } catch (error) {
-    // pi does not know the entry the page named.
-    if (error instanceof RpcCommandError) throw new ServiceError("conflict", "The branch shown is not in this session.");
-    throw error;
+export async function copySession(processes: ProcessManager, file: string | undefined, command: CopyCommand, adapter?: SessionAdapter): Promise<CopyResult> {
+  if (!file || !existsSync(file)) {
+    if (command.type === "clone") return { cancelled: true };
+    throw new ServiceError("conflict", "This session has not been saved yet. Send a message before forking it.");
   }
-  if (leafId !== piLeaf) throw new ServiceError("conflict", "Only the branch the session is on can be cloned. Fork from a message to copy this one.");
-  return undefined;
+  if (adapter) adapter.copying = command.type;
+  try {
+    const copy = await copySessionBranch(
+      processes,
+      command.type === "fork" ? { file, position: "before", entryId: command.entryId } : { file, position: "at", entryId: command.leafId ?? null },
+    );
+    return { cancelled: false, newSessionId: copy.sessionId, ...(copy.text !== undefined ? { text: copy.text } : {}) };
+  } finally {
+    if (adapter?.copying === command.type) adapter.copying = undefined;
+  }
 }

@@ -97,6 +97,8 @@ export const TO_BRIDGE = {
   modelsFetch: "models.fetch",
   /** → `{}`: models.json and pi's stored catalogs read again, without the network (an open session sees a change). */
   modelsReload: "models.reload",
+  /** SessionCopyRequest → SessionCopyAnswer: one branch of a session file copied into a new session (session-copy.ts). */
+  sessionCopy: "session.copy",
   /**
    * `{ action: "navigate_tree", targetId }` → `{ token }`: a session action pi gives only to commands, prepared to run
    * when the server sends the prompt `/${BRIDGE_COMMAND} <token>` (commands.ts).
@@ -189,7 +191,8 @@ export const BRIDGE_COMMAND = "pi2web-bridge";
 export const COMMAND_TOKEN_PATTERN = /^[0-9a-f]{32}$/;
 export const COMMAND_TOKEN_TTL_MS = 30_000;
 
-export type BridgeAction = { action: "navigate_tree"; targetId: string };
+/** `summarize`: pi summarizes the branch left behind into the new one (pi's /tree "Summarize"). */
+export type BridgeAction = { action: "navigate_tree"; targetId: string; summarize?: boolean };
 
 export type CommandOutcome =
   | { status: "done"; result: { cancelled: boolean } }
@@ -226,6 +229,26 @@ export type AuthFlowEvent =
 
 /** A login's steps, from the bridge to the server: `{ flowId, event }`. */
 export const AUTH_EVENT = "auth.event";
+
+/**
+ * A branch of `file` copied into a new session, as pi's /fork and /clone copy it, without touching the session that
+ * runs on `file`. `at`: the copy ends at `entryId` (null: the file's leaf); `before`: it ends before the user message
+ * `entryId`, whose text comes back. `cwd`: the copy's folder (a session whose own folder is gone). `name`: the copy's.
+ */
+export interface SessionCopyRequest {
+  file: string;
+  position: "at" | "before";
+  entryId: string | null;
+  cwd?: string;
+  name?: string;
+}
+
+/** The copy; an empty one (a fork from the first message) has its header alone until its first message. */
+export interface SessionCopyAnswer {
+  sessionId: string;
+  file: string;
+  text?: string;
+}
 
 export interface ModelsRefreshAnswer {
   aborted: boolean;

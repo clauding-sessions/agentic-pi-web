@@ -3,7 +3,7 @@
 // process its last event, last command and whether pi retries a model call.
 import type { SessionProcess } from "./session-process.ts";
 
-/** Ids whose start history is kept; the oldest is forgotten first. */
+/** Ids whose start history is kept; past it, the least recently started id whose pi is not running is forgotten (a running one never: the process limit bounds those). */
 const MAX_LIFECYCLES = 1000;
 /** Commands that only read state: pages and the panel poll them, so they say nothing about what the session did. */
 const STATUS_READS = new Set(["get_state", "get_session_stats", "get_commands", "get_available_models", "get_messages", "get_fork_messages", "get_last_assistant_text"]);
@@ -24,13 +24,22 @@ export class Lifecycles {
     // Re-inserted, so the map's order is least recently started first.
     this.entries.delete(sessionId);
     this.entries.set(sessionId, known ? { ...known, starts: known.starts + 1, lastStartedAt: now } : { starts: 1, firstStartedAt: now, lastStartedAt: now, lastClosedAt: null });
-    const oldest = this.entries.keys().next();
-    if (this.entries.size > MAX_LIFECYCLES && !oldest.done) this.entries.delete(oldest.value);
+    if (this.entries.size > MAX_LIFECYCLES) this.#forgetOne();
   }
 
   closed(sessionId: string, now = Date.now()): void {
     const entry = this.entries.get(sessionId);
     if (entry) entry.lastClosedAt = now;
+  }
+
+  /** The least recently started id whose pi stopped. */
+  #forgetOne(): void {
+    for (const [id, entry] of this.entries) {
+      if (entry.lastClosedAt !== null && entry.lastClosedAt >= entry.lastStartedAt) {
+        this.entries.delete(id);
+        return;
+      }
+    }
   }
 
   get(sessionId: string): ProcessLifecycle | undefined {
