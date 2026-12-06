@@ -2,8 +2,8 @@
 // Tool permissions against the real system pi (T7.4): the bridge asks the
 // server before each call, so `rm -rf` is asked about by default (pi's own
 // dialog, answered like any extension's), blocked without a dialog by a deny
-// rule, allowed for the rest of the session on request, and Stop closes the
-// dialog and denies.
+// rule, allowed for the rest of the session on request (also after the
+// server restarts, T7.4/3), and Stop closes the dialog and denies.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -107,17 +107,23 @@ test("real pi: a deny rule blocks without asking; other commands run", { skip, t
   assert.match(ran.content[0].text, /fine/);
 });
 
-test("real pi: allowed in this session, the same command runs again unasked; Stop closes a dialog and denies", { skip, timeout: 120_000 }, async (t) => {
-  const { call, processes } = realPiTestApp(t, [...MODULES], home, agentDir());
+test("real pi: allowed in this session, the same command runs again unasked, also after a restart; Stop closes a dialog and denies", { skip, timeout: 180_000 }, async (t) => {
+  const first = realPiTestApp(t, [...MODULES], home, agentDir());
   const cwd = folderWithBuild("session");
-  const { sessionId } = await json(call("/api/agent/new", { cwd, type: "prompt", message: "run rm -rf build/none" }));
-  const dialog = await until(() => [...(processes.get(sessionId)?.dialogs.values() ?? [])][0] as any, "the dialog");
-  await call(`/api/agent/${sessionId}`, { type: "extension_ui_response", id: dialog.id, value: "Allow in this session" });
-  await settle(processes, sessionId);
+  const { sessionId } = await json(first.call("/api/agent/new", { cwd, type: "prompt", message: "run rm -rf build/none" }));
+  const dialog = await until(() => [...(first.processes.get(sessionId)?.dialogs.values() ?? [])][0] as any, "the dialog");
+  await first.call(`/api/agent/${sessionId}`, { type: "extension_ui_response", id: dialog.id, value: "Allow in this session" });
+  await settle(first.processes, sessionId);
+  await first.call(`/api/agent/${sessionId}`, { type: "prompt", message: "run rm -rf build/none" });
+  await settle(first.processes, sessionId);
+  assert.deepEqual((await toolResults(first.call, sessionId)).map((r: any) => r.isError), [false, false]);
+  await first.processes.closeAll();
+
+  // A new server on the same state folder: the session keeps its allowance.
+  const { call, processes } = realPiTestApp(t, [...MODULES], home, agentDir());
   await call(`/api/agent/${sessionId}`, { type: "prompt", message: "run rm -rf build/none" });
   await settle(processes, sessionId);
-  const results = await toolResults(call, sessionId);
-  assert.deepEqual(results.map((r: any) => r.isError), [false, false]);
+  assert.deepEqual((await toolResults(call, sessionId)).map((r: any) => r.isError), [false, false, false]);
 
   await call(`/api/agent/${sessionId}`, { type: "prompt", message: "run rm -rf build" });
   await until(() => (processes.get(sessionId)?.dialogs.size ?? 0) > 0, "the dialog for another command");

@@ -1,10 +1,13 @@
 // Settings › Permissions' route and the server's answer to a bridge: the file
 // (0600, defaults while missing, everything asked while unreadable), refusals,
 // and a call allowed for the session only with the token of its dialog,
-// whose dialog is closed on every page when pi closed it alone.
+// whose dialog is closed on every page when pi closed it alone; the allowance
+// outlives a restart (T7.4/3), and a project's rules count in its worktrees
+// (T7.4/1).
 /* eslint-disable @typescript-eslint/no-explicit-any -- the tests read JSON answers by path */
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -12,7 +15,7 @@ import type { ProcessManager, SessionProcess } from "@pi2web/server";
 import { fakePiTestApp } from "@pi2web/server/testing";
 import { PermissionGate } from "./services/permission-gate.ts";
 import { createPermissionsModule } from "./index.ts";
-import { DEFAULT_SETTINGS, PermissionStore } from "@pi2web/permissions";
+import { DEFAULT_SETTINGS, PermissionStore, SessionAllowances } from "@pi2web/permissions";
 
 function setup(t: { after(fn: () => unknown): void }) {
   const state = mkdtempSync(join(tmpdir(), "p2w-permissions-"));
@@ -53,7 +56,8 @@ test("the gate answers allow, deny or ask; only the dialog's token settles it, c
   await store.write({ version: 1, enabled: true, defaultAction: "allow", rules: [{ tool: "bash", pattern: "rm -*r*", action: "ask" }, { tool: "read", pattern: ".env", action: "deny" }] });
   const dismissed: string[] = [];
   const processes = { dismissUi: (_proc: unknown, id: string) => dismissed.push(id) } as unknown as ProcessManager;
-  const gate = new PermissionGate(store, processes, "/home/u");
+  const gateOf = () => new PermissionGate(store, new SessionAllowances(state), processes, "/home/u");
+  const gate = gateOf();
   const proc = { sessionId: "s1", cwd: "/work" } as SessionProcess;
   const other = { sessionId: "s2", cwd: "/work" } as SessionProcess;
   assert.deepEqual(await gate.check(proc, { toolCallId: "c1", toolName: "bash", command: "ls" }), { action: "allow" });
@@ -65,16 +69,61 @@ test("the gate answers allow, deny or ask; only the dialog's token settles it, c
   assert.equal(asked.title, "Allow bash?\n\nrm -rf build\\x1b[2J");
   gate.dialogOpened(proc, { type: "extension_ui_request", id: "other-extension", method: "select", title: "Pick one" });
   gate.dialogOpened(proc, { type: "extension_ui_request", id: "d1", method: "select", title: asked.title });
-  assert.throws(() => gate.settled(other, { token: asked.token, remember: true }), /No such permission dialog/);
-  assert.throws(() => gate.settled(proc, { token: "0".repeat(32), remember: true }), /No such permission dialog/);
-  gate.settled(proc, { token: asked.token, remember: true });
+  await assert.rejects(gate.settled(other, { token: asked.token, remember: true }), /No such permission dialog/);
+  await assert.rejects(gate.settled(proc, { token: "0".repeat(32), remember: true }), /No such permission dialog/);
+  await gate.settled(proc, { token: asked.token, remember: true });
   assert.deepEqual(dismissed, ["d1"]);
-  assert.throws(() => gate.settled(proc, { token: asked.token, remember: true }), /No such permission dialog/, "once");
+  await assert.rejects(gate.settled(proc, { token: asked.token, remember: true }), /No such permission dialog/, "once");
   assert.deepEqual(await gate.check(proc, { toolCallId: "c4", toolName: "bash", command: "rm -rf build\u001b[2J" }), { action: "allow" });
   const next = (await gate.check(proc, { toolCallId: "c5", toolName: "bash", command: "rm -rf other" })) as any;
   assert.equal(next.action, "ask");
-  gate.settled(proc, { token: next.token, remember: false });
+  await gate.settled(proc, { token: next.token, remember: false });
   assert.equal(((await gate.check(proc, { toolCallId: "c6", toolName: "bash", command: "rm -rf other" })) as any).action, "ask");
   assert.equal(((await gate.check(other, { toolCallId: "c7", toolName: "bash", command: "rm -rf build\u001b[2J" })) as any).action, "ask");
   await assert.rejects(gate.check(proc, { toolName: "bash" }), /could not be checked/);
+  // After a restart the session still has its allowance; its file (0600) names no command.
+  assert.deepEqual(await gateOf().check(proc, { toolCallId: "c8", toolName: "bash", command: "rm -rf build\u001b[2J" }), { action: "allow" });
+  const file = join(state, "session-permissions", "s1.json");
+  assert.equal(statSync(file).mode & 0o777, 0o600);
+  assert.ok(!readFileSync(file, "utf8").includes("rm"));
+  assert.match(readFileSync(file, "utf8"), /^\{"version":1,"allowed":\["[0-9a-f]{64}"\]\}\n$/);
+  // A rule added later still wins over the allowance.
+  await store.write({ version: 1, enabled: true, defaultAction: "allow", rules: [{ tool: "bash", pattern: "rm", action: "deny" }] });
+  assert.equal(((await gateOf().check(proc, { toolCallId: "c9", toolName: "bash", command: "rm -rf build\u001b[2J" })) as any).action, "deny");
+});
+
+test("allowances of sessions that are gone are removed; a damaged file allows nothing", async (t) => {
+  const state = mkdtempSync(join(tmpdir(), "p2w-allowances-"));
+  t.after(() => rmSync(state, { recursive: true, force: true }));
+  const allowances = new SessionAllowances(state);
+  await allowances.add("kept", "a".repeat(64));
+  await allowances.add("gone", "b".repeat(64));
+  assert.equal(await allowances.prune((id) => id === "kept"), 1);
+  assert.deepEqual(readdirSync(join(state, "session-permissions")), ["kept.json"]);
+  assert.equal(await allowances.has("kept", "a".repeat(64)), true);
+  writeFileSync(join(state, "session-permissions", "broken.json"), "{ not json");
+  assert.equal(await new SessionAllowances(state).has("broken", "a".repeat(64)), false);
+  assert.equal(await allowances.has("../kept", "a".repeat(64)), false, "no path in an id");
+});
+
+test("a project's rule counts in the project, below it and in its linked worktrees, not elsewhere", async (t) => {
+  const home = mkdtempSync(join(tmpdir(), "p2w-gate-project-"));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const repo = join(home, "repo");
+  mkdirSync(join(repo, "sub"), { recursive: true });
+  const git = (...args: string[]) => execFileSync("git", ["-c", "user.email=t@example.invalid", "-c", "user.name=T", ...args], { cwd: repo });
+  git("init", "-q", "-b", "main");
+  writeFileSync(join(repo, "a.txt"), "a");
+  git("add", "a.txt");
+  git("commit", "-qm", "init");
+  git("worktree", "add", "-q", "-b", "side", join(home, "repo-worktrees", "side"));
+  mkdirSync(join(home, "other"));
+  const store = new PermissionStore(join(home, "state"));
+  await store.write({ version: 1, enabled: true, defaultAction: "allow", rules: [{ tool: "bash", pattern: "make", action: "deny", project: repo }] });
+  const gate = new PermissionGate(store, new SessionAllowances(join(home, "state")), {} as ProcessManager, home);
+  const action = async (cwd: string) => ((await gate.check({ sessionId: "s", cwd } as SessionProcess, { toolCallId: "c", toolName: "bash", command: "make" })) as any).action;
+  assert.equal(await action(repo), "deny");
+  assert.equal(await action(join(repo, "sub")), "deny");
+  assert.equal(await action(join(home, "repo-worktrees", "side")), "deny");
+  assert.equal(await action(join(home, "other")), "allow");
 });

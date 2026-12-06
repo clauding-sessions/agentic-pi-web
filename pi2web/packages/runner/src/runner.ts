@@ -1,10 +1,9 @@
-// The runner service (PLAN §7.3, §7.9): one control channel to the paired
-// orchestrator, one channel per session, reconnecting with a backoff capped at
-// a minute, only to the pinned address and key. A dropped connection stops
-// nothing: pi works on, dialogs and asked tool calls wait, and after the
-// reconnect each session resends what the orchestrator has not acknowledged.
-// `pause` disconnects and stays away until `resume`; `unpair` stops the
-// sessions and forgets the orchestrator. Both are the remote PC's alone.
+// The runner service (PLAN §7.3, §7.9): one control channel to the paired orchestrator, one
+// channel per session, reconnecting with a backoff capped at a minute, only to the pinned address
+// and key. A dropped connection stops nothing: pi works on, dialogs and asked tool calls wait, and
+// after the reconnect each session resends what the orchestrator has not acknowledged. `pause`
+// disconnects and stays away until `resume`; `unpair` stops the sessions and forgets the
+// orchestrator. Both are the remote PC's alone.
 import { BridgeHost } from "@pi2web/bridge/host";
 import { CHANNELS, type ControlToRunner, type MethodParams, type RunnerStatus, type SessionToRunner } from "@pi2web/remote-protocol";
 import { Link, RunnerIdentity, type LinkTiming } from "@pi2web/remote-tls";
@@ -131,6 +130,7 @@ export class Runner {
     this.bridges ??= new BridgeHost({ log: this.options.log });
     this.looping ??= this.loop();
     this.identity.audit.record("runner.started", { software: this.options.software });
+    void this.gate.pruneAllowances(this.sessionsDir());
   }
 
   private sessionsDir(): Promise<string> {

@@ -384,7 +384,7 @@ Dropped with the features TASKS T7.3 lists as not ported: `app/api/subagents/run
 
 ### T7.4 (part 1: tool permissions, new)
 
-No Pi Web test covers it; new: `packages/permissions/src/rules.test.ts` (command splits, the defaults, precedence, strict allow, path patterns and links), `modules/permissions/src/permissions.test.ts` (the route, an unreadable file, the gate's tokens and closed dialogs), `packages/bridge/src/permissions.test.ts`, `src/permissions.integration.test.ts` and `src/permissions.e2e.test.ts` (`rm -rf` asked, denied, allowed, a deny rule, allowed in the session, Stop).
+No Pi Web test covers it; new: `packages/permissions/src/rules.test.ts` (command splits, the defaults, precedence, strict allow, path patterns and links), `modules/permissions/src/permissions.test.ts` (the route, an unreadable file, the gate's tokens and closed dialogs), `packages/bridge/src/permissions.test.ts`, `src/permissions.integration.test.ts` and `src/permissions.e2e.test.ts` (`rm -rf` asked, denied, allowed, a deny rule, allowed in the session, Stop). T14.7 adds a rule's project (also in a linked worktree, in the rules, the gate and the e2e test) and the session's allowance after a restart (the gate and `src/permissions.integration.test.ts`).
 
 ### T7.4 (part 2: tool presets, done)
 
@@ -393,7 +393,7 @@ No Pi Web test covers it; new: `packages/permissions/src/rules.test.ts` (command
 | `lib/session-tool-selection.test.mjs` | `packages/bridge/src/tools.test.ts` (the newest valid entry wins, built-ins only, a cleared entry returns to `defaultTools`, the written entries), `packages/server/src/session-relation.ts` read through `src/tool-presets.integration.test.ts` |
 | `lib/rpc-manager-tool-exposure.test.mjs`, `-tool-exposure.integration` | `packages/bridge/src/tools.test.ts` (a pin replaces only the built-ins and keeps extension tools, hidden tools not listed), `src/tool-presets.integration.test.ts` (pin at start and after a restart, `set_tools` live, clearing, the pin over a branch's recorded tools after `navigate_tree`). The PowerShell cases are gone (Linux and macOS only); Code mode's description and request projection are pi's own (`get_tools` lists what pi reports) |
 | `lib/exact-system-prompt.test.mjs`, `lib/chat-only.test.mjs` | `packages/bridge/src/tools.test.ts` (the context files alone, in pi's order, joined by a blank line), `src/tool-presets.integration.test.ts` (no tools and the `AGENTS.md` text as the request's system prompt; leaving Chat only gives pi's prompt again) |
-| `lib/rpc-manager-chat-only.integration.test.mjs` | Dropped: a model only an extension provides is not there in Chat only (pi starts without extensions), and pi's own refusal reaches the user (TASKS T7.4, offen zur Bestätigung) |
+| `lib/rpc-manager-chat-only.integration.test.mjs` | `src/chat-only-model.integration.test.ts` and `packages/bridge/src/chat-only-model.test.ts` (T14.7): a model only an extension provides is refused in Chat only with Pi Web's reason (#804), and a session switched to Chat only says which model pi took instead |
 | `lib/builtin-extensions.test.mjs`, `builtin-extensions.integration` | Dropped: pi 1.7 loads Code mode, `tool_search` and MCP itself; their switches are pi settings (`general.test.ts`, T6.x). The read-only MCP policy moved into the bridge: `packages/bridge/src/tools.test.ts` |
 | `lib/codemode-workers.test.mjs` | Dropped: pi's own default for `PI_CODEMODE_MAX_WORKERS` applies |
 | New | `src/tool-presets.e2e.test.ts` (real UI: Read-only in a new composer, then Chat only: no tools, `AGENTS.md` alone) |

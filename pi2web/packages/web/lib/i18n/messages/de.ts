@@ -89,6 +89,8 @@ export const deLocale: LocalePlugin = {
     "permissions.rulesDescription": "Eine Regel nennt ein Werkzeug (* steht für beliebige Zeichen) und für bash und pis Dateiwerkzeuge einen Befehl oder Pfad. Verbieten geht vor Nachfragen, Nachfragen vor Erlauben. Befehlswörter passen in ihrer Reihenfolge; ein Pfadmuster gilt für alles darunter, eines ohne / für einen Datei- oder Ordnernamen überall.",
     "permissions.tool": "Werkzeug",
     "permissions.pattern": "Befehl oder Pfad",
+    "permissions.project": "Projekt",
+    "permissions.allProjects": "Alle Projekte",
     "permissions.remove": "Regel entfernen",
     "permissions.add": "Regel hinzufügen",
     "permissions.restoreDefaults": "Standard wiederherstellen",

@@ -2182,7 +2182,7 @@
 
 .permissions-rule {
   display: grid;
-  grid-template-columns: minmax(80px, 1fr) minmax(0, 2.4fr) auto auto;
+  grid-template-columns: minmax(80px, 1fr) minmax(0, 2.4fr) minmax(0, 1.4fr) auto auto;
   gap: 6px;
   align-items: center;
 }
@@ -2200,7 +2200,8 @@
   font-size: 12px;
 }
 
-.permissions-rule .permissions-rule-pattern {
+.permissions-rule .permissions-rule-pattern,
+.permissions-rule .permissions-rule-project {
   font-family: var(--font-mono);
 }
 
@@ -2227,6 +2228,11 @@
   .permissions-rule .permissions-rule-pattern {
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+
+  .permissions-rule .permissions-rule-project {
+    grid-column: 1 / -1;
+    grid-row: 3;
   }
 
   /* iOS zooms into a field whose text is under 16px. */

@@ -16,7 +16,7 @@ export interface SessionManagerView {
   /** The entries from the root to the current leaf. */
   getBranch(): readonly unknown[];
   /** The messages the model reads at the current leaf (compactions and context edits applied). */
-  buildSessionContext(): { messages: readonly unknown[] };
+  buildSessionContext(): { messages: readonly unknown[]; model: { provider: string; modelId: string } | null };
 }
 
 /** A tool as pi lists it (`getAllTools`). */

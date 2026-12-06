@@ -3,10 +3,12 @@
 // or path pattern. The strictest matching rule wins (deny, then ask, then
 // allow); a call no rule matches gets the default. Ask and deny patterns match
 // generously, allow patterns strictly (shell.ts), so a mistake in a rule errs
-// towards asking. A guard against the model's mistakes and injected
+// towards asking. A rule with a project counts only in sessions whose folder
+// is that project folder or below it, a linked worktree's main checkout
+// included (T7.4/1). A guard against the model's mistakes and injected
 // instructions, not a sandbox.
 import { realpathSync } from "node:fs";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { looseMatch, looseSegments, strictMatch, strictSegments, wordMatcher } from "./shell.ts";
@@ -22,8 +24,18 @@ const SEARCH_TOOLS = new Set(["ls", "grep", "find"]);
 
 const ToolName = z.string().trim().min(1).max(128).regex(/^[\w*?.:-]+$/, "A tool name is letters, digits, _ - . : and * ? as wildcards.");
 
+// eslint-disable-next-line no-control-regex -- a path with one cannot be shown safely
+const CONTROL = /[\u0000-\u001f\u007f]/;
+
+/** A project folder: a plain absolute path (no `..`, `//`, trailing slash or control characters). */
+const ProjectPath = z
+  .string()
+  .min(1)
+  .max(4096)
+  .refine((path) => isAbsolute(path) && !CONTROL.test(path) && resolve(path) === path, "A project is a plain absolute folder path.");
+
 export const RuleSchema = z
-  .object({ tool: ToolName, pattern: z.string().trim().max(2_000).optional(), action: z.enum(ACTIONS) })
+  .object({ tool: ToolName, pattern: z.string().trim().max(2_000).optional(), action: z.enum(ACTIONS), project: ProjectPath.optional() })
   .refine((rule) => !rule.pattern || COMMAND_TOOLS.includes(rule.tool) || PATH_TOOLS.includes(rule.tool), {
     message: "Only bash and pi's file tools (read, write, edit, ls, grep, find) take a pattern.",
   });
@@ -67,10 +79,13 @@ export interface Decision {
 
 const nameMatches = (pattern: string, name: string): boolean => wordMatcher(pattern).test(name);
 
-/** The decision for one call in a session folder. */
-export function decide(settings: PermissionSettings, call: ToolCall, cwd: string, home: string): Decision {
+/**
+ * The decision for one call in a session folder. `folders`: the folders the session belongs to for
+ * project rules, its own and, in a linked worktree, the main checkout's.
+ */
+export function decide(settings: PermissionSettings, call: ToolCall, cwd: string, home: string, folders: readonly string[] = [cwd]): Decision {
   if (!settings.enabled) return { action: "allow" };
-  const rules = settings.rules.filter((rule) => nameMatches(rule.tool, call.toolName));
+  const rules = settings.rules.filter((rule) => inProject(rule, folders) && nameMatches(rule.tool, call.toolName));
   const generous = (rule: PermissionRule) => !rule.pattern || matches(rule.pattern, call, cwd, home, false);
   const deny = rules.find((rule) => rule.action === "deny" && generous(rule));
   if (deny) return { action: "deny", rule: deny };
@@ -79,6 +94,15 @@ export function decide(settings: PermissionSettings, call: ToolCall, cwd: string
   const allows = rules.filter((rule) => rule.action === "allow");
   if (allowed(allows, call, cwd, home)) return { action: "allow", rule: allows[0] };
   return { action: settings.defaultAction };
+}
+
+const within = (path: string, dir: string): boolean => path === dir || path.startsWith(dir === sep ? sep : dir + sep);
+
+/** A rule without a project counts everywhere; one with a project where a folder of the session lies in it, as written or through links. */
+function inProject(rule: PermissionRule, folders: readonly string[]): boolean {
+  if (rule.project === undefined) return true;
+  const projects = [rule.project, realPath(rule.project)];
+  return folders.some((folder) => [resolve(folder), realPath(resolve(folder))].some((path) => projects.some((project) => within(path, project))));
 }
 
 function allowed(rules: readonly PermissionRule[], call: ToolCall, cwd: string, home: string): boolean {

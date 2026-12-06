@@ -89,6 +89,8 @@ export const enLocale: LocalePlugin = {
     "permissions.rulesDescription": "A rule names a tool (* matches any characters) and, for bash and pi's file tools, a command or path. Deny beats ask, ask beats allow. Command words match in order; a path pattern covers everything under it, and one without / matches a file or folder name anywhere.",
     "permissions.tool": "Tool",
     "permissions.pattern": "Command or path",
+    "permissions.project": "Project",
+    "permissions.allProjects": "All projects",
     "permissions.remove": "Remove rule",
     "permissions.add": "Add rule",
     "permissions.restoreDefaults": "Restore defaults",

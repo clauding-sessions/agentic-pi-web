@@ -89,6 +89,8 @@ export const zhTWLocale: LocalePlugin = {
     "permissions.rulesDescription": "規則指定一個工具（* 符合任意字元），對 bash 和 pi 的檔案工具還可指定命令或路徑。拒絕優先於詢問，詢問優先於允許。命令詞依序比對；路徑模式涵蓋其下的所有內容，不含 / 的模式符合任何位置的檔案或資料夾名稱。",
     "permissions.tool": "工具",
     "permissions.pattern": "命令或路徑",
+    "permissions.project": "專案",
+    "permissions.allProjects": "所有專案",
     "permissions.remove": "移除規則",
     "permissions.add": "新增規則",
     "permissions.restoreDefaults": "還原預設",

@@ -8,6 +8,8 @@ export interface PermissionRule {
   tool: string;
   pattern?: string;
   action: PermissionAction;
+  /** Only in sessions in this folder, below it, or in its worktrees; every project when left out. */
+  project?: string;
 }
 
 export interface PermissionSettings {

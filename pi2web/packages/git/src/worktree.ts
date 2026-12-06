@@ -216,3 +216,9 @@ export async function removeWorktree(cwd: string, worktreePath: string, force: b
     throw new WorktreeError(400, "git could not remove the worktree", { detail: stderr });
   }
 }
+
+/** The folders a session in `cwd` belongs to: `cwd` and, in a linked worktree, its repository's main folder. */
+export async function projectFolders(cwd: string): Promise<string[]> {
+  const common = await linkedWorktreeGitDir(cwd);
+  return common ? [cwd, await repoRootFromCommonDir(common)] : [cwd];
+}

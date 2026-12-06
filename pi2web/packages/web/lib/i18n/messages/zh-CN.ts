@@ -89,6 +89,8 @@ export const zhCNLocale: LocalePlugin = {
     "permissions.rulesDescription": "规则指定一个工具（* 匹配任意字符），对 bash 和 pi 的文件工具还可指定命令或路径。拒绝优先于询问，询问优先于允许。命令词按顺序匹配；路径模式覆盖其下的所有内容，不含 / 的模式匹配任意位置的文件或文件夹名。",
     "permissions.tool": "工具",
     "permissions.pattern": "命令或路径",
+    "permissions.project": "项目",
+    "permissions.allProjects": "所有项目",
     "permissions.remove": "删除规则",
     "permissions.add": "添加规则",
     "permissions.restoreDefaults": "恢复默认",

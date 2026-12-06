@@ -94,3 +94,16 @@ test("path patterns: names anywhere, paths with everything under them, links fol
   assert.equal(call("write", "../work/src/x.ts"), "allow");
   assert.equal(call("write", "other/x.ts"), "ask");
 });
+
+test("a rule with a project counts only in that folder, below it, or where another folder of the session lies in it", () => {
+  const s = settings([{ tool: "bash", pattern: "make", action: "deny", project: "/repo" }]);
+  assert.equal(decide(s, bash("make"), "/repo", "/home/u").action, "deny");
+  assert.equal(decide(s, bash("make"), "/repo/sub", "/home/u").action, "deny");
+  assert.equal(decide(s, bash("make"), "/repository", "/home/u").action, "allow");
+  assert.equal(decide(s, bash("make"), "/elsewhere", "/home/u").action, "allow");
+  assert.equal(decide(s, bash("make"), "/repo-worktrees/side", "/home/u", ["/repo-worktrees/side", "/repo"]).action, "deny");
+  assert.equal(RuleSchema.safeParse({ tool: "bash", action: "ask", project: "/repo" }).success, true);
+  for (const project of ["repo", "/repo/", "/repo/../x", "/re\npo", ""]) {
+    assert.equal(RuleSchema.safeParse({ tool: "bash", action: "ask", project }).success, false, project);
+  }
+});

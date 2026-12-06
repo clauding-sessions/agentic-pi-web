@@ -9,6 +9,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@pi2web/git": "0.0.0",
     "zod": "4.6.7"
   }
 }

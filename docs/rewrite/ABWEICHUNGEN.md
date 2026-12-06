@@ -40,7 +40,7 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T6.6 |  | 1 | 2 |
 | T7.2 |  |  | 1 |
 | T7.3 | 4 |  | 7 |
-| T7.4 | 7 |  |  |
+| T7.4 | 4 |  | 3 |
 | T8.1 | 6 |  | 2 |
 | T9.1 | 7 |  | 2 |
 | T9.2 | 8 | 1 | 1 |
@@ -66,7 +66,8 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 | T14.4 | 3 | 1 |  |
 | T14.5 | 6 |  |  |
 | T14.6 | 7 | 1 |  |
-| **Summe** | **190** | **20** | **53** |
+| T14.7 | 4 |  |  |
+| **Summe** | **191** | **20** | **56** |
 
 ---
 
@@ -182,11 +183,11 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T7.3/11** · erledigt (T14.6) · Der Ergebnistext hatte keine `context_edit`-Projektion; seit T14.6 liest die Bridge des Kindes die Nachrichten des Laufs wie pi sie projiziert (`runMessages`).
 
 ### T7.4 Werkzeug-Freigabe und Presets
-- **T7.4/1** · offen · Die Freigabe-Regeln gelten global für alle Projekte, nicht je Projekt.
+- **T7.4/1** · erledigt (T14.7) · Die Freigabe-Regeln galten global für alle Projekte. Seit T14.7 kann eine Regel ein Projekt nennen und gilt dann nur dort (siehe T14.7/1).
 - **T7.4/2** · offen · Pfadregeln gelten nur für pi's Dateiwerkzeuge; was `bash` liest oder schreibt, sehen nur Befehlsregeln (Grenzen erst mit der Sandbox, T8.1).
-- **T7.4/3** · offen · „In dieser Session erlauben“ gilt, bis der Server neu startet, und nur für genau diesen Befehl oder Pfad.
+- **T7.4/3** · erledigt (T14.7) · „In dieser Session erlauben“ galt, bis der Server neu startete. Seit T14.7 gilt es für die ganze Chat-Session, auch über Neustarts, weiter nur für genau diesen Befehl oder Pfad (siehe T14.7/2).
 - **T7.4/4** · offen · T7.4 kam in zwei Commits (Regeln, dann Presets).
-- **T7.4/5** · offen · In Chat only gibt es kein Modell, das nur eine Extension anbietet (pi startet ohne Extensions); pi's eigene Fehlermeldung erreicht den Benutzer, Pi Webs eigene Meldung (#804) entfällt.
+- **T7.4/5** · erledigt (T14.7) · In Chat only gibt es kein Modell, das nur eine Extension anbietet (pi startet ohne Extensions); bis T14.7 erreichte den Benutzer nur pi's „Model not found“. Seit T14.7 sagt die Meldung wie in Pi Web (#804), warum (siehe T14.7/3).
 - **T7.4/6** · offen · Die PowerShell-Fälle der Presets entfallen (nur Linux/macOS).
 - **T7.4/7** · offen · `PI_CODEMODE_MAX_WORKERS` bekommt keinen eigenen Pi2Web-Standard mehr; es gilt pi's.
 
@@ -458,3 +459,10 @@ Stand der Übernahme: 2026-12-04, aus TASKS.md (T1.6 bis T9.3) und PLAN §5. Bis
 - **T14.6/6** · entschieden (2026-12-06) · Eine Alt-Extension `pi-subagents` blendet Pi2Web nicht aus wie Pi Web, sondern warnt: Eine Session mit den eingebauten Subagent-Werkzeugen, deren Ordner sie lädt (pi's Resolver; Paketname mit oder ohne Scope, Ordner- oder Dateiname), zeigt beim Start einen Hinweis mit dem Weg zur Deinstallation. Die Prüfung gilt je Ordner eine Minute; Kinder und Side-Chats prüfen nicht.
 - **T14.6/7** · offen · Die `.git`-Freigabe der Sandbox gilt für jede lokale Session in einem verknüpften Worktree, nicht nur für isolierte Subagents (auch für Worktrees aus der Auswahl): Ohne sie kann git dort in der Sandbox nicht committen. Darin sind Hooks und Config so schreibbar wie im `.git` des Projekts selbst.
 - **T14.6/8** · offen · Remote-Aufgaben (`remote_task`, T12.5) bekommen weiter das Präfix `Task: `, wenn sie mit `/` beginnen: Auf dem PC übergibt der Runner sie per RPC-`prompt`, nicht über die Bridge des Kindes.
+
+### T14.7 Freigaben und Sandbox
+
+- **T14.7/1** · offen · Eine Regel mit Projekt gilt im Projektordner, darunter und in verknüpften Worktrees des Projekts (git's Haupt-Checkout des Worktrees liegt im Projekt), wörtlich und über Links verglichen. Das Projekt ist ein Ordnerpfad im Textfeld der Regel, wie bei den Sandbox-Ordnern; eine Auswahl der bekannten Projekte gibt es nicht.
+- **T14.7/2** · offen · „In dieser Session erlauben“ steht je Session in `<state>/session-permissions/<id>.json`, jeder Aufruf als SHA-256 von Werkzeug und Befehl bzw. Pfad: Die Datei nennt keinen Befehl, die Liste lässt sich nicht ansehen oder einzeln zurücknehmen. Kopien (Fork, Side-Chat, Subagent) erben keine Freigabe. Dateien gelöschter Sessions räumt der Server (und der Runner) beim Start ab, nicht beim Löschen. Der Runner hält es in seinem eigenen Ordner genauso.
+- **T14.7/3** · offen · Chat only und ein Extension-Modell: Wählt man es (neue Session, Modellwechsel), sagt die Ablehnung, dass eine Extension es anbietet, wenn eine Session des Ordners mit Extensions oder der Kontrollprozess es kennt; sonst bleibt pi's „Model not found“. Wechselt eine Session mit so einem Modell nach Chat only, lehnt Pi2Web das nicht ab: pi nimmt sein Standardmodell, und die Session meldet beim Start, welches Modell fehlt und welches sie stattdessen nutzt. Diese Meldung kommt auch, wenn das Modell aus models.json gelöscht wurde (ohne Extensions nicht zu unterscheiden).
+- **T14.7/4** · offen · T14.7 kommt in drei Commits (Freigabe-Regeln, Sandbox, Runner).

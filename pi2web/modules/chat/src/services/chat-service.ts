@@ -25,6 +25,7 @@ import {
 import { HEARTBEAT_MS } from "./events.ts";
 import { copySessionById } from "./fork.ts";
 import { validateAgentImages } from "./images.ts";
+import { applyModelChoice, modelRefusal, stateSummary, type ModelChoice } from "./model-choice.ts";
 import { trackLiveNotices } from "./live-notices.ts";
 import { getSandbox, setSandbox } from "./sandbox.ts";
 import { SessionAdapter, type AdapterSink } from "./session-adapter.ts";
@@ -38,12 +39,6 @@ export const MAX_QUOTED_SESSION_BYTES = 64 * 1024 * 1024;
 /** How long a command may take; commands that wait for model work have no limit. */
 const COMMAND_TIMEOUT_MS = 30_000;
 const SystemPromptSchema = z.object({ systemPrompt: z.string() });
-
-export interface ModelChoice {
-  provider?: string | undefined;
-  modelId?: string | undefined;
-  thinkingLevel?: string | undefined;
-}
 
 export interface NewSessionRequest extends ModelChoice {
   cwd: string;
@@ -112,7 +107,7 @@ export class ChatService {
         throw error;
       });
     }
-    await applyModelChoice(proc, request, type);
+    await applyModelChoice(this.#ctx, proc, request, promptRejected(type));
     if (!remote && toolNames !== undefined) await pinTools(proc, toolNames);
     const summary = await stateSummary(proc);
     const data = type === "ensure_session" ? null : await this.#forward(this.#adapterOf(proc), { ...request.command, type } as RpcCommand);
@@ -284,8 +279,9 @@ export class ChatService {
       return command.type === "get_commands" ? withoutBridgeCommand(data) : data;
     } catch (error) {
       // pi's own refusal ("Model not found") is meant for the user; anything else is internal.
-      if (error instanceof RpcCommandError) throw new ServiceError("invalid", error.message, promptRejected(command.type));
-      throw error;
+      if (!(error instanceof RpcCommandError)) throw error;
+      const message = command.type === "set_model" ? await modelRefusal(this.#ctx, adapter.proc, command, error.message) : error.message;
+      throw new ServiceError("invalid", message, promptRejected(command.type));
     }
   }
 
@@ -355,25 +351,6 @@ function rejectPrompt(error: unknown, type: string): never {
 }
 
 const PROCESS_ERROR_KINDS = { 400: "invalid", 409: "conflict", 500: "failed", 503: "unavailable" } as const;
-
-/** The model and reasoning level the new-session bar chose; pi's own refusal reaches the user. */
-async function applyModelChoice(proc: SessionProcess, choice: ModelChoice, type: string): Promise<void> {
-  try {
-    if (choice.provider && choice.modelId) await proc.client.request({ type: "set_model", provider: choice.provider, modelId: choice.modelId });
-    if (choice.thinkingLevel) await proc.client.request({ type: "set_thinking_level", level: choice.thinkingLevel });
-  } catch (error) {
-    if (!(error instanceof RpcCommandError)) throw error;
-    throw new ServiceError("invalid", error.message, promptRejected(type));
-  }
-}
-
-async function stateSummary(proc: SessionProcess) {
-  const state = (await proc.client.request({ type: "get_state" })) as { model?: { id: string; provider: string }; thinkingLevel?: string };
-  return {
-    model: state.model ? { provider: state.model.provider, modelId: state.model.id } : null,
-    thinkingLevel: state.thinkingLevel,
-  };
-}
 
 /** The UI keeps the draft when a prompt was not accepted. */
 function promptRejected(type: string): Record<string, unknown> {

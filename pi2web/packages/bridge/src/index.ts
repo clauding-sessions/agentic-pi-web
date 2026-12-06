@@ -14,6 +14,7 @@ import { copySessionBranch } from "./session-copy.ts";
 import { knownProviderIds, piDeviceId, piRuntime } from "./pi-runtime.ts";
 import { BridgeError, Peer } from "./channel.ts";
 import { CommandRunner } from "./commands.ts";
+import { chatOnlyModelNotice } from "./chat-only-model.ts";
 import { checkToolCall } from "./permissions.ts";
 import { ToolPresets } from "./tools.ts";
 import { SessionSandbox } from "./sandbox.ts";
@@ -150,6 +151,8 @@ export default async function bridge(pi: ExtensionApi): Promise<void> {
       // On a remote PC that uses the orchestrator's models: before the runner sets the session's model.
       await registerModelProxy(pi, peer, ctx);
     }
+    const notice = presets.chatOnly ? chatOnlyModelNotice(ctx) : undefined;
+    if (notice) ctx.ui.notify(notice, "warning");
   });
 
   pi.on("session_shutdown", () => {

@@ -1,7 +1,8 @@
 // Settings › Permissions (T7.4): the rules every tool call is checked against
 // before it runs (GET/PUT /api/tool-permissions). A rule names a tool (with
-// `*` wildcards) and, for bash and pi's file tools, a command or path pattern;
-// deny beats ask beats allow, and calls no rule names get the default.
+// `*` wildcards) and, for bash and pi's file tools, a command or path pattern,
+// and may hold for one project folder only (T7.4/1); deny beats ask beats
+// allow, and calls no rule names get the default.
 import { useEffect, useState } from "react";
 import { useI18n } from "@/hooks/useI18n";
 import { errorMessage } from "@/lib/errors";
@@ -11,11 +12,16 @@ import { ConfigButton, ConfigSwitch } from "./settings-ui/ConfigControls";
 const ACTIONS: readonly PermissionAction[] = ["allow", "ask", "deny"];
 const PATTERN_TOOLS = new Set(["bash", "read", "write", "edit", "ls", "grep", "find"]);
 
-/** What the server gets: trimmed fields, no empty pattern. */
+/** What the server gets: trimmed fields, no empty pattern or project. */
 function cleaned(settings: PermissionSettings): PermissionSettings {
   return {
     ...settings,
-    rules: settings.rules.map(({ tool, pattern, action }) => ({ tool: tool.trim(), action, ...(pattern?.trim() ? { pattern: pattern.trim() } : {}) })),
+    rules: settings.rules.map(({ tool, pattern, action, project }) => ({
+      tool: tool.trim(),
+      action,
+      ...(pattern?.trim() ? { pattern: pattern.trim() } : {}),
+      ...(project?.trim() ? { project: project.trim() } : {}),
+    })),
   };
 }
 
@@ -102,6 +108,13 @@ export function PermissionsConfig() {
                 placeholder={PATTERN_TOOLS.has(rule.tool.trim()) ? t("permissions.pattern") : ""}
                 disabled={!PATTERN_TOOLS.has(rule.tool.trim())}
                 onChange={(event) => updateRule(index, { pattern: event.target.value })}
+              />
+              <input
+                className="permissions-rule-project"
+                value={rule.project ?? ""}
+                aria-label={t("permissions.project")}
+                placeholder={t("permissions.allProjects")}
+                onChange={(event) => updateRule(index, { project: event.target.value })}
               />
               <select className="permissions-rule-action" value={rule.action} aria-label={t("permissions.action")} onChange={(event) => updateRule(index, { action: event.target.value as PermissionAction })}>
                 {ACTIONS.map((action) => <option key={action} value={action}>{t(`permissions.action.${action}`)}</option>)}

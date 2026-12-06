@@ -98,6 +98,11 @@ export class ToolPresets {
     return {};
   }
 
+  /** Whether the session is pinned to Chat only (the server started pi without extensions). */
+  get chatOnly(): boolean {
+    return this.pin?.length === 0;
+  }
+
   /** A Chat-only run's prompt: the context files pi found, in its order, and nothing else. */
   systemPrompt(event: BeforeAgentStartEvent): { systemPrompt: string } | undefined {
     if (this.pin === undefined || this.pin.length > 0) return undefined;

@@ -111,6 +111,11 @@ export async function listSessionFiles(dir: string): Promise<string[]> {
   return files;
 }
 
+/** The session id a file's name gives (`<timestamp>_<id>.jsonl`); only a hint, the header decides. */
+export function sessionIdOfFile(path: string): string | undefined {
+  return /_([\w-]+)\.jsonl$/.exec(path)?.[1];
+}
+
 /**
  * The file of session `id`: `<dir>/<folder>/<timestamp>_<id>.jsonl` whose
  * header names that id. The name is only a hint; the header decides.

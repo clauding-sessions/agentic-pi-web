@@ -1,7 +1,7 @@
 // Acceptance of T7.4's tool permissions in the real UI on the real server and
 // the system pi with a mock model: `rm -rf` asks in the browser (pi's dialog),
-// Deny keeps the folder, and Settings › Permissions saves a rule that blocks
-// the next one without asking. Skipped without pi, Playwright or a build.
+// Deny keeps the folder, and Settings › Permissions saves a rule for the
+// project (T7.4/1) that blocks the next one without asking. Skipped without pi, Playwright or a build.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -51,11 +51,12 @@ test("rm -rf asks in the browser; Deny keeps the folder; a saved deny rule block
   await page.locator('[role="dialog"][aria-label="Settings"] button:has-text("Permissions")').first().click();
   await page.locator('button:has-text("Add rule")').first().click();
   await page.locator(".permissions-rule-pattern").last().fill("rm -*r*");
+  await page.locator(".permissions-rule-project").last().fill(ui.project);
   await page.locator(".permissions-rule-action").last().selectOption("deny");
   await page.locator('button:has-text("Save")').first().click();
   for (let i = 0; i < 100; i++) {
-    const body = (await (await ui.api("/api/tool-permissions")).json()) as { settings: { rules: { pattern?: string; action: string }[] } };
-    if (body.settings.rules.some((rule) => rule.pattern === "rm -*r*" && rule.action === "deny")) break;
+    const body = (await (await ui.api("/api/tool-permissions")).json()) as { settings: { rules: { pattern?: string; action: string; project?: string }[] } };
+    if (body.settings.rules.some((rule) => rule.pattern === "rm -*r*" && rule.action === "deny" && rule.project === ui.project)) break;
     assert.ok(i < 99, "the rule was not saved");
     await new Promise((r) => setTimeout(r, 100));
   }
