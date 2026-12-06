@@ -1,4 +1,5 @@
 import { SIDE_SESSION_NAME } from "@pi2web/shared/side-chat";
+import type { Translate } from "./i18n/types";
 import type { SessionInfo } from "./types";
 
 // Moved to the shared package: the server names and makes side chats with the same rules.
@@ -135,4 +136,18 @@ export function getAgentsBadge(
 ): { count: number; running: boolean } {
   const running = countRunningSubagents(subagents, runningSessionIds);
   return running > 0 ? { count: running, running: true } : { count: subagents.length, running: false };
+}
+
+/** The Agents button: enabled with a family, its label counting the running subagents. */
+export function agentsButtonState(
+  family: SessionFamily | null,
+  runningSessionIds: ReadonlySet<string>,
+  translate: Translate,
+): { hasFamily: boolean; label: string; badge: { count: number; running: boolean } | null } {
+  const badge = family ? getAgentsBadge(family.subagents, runningSessionIds) : null;
+  return {
+    hasFamily: Boolean(family),
+    label: badge?.running ? translate("agentSwitcher.titleRunning", { count: badge.count }) : translate("agentSwitcher.title"),
+    badge,
+  };
 }

@@ -18,6 +18,14 @@ const { enLocale } = await jiti.import("@/lib/i18n/messages/en.ts");
 const { zhCNLocale } = await jiti.import("@/lib/i18n/messages/zh-CN.ts");
 const { interpolateMessage } = await jiti.import("@/lib/i18n/format.ts");
 const shellSource = await readFile(new URL("./AppShell.tsx", import.meta.url), "utf8");
+const topBarSource = await readFile(new URL("./app-shell/TopBar.tsx", import.meta.url), "utf8");
+const debugButtonSource = await readFile(new URL("./app-shell/DebugButton.tsx", import.meta.url), "utf8");
+const statsButtonSource = await readFile(new URL("./app-shell/SessionStatsButton.tsx", import.meta.url), "utf8");
+const fileToggleSource = await readFile(new URL("./app-shell/FilePanelToggle.tsx", import.meta.url), "utf8");
+const dropdownSource = await readFile(new URL("./app-shell/TopPanelDropdown.tsx", import.meta.url), "utf8");
+const layoutSource = await readFile(new URL("../hooks/app-shell/useShellLayout.ts", import.meta.url), "utf8");
+const navigationSource = await readFile(new URL("../hooks/app-shell/useWorkspaceNavigation.ts", import.meta.url), "utf8");
+const lifecycleSource = await readFile(new URL("../hooks/app-shell/useSessionLifecycle.ts", import.meta.url), "utf8");
 const sidebarSource = await readFile(new URL("./SessionSidebar.tsx", import.meta.url), "utf8");
 const panelCss = await readFile(new URL("../app/debug-panel.css", import.meta.url), "utf8");
 // The panel's sources: its component, its parts in debug/ and its stylesheet.
@@ -724,7 +732,7 @@ test("a tooltip holds the view still: the mouse on a titled element freezes what
 });
 
 test("the Debug button only toggles its panel, left of the session stats", () => {
-  const button = between(shellSource, "const renderDebugButton = (mobile: boolean) => {", "const renderMainFileToggle");
+  const button = debugButtonSource;
   assert.match(button, /onClick=\{\(\) => toggleTopPanel\("debug", mobile\)\}/);
   assert.doesNotMatch(button, /handleSystemInfoToggle|sendAgentCommand|fetch\(|setSessionKey|loadSession|systemInfoLoaderRef/);
   assert.match(button, /aria-label=\{translate\("debug\.title"\)\}/);
@@ -734,25 +742,23 @@ test("the Debug button only toggles its panel, left of the session stats", () =>
   assert.notEqual(enLocale.messages["debug.title"], enLocale.messages["session.title"], "e2e finds the stats button by its own name");
 
   // Desktop: after the chat's actions, right before the stats, taking the free space.
-  assert.match(shellSource, /\{renderChatToolbarActions\(false\)\}\s*\{renderDebugButton\(false\)\}\s*\{renderSessionStatsButton\(false\)\}/);
+  assert.match(topBarSource, /\{toolbarActions\(false\)\}\s*<DebugButton mobile=\{false\}[^>]*\/>\s*\{statsButton\(false\)\}/);
   assert.match(button, /marginLeft: mobile \? 0 : "auto"/);
-  const stats = between(shellSource, "const renderSessionStatsButton = (mobile: boolean) => {", "const renderDebugButton");
-  assert.match(stats, /\n\s*marginLeft: 0,/);
-  assert.match(shellSource, /marginLeft: !mobile && !showChat \? "auto" : 0,/);
+  assert.match(statsButtonSource, /\n\s*marginLeft: 0,/);
+  assert.match(fileToggleSource, /marginLeft: !mobile && !showChat \? "auto" : 0,/);
   // Phones: before the stats on a wide one, in the "more" overlay on a narrow one.
-  assert.match(shellSource, /\{!isNarrowMobile && renderChatToolbarActions\(true\)\}\s*\{!isNarrowMobile && renderDebugButton\(true\)\}\s*\{renderSessionStatsButton\(true\)\}/);
-  assert.match(shellSource, /\{renderChatToolbarActions\(true\)\}\s*\{renderDebugButton\(true\)\}\s*<\/div>/);
+  assert.match(topBarSource, /\{!isNarrowMobile && toolbarActions\(true\)\}\s*\{!isNarrowMobile && <DebugButton mobile [^>]*\/>\}\s*\{statsButton\(true\)\}/);
+  assert.match(topBarSource, /\{toolbarActions\(true\)\}\s*<DebugButton mobile [^>]*\/>\s*<\/div>/);
 });
 
 test("Escape with focus in the panel gives it back to the Debug button, after the panel left the page", () => {
   assert.match(panelSource, /<section ref=\{sectionRef\} className="debug-panel"/);
   assert.match(panelSource, /createDebugPanelEscapeListener\(\s*document,\s*\(\) => sectionRef\.current,\s*\(restoreFocus\) => onCloseRef\.current\(restoreFocus\),\s*\)/);
-  const button = between(shellSource, "const renderDebugButton = (mobile: boolean) => {", "const renderMainFileToggle");
-  assert.match(button, /<button\s+ref=\{debugButtonRef\}/);
-  const close = between(shellSource, "const closeDebugPanel = useCallback(", "}, []);");
+  assert.match(debugButtonSource, /<button\s+ref=\{debugButtonRef\}/);
+  const close = between(layoutSource, "const closeDebugPanel = useCallback(", "}, []);");
   assert.match(close, /\(restoreFocus: boolean\) => \{\s*setActiveTopPanel\(\(panel\) => panel === "debug" \? null : panel\);\s*if \(restoreFocus\) requestAnimationFrame\(\(\) => focusIfLost\(document, debugButtonRef\.current\)\);/);
-  assert.match(shellSource, /import \{ focusIfLost \} from "@\/lib\/stacked-dialog";/);
-  assert.match(shellSource, /onClose=\{closeDebugPanel\}/);
+  assert.match(layoutSource, /import \{ focusIfLost \} from "@\/lib\/stacked-dialog";/);
+  assert.match(dropdownSource, /onClose=\{closeDebugPanel\}/);
 
   // What that frame does: focus that fell to the page goes to the button; focus put elsewhere stays.
   const focused = [];
@@ -776,7 +782,7 @@ test("the sidebar's running poll records its request alone, not the session-list
 });
 
 test("the narrow phone's more overlay scrolls the buttons it cannot fit instead of clipping the last", () => {
-  const overlay = between(shellSource, 'data-mobile-toolbar-actions="true"', "{renderChatToolbarActions(true)}");
+  const overlay = between(topBarSource, 'data-mobile-toolbar-actions="true"', "{toolbarActions(true)}");
   assert.match(overlay, /overflowX: "auto",\s*overflowY: "hidden",\s*scrollbarWidth: "none",/);
 });
 
@@ -785,11 +791,19 @@ test("AppShell keeps the chat's reader in a ref and the panel open across sessio
   assert.match(register, /debugSnapshotReaderRef\.current = reader;/);
   assert.doesNotMatch(register, /\bset[A-Z]\w*\(/, "registering renders nothing");
   assert.match(shellSource, /onDebugSnapshotReaderChange=\{handleDebugSnapshotReaderChange\}/);
-  assert.match(shellSource, /<DebugPanelBoundary fallback=\{translate\("debug\.failed"\)\}>\s*<DebugPanel\s/);
+  assert.match(dropdownSource, /<DebugPanelBoundary fallback=\{translate\("debug\.failed"\)\}>\s*<DebugPanel\s/);
   assert.match(shellSource, /useEffect\(\(\) => \{\s*startPageVisibilityTracking\(\);\s*\}, \[\]\);/);
-  for (const [name, next] of [["handleCwdChange", "handleSelectSession"], ["handleSelectSession", "handleNewSession"], ["handleNewSession", "hydrateSelectedSession"], ["handleSessionDeleted", "handleOpenFile"]]) {
-    const body = between(shellSource, `const ${name} = useCallback`, `const ${next} = useCallback`);
-    assert.match(body, /setActiveTopPanel\(\(panel\) => panel === "debug" \? panel : null\);/, name);
+  // A move to another chat closes the session's panels, never the Debug panel.
+  const closePanels = between(layoutSource, "const closeSessionPanels = useCallback(", "}, []);");
+  assert.match(closePanels, /setActiveTopPanel\(\(panel\) => panel === "debug" \? panel : null\);/);
+  for (const [source, name, end] of [
+    [navigationSource, "handleCwdChange", "const handleSelectSession = useCallback"],
+    [navigationSource, "handleSelectSession", "const handleNewSession = useCallback"],
+    [navigationSource, "handleNewSession", "// Global keyboard shortcuts"],
+    [lifecycleSource, "handleSessionDeleted", "return { handleSessionCreated"],
+  ]) {
+    const body = between(source, `const ${name} = useCallback`, end);
+    assert.match(body, /closeSessionPanels\(\);/, name);
     assert.doesNotMatch(body, /setActiveTopPanel\(null\)/, name);
   }
 });

@@ -4,7 +4,7 @@ import test from "node:test";
 
 test("keeps the selection toolbar above the session sidebar", async () => {
   const popoverSource = await readFile(new URL("./QuoteSelectionPopover.tsx", import.meta.url), "utf8");
-  const shellSource = await readFile(new URL("./AppShell.tsx", import.meta.url), "utf8");
+  const shellSource = await readFile(new URL("./app-shell/SidebarContainer.tsx", import.meta.url), "utf8");
 
   const toolbar = popoverSource.match(/role=\{quoteInputOpen \? "dialog" : "toolbar"\}[\s\S]*?zIndex:\s*(\d+)/);
   const sidebar = shellSource.match(/id="session-sidebar"[\s\S]*?zIndex:\s*(\d+)/);

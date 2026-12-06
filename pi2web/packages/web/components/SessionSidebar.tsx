@@ -1,4 +1,5 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useState, useCallback, useMemo, useRef, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref, type RefObject, type UIEvent as ReactUIEvent } from "react";
+import type { SelectSessionOptions, SessionSidebarControl } from "@/lib/session-sidebar/control";
 import type { SessionInfo } from "@/lib/types";
 import { listSessionFamilies, type SessionFamily, isHiddenRelation } from "@/lib/session-family";
 import { clearDraft } from "@/lib/draft-store";
@@ -59,7 +60,6 @@ import {
   type NewSessionContext,
   type NewSessionOptions,
   type NewSessionTarget,
-  type ProjectChoice,
 } from "@/lib/new-session-context";
 import { chunkForSessionUiRequests } from "@pi2web/shared/ui-state-apply";
 import { MAX_PROJECT_ORDER_KEYS, MAX_SESSION_UI_IDS_PER_REQUEST, type ProjectMovePosition, type SessionUiStateRequest } from "@pi2web/shared/ui-state";
@@ -157,12 +157,6 @@ declare global {
   }
 }
 
-/** How a pick in the sidebar opens a session. */
-export interface SelectSessionOptions {
-  /** Leave a phone's drawer open: the sidebar has more to show (a fork's revealed row and its toast). */
-  keepSidebarOpen?: boolean;
-}
-
 interface Props {
   selectedSessionId: string | null;
   onSelectSession: (session: SessionInfo, isRestore?: boolean, entryId?: string, blockIndex?: number, options?: SelectSessionOptions) => void;
@@ -209,31 +203,6 @@ interface Props {
   hiddenFinishedSessionIds?: Set<string>;
   onRunningSessionIdsChange?: (ids: Set<string>) => void;
   onSessionsChange?: (sessions: SessionInfo[]) => void;
-}
-
-/**
- * How the bar above a fresh composer (components/NewSessionContextBar.tsx)
- * moves it: the sidebar keeps the cwd and the project identity, so every
- * move goes through here, as the sidebar's own "+" buttons do.
- */
-export interface SessionSidebarControl {
-  /** Identity, then the sidebar's cwd, then `onNewSession`, as any new session. */
-  startNewSessionIn(target: NewSessionTarget): void;
-  /**
-   * Opens the folder picker; the validated folder goes to `onPicked`, which
-   * decides whether to start there. Focus goes back to `returnFocusTo` when
-   * the picker closes without moving the composer.
-   */
-  openFolderForNewSession(onPicked: (target: NewSessionTarget) => void, returnFocusTo: HTMLElement | null): void;
-  /** "Use default directory": today's ~/pi-cwd folder, validated as the folder picker's, goes to `onPicked`. */
-  openDefaultDirectoryForNewSession(onPicked: (target: NewSessionTarget) => void): void;
-  /** Lists the worktrees of the sidebar's cwd again (the composer's worktree menu opening). */
-  refreshWorktrees(): void;
-  /** Creates a worktree of `project` and lists it at once; the caller starts the session in it. */
-  createWorktree(project: ProjectChoice, branch: string): Promise<{ path: string } | { error: string }>;
-  /** Opens a listed session as picking it from the list does (a side chat as
-   *  its parent's tab, as a search hit opens it); false when it is not listed. */
-  openSession(sessionId: string): boolean;
 }
 
 interface ProjectSelection {

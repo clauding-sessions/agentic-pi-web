@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { ChatWindow } from "./ChatWindow";
-import type { ChatInputHandle } from "./ChatInput";
+import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import { useI18n } from "@/hooks/useI18n";
 import type { SessionInfo } from "@/lib/types";
 import { readSession } from "@/lib/api/sessions";

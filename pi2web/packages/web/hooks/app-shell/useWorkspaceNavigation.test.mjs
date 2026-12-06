@@ -5,13 +5,17 @@ import test from "node:test";
 import vm from "node:vm";
 import { createJiti } from "jiti";
 
-const source = await readFile(new URL("./AppShell.tsx", import.meta.url), "utf8");
+// The moves between chats (useWorkspaceNavigation), what a fresh tab restores and a delete leaves
+// (useSessionLifecycle), and the bar above a fresh composer (useNewSessionBar), read as one.
+const source = (await Promise.all(["./useWorkspaceNavigation.ts", "./useSessionLifecycle.ts", "./useNewSessionBar.ts"]
+  .map((path) => readFile(new URL(path, import.meta.url), "utf8")))).join("\n");
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
 const draftStore = await jiti.import("@/lib/draft-store");
 
+// A callback's source up to the next declaration (`nextName`), or up to a raw anchor (a "\n…").
 function callbackBody(name, nextName) {
   const start = source.indexOf(`const ${name} = useCallback`);
-  const end = source.indexOf(`\n  const ${nextName}`, start);
+  const end = source.indexOf(nextName.startsWith("\n") ? nextName : `\n  const ${nextName}`, start);
   assert.notEqual(start, -1, `${name} callback not found`);
   assert.notEqual(end, -1, `${nextName} callback not found after ${name}`);
   return source.slice(start, end);
@@ -31,7 +35,7 @@ test("a linked session that is gone gets no other session in its place (#1168)",
       const urls = [];
       const context = vm.createContext({
         ...draftStore,
-        crypto: globalThis.crypto,
+        randomId: () => globalThis.crypto.randomUUID(),
         URLSearchParams,
         window: { location: { pathname: "/", search: linkedId ? `?session=${linkedId}` : "" } },
         router: { replace: (url) => urls.push(url) },
@@ -40,7 +44,8 @@ test("a linked session that is gone gets no other session in its place (#1168)",
         workspaceKeyOf: (value) => value.projectKey ?? value.cwd,
         useCallback: (callback) => callback,
         changeFileWorkspace() {},
-        clearBranches() {},
+        clearSessionView() {},
+        closeSessionPanels() {},
         activeNewSessionDraftKeyRef: { current: null },
         activeProjectKeyRef: { current: null },
         workspaceRestoreTokenRef: { current: 0 },
@@ -93,9 +98,9 @@ test("New restores the draft after session navigation and workspace auto-restore
     callbackBody("restoreWorkspaceContext", "handleCwdChange"),
     callbackBody("handleCwdChange", "handleSelectSession"),
     callbackBody("handleSelectSession", "handleNewSession"),
-    callbackBody("handleNewSession", "hydrateSelectedSession"),
+    callbackBody("handleNewSession", "\n  // Global keyboard shortcuts"),
   ].join("\n");
-  const hookSource = await readFile(new URL("../hooks/useAgentSession.ts", import.meta.url), "utf8");
+  const hookSource = await readFile(new URL("../useAgentSession.ts", import.meta.url), "utf8");
   const cleanupStart = hookSource.indexOf("    return () => {", hookSource.indexOf("  // Load session on mount"));
   const cleanupEnd = hookSource.indexOf("    // eslint-disable-next-line", cleanupStart);
 
@@ -106,7 +111,7 @@ test("New restores the draft after session navigation and workspace auto-restore
       const response = Promise.withResolvers();
       const context = vm.createContext({
         ...draftStore,
-        crypto: globalThis.crypto,
+        randomId: () => globalThis.crypto.randomUUID(),
         queueMicrotask,
         requestAnimationFrame: () => {},
         URLSearchParams,
@@ -123,7 +128,8 @@ test("New restores the draft after session navigation and workspace auto-restore
         workspaceRestoreTokenRef: { current: 0 },
         suppressCwdBumpRef: { current: false },
         skipWorkspaceRestoreRef: { current: false },
-        clearBranches() {},
+        clearSessionView() {},
+        closeSessionPanels() {},
         liveFollowFrameRef: { current: null },
         bashRecoveryIdRef: { current: 0 },
         chatInputRef: { current: null },
@@ -212,12 +218,12 @@ test("New in another project adopts it up front and parks the composer's draft",
     callbackBody("restoreWorkspaceContext", "handleCwdChange"),
     callbackBody("handleCwdChange", "handleSelectSession"),
     callbackBody("handleSelectSession", "handleNewSession"),
-    callbackBody("handleNewSession", "hydrateSelectedSession"),
+    callbackBody("handleNewSession", "\n  // Global keyboard shortcuts"),
   ].join("\n");
   const fileTab = { id: "file:/p1/notes.md", filePath: "/p1/notes.md" };
   const context = vm.createContext({
     ...draftStore,
-    crypto: globalThis.crypto,
+    randomId: () => globalThis.crypto.randomUUID(),
     URLSearchParams,
     window: { location: { pathname: "/", search: "" } },
     router: { replace() {} },
@@ -232,7 +238,8 @@ test("New in another project adopts it up front and parks the composer's draft",
     workspaceRestoreTokenRef: { current: 0 },
     suppressCwdBumpRef: { current: false },
     skipWorkspaceRestoreRef: { current: false },
-    clearBranches() {},
+    clearSessionView() {},
+    closeSessionPanels() {},
     chatInputRef: { current: null },
     newSessionBarFocusRef: { current: null },
     requestAnimationFrame: () => {},
@@ -297,13 +304,13 @@ test("the composer's bar moves the fresh composer's draft and model picks instea
     callbackBody("restoreWorkspaceContext", "handleCwdChange"),
     callbackBody("handleCwdChange", "handleSelectSession"),
     callbackBody("handleSelectSession", "handleNewSession"),
-    callbackBody("handleNewSession", "hydrateSelectedSession"),
+    callbackBody("handleNewSession", "\n  // Global keyboard shortcuts"),
   ].join("\n");
   const fileTab = { id: "file:/p1/notes.md", filePath: "/p1/notes.md" };
   const choices = { model: { provider: "custom", modelId: "fast" }, thinkingLevel: "high" };
   const context = vm.createContext({
     ...draftStore,
-    crypto: globalThis.crypto,
+    randomId: () => globalThis.crypto.randomUUID(),
     URLSearchParams,
     window: { location: { pathname: "/", search: "" } },
     router: { replace() {} },
@@ -318,7 +325,8 @@ test("the composer's bar moves the fresh composer's draft and model picks instea
     workspaceRestoreTokenRef: { current: 0 },
     suppressCwdBumpRef: { current: false },
     skipWorkspaceRestoreRef: { current: false },
-    clearBranches() {},
+    clearSessionView() {},
+    closeSessionPanels() {},
     chatInputRef: { current: null },
     newSessionBarFocusRef: { current: null },
     requestAnimationFrame: () => {},
@@ -399,9 +407,9 @@ test("the composer's bar moves the fresh composer's draft and model picks instea
 });
 
 test("the bar of the new composer shows the bar's own move until the sidebar reports it", async () => {
-  const { contextForCwd } = await jiti.import("../lib/new-session-context.ts");
+  const { contextForCwd } = await jiti.import("@/lib/new-session-context.ts");
   const callbacks = [
-    callbackBody("handleSidebarNewSessionContext", "newSessionBarFocusRef"),
+    callbackBody("handleSidebarNewSessionContext", "handlePickNewSessionContext"),
     callbackBody("handlePickNewSessionContext", "pickNewSessionContextRef"),
     callbackBody("handleCreateNewSessionWorktree", "handleNewSessionBarFocusDone"),
   ].join("\n");
@@ -418,7 +426,7 @@ test("the bar of the new composer shows the bar's own move until the sidebar rep
       },
     },
     sidebarNewSessionContext: null,
-    selectedSession: null,
+    freshComposer: true,
     effectiveNewSessionCwd: "/work/app",
   });
   context.setSidebarNewSessionContext = (value) => { context.sidebarNewSessionContext = value; };
@@ -458,7 +466,7 @@ test("the bar of the new composer shows the bar's own move until the sidebar rep
   // Refused moves leave nothing behind.
   context.newSessionMoveRef.current = null;
   context.bar.handlePickNewSessionContext({ cwd: created.path, projectKey: app.key, projectRoot: app.root }, "project");
-  context.selectedSession = { id: "open" };
+  context.freshComposer = false; // a session is open
   context.bar.handlePickNewSessionContext({ cwd: "/work/app", projectKey: app.key, projectRoot: app.root }, "worktree");
   assert.equal(context.newSessionMoveRef.current, null);
   assert.equal(starts.length, 2);
@@ -469,13 +477,13 @@ test("a new session puts the caret in the fresh composer on desktop only (#1313)
     callbackBody("restoreWorkspaceContext", "handleCwdChange"),
     callbackBody("handleCwdChange", "handleSelectSession"),
     callbackBody("handleSelectSession", "handleNewSession"),
-    callbackBody("handleNewSession", "hydrateSelectedSession"),
+    callbackBody("handleNewSession", "\n  // Global keyboard shortcuts"),
   ].join("\n");
   const frames = [];
   const focused = [];
   const context = vm.createContext({
     ...draftStore,
-    crypto: globalThis.crypto,
+    randomId: () => globalThis.crypto.randomUUID(),
     URLSearchParams,
     window: { location: { pathname: "/", search: "" } },
     router: { replace() {} },
@@ -490,7 +498,8 @@ test("a new session puts the caret in the fresh composer on desktop only (#1313)
     workspaceRestoreTokenRef: { current: 0 },
     suppressCwdBumpRef: { current: false },
     skipWorkspaceRestoreRef: { current: false },
-    clearBranches() {},
+    clearSessionView() {},
+    closeSessionPanels() {},
     chatInputRef: { current: { focus: () => focused.push("composer"), rekeyDraft: () => {} } },
     newSessionBarFocusRef: { current: null },
     newSessionChoicesRef: { current: null },

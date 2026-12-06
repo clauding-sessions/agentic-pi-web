@@ -5,8 +5,8 @@ import test from "node:test";
 import vm from "node:vm";
 import { createJiti } from "jiti";
 
-const source = await readFile(new URL("./AppShell.tsx", import.meta.url), "utf8");
-const { isHiddenRelation } = await createJiti(import.meta.url).import("../lib/session-family.ts");
+const source = await readFile(new URL("./useSessionNotifications.ts", import.meta.url), "utf8");
+const { isHiddenRelation } = await createJiti(import.meta.url).import("../../lib/session-family.ts");
 
 function callbackBody(name, endAnchor) {
   const start = source.indexOf(`const ${name} = useCallback`);
@@ -16,12 +16,10 @@ function callbackBody(name, endAnchor) {
   return source.slice(start, end);
 }
 
-function runHandleAgentEnd({ end, selectedSession, attention }) {
+function runNotifyAgentEnd({ end, selectedSession, attention }) {
   const notifications = [];
   const context = vm.createContext({
     useCallback: (callback) => callback,
-    setRefreshKey: () => {},
-    setExplorerRefreshKey: () => {},
     selectedSession,
     isHiddenRelation,
     shouldShowBrowserNotification: () => attention,
@@ -33,16 +31,16 @@ function runHandleAgentEnd({ end, selectedSession, attention }) {
     },
   });
   vm.runInContext(
-    stripTypeScriptTypes(`${callbackBody("handleAgentEnd", "\n  // The badge is for an unseen tab")}\nglobalThis.handleAgentEnd = handleAgentEnd;`),
+    stripTypeScriptTypes(`${callbackBody("notifyAgentEnd", "\n  // The badge is for an unseen tab")}\nglobalThis.notifyAgentEnd = notifyAgentEnd;`),
     context,
   );
-  context.handleAgentEnd(end);
+  context.notifyAgentEnd(end);
   return { notifications, hiddenFinishedSessionIds: context.hiddenFinishedSessionIds };
 }
 
 test("a selected session that finishes while the tab is hidden badges the favicon (#1484)", () => {
   const selectedSession = { id: "open", name: "open" };
-  const { notifications, hiddenFinishedSessionIds } = runHandleAgentEnd({
+  const { notifications, hiddenFinishedSessionIds } = runNotifyAgentEnd({
     end: { aborted: false },
     selectedSession,
     attention: true,
@@ -51,7 +49,7 @@ test("a selected session that finishes while the tab is hidden badges the favico
   assert.deepEqual([...hiddenFinishedSessionIds], ["open"], "kept for the favicon until the tab opens");
 
   // The same finish while looking leaves no badge behind.
-  const seen = runHandleAgentEnd({ end: { aborted: false }, selectedSession, attention: false });
+  const seen = runNotifyAgentEnd({ end: { aborted: false }, selectedSession, attention: false });
   assert.equal(seen.notifications.length, 0);
   assert.deepEqual([...seen.hiddenFinishedSessionIds], []);
 });
@@ -64,7 +62,7 @@ test("a stopped run, an unfinished task, a subagent or a side chat never badges 
     ["subagent session", { aborted: false }, { ...selectedSession, relation: { kind: "subagent" } }],
     ["side chat", { aborted: false }, { ...selectedSession, relation: { kind: "side", parentSessionId: "parent" } }],
   ]) {
-    const { hiddenFinishedSessionIds } = runHandleAgentEnd({ end, selectedSession: session, attention: true });
+    const { hiddenFinishedSessionIds } = runNotifyAgentEnd({ end, selectedSession: session, attention: true });
     assert.deepEqual([...hiddenFinishedSessionIds], [], label);
   }
 });

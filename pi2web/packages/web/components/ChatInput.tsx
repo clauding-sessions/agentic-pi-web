@@ -1,4 +1,5 @@
 import React, { memo, useRef, useState, useCallback, useEffect, useLayoutEffect, useImperativeHandle, forwardRef, type KeyboardEvent } from "react";
+import type { ChatInputHandle } from "@/lib/chat-input/handle";
 import type { BuiltinSlashCommandResult, CompactResultInfo, QueuedMessages, SlashCommandInfo } from "@/lib/agent-session-types";
 import { readFileIndex, searchFileIndex } from "@/lib/api/file-index";
 import { listSessions } from "@/lib/api/sessions";
@@ -124,25 +125,6 @@ interface Props {
   cwd?: string | null;
   /** Files picked with the attach button, handled like files dropped onto the chat. Without it the button takes images only. */
   onAttachFiles?: (files: File[]) => void;
-}
-
-export interface ChatInputHandle {
-  insertText: (text: string) => void;
-  /** Add a quoted session's chip: the sidebar's "Insert into chat", a dragged row, or the picker. */
-  addSessionReference: (reference: SessionReferenceTarget) => void;
-  /** An extension's `setEditorText()`: the draft becomes `text`, as pi's editor `setText()` does (undoable). */
-  setText: (text: string) => void;
-  /** An extension's `pasteToEditor()`: `text` at the caret as typed, like a paste. */
-  pasteText: (text: string) => void;
-  /** Insert at the caret as a paragraph of its own: a blockquote must start a line. */
-  insertQuote: (text: string) => void;
-  insertIfEmpty: (text: string) => void;
-  replaceMessage: (message: UserMessage) => void;
-  prependText: (text: string) => void;
-  addImages: (files: File[]) => void;
-  rekeyDraft: (previousKey: string, nextKey: string) => void;
-  restoreSubmission: (text: string, images?: ChatDraftImage[], targetDraftKey?: string) => void;
-  focus: () => void;
 }
 
 // "configured" sends no override, so the session follows settings.json defaultTools.

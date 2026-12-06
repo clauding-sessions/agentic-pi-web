@@ -5,15 +5,19 @@ import test from "node:test";
 import vm from "node:vm";
 import { createJiti } from "jiti";
 
-const source = await readFile(new URL("./AppShell.tsx", import.meta.url), "utf8");
+// A deleted session leaves the main chat (useSessionLifecycle); a side chat's own end and
+// delete go through useSideChats; AppShell wires the chat's report of an ended session.
+const lifecycleSource = await readFile(new URL("./useSessionLifecycle.ts", import.meta.url), "utf8");
+const sideChatsSource = await readFile(new URL("./useSideChats.ts", import.meta.url), "utf8");
+const shellSource = await readFile(new URL("../../components/AppShell.tsx", import.meta.url), "utf8");
 const { agentTabId } = await createJiti(import.meta.url, { tsconfigPaths: true }).import("@/lib/file-tab-state.ts");
 
 function handleSessionDeletedBody() {
-  const start = source.indexOf("  const handleSessionDeleted = useCallback");
-  const end = source.indexOf("  const handleOpenFile = useCallback", start);
+  const start = lifecycleSource.indexOf("  const handleSessionDeleted = useCallback");
+  const end = lifecycleSource.indexOf("\n  return { handleSessionCreated", start);
   assert.notEqual(start, -1, "handleSessionDeleted callback not found");
-  assert.notEqual(end, -1, "handleOpenFile callback not found after handleSessionDeleted");
-  return source.slice(start, end);
+  assert.notEqual(end, -1, "the hook's return not found after handleSessionDeleted");
+  return lifecycleSource.slice(start, end);
 }
 
 // Runs the actual callback in a vm sandbox. `capturedSelectedSession` models
@@ -29,7 +33,7 @@ function runHandleSessionDeleted(capturedSelectedSession, active) {
     refreshBumped: false,
   };
   const context = vm.createContext({
-    crypto: globalThis.crypto,
+    randomId: () => globalThis.crypto.randomUUID(),
     window: { location: { pathname: "/", search: "" } },
     router: { replace: (url) => { state.routerReplaced = url; } },
     capturedSelectedSession,
@@ -43,11 +47,8 @@ function runHandleSessionDeleted(capturedSelectedSession, active) {
     setSelectedSession: (value) => { state.setSelectedSession.push(value); },
     setNewSessionCwd: (value) => { state.setNewSessionCwd.push(value); },
     setSessionKey: (fn) => { state.sessionKey = fn(state.sessionKey); },
-    clearBranches() {},
-    setSystemPrompt() {},
-    setSystemTools() {},
-    setSystemInfoLoading() {},
-    setActiveTopPanel() {},
+    clearSessionView() {},
+    closeSessionPanels() {},
     useCallback: (callback) => callback,
     agentTabId,
   });
@@ -58,9 +59,9 @@ function runHandleSessionDeleted(capturedSelectedSession, active) {
 }
 
 test("an extension's session end leaves the session and closes only its panel", () => {
-  assert.match(source, /onSessionEnded=\{handleSessionEnded\}/);
-  const start = source.indexOf("  const handleSessionEnded = useCallback");
-  const end = source.indexOf("  // The Agents switcher's Delete", start);
+  assert.match(shellSource, /onSessionEnded=\{sideChats\.handleSessionEnded\}/);
+  const start = sideChatsSource.indexOf("  const handleSessionEnded = useCallback");
+  const end = sideChatsSource.indexOf("  // The Agents switcher's Delete", start);
   const state = { deleted: [], closed: [] };
   const context = vm.createContext({
     useCallback: (callback) => callback,
@@ -68,7 +69,7 @@ test("an extension's session end leaves the session and closes only its panel", 
     handleSessionDeleted: (id) => state.deleted.push(id),
     handleCloseFileTab: (id) => state.closed.push(id),
   });
-  vm.runInContext(stripTypeScriptTypes(`${source.slice(start, end)}
+  vm.runInContext(stripTypeScriptTypes(`${sideChatsSource.slice(start, end)}
     handleSessionEnded("side-session");
   `), context);
   assert.deepEqual(state.deleted, ["side-session"]);
@@ -99,14 +100,14 @@ test("a delete completing while the user is still on it falls back to the empty 
 });
 
 test("a side chat's stored draft goes only once its delete succeeded", async () => {
-  const start = source.indexOf("  const handleDeleteSideChat = useCallback");
-  const end = source.indexOf("\n  }, [", start);
+  const start = sideChatsSource.indexOf("  const handleDeleteSideChat = useCallback");
+  const end = sideChatsSource.indexOf("\n  }, [", start);
   assert.notEqual(start, -1, "handleDeleteSideChat callback not found");
   for (const refusal of [null, { error: "HTTP 500" }]) {
     const cleared = [];
     const context = vm.createContext({
       useCallback: (callback) => callback,
-    agentTabId,
+      agentTabId,
       deleteSideChat: async () => refusal,
       clearDraft: (id) => cleared.push(id),
       handleCloseFileTab() {},
@@ -115,7 +116,7 @@ test("a side chat's stored draft goes only once its delete succeeded", async () 
       setRefreshKey() {},
       handleSessionDeleted() {},
     });
-    const handleDeleteSideChat = vm.runInContext(stripTypeScriptTypes(`${source.slice(start, end)}\n  }, []);\nhandleDeleteSideChat`), context);
+    const handleDeleteSideChat = vm.runInContext(stripTypeScriptTypes(`${sideChatsSource.slice(start, end)}\n  }, []);\nhandleDeleteSideChat`), context);
     const error = await handleDeleteSideChat("side-chat", { id: "main" });
     assert.equal(error, refusal?.error ?? null);
     assert.deepEqual(cleared, refusal ? [] : ["side-chat"]);

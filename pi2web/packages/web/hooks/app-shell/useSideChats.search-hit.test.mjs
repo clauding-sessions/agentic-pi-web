@@ -5,17 +5,17 @@ import test from "node:test";
 import vm from "node:vm";
 import { createJiti } from "jiti";
 
-// The handlers are copied out of AppShell the way AppShell.side-tabs.test.mjs does:
+// The handlers are copied out of useSideChats the way useSideChats.test.mjs does:
 // the component needs a browser to mount, and the rule under test is the branches
 // they take, not its markup. A search pick and `/side` share openSideChatTab().
-const source = await readFile(new URL("./AppShell.tsx", import.meta.url), "utf8");
+const source = await readFile(new URL("./useSideChats.ts", import.meta.url), "utf8");
 const start = source.indexOf("  const openSideChatTab = useCallback(");
 const end = source.indexOf("  // The switcher's New side chat", start);
 assert.ok(start !== -1 && end > start);
 const handlers = stripTypeScriptTypes(source.slice(start, end));
 
 const jiti = createJiti(import.meta.url, { tsconfigPaths: true });
-const { sideChatHit } = await jiti.import("../lib/session-search-hit.ts");
+const { sideChatHit } = await jiti.import("@/lib/session-search-hit.ts");
 const { appendSideTab, restoreSideTabs, sideTabsKey } = await jiti.import("@/lib/side-tab-state.ts");
 
 const sessions = [

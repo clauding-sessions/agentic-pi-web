@@ -8,6 +8,7 @@ import "./settings.css";
 import "./sidebar.css";
 import "./sidebar-menu.css";
 import "./debug-panel.css";
+import "./app-shell.css";
 // Fork design layer: last, so it restyles the sheets above (app/design/README.md).
 import "./design/index.css";
 import { AppShell } from "@/components/AppShell";

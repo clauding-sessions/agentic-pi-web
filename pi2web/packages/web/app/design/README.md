@@ -78,7 +78,11 @@ pressed `scale(0.98)`, one focus ring, one disabled look, a pulse while
 
 | Hook | Element |
 | --- | --- |
-| `pw-main`, `pw-topbar`, `pw-topbar-row`, `pw-stats`, `pw-sidebar-footer`, `pw-panel-head` | `components/AppShell.tsx` |
+| `pw-main` | `components/AppShell.tsx` |
+| `pw-topbar`, `pw-topbar-row` | `components/app-shell/TopBar.tsx` |
+| `pw-stats` | `components/app-shell/SessionStatsButton.tsx` |
+| `pw-sidebar-footer` | `components/app-shell/SidebarFooter.tsx` |
+| `pw-panel-head` | `components/app-shell/RightPanel.tsx` |
 | `pw-user-msg`, `pw-user-bubble[data-editing]`, `pw-msg-actions`, `pw-asst-head`, `pw-tps`, `pw-msg-meta`, `pw-alert(-error/-warning)`, `pw-thinking[data-expanded]`, `pw-tool[data-tool-error][data-expanded]`, `pw-tool-head`, `pw-tool-name`, `pw-tool-arg` | `components/MessageView.tsx` |
 | `pw-process`, `pw-process-toggle` | `components/ChatWindow.tsx` |
 | `pw-composer[data-streaming][data-bash]`, `pw-send` | `components/ChatInput.tsx` |
